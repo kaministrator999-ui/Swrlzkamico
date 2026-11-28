@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "ca5f3ef5ac75053ae755d83976d6cf7ce4adfd0a84236c7f4eb129af99abac0a",
-      "bytes": 10700891
+      "sha256": "92e7099fced3000ebb0d6b271d509521e5e06bb8c1b9c76bfd520734eeee1d72",
+      "bytes": 10700897
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -27,18 +27,18 @@
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
-      "sha256": "a9532ab698bee5a73e084d16c3ff4a606689d63c4cd612bd2cd2d5638472591f",
-      "bytes": 2064526
+      "sha256": "a58481f496deba9b9a7e78a02be6edf326991dca8b37b64d7c9f03642bfdfc67",
+      "bytes": 2822439
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "4624a2796e4387bede39fdc683651aee4284c7cb",
-      "sha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
-      "bytes": 1110456
+      "sha256": "c3c5e94c968ab16040df0c43f48a684238cab1055a1e8649addbcd42dc54c964",
+      "bytes": 1561489
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
       "baselineGitBlobSha1": "c4783f4603109df2f81e287a2274343176c8d187",
-      "sha256": "85636bef68375b1efb004a9b337575982d233233b83ec9db52805958648daffd",
-      "bytes": 47470
+      "sha256": "9a971add02807be7c934c5e6c5b711b806327e04b30fa568a5a1d05e6b895fdd",
+      "bytes": 45068
     }
   },
   "sourceCommit": "09d5b20dc3eebda1f31b121fc8d4e561a627f29f",
@@ -201,7 +201,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Geometry candidate: visual review required; do not promote"
+      "Character candidate awaiting visual approval"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",

@@ -385,18 +385,18 @@ let lastWave=-999, clock=new THREE.Clock(); function resize(){R.setSize(innerWid
 /* SWRLZ_GEOMETRY_QA_ONLY: native mesh, material and UV readback in Chromium.
    The production runtime must never contain this fixture. */
 if(new URLSearchParams(location.search).get('serverqa')==='1'){
- const se569OriginalInspect=window.SWYRL_ENGINE_UV_NUMBERING.inspect;
- let se569Receipt=null,se569Panel=null,se569Started=false;
+ const se571OriginalInspect=window.SWYRL_ENGINE_UV_NUMBERING.inspect;
+ let se571Receipt=null,se571Panel=null,se571Started=false;
  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({inspect:()=>{
-  const v=se569OriginalInspect();
-  if(se569Panel)se569Panel.style.display=!document.getElementById('se552UVHost')&&v.labels>0?'flex':'none';
-  return {...v,labels:se569Receipt?.ok?v.labels:0,geometryQA:se569Receipt};
+  const v=se571OriginalInspect();
+  if(se571Panel)se571Panel.style.display=!document.getElementById('se552UVHost')&&v.labels>0?'flex':'none';
+  return {...v,labels:se571Receipt?.ok?v.labels:0,geometryQA:se571Receipt};
  }});
- const se569Wait=ms=>new Promise(r=>setTimeout(r,ms));
- const se569Require=(v,m)=>{if(!v)throw Error('Geometry QA: '+m)};
- async function se569Review(){
+ const se571Wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const se571Require=(v,m)=>{if(!v)throw Error('Geometry QA: '+m)};
+ async function se571Review(){
   let t=se551Target(),source=t?.part;
-  se569Require(source?.id==='clean-topology-humanoid-base','wrong starter');
+  se571Require(source?.id==='clean-topology-humanoid-base','wrong starter');
   const expected=source.topologyMesh;
   let mesh,mat,map;
   for(let i=0;i<100;i++){
@@ -404,16 +404,16 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
    mat=mesh?.userData?.se455OriginalMaterial||mesh?.material;
    map=mat?.map;
    if(map?.image?.width===source.uvPaintSourceW&&map?.image?.height===source.uvPaintSourceH&&map.image.complete!==false)break;
-   await se569Wait(100);
+   await se571Wait(100);
   }
-  se569Require(map?.image?.width===1536&&map?.image?.height===1536,'texture not ready');
+  se571Require(map?.image?.width===4096&&map?.image?.height===4096,'texture not ready');
   const p=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv');
-  se569Require(p.count*3===expected.positions.length&&uv.count*2===expected.uvs.length,'attribute count');
+  se571Require(p.count*3===expected.positions.length&&uv.count*2===expected.uvs.length,'attribute count');
   for(let i=0;i<p.count;i++){
-   for(let d=0;d<3;d++)se569Require(Math.abs(p.array[i*3+d]-expected.positions[i*3+d])<1e-5,'GPU position differs');
-   se569Require(Math.abs(uv.getX(i)-expected.uvs[i*2])<1e-6&&Math.abs(uv.getY(i)-expected.uvs[i*2+1])<1e-6,'GPU UV differs');
+   for(let d=0;d<3;d++)se571Require(Math.abs(p.array[i*3+d]-expected.positions[i*3+d])<1e-5,'GPU position differs');
+   se571Require(Math.abs(uv.getX(i)-expected.uvs[i*2])<1e-6&&Math.abs(uv.getY(i)-expected.uvs[i*2+1])<1e-6,'GPU UV differs');
   }
-  se569Require(renderer?.isWebGLRenderer,'native WebGL renderer absent');
+  se571Require(renderer?.isWebGLRenderer,'native WebGL renderer absent');
   const review=new THREE.Scene();review.background=new THREE.Color('#111827');
   const clay=new THREE.MeshStandardMaterial({color:0xb5c5d4,roughness:.83,metalness:0,side:THREE.DoubleSide});
   const textured=new THREE.MeshStandardMaterial({map,color:0xffffff,roughness:.69,metalness:.08,side:THREE.DoubleSide});
@@ -437,11 +437,11 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
    ['FACE FRONT · CLAY',0,new THREE.Vector3(0,4.48,.02),.42,true],
    ['FACE PROFILE · CLAY',Math.PI/2,new THREE.Vector3(0,4.48,.02),.42,true],
    ['FACE THREE-QUARTER · CLAY',.68,new THREE.Vector3(0,4.48,.02),.42,true],
-   ['SKULL BACK · CLAY',Math.PI,new THREE.Vector3(0,4.48,0),.42,true],
+   ['SKULL BACK · TEXTURED',Math.PI,new THREE.Vector3(0,4.48,0),.42,false],
    ['HEEL PROFILE · CLAY',Math.PI/2,new THREE.Vector3(.326,.24,.12),.37,true],
    ['HEEL REAR · CLAY',Math.PI,new THREE.Vector3(0,.25,.12),.42,true],
    ['TOE THREE-QUARTER · CLAY',.55,new THREE.Vector3(.326,.18,.25),.37,true,.30],
-   ['FOOT TOP · CLAY',0,new THREE.Vector3(.326,.16,.20),.42,true,1.16]
+   ['HIP ARMOR · TEXTURED',.45,new THREE.Vector3(0,2.23,.12),.65,false]
   ];
   try{
    for(let i=0;i<specs.length;i++){
@@ -457,15 +457,15 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
     ctx.fillStyle='#111827';ctx.fillRect(x,y,W,32);ctx.font='600 20px system-ui';ctx.fillStyle='#ffffff';ctx.fillText(name,x+10,y+24);
    }
   }finally{renderer.setRenderTarget(prior);target.dispose();clay.dispose();textured.dispose();}
-  se569Panel=document.createElement('div');Object.assign(se569Panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',alignItems:'center',justifyContent:'center',background:'#111827',pointerEvents:'none'});
+  se571Panel=document.createElement('div');Object.assign(se571Panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',alignItems:'center',justifyContent:'center',background:'#111827',pointerEvents:'none'});
   Object.assign(canvas.style,{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'});
-  se569Panel.append(canvas);document.body.append(se569Panel);
+  se571Panel.append(canvas);document.body.append(se571Panel);
   return {ok:true,views:specs.map(s=>s[0]),vertexCount:p.count,textureWidth:map.image.width,textureHeight:map.image.height,positionsMatch:true,uvsMatch:true,mode:'native GPU geometry and texture offscreen WebGL'};
  }
- const se569Open=se552Open;
+ const se571Open=se552Open;
  se552Open=function(){
-  se569Open();if(se569Started)return;se569Started=true;
-  se569Review().then(r=>{se569Receipt=r;se560Feedback('Geometry QA · twelve native WebGL views ready');}).catch(e=>{se569Receipt={ok:false,error:String(e)};se560Feedback(String(e));setTimeout(()=>{throw e},0);});
+  se571Open();if(se571Started)return;se571Started=true;
+  se571Review().then(r=>{se571Receipt=r;se560Feedback('Geometry QA · twelve native WebGL views ready');}).catch(e=>{se571Receipt={ok:false,error:String(e)};se560Feedback(String(e));setTimeout(()=>{throw e},0);});
  };
 }
 
