@@ -69,9 +69,9 @@ def main():
     # orbit averaging removes triangle-diagonal bias from the hip seam.
     unique=list(dict.fromkeys(old));lookup={p:i for i,p in enumerate(unique)}
     ids=[lookup[p] for p in old];adj=[set() for p in unique]
-    for a,b in edges:
-        a,b=ids[a],ids[b]
-        if a!=b:adj[a].add(b);adj[b].add(a)
+    for edge_a,edge_b in edges:
+        ia,ib=ids[edge_a],ids[edge_b]
+        if ia!=ib:adj[ia].add(ib);adj[ib].add(ia)
     def smooth_hip(points):
         verts=[None]*len(unique)
         for i,p in zip(ids,points):verts[i]=p

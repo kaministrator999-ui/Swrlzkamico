@@ -1,4 +1,4 @@
-name: OVH SE567 humanoid hip and heel candidate
+name: OVH SE567 humanoid hip and heel candidate (corrected)
 on:
   push:
     branches: [main]
