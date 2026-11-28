@@ -58,3 +58,8 @@ atlas.write_text(atlas.read_text()+"\nexport {optimizeAnatomicalUV559} from './u
 
 if len(sys.argv)>0: # mode selected by dedicated QA runner; no test fixture in default build
     pass
+
+# SE565: retain the startup display patch on future source rebuilds.
+p.write_text(p.read_text()+'\n'+Path('scripts/ovh_humanoid_starter_material_view.js').read_text()+'\n')
+starter=root/'clean_topology_humanoid_v11_554.js'
+starter.write_text(starter.read_text()+'\n'+Path('scripts/ovh_humanoid_starter_open.js').read_text()+'\n')
