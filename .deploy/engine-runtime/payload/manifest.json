@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "873016892c60b32e353d8a12237a254bd8fa765ef9151a5308a09071037e7f41",
-      "bytes": 10694906
+      "sha256": "97658444bd1aa1212d32f647c4bd072fe3f78bc18e8047b86e04ce9a85ccef05",
+      "bytes": 10700512
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -27,8 +27,8 @@
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
-      "sha256": "67114c752aaad68073bbc0bbe25bd09c042769606a48fa7c76871dae3191d3c0",
-      "bytes": 2064021
+      "sha256": "b52230a0ad1ad77dfa86bdde7f5bc6fb42a5ded0e2fa1259f7d08610933131d4",
+      "bytes": 2064009
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "4624a2796e4387bede39fdc683651aee4284c7cb",
@@ -241,5 +241,9 @@
         1
       ]
     }
+  },
+  "cleanGeometryRuntime": {
+    "sha256": "873016892c60b32e353d8a12237a254bd8fa765ef9151a5308a09071037e7f41",
+    "bytes": 10694906
   }
 }
