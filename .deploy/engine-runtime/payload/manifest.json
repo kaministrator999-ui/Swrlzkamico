@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "50bbbe5e079d0e7a6f8294d450759fd485df25e833d01e069f3c80ce59b0ae8a",
-      "bytes": 10698352
+      "sha256": "873016892c60b32e353d8a12237a254bd8fa765ef9151a5308a09071037e7f41",
+      "bytes": 10694906
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -99,7 +99,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -206,8 +206,40 @@
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
-  "cleanTextureRuntime": {
-    "sha256": "873016892c60b32e353d8a12237a254bd8fa765ef9151a5308a09071037e7f41",
-    "bytes": 10694906
+  "textureVerification": {
+    "desktop": {
+      "ok": true,
+      "textureSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
+      "width": 1536,
+      "height": 1536,
+      "samples": 24323,
+      "maxError": 0,
+      "uvsPreserved": true,
+      "offset": [
+        0,
+        0
+      ],
+      "repeat": [
+        1,
+        1
+      ]
+    },
+    "mobile": {
+      "ok": true,
+      "textureSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
+      "width": 1536,
+      "height": 1536,
+      "samples": 24323,
+      "maxError": 0,
+      "uvsPreserved": true,
+      "offset": [
+        0,
+        0
+      ],
+      "repeat": [
+        1,
+        1
+      ]
+    }
   }
 }
