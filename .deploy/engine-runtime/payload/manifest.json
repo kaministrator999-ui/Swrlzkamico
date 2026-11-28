@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "7eefd1e7f713b5823822979baca0bbbf8d0d47ee52285e69020512751db29bc0",
-      "bytes": 10731157
+      "sha256": "ba1c63d2210487954ce38319c028a5ad1c0edcb99559f09611e129b1da2d522f",
+      "bytes": 10697472
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -99,7 +99,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -199,10 +199,27 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Awaiting mobile and desktop file menu test"
-    ]
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043",
+    "profiles": {
+      "mobile": {
+        "ok": true,
+        "realStarterCard": true,
+        "sandbox": true,
+        "errors": [],
+        "missing": [],
+        "sceneSha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043"
+      },
+      "desktop": {
+        "ok": true,
+        "realStarterCard": true,
+        "sandbox": true,
+        "errors": [],
+        "missing": [],
+        "sceneSha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043"
+      }
+    }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -288,6 +305,50 @@
       "positionsMatch": true,
       "uvsMatch": true,
       "mode": "native GPU geometry and texture offscreen WebGL"
+    }
+  },
+  "fileMenuVerification": {
+    "mobile": {
+      "ok": true,
+      "menuBounds": {
+        "x": 127.90625,
+        "y": 179,
+        "width": 260,
+        "height": 298,
+        "top": 179,
+        "right": 387.90625,
+        "bottom": 477,
+        "left": 127.90625
+      },
+      "viewport": [
+        412,
+        915
+      ],
+      "importActionVisible": true,
+      "nativePickerInvoked": true,
+      "nativeInputChangeImported": true,
+      "parts": 3
+    },
+    "desktop": {
+      "ok": true,
+      "menuBounds": {
+        "x": 1990.140625,
+        "y": 96.484375,
+        "width": 260,
+        "height": 304.234375,
+        "top": 96.484375,
+        "right": 2250.140625,
+        "bottom": 400.71875,
+        "left": 1990.140625
+      },
+      "viewport": [
+        2560,
+        1440
+      ],
+      "importActionVisible": true,
+      "nativePickerInvoked": true,
+      "nativeInputChangeImported": true,
+      "parts": 3
     }
   }
 }
