@@ -1,4 +1,4 @@
-name: OVH native asset lab round-trip candidate
+name: OVH native asset lab round-trip candidate r2
 on:
   push:
     branches: [main]

@@ -16,7 +16,7 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
   const f=new File([JSON.stringify(raw)],tag+'.model.json',{type:'application/json'});
   await importJSON(f);
   const actual=model(),expect=raw.model;
-  se577Assert(actual?.parts?.length===expect.parts.length,tag+' part count');
+  se577Assert(actual?.parts?.length===expect.parts.length,tag+' part count '+actual?.parts?.length+'; status '+(document.getElementById('modelAtelierStatus')?.textContent||'unknown'));
   for(const p of expect.parts){
    const got=actual.parts.find(x=>x.id===p.id);se577Assert(got,tag+' missing '+p.id);
    for(const key of ['kind','position','rotation','scale','color','material','topologyMesh','uvPaintPNG','skinning']){
