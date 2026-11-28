@@ -1,16 +1,16 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "5997b2563930e02a51bd6464d33732403de23c72",
-  "candidateCommit": "9d67745a20bd108905243686a56314664fd97ace",
-  "browserRun": 46185676443,
+  "candidateCommit": "21b53b8cac897e4c13651f47ccda31d6f4ba0892",
+  "browserRun": 46186615304,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se568-measured-heel-sole-geometry-qa-only",
+  "candidate": "se569-rounded-foot-sculpted-head-qa-only",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
-      "sha256": "eae1cf2fa14d5f7c8f7b9b57ec3d2cf5cc84d2385670ea6c726b6b5075cf42c3",
-      "bytes": 2064045
+      "sha256": "5e90ad384316f3d5a0fbb587d09930f906a7535fd6b2aa2f1d78a59380ac5976",
+      "bytes": 2064530
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "4624a2796e4387bede39fdc683651aee4284c7cb",
