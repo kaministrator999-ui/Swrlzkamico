@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "c1f3f69655ddb9c9dc54008cedb9d2810a27b425e1f2d439cb4d2e35a18a8e55",
-      "bytes": 10698115
+      "sha256": "873016892c60b32e353d8a12237a254bd8fa765ef9151a5308a09071037e7f41",
+      "bytes": 10694906
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -26,9 +26,9 @@
   },
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "f0306d3395a9a679e66c3b23c754f786f3bde89b",
-      "sha256": "4dbaad20dd0b69018a454d0c25dd6f14a10a34389e28503a0fb170b583a1876e",
-      "bytes": 2063794
+      "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
+      "sha256": "67114c752aaad68073bbc0bbe25bd09c042769606a48fa7c76871dae3191d3c0",
+      "bytes": 2064021
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "4624a2796e4387bede39fdc683651aee4284c7cb",
@@ -41,8 +41,8 @@
       "bytes": 47470
     }
   },
-  "sourceCommit": "c3bfd30018b21e724f52b6542e48a6c794db1ca6",
-  "browserRun": "46167033131",
+  "sourceCommit": "09d5b20dc3eebda1f31b121fc8d4e561a627f29f",
+  "browserRun": "46165284553",
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -99,7 +99,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
+  "qaOnly": true,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -201,7 +201,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting native textured startup verification"
+      "Geometry candidate: visual review required; do not promote"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
