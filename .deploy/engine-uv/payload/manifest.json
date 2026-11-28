@@ -1,16 +1,16 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "5997b2563930e02a51bd6464d33732403de23c72",
-  "candidateCommit": "ec74715be5c1195a0d6ca4d25e819231caa2d07d",
-  "browserRun": 46185228445,
+  "candidateCommit": "9d67745a20bd108905243686a56314664fd97ace",
+  "browserRun": 46185676443,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se567-welded-hip-heel-geometry-qa-only",
+  "candidate": "se568-measured-heel-sole-geometry-qa-only",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
-      "sha256": "b52230a0ad1ad77dfa86bdde7f5bc6fb42a5ded0e2fa1259f7d08610933131d4",
-      "bytes": 2064009
+      "sha256": "eae1cf2fa14d5f7c8f7b9b57ec3d2cf5cc84d2385670ea6c726b6b5075cf42c3",
+      "bytes": 2064045
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "4624a2796e4387bede39fdc683651aee4284c7cb",
