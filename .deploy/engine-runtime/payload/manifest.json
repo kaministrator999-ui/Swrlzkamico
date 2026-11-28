@@ -27,8 +27,8 @@
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
-      "sha256": "5e90ad384316f3d5a0fbb587d09930f906a7535fd6b2aa2f1d78a59380ac5976",
-      "bytes": 2064530
+      "sha256": "a9532ab698bee5a73e084d16c3ff4a606689d63c4cd612bd2cd2d5638472591f",
+      "bytes": 2064526
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "4624a2796e4387bede39fdc683651aee4284c7cb",
