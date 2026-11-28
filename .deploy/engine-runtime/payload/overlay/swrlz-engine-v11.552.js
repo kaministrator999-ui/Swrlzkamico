@@ -385,18 +385,18 @@ let lastWave=-999, clock=new THREE.Clock(); function resize(){R.setSize(innerWid
 /* SWRLZ_GEOMETRY_QA_ONLY: native mesh, material and UV readback in Chromium.
    The production runtime must never contain this fixture. */
 if(new URLSearchParams(location.search).get('serverqa')==='1'){
- const se571OriginalInspect=window.SWYRL_ENGINE_UV_NUMBERING.inspect;
- let se571Receipt=null,se571Panel=null,se571Started=false;
+ const se575OriginalInspect=window.SWYRL_ENGINE_UV_NUMBERING.inspect;
+ let se575Receipt=null,se575Panel=null,se575Started=false;
  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({inspect:()=>{
-  const v=se571OriginalInspect();
-  if(se571Panel)se571Panel.style.display=!document.getElementById('se552UVHost')&&v.labels>0?'flex':'none';
-  return {...v,labels:se571Receipt?.ok?v.labels:0,geometryQA:se571Receipt};
+  const v=se575OriginalInspect();
+  if(se575Panel)se575Panel.style.display=!document.getElementById('se552UVHost')&&v.labels>0?'flex':'none';
+  return {...v,labels:se575Receipt?.ok?v.labels:0,geometryQA:se575Receipt};
  }});
- const se571Wait=ms=>new Promise(r=>setTimeout(r,ms));
- const se571Require=(v,m)=>{if(!v)throw Error('Geometry QA: '+m)};
- async function se571Review(){
+ const se575Wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const se575Require=(v,m)=>{if(!v)throw Error('Geometry QA: '+m)};
+ async function se575Review(){
   let t=se551Target(),source=t?.part;
-  se571Require(source?.id==='clean-topology-humanoid-base','wrong starter');
+  se575Require(source?.id==='clean-topology-humanoid-base','wrong starter');
   const expected=source.topologyMesh;
   let mesh,mat,map;
   for(let i=0;i<100;i++){
@@ -404,16 +404,16 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
    mat=mesh?.userData?.se455OriginalMaterial||mesh?.material;
    map=mat?.map;
    if(map?.image?.width===source.uvPaintSourceW&&map?.image?.height===source.uvPaintSourceH&&map.image.complete!==false)break;
-   await se571Wait(100);
+   await se575Wait(100);
   }
-  se571Require(map?.image?.width===4096&&map?.image?.height===4096,'texture not ready');
+  se575Require(map?.image?.width===4096&&map?.image?.height===4096,'texture not ready');
   const p=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv');
-  se571Require(p.count*3===expected.positions.length&&uv.count*2===expected.uvs.length,'attribute count');
+  se575Require(p.count*3===expected.positions.length&&uv.count*2===expected.uvs.length,'attribute count');
   for(let i=0;i<p.count;i++){
-   for(let d=0;d<3;d++)se571Require(Math.abs(p.array[i*3+d]-expected.positions[i*3+d])<1e-5,'GPU position differs');
-   se571Require(Math.abs(uv.getX(i)-expected.uvs[i*2])<1e-6&&Math.abs(uv.getY(i)-expected.uvs[i*2+1])<1e-6,'GPU UV differs');
+   for(let d=0;d<3;d++)se575Require(Math.abs(p.array[i*3+d]-expected.positions[i*3+d])<1e-5,'GPU position differs');
+   se575Require(Math.abs(uv.getX(i)-expected.uvs[i*2])<1e-6&&Math.abs(uv.getY(i)-expected.uvs[i*2+1])<1e-6,'GPU UV differs');
   }
-  se571Require(renderer?.isWebGLRenderer,'native WebGL renderer absent');
+  se575Require(renderer?.isWebGLRenderer,'native WebGL renderer absent');
   const review=new THREE.Scene();review.background=new THREE.Color('#111827');
   const clay=new THREE.MeshStandardMaterial({color:0xb5c5d4,roughness:.83,metalness:0,side:THREE.DoubleSide});
   const textured=new THREE.MeshStandardMaterial({map,color:0xffffff,roughness:.69,metalness:.08,side:THREE.DoubleSide});
@@ -432,16 +432,16 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
   const specs=[
    ['FRONT · TEXTURED',0,center,Math.max(size.y/2,size.x*H/W/2)*1.12,false],
    ['SIDE · TEXTURED',Math.PI/2,center,size.y*.57,false],
-   ['BACK · TEXTURED',Math.PI,center,Math.max(size.y/2,size.x*H/W/2)*1.12,false],
-   ['FACE · TEXTURED',0,new THREE.Vector3(0,4.48,.02),.42,false],
-   ['FACE FRONT · CLAY',0,new THREE.Vector3(0,4.48,.02),.42,true],
-   ['FACE PROFILE · CLAY',Math.PI/2,new THREE.Vector3(0,4.48,.02),.42,true],
-   ['FACE THREE-QUARTER · CLAY',.68,new THREE.Vector3(0,4.48,.02),.42,true],
-   ['SKULL BACK · TEXTURED',Math.PI,new THREE.Vector3(0,4.48,0),.42,false],
-   ['HEEL PROFILE · CLAY',Math.PI/2,new THREE.Vector3(.326,.24,.12),.37,true],
-   ['HEEL REAR · CLAY',Math.PI,new THREE.Vector3(0,.25,.12),.42,true],
-   ['TOE THREE-QUARTER · CLAY',.55,new THREE.Vector3(.326,.18,.25),.37,true,.30],
-   ['HIP ARMOR · TEXTURED',.45,new THREE.Vector3(0,2.23,.12),.65,false]
+   ['FACE FRONT · TEXTURED',0,new THREE.Vector3(0,4.46,.01),.37,false],
+   ['FACE THREE-QUARTER · TEXTURED',.62,new THREE.Vector3(0,4.46,.01),.37,false],
+   ['FACE FRONT · CLAY',0,new THREE.Vector3(0,4.46,.01),.37,true],
+   ['FACE PROFILE · CLAY',Math.PI/2,new THREE.Vector3(0,4.46,.01),.37,true],
+   ['FACE THREE-QUARTER · CLAY',.62,new THREE.Vector3(0,4.46,.01),.37,true],
+   ['CROWN REAR · CLAY',Math.PI,new THREE.Vector3(0,4.46,0),.37,true],
+   ['CROWN FRONT HIGH · TEXTURED',.2,new THREE.Vector3(0,4.49,0),.36,false,.55],
+   ['CROWN PROFILE HIGH · CLAY',Math.PI/2,new THREE.Vector3(0,4.49,0),.36,true,.55],
+   ['CROWN TOP · CLAY',0,new THREE.Vector3(0,4.50,0),.36,true,1.26],
+   ['CROWN REAR · TEXTURED',Math.PI,new THREE.Vector3(0,4.46,0),.37,false]
   ];
   try{
    for(let i=0;i<specs.length;i++){
@@ -457,15 +457,15 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
     ctx.fillStyle='#111827';ctx.fillRect(x,y,W,32);ctx.font='600 20px system-ui';ctx.fillStyle='#ffffff';ctx.fillText(name,x+10,y+24);
    }
   }finally{renderer.setRenderTarget(prior);target.dispose();clay.dispose();textured.dispose();}
-  se571Panel=document.createElement('div');Object.assign(se571Panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',alignItems:'center',justifyContent:'center',background:'#111827',pointerEvents:'none'});
+  se575Panel=document.createElement('div');Object.assign(se575Panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',alignItems:'center',justifyContent:'center',background:'#111827',pointerEvents:'none'});
   Object.assign(canvas.style,{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'});
-  se571Panel.append(canvas);document.body.append(se571Panel);
+  se575Panel.append(canvas);document.body.append(se575Panel);
   return {ok:true,views:specs.map(s=>s[0]),vertexCount:p.count,textureWidth:map.image.width,textureHeight:map.image.height,positionsMatch:true,uvsMatch:true,mode:'native GPU geometry and texture offscreen WebGL'};
  }
- const se571Open=se552Open;
+ const se575Open=se552Open;
  se552Open=function(){
-  se571Open();if(se571Started)return;se571Started=true;
-  se571Review().then(r=>{se571Receipt=r;se560Feedback('Geometry QA · twelve native WebGL views ready');}).catch(e=>{se571Receipt={ok:false,error:String(e)};se560Feedback(String(e));setTimeout(()=>{throw e},0);});
+  se575Open();if(se575Started)return;se575Started=true;
+  se575Review().then(r=>{se575Receipt=r;se560Feedback('Geometry QA · twelve native WebGL views ready');}).catch(e=>{se575Receipt={ok:false,error:String(e)};se560Feedback(String(e));setTimeout(()=>{throw e},0);});
  };
 }
 
