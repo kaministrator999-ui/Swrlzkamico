@@ -26,9 +26,10 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
   for(const key of ['rigging','poseFrames','poseNeutral']){
    se577Assert(se577Equal(actual[key],expect[key]),tag+' lost '+key);
   }
+  const list=document.getElementById('modelAtelierParts');se577Assert(list,'native part selector absent');list.value='sentinel-shell';list.dispatchEvent(new Event('change',{bubbles:true}));
   let mesh=null,paint=null;
   for(let i=0;i<100;i++){
-   modelRoot.traverse(o=>{if(o.isMesh&&o.userData.atelierId==='sentinel-shell')mesh=o});
+   const target=se551Target();if(target?.part?.id==='sentinel-shell')mesh=target.mesh;
    paint=(mesh?.userData?.se455OriginalMaterial||mesh?.material)?.map;
    if(paint?.image?.width===64&&paint?.image?.height===64&&paint.image.complete!==false)break;
    await se577Wait(50);
@@ -65,7 +66,7 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
    for(let k=0;k<3;k++){
     const a=[0,Math.PI/2,Math.PI][k],cam=new THREE.OrthographicCamera(-1.6,1.6,1.35,-1.35,.01,30);
     cam.position.set(7*Math.sin(a),1.1,7*Math.cos(a));cam.lookAt(0,1.1,0);cam.updateProjectionMatrix();
-    renderer.setRenderTarget(view);renderer.render(world,cam);renderer.readRenderTargetPixels(view,0,0,W,H,pix);
+    renderer.setRenderTarget(view);let nativeScene=se551Target()?.mesh;while(nativeScene?.parent)nativeScene=nativeScene.parent;se577Assert(nativeScene?.isScene,'native scene unavailable');renderer.render(nativeScene,cam);renderer.readRenderTargetPixels(view,0,0,W,H,pix);
     const data=ctx.createImageData(W,H);for(let y=0;y<H;y++)data.data.set(pix.subarray((H-1-y)*W*4,(H-y)*W*4),y*W*4);
     ctx.putImageData(data,0,0);sheet.drawImage(cell,k*W,offset*H);
     sheet.fillStyle='#101827';sheet.fillRect(k*W,offset*H,W,32);sheet.fillStyle='#ffffff';sheet.font='18px system-ui';sheet.fillText(label+' / '+['front','side','rear'][k],k*W+12,offset*H+23);
