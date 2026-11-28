@@ -1,30 +1,30 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
-  "baselineCommit": "5997b2563930e02a51bd6464d33732403de23c72",
-  "candidateCommit": "2e1de076bda7c2c0b1744d935aad37286e9a493b",
-  "browserRun": 46195194840,
+  "baselineCommit": "9fbc31174b62468622284db929d49a70dfeab71c",
+  "candidateCommit": "a3002b3be3358d63495096e5e55dab4e49c51f6d",
+  "browserRun": 46197282338,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se575-synthia-slim-rounded-head",
+  "candidate": "se576-synthia-mirrored-leg-paint",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "ba2d658579cbc6d455405648c28d3f359876a1ef",
-      "sha256": "2354f8296275195ec58027d99a2786c2f1684dfbd20cc1b43ab1231ac407d599",
-      "bytes": 6494176
+      "baselineGitBlobSha1": "ee9ee93d437d03c6fcb32bf820d0ca9f93fc0b29",
+      "sha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043",
+      "bytes": 5756492
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "e9e60dacd1d80a6de1d5872ad87cd5fea354545a",
-      "sha256": "abedfcc61701ea9e4763889bf739258db8ea03caa6f5666345f00a278405489a",
-      "bytes": 4288067
+      "baselineGitBlobSha1": "93ecfe175008d5b15eb7a262297a98a633ecb1e5",
+      "sha256": "09d51f65c184027837bc02e5ed16960e2bdc3f76dbedff76741087ec6a8e662f",
+      "bytes": 3734803
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
-      "baselineGitBlobSha1": "bd93b36f0f28811d5a90ec65c93ce90a8d469b42",
+      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
       "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
       "bytes": 50293
     }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
-  "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
+  "texturePngSha256": "09d51f65c184027837bc02e5ed16960e2bdc3f76dbedff76741087ec6a8e662f",
   "anatomicalReport": {
     "mode": "ai-anatomical",
     "packing": {
