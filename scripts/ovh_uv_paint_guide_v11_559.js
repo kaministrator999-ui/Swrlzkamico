@@ -54,15 +54,18 @@ se552DrawRegions=function(t,cv,exporting=false){
  }
  ctx.restore();if(!exporting)se559UpdateLegend(t,rows);return r.groups;
 };
-function se559ExportPaintGuide(){
+function se559ExportPaintGuide(transparent=false){
  const t=se551Target();if(!t){status('Select a mesh to export its clean paint guide.');return;}
  const r=se552Regions(t),size=4096,cv=document.createElement('canvas');cv.width=cv.height=size;
- const ctx=cv.getContext('2d');ctx.strokeStyle='#181e29';ctx.lineWidth=3;ctx.lineJoin='round';
+ const ctx=cv.getContext('2d');
+ if(!transparent){ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);}
+ ctx.strokeStyle='#0f172a';ctx.lineWidth=8;ctx.lineJoin='round';ctx.lineCap='round';
  for(const g of r.groups)se559Boundary(ctx,r.topo.uv,g.faces,size);
  cv.toBlob(blob=>{
   if(!blob){status('Unable to export paint guide.');return;}
-  const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download='se-ai-paint-guide-4096.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  status('4096² exact boundary guide exported · transparent, no labels, no triangulation. Keep all UV positions fixed.');
+  const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=transparent?'se-ai-uv-overlay-4096.png':'se-ai-paint-guide-4096.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const message='4096² '+(transparent?'transparent UV overlay':'high-contrast white paint guide')+' exported · no labels or triangulation. Keep all UV positions fixed.';
+  status(message);se560Feedback(message);
  },'image/png');
 }
 const se559OpenBase=se552Open;
@@ -77,7 +80,8 @@ se552Open=function(){
  const style=document.createElement('style');style.textContent='[data-se559-list] button{display:flex;gap:7px;align-items:center;text-align:left;white-space:normal!important;padding:6px;background:#20394c;color:white;border:0;border-radius:4px}';
  details.append(style);
  function button(name,fn){const b=document.createElement('button');b.type='button';b.textContent=name;b.style.cssText='padding:8px;background:#254658;color:white;border:1px solid #537e91;border-radius:6px';controls.append(b);b.onclick=fn;}
- button('Export clean 4K paint guide',se559ExportPaintGuide);controls.lastChild.dataset.se559Export='1';
+ button('Export clean 4K paint guide',()=>se559ExportPaintGuide(false));controls.lastChild.dataset.se559Export='1';
+ button('Export transparent overlay',()=>se559ExportPaintGuide(true));controls.lastChild.dataset.se563Overlay='1';
  button('AI anatomical layout',()=>void se557Optimize(false,'anatomical'));controls.lastChild.dataset.se559Layout='1';
  const t=se551Target();if(t)se559UpdateLegend(t,se559RegionInfo(t,se552Regions(t)));se356UVPreviewSchedule();
 };
@@ -89,7 +93,7 @@ function se560Feedback(message){
  if(box)box.textContent=message;
 }
 function se560BusyControls(busy){
- for(const b of se552Portal?.host?.querySelectorAll('[data-se559-layout],[data-se557-optimize],[data-se557-optimize-all],[data-se559-export]')||[])b.disabled=busy;
+ for(const b of se552Portal?.host?.querySelectorAll('[data-se559-layout],[data-se557-optimize],[data-se557-optimize-all],[data-se559-export],[data-se563-overlay]')||[])b.disabled=busy;
 }
 function se560Confirm(message){
  const host=se552Portal?.host,box=host?.querySelector('[data-se560-confirm]');
@@ -131,7 +135,7 @@ function se561PreviewDraw(){
  if(se561Preview==='guide'){
   ctx.fillStyle='#f8fafc';ctx.fillRect(0,0,n,n);
   const r=se552Regions(t);
-  ctx.strokeStyle='#182b3c';ctx.lineWidth=Math.max(1,n/1024);ctx.lineJoin='round';
+  ctx.strokeStyle='#0f172a';ctx.lineWidth=Math.max(1.25,n/512);ctx.lineJoin='round';ctx.lineCap='round';
   for(const g of r.groups)se559Boundary(ctx,r.topo.uv,g.faces,n);
  }else{
   se356UVCheckboard(ctx,n);

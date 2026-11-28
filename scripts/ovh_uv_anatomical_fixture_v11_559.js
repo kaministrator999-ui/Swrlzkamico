@@ -133,22 +133,43 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
   choices[3].click();qaAssert(se551Selection?.ids?.length>0,'Legend failed to select island');
   se551Selection=null;
   // Verify the actual export canvas and produced PNG; suppress only the download action.
-  const exportButton=host.querySelector('[data-se559-export]');
+  const exportButton=host.querySelector('[data-se559-export]'),overlayButton=host.querySelector('[data-se563-overlay]');
+  qaAssert(exportButton&&overlayButton,'Both export controls must exist');
   const originalBlob=HTMLCanvasElement.prototype.toBlob,originalClick=HTMLAnchorElement.prototype.click;
   let exportReceipt;
   try{
-   HTMLAnchorElement.prototype.click=function(){if(this.download==='se-ai-paint-guide-4096.png')return;return originalClick.call(this)};
-   exportReceipt=await new Promise((resolve,reject)=>{
+   const names=[];
+   HTMLAnchorElement.prototype.click=function(){
+    if(['se-ai-paint-guide-4096.png','se-ai-uv-overlay-4096.png'].includes(this.download)){names.push(this.download);return;}
+    return originalClick.call(this);
+   };
+   const capture=(button,transparent)=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Export callback timeout')),12000);
     HTMLCanvasElement.prototype.toBlob=function(cb,type,...args){
      if(this.width!==4096||this.height!==4096)return originalBlob.call(this,cb,type,...args);
      const c=this.getContext('2d'),center=boxes[1],px=Math.round((center.x+center.w*.5)*4096),py=Math.round((1-center.y-center.h*.5)*4096);
-     const a=c.getImageData(px,py,1,1).data[3];
+     const inside=Array.from(c.getImageData(px,py,1,1).data),blank=Array.from(c.getImageData(0,0,1,1).data);
+     const rgba=c.getImageData(0,0,4096,4096).data;
+     let dark=0;
+     // Count fully opaque dark outline pixels, rather than the background.
+     for(let k=0;k<rgba.length;k+=4)if(rgba[k]<40&&rgba[k+1]<40&&rgba[k+2]<60&&rgba[k+3]===255)dark++;
      originalBlob.call(this,async blob=>{
-      try{qaAssert(blob?.type==='image/png','Export failed');const data=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(data.buffer);qaAssert(dv.getUint32(16)===4096&&dv.getUint32(20)===4096,'PNG resolution mismatch');qaAssert(a===0,'Paint guide interior has obstruction');cb(blob);resolve({width:4096,height:4096,bytes:blob.size,transparentInterior:true});}catch(e){reject(e);}
+      try{
+       qaAssert(blob?.type==='image/png','Export failed');
+       const data=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(data.buffer);
+       qaAssert(dv.getUint32(16)===4096&&dv.getUint32(20)===4096,'PNG resolution mismatch');
+       qaAssert(transparent?inside[3]===0&&blank[3]===0:inside.every(x=>x===255)&&blank.every(x=>x===255),'Paint guide background/interior invalid');
+       qaAssert(dark>30000,'Export outlines too faint or missing: '+dark);
+       cb(blob);clearTimeout(timer);resolve({width:4096,height:4096,bytes:blob.size,darkPixels:dark});
+      }catch(e){clearTimeout(timer);reject(e);}
      },type,...args);
     };
-    exportButton.click();setTimeout(()=>reject(Error('Export callback timeout')),8000);
+    button.click();
    });
+   const white=await capture(exportButton,false),overlay=await capture(overlayButton,true);
+   qaAssert(names.join(',')==='se-ai-paint-guide-4096.png,se-ai-uv-overlay-4096.png','Export filenames incorrect');
+   qaAssert(white.darkPixels===overlay.darkPixels,'Export outlines differ between modes');
+   exportReceipt={...white,whiteBackground:true,transparentInterior:true,overlayBytes:overlay.bytes,matchingOutlines:true};
   }finally{HTMLCanvasElement.prototype.toBlob=originalBlob;HTMLAnchorElement.prototype.click=originalClick;}
   // Leave only the disposable local starter with the new layout for the server screenshots.
   legend.open=false;se356UVPreviewSchedule();
