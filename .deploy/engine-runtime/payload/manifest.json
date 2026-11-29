@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "ba1c63d2210487954ce38319c028a5ad1c0edcb99559f09611e129b1da2d522f",
-      "bytes": 10697472
+      "sha256": "715bb1522f1dc94bed3ebaca9d1fa4638fe5d27ea307cbda5f3696187c14bad1",
+      "bytes": 10700714
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -26,12 +26,12 @@
   },
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "ee9ee93d437d03c6fcb32bf820d0ca9f93fc0b29",
-      "sha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043",
-      "bytes": 5756492
+      "baselineGitBlobSha1": "77ed1399ffe582770e83527b519a7b2b15fda82d",
+      "sha256": "ebf20e100cc6a4ef7111f070be991ce9a30481da0bf09be6122ca8c08dffb737",
+      "bytes": 5756580
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "93ecfe175008d5b15eb7a262297a98a633ecb1e5",
+      "baselineGitBlobSha1": "871646b9df1b7eef2864063f9d5c06054afcfc76",
       "sha256": "09d51f65c184027837bc02e5ed16960e2bdc3f76dbedff76741087ec6a8e662f",
       "bytes": 3734803
     },
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "9cbeed7cf70d8fe6652b961738ac4926fa4894ab",
-  "browserRun": 46201308982,
+  "sourceCommit": "09d5b20dc3eebda1f31b121fc8d4e561a627f29f",
+  "browserRun": "46165284553",
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -99,7 +99,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
+  "qaOnly": true,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -199,27 +199,10 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043",
-    "profiles": {
-      "mobile": {
-        "ok": true,
-        "realStarterCard": true,
-        "sandbox": true,
-        "errors": [],
-        "missing": [],
-        "sceneSha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043"
-      },
-      "desktop": {
-        "ok": true,
-        "realStarterCard": true,
-        "sandbox": true,
-        "errors": [],
-        "missing": [],
-        "sceneSha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043"
-      }
-    }
+    "realStarterCard": false,
+    "errors": [
+      "Awaiting lateral armor verification"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -259,96 +242,8 @@
       ]
     }
   },
-  "geometryVerification": {
-    "desktop": {
-      "ok": true,
-      "views": [
-        "FRONT \u00b7 TEXTURED",
-        "LEGS FRONT \u00b7 TEXTURED",
-        "LEGS REAR \u00b7 TEXTURED",
-        "LEGS SIDE \u00b7 TEXTURED",
-        "LEGS THREE-QUARTER RIGHT",
-        "LEGS THREE-QUARTER LEFT",
-        "THIGHS FRONT",
-        "SHINS FRONT",
-        "THIGHS REAR",
-        "SHINS REAR",
-        "BOOTS FRONT",
-        "BOOTS REAR"
-      ],
-      "vertexCount": 8880,
-      "textureWidth": 4096,
-      "textureHeight": 4096,
-      "positionsMatch": true,
-      "uvsMatch": true,
-      "mode": "native GPU geometry and texture offscreen WebGL"
-    },
-    "mobile": {
-      "ok": true,
-      "views": [
-        "FRONT \u00b7 TEXTURED",
-        "LEGS FRONT \u00b7 TEXTURED",
-        "LEGS REAR \u00b7 TEXTURED",
-        "LEGS SIDE \u00b7 TEXTURED",
-        "LEGS THREE-QUARTER RIGHT",
-        "LEGS THREE-QUARTER LEFT",
-        "THIGHS FRONT",
-        "SHINS FRONT",
-        "THIGHS REAR",
-        "SHINS REAR",
-        "BOOTS FRONT",
-        "BOOTS REAR"
-      ],
-      "vertexCount": 8880,
-      "textureWidth": 4096,
-      "textureHeight": 4096,
-      "positionsMatch": true,
-      "uvsMatch": true,
-      "mode": "native GPU geometry and texture offscreen WebGL"
-    }
-  },
-  "fileMenuVerification": {
-    "mobile": {
-      "ok": true,
-      "menuBounds": {
-        "x": 127.90625,
-        "y": 179,
-        "width": 260,
-        "height": 298,
-        "top": 179,
-        "right": 387.90625,
-        "bottom": 477,
-        "left": 127.90625
-      },
-      "viewport": [
-        412,
-        915
-      ],
-      "importActionVisible": true,
-      "nativePickerInvoked": true,
-      "nativeInputChangeImported": true,
-      "parts": 3
-    },
-    "desktop": {
-      "ok": true,
-      "menuBounds": {
-        "x": 1990.140625,
-        "y": 96.484375,
-        "width": 260,
-        "height": 304.234375,
-        "top": 96.484375,
-        "right": 2250.140625,
-        "bottom": 400.71875,
-        "left": 1990.140625
-      },
-      "viewport": [
-        2560,
-        1440
-      ],
-      "importActionVisible": true,
-      "nativePickerInvoked": true,
-      "nativeInputChangeImported": true,
-      "parts": 3
-    }
+  "cleanGeometryRuntime": {
+    "sha256": "873016892c60b32e353d8a12237a254bd8fa765ef9151a5308a09071037e7f41",
+    "bytes": 10694906
   }
 }

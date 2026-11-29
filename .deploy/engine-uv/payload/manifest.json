@@ -1,21 +1,26 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
-  "baselineCommit": "9fbc31174b62468622284db929d49a70dfeab71c",
-  "candidateCommit": "a3002b3be3358d63495096e5e55dab4e49c51f6d",
-  "browserRun": 46197282338,
+  "baselineCommit": "0ea12668d04af9b83b1617f64739e341cfab9d2b",
+  "candidateCommit": "844a21f5c30f002478bc44e7b16b09decce5918a",
+  "browserRun": 46205910563,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se576-synthia-mirrored-leg-paint",
+  "candidate": "se577-synthia-lateral-thigh-armor",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "ee9ee93d437d03c6fcb32bf820d0ca9f93fc0b29",
-      "sha256": "a36dce3a9248285e7cb27882c4862465c680931f81173a5a6ac9626aee729043",
-      "bytes": 5756492
+      "baselineGitBlobSha1": "77ed1399ffe582770e83527b519a7b2b15fda82d",
+      "sha256": "ebf20e100cc6a4ef7111f070be991ce9a30481da0bf09be6122ca8c08dffb737",
+      "bytes": 5756580
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "93ecfe175008d5b15eb7a262297a98a633ecb1e5",
+      "baselineGitBlobSha1": "871646b9df1b7eef2864063f9d5c06054afcfc76",
       "sha256": "09d51f65c184027837bc02e5ed16960e2bdc3f76dbedff76741087ec6a8e662f",
       "bytes": 3734803
+    },
+    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
+      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
+      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
+      "bytes": 50293
     }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -197,13 +202,6 @@
         "w": 0.28385931101129697,
         "h": 0.4286566261189807
       }
-    }
-  },
-  "unchangedAssets": {
-    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
-      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
-      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
-      "bytes": 50293
     }
   }
 }
