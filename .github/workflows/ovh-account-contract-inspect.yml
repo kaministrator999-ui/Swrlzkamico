@@ -1,0 +1,39 @@
+name: OVH account contract inspection
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.deploy/account-storage/INSPECT.json']
+permissions: {}
+concurrency:
+  group: ovh-account-contract-inspect
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect live account interface through fixed unprivileged gate
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          ssh -F /dev/null -T -i "$d/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+            -o ConnectTimeout=15 -o ClearAllForwardings=yes \
+            "$LOGIN@$HOST" swrlz-account-inspect > "$d/receipt"
+          grep -Fxq SWRLZ_ACCOUNT_CONTRACT_INSPECTION_COMPLETE "$d/receipt"
+          cat "$d/receipt"
