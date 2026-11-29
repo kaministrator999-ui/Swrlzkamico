@@ -73,7 +73,12 @@ jobs:
           fi
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/CONNECTED_TOOLS.json; then
-            grep -Fxq SWRLZ_CONNECTED_TOOLS_INSPECTION_OK "$d/build-result"
+            if grep -Fq '"mode": "fix-account-notice-and-inspect-oauth"' .deploy/account-storage/CONNECTED_TOOLS.json; then
+              grep -Fxq SWRLZ_CONNECTED_TOOLS_NOTICE_LIVE_OK "$d/build-result"
+              grep -Fxq SWRLZ_GITHUB_OAUTH_CONTRACT_OK "$d/build-result"
+            else
+              grep -Fxq SWRLZ_CONNECTED_TOOLS_INSPECTION_OK "$d/build-result"
+            fi
             cat "$d/build-result"
             exit 0
           fi
