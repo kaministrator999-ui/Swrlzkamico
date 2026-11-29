@@ -9,7 +9,12 @@ BROWSER="/srv/swrlz/browser-venv/bin/python"
 UNIT="swrlz-chat-preview.service"
 ANCHOR='      syncComposerCompanionState("boot");'
 def patch(s):
-    if "/* §wheely v1 — account-scoped" in s: raise RuntimeError("§wheely already installed")
+    # Refresh only the delimited component; preserve all other live UI.
+    s=re.sub(r"<!-- SW_WHEELY_STYLE_BEGIN -->[\s\S]*?<!-- SW_WHEELY_STYLE_END -->\
+?", "", s)
+    s=re.sub(r"// SW_WHEELY_JS_BEGIN[\s\S]*?// SW_WHEELY_JS_END\
+?", "", s)
+    if "/* §wheely v1 — account-scoped" in s: raise RuntimeError("Unexpected legacy §wheely block")
     assert s.count(ANCHOR)==1 and s.count("</head>")==1
     assert all(x in s for x in ("let chatThreads =","const setCurrentThreadMetadata","const startDraft","const setMenu","const settingsGear","const threadList","const renderConversation"))
     css=(SOURCE/"wheely.css").read_text()
@@ -24,7 +29,7 @@ def patch(s):
         select:async id=>{const t=chatThreads.find(x=>x.id===id);if(!t)return;draftThread=false;activeThreadId=t.id;renderThreads();renderConversation(t);setMenu(false);await setCurrentThreadMetadata(t.id)}
       });
 """
-    return s.replace("</head>","<style>\n"+css+"\n</style>\n</head>",1).replace(ANCHOR,ANCHOR+"\n"+js+"\n"+adapter,1)
+    return s.replace("</head>","<!-- SW_WHEELY_STYLE_BEGIN -->\n<style>\n"+css+"\n</style>\n<!-- SW_WHEELY_STYLE_END -->\n</head>",1).replace(ANCHOR,ANCHOR+"\n// SW_WHEELY_JS_BEGIN\n"+js+"\n"+adapter+"\n// SW_WHEELY_JS_END\n",1)
 def atomic(path,data):
     mode=path.stat().st_mode&0o777
     fd,tmp=tempfile.mkstemp(prefix=".wheely-",dir=path.parent)
@@ -43,7 +48,7 @@ def main():
             with tempfile.NamedTemporaryFile(suffix=".js",mode="w") as f:
                 f.write(block);f.flush();subprocess.run([node,"--check",f.name],check=True,timeout=30)
     subprocess.run([BROWSER,"-I",str(SOURCE/"qa_wheely.py")],check=True,timeout=95)
-    backup=UI.with_name(UI.name+".pre-wheely-v1.bak")
+    backup=UI.with_name(UI.name+".pre-wheely-"+str(time.time_ns())+".bak")
     with backup.open("xb") as f:f.write(original)
     try:
         atomic(UI,candidate)
