@@ -15,13 +15,21 @@ function installWheely(adapter) {
   shortcut("sw-left","⚙","Settings",()=>{close(false);adapter.settings()});
   shortcut("sw-right","⌕","Search",()=>{searchBox.hidden=!searchBox.hidden;if(!searchBox.hidden)searchInput.focus();else{searchInput.value="";refresh(true)}});
   shortcut("sw-down","◎","Profile",()=>{close(false);adapter.profile()});
+  const manage=adapter.manage?btn(overlay,"sw-wheel-manage","Manage conversations and account","Manage chats",()=>{close(false);adapter.manage()}):null;
+  const halo=make("div","sw-wheel-summon",stage);halo.setAttribute("aria-hidden","true");
   const searchBox=make("div","sw-wheel-search",overlay);searchBox.hidden=true;
   const searchInput=make("input","",searchBox);searchInput.type="search";searchInput.placeholder="Search chats";searchInput.setAttribute("aria-label","Search chats");searchInput.addEventListener("input",()=>refresh(true));
   const searchClose=btn(searchBox,"sw-search-close","Close search","×",()=>{searchBox.hidden=true;searchInput.value="";refresh(true);stage.focus()});
   const empty=make("div","sw-wheel-empty",stage);empty.hidden=true;
   const items=make("div","sw-wheel-items",stage);
   let visible=false, list=[], nodes=[], phase=0, velocity=0, frame=0, lastTime=0, lastDragon=0, pointer=null, suppressUntil=0, geometry=null, flight=null;
-  const reduce=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce=()=>matchMedia("(prefers-reduced-motion: reduce)").matches||doc.body.classList.contains("motion-reduced")||doc.body.classList.contains("motion-off");
+  function arrival(card){
+    if(reduce())return;
+    const r=card.getBoundingClientRect(),fx=make("div","sw-wheel-arrival",doc.body);
+    fx.setAttribute("aria-hidden","true");fx.style.left=(r.left+r.width/2)+"px";fx.style.top=(r.top+r.height/2)+"px";
+    const a=fx.animate([{transform:"translate(-50%,-50%) scale(.3)",opacity:1},{transform:"translate(-50%,-50%) scale(4.5)",opacity:0}],{duration:510,easing:"cubic-bezier(.15,.7,.3,1)",fill:"both"});a.onfinish=()=>fx.remove();
+  }
   const mod=(n,m)=>((n%m)+m)%m;
   const clean=t=>String(t??"").replace(/[\s]+/g," ").trim();
   const getPreview=t=>{const a=(t.messages||[]).filter(m=>m.role==="assistant"&&clean(m.text??m.content)).at(-1);return a?clean(a.text??a.content):"No assistant response yet"};
@@ -36,7 +44,7 @@ function installWheely(adapter) {
   function build(){for(let i=0;i<9;i++){
     const link=make("div","sw-wheel-link",items);const p=make("button","sw-wheel-preview",items);p.type="button";const card=make("button","sw-wheel-card",items);card.type="button";
     const title=make("span","sw-wheel-title",card);const sub=make("span","sw-wheel-meta",card);const excerpt=make("span","sw-wheel-excerpt",p);
-    const activate=()=>{if(performance.now()<suppressUntil||!card.dataset.threadId)return;const id=card.dataset.threadId;close(false);adapter.select(id)};
+    const activate=()=>{if(performance.now()<suppressUntil||!card.dataset.threadId)return;const id=card.dataset.threadId;arrival(card);close(false);Promise.resolve(adapter.select(id)).catch(e=>console.error("Chat selection failed",e));const viewport=doc.querySelector(".chat-viewport");if(viewport&&!reduce()){viewport.classList.remove("sw-chat-arrive");void viewport.offsetWidth;viewport.classList.add("sw-chat-arrive");setTimeout(()=>viewport.classList.remove("sw-chat-arrive"),650)}};
     card.addEventListener("click",activate);p.addEventListener("click",activate);nodes.push({link,p,card,title,sub,excerpt});
   }}
   function layout(){
@@ -91,7 +99,9 @@ function installWheely(adapter) {
         v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":t.count+" msgs";v.excerpt.textContent=preview;
         v.card.title=title;v.card.setAttribute("aria-label","Open "+title);v.p.title=preview;v.p.setAttribute("aria-label",title+": "+preview.slice(0,140));
       }
-      v.card.classList.toggle("sw-current",String(t.id)===String(adapter.active()));
+      const current=String(t.id)===String(adapter.active()), focused=offset===0&&Math.abs(frac)<.24;
+      for(const el of [v.card,v.p,v.link]){el.classList.toggle("sw-current",current);el.classList.toggle("sw-focused",focused)}
+      v.card.setAttribute("aria-current",current?"true":"false");
       place(v.card,x,y);place(v.p,px,py);
       const dx=x-px,dy=y-py,dist=Math.hypot(dx,dy)||1,ux=dx/dist,uy=dy/dist;const start=Math.min(g.pw/2/Math.max(.001,Math.abs(ux)),g.ph/2/Math.max(.001,Math.abs(uy))),end=Math.min(g.cw/2/Math.max(.001,Math.abs(ux)),g.ch/2/Math.max(.001,Math.abs(uy)));place(v.link,px+ux*start,py+uy*start);v.link.style.width=Math.max(0,dist-start-end)+"px";v.link.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
       for(const e of [v.card,v.p,v.link])e.style.opacity=String(Math.max(0,opacity));
@@ -134,5 +144,6 @@ function installWheely(adapter) {
   doc.addEventListener("touchstart",e=>{const t=e.touches[0];edge=!visible&&t.clientX<18&&!e.target.closest("input,textarea,button,[contenteditable]")?{x:t.clientX,y:t.clientY}:null},{passive:true});
   doc.addEventListener("touchend",e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>65&&Math.abs(t.clientY-edge.y)<48)open();edge=null},{passive:true});
   const observer=new MutationObserver(()=>{if(visible)refresh()});observer.observe(adapter.historyNode,{childList:true});
+  if(adapter.theme)doc.body.classList.add("sw-spectral");
   return {open,close,refresh};
 }

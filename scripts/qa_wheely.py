@@ -19,7 +19,24 @@ with sync_playwright() as p:
                 print("SWRLZ_WHEELY_LIVE_GUEST_JPEG",base64.b64encode(raw).decode(),flush=True)
             page.locator(".sw-wheel-core").click()
             page.locator("#swWheely").wait_for(state="hidden")
-            assert page.locator("#menuButton").count()==1
+            assert page.locator("#menuButton").count()==1 and not page.locator("#menuButton").is_visible()
+            assert page.locator("body.sw-spectral").count()==1
+            title=page.locator("#topThreadTitle").bounding_box()
+            notch=page.locator("#swWheelyLaunch").bounding_box()
+            status=page.locator(".top-status").bounding_box()
+            assert title["x"]+title["width"]<=notch["x"]+1 and notch["x"]+notch["width"]<=status["x"]+1,(title,notch,status)
+            page.wait_for_timeout(350)
+            # Fresh isolated guest, no personal chat/account data in screenshots.
+            if page.locator(".first-run-welcome").count()==0 or page.locator(".first-run-welcome").inner_text().lower().find("hey ")<0:
+                print("SWRLZ_SPECTRAL_GUEST_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
+            else:
+                print("SWRLZ_SPECTRAL_GUEST_HEADER_JPEG",base64.b64encode(page.locator("#topEdge").screenshot(type="jpeg",quality=80)).decode(),flush=True)
+            page.locator("#swWheelyLaunch").click()
+            page.locator(".sw-wheel-manage").click()
+            assert page.locator("body.menu-open").count()==1
+            page.keyboard.press("Escape")
+            assert page.locator("body.menu-open").count()==0
+            print("SWRLZ_SPECTRAL_HEADER_MANAGE_OK",flush=True)
             print("SWRLZ_WHEELY_LIVE_BROWSER_OK",flush=True)
         else:
             for w,h in [(393,740),(360,640),(868,393),(1280,800)]:
@@ -33,6 +50,8 @@ with sync_playwright() as p:
                 assert page.locator(".sw-wheel-preview:visible").count()==page.locator(".sw-wheel-card:visible").count()
                 assert page.locator(".sw-wheel-preview:visible").first.inner_text().startswith("Latest response")
                 assert page.locator(".sw-wheel-card.sw-current:visible").count()==1
+                assert page.locator(".sw-wheel-preview.sw-current:visible").count()==1
+                assert page.locator(".sw-wheel-card.sw-focused:visible").count()==1
                 for el in page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").all():
                     r=el.bounding_box();assert r["x"]>=-1 and r["y"]>=-1 and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1,(w,h,r)
                 cards=page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").all()
@@ -57,6 +76,8 @@ with sync_playwright() as p:
                             assert min(a[2],b[2])-max(a[0],b[0])<=1 or min(a[3],b[3])-max(a[1],b[1])<=1,(w,h,a,b)
                 print("SWRLZ_WHEELY_ROTATION_OK",w,h,flush=True)
                 page.keyboard.press("ArrowRight");page.wait_for_timeout(150)
+                assert page.locator(".sw-wheel-card.sw-focused:visible").count()==1
+                assert page.locator(".sw-wheel-preview.sw-focused:visible").count()==1
                 page.locator('[aria-label="Search"][class*="sw-wheel-shortcut"]').click()
                 page.locator(".sw-wheel-search input").fill("conversation 23")
                 assert page.locator(".sw-wheel-card:visible").count()==1

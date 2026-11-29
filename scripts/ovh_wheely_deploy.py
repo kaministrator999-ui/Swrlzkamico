@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy §wheely R3 visual refinement with guarded server Chromium QA."""
+"""Deploy §C Spectral station and §wheely R4 with guarded server Chromium QA."""
 import os,re,subprocess,tempfile,time,urllib.request,sys,hashlib
 from pathlib import Path
 ROOT=Path("/srv/swrlz/staging/chat-ovh-preview")
@@ -19,6 +19,7 @@ def patch(s):
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
       installWheely({
+        theme:true, manage:()=>setMenu(true),
         threads:()=>chatThreads, active:()=>activeThreadId, historyNode:threadList,
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},
         newChat:()=>startDraft(),
