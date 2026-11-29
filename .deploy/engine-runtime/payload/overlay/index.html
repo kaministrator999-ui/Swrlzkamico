@@ -9626,6 +9626,45 @@ html #modelAtelierPanel #se355UVEditorOpen::before{
 }
 
 </style>
+<style id="UI11CompactStudioNavigation">
+
+/* UI11: use the already-mounted native navigation and controls. */
+@media(max-width:699px){
+ html .app>.topbar .se187-game-tabs{
+  display:flex!important;flex-wrap:wrap!important;overflow:visible!important;
+  min-width:0!important;max-width:100%!important;width:100%!important;
+  flex:1 1 100%!important;gap:4px!important;padding:4px!important;
+ }
+ html .app>.topbar .se187-game-tabs>button:is([data-se187-tab],[data-se225-tab]),
+ html #se225Shell .se225-studio-tabs>button,
+ html body[data-se225-workspace=particles] #se249Root .se249-workspaces>button{
+  box-sizing:border-box!important;flex:1 1 0!important;min-width:0!important;
+  max-width:none!important;min-height:38px!important;
+  padding:4px 3px!important;font-size:11px!important;line-height:1.15!important;
+  white-space:normal!important;text-align:center!important;justify-content:center!important;
+ }
+ html #se225Shell .se225-studio-tabs,
+ html body[data-se225-workspace=particles] #se249Root .se249-workspaces{
+  display:flex!important;min-width:0!important;width:100%!important;max-width:100%!important;
+  gap:4px!important;overflow:visible!important;box-sizing:border-box!important;
+ }
+ html #se225Shell[data-se330-ui] .se225-studio-tabs{padding:4px!important;height:auto!important;min-height:44px!important}
+ html #se249Root .se249-workspaces{flex:1 1 100%!important}
+}
+/* The glyph-only buttons keep their existing click handlers, titles and ARIA labels. */
+html #se249Root .se249-vertical-tools [data-se249-tool="select"],
+html #se249Root .se249-horizontal-tools [data-se249-action="focus"],
+html #se249Root .se249-horizontal-tools [data-se249-action="grid"]{font-size:0!important;min-width:38px!important}
+html #se249Root .se249-vertical-tools [data-se249-tool="select"]::before,
+html #se249Root .se249-horizontal-tools [data-se249-action="focus"]::before,
+html #se249Root .se249-horizontal-tools [data-se249-action="grid"]::before{
+ font:700 10px/1.2 system-ui,sans-serif;display:inline-block;color:inherit;
+}
+html #se249Root .se249-vertical-tools [data-se249-tool="select"]::before{content:"Pick"}
+html #se249Root .se249-horizontal-tools [data-se249-action="focus"]::before{content:"Fit"}
+html #se249Root .se249-horizontal-tools [data-se249-action="grid"]::before{content:"Grid"}
+
+</style>
 </head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
