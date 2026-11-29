@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "176bfb4f25192221737506ac913874a85d4829f14353a25db6435fcce162e0be",
-      "bytes": 12784448
+      "sha256": "6482a400328fa5eb7a9a821ce0ae7bcf1ccb6ffb0aae1525a0ff76c5f2426732",
+      "bytes": 12775681
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -67,7 +67,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -485,149 +485,151 @@
     "fixtureFree": true
   },
   "animationVerification": {
-    "mobile": {
-      "ok": true,
-      "bones": 40,
-      "vertices": 8880,
-      "seamGroups": 1115,
-      "clips": [
-        {
-          "id": "idle",
-          "minArea": 0.19023001023558775,
-          "maxArea": 1.6666812777774187,
-          "seamError": 0,
-          "movement": 0.04713475350422611,
-          "loopError": 0,
-          "minFloor": 0.03920099884271622,
-          "playMotion": 0.006833875193156602,
-          "playback": true,
-          "pauseHoldsPose": true
-        },
-        {
-          "id": "walk",
-          "minArea": 0.20077195126586972,
-          "maxArea": 1.677763513855802,
-          "seamError": 0,
-          "movement": 1.0394606870451963,
-          "loopError": 0,
-          "minFloor": 0.02654966506529076,
-          "playMotion": 0.5314956388121581,
-          "playback": true,
-          "pauseHoldsPose": true
-        },
-        {
-          "id": "run",
-          "minArea": 0.14653863184447743,
-          "maxArea": 2.2259418712438097,
-          "seamError": 0,
-          "movement": 1.6712144347785995,
-          "loopError": 0,
-          "minFloor": 0.04369725009249301,
-          "playMotion": 1.1350345098759476,
-          "playback": true,
-          "pauseHoldsPose": true
-        },
-        {
-          "id": "guard",
-          "minArea": 0.3172793351985563,
-          "maxArea": 1.669067423742699,
-          "seamError": 0,
-          "movement": 0.09125022604583681,
-          "loopError": 0,
-          "minFloor": 0.04142899288839408,
-          "playMotion": 0.02156810508389216,
-          "playback": true,
-          "pauseHoldsPose": true
-        },
-        {
-          "id": "forge",
-          "minArea": 0.33124885131059967,
-          "maxArea": 1.5723711279583372,
-          "seamError": 0,
-          "movement": 0.8319348246688492,
-          "loopError": null,
-          "minFloor": 0.04142899288839408,
-          "playMotion": 0.08158591607616655,
-          "playback": true,
-          "pauseHoldsPose": true
-        }
-      ],
-      "sourceUnchanged": true,
-      "nativeControls": true,
-      "restReset": true,
-      "frames": 9
-    },
     "desktop": {
       "ok": true,
-      "bones": 40,
+      "bones": 44,
       "vertices": 8880,
       "seamGroups": 1115,
       "clips": [
         {
           "id": "idle",
-          "minArea": 0.19023001023558775,
-          "maxArea": 1.6666812777774187,
+          "minArea": 0.38500276350401724,
+          "maxArea": 1.4783395689160297,
           "seamError": 0,
           "movement": 0.04713475350422611,
           "loopError": 0,
           "minFloor": 0.03920099884271622,
-          "playMotion": 0.03173120692440435,
+          "playMotion": 0.025138319743889012,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "walk",
-          "minArea": 0.20077195126586972,
-          "maxArea": 1.677763513855802,
+          "minArea": 0.448235317460852,
+          "maxArea": 1.6640605038555472,
           "seamError": 0,
           "movement": 1.0394606870451963,
           "loopError": 0,
           "minFloor": 0.02654966506529076,
-          "playMotion": 0.3271053456145506,
+          "playMotion": 0.36199083476676897,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "run",
-          "minArea": 0.14653863184447743,
+          "minArea": 0.40665930752553753,
           "maxArea": 2.2259418712438097,
           "seamError": 0,
           "movement": 1.6712144347785995,
           "loopError": 0,
           "minFloor": 0.04369725009249301,
-          "playMotion": 0.8283901706123563,
+          "playMotion": 0.7989418162211767,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "guard",
-          "minArea": 0.3172793351985563,
-          "maxArea": 1.669067423742699,
+          "minArea": 0.6207316320881746,
+          "maxArea": 1.3748995948692662,
           "seamError": 0,
           "movement": 0.09125022604583681,
           "loopError": 0,
           "minFloor": 0.04142899288839408,
-          "playMotion": 0.013517575313301913,
+          "playMotion": 0.009281918449956086,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "forge",
-          "minArea": 0.33124885131059967,
-          "maxArea": 1.5723711279583372,
+          "minArea": 0.6091576918404731,
+          "maxArea": 1.368081702428528,
           "seamError": 0,
           "movement": 0.8319348246688492,
           "loopError": null,
           "minFloor": 0.04142899288839408,
-          "playMotion": 0.021601493586267985,
+          "playMotion": 0.02577547035350432,
           "playback": true,
           "pauseHoldsPose": true
         }
       ],
       "sourceUnchanged": true,
+      "armorFollowers": 4,
       "nativeControls": true,
       "restReset": true,
-      "frames": 9
+      "frames": 10
+    },
+    "mobile": {
+      "ok": true,
+      "bones": 44,
+      "vertices": 8880,
+      "seamGroups": 1115,
+      "clips": [
+        {
+          "id": "idle",
+          "minArea": 0.38500276350401724,
+          "maxArea": 1.4783395689160297,
+          "seamError": 0,
+          "movement": 0.04713475350422611,
+          "loopError": 0,
+          "minFloor": 0.03920099884271622,
+          "playMotion": 0.007951603267630619,
+          "playback": true,
+          "pauseHoldsPose": true
+        },
+        {
+          "id": "walk",
+          "minArea": 0.448235317460852,
+          "maxArea": 1.6640605038555472,
+          "seamError": 0,
+          "movement": 1.0394606870451963,
+          "loopError": 0,
+          "minFloor": 0.02654966506529076,
+          "playMotion": 0.5273442365684357,
+          "playback": true,
+          "pauseHoldsPose": true
+        },
+        {
+          "id": "run",
+          "minArea": 0.40665930752553753,
+          "maxArea": 2.2259418712438097,
+          "seamError": 0,
+          "movement": 1.6712144347785995,
+          "loopError": 0,
+          "minFloor": 0.04369725009249301,
+          "playMotion": 1.2100849531892823,
+          "playback": true,
+          "pauseHoldsPose": true
+        },
+        {
+          "id": "guard",
+          "minArea": 0.6207316320881746,
+          "maxArea": 1.3748995948692662,
+          "seamError": 0,
+          "movement": 0.09125022604583681,
+          "loopError": 0,
+          "minFloor": 0.04142899288839408,
+          "playMotion": 0.023872039559140242,
+          "playback": true,
+          "pauseHoldsPose": true
+        },
+        {
+          "id": "forge",
+          "minArea": 0.6091576918404731,
+          "maxArea": 1.368081702428528,
+          "seamError": 0,
+          "movement": 0.8319348246688492,
+          "loopError": null,
+          "minFloor": 0.04142899288839408,
+          "playMotion": 0.11277689204028182,
+          "playback": true,
+          "pauseHoldsPose": true
+        }
+      ],
+      "sourceUnchanged": true,
+      "armorFollowers": 4,
+      "nativeControls": true,
+      "restReset": true,
+      "frames": 10
     }
   },
   "ui22Review": {
@@ -640,8 +642,5 @@
       "all other studios"
     ]
   },
-  "cleanGeometryRuntime": {
-    "sha256": "6482a400328fa5eb7a9a821ce0ae7bcf1ccb6ffb0aae1525a0ff76c5f2426732",
-    "bytes": 12775681
-  }
+  "characterAnimationRun": 46325387331
 }
