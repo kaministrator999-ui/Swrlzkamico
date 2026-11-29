@@ -603,6 +603,14 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if ".deploy/account-storage/STAGE.json" in changed_paths:
+        request = json.loads((SOURCE/".deploy/account-storage/STAGE.json").read_text())
+        if request.get("mode") != "stage-postgres-station":
+            raise RuntimeError("Unexpected account staging request")
+        subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/stage_ovh_station.py")],
+                       check=True, timeout=240)
+        print(rev)
+        return
     if ".deploy/account-storage/SEMANTICS.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/SEMANTICS.json").read_text())
         if request.get("mode") != "read-only-account-semantics":
