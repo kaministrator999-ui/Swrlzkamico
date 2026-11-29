@@ -130,48 +130,7 @@ jobs:
               -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
           }
           remote swrlz-source-sync > "$d/sync"
-          actual=$(grep -E '^[0-9a-f]{40}
-          remote swrlz-engine-runtime-deploy | tee "$d/deploy"
-          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
-          code=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
-          test "$code" = 401
-          grep -qi '^www-authenticate: Basic' "$d/headers"
-          for profile in mobile desktop; do
-            cmd=swrlz-engine-browser-live
-            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
-            status=0
-            remote "$cmd" > "$d/live" || status=$?
-            PROFILE="$profile" python3 - "$d/live" <<'PY'
-          import base64,hashlib,io,json,os,sys,zipfile
-          from pathlib import Path
-          profile=os.environ['PROFILE'];out=Path('live-evidence')/profile;out.mkdir(parents=True,exist_ok=True)
-          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
-          assert len(rows)==1
-          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              r=json.loads(z.read('receipt.json'))
-              for name,digest in r['screenshots'].items():
-                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
-                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
-                  (out/name).write_bytes(data)
-              (out/'receipt.json').write_text(json.dumps(r,indent=2))
-          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
-          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
-          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
-          assert r['sceneSha256']==m['browserReceipt']['hash']
-          approved=json.loads((Path('reviewed')/profile/'receipt.json').read_text())
-          assert r['screenshots']==approved['screenshots'],'Live screenshots differ from inspected candidate'
-          print('UI02_LIVE_PASS',profile)
-          PY
-            test "$status" = 0
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ui02-live-evidence
-          path: live-evidence/
-          if-no-files-found: warn
- "$d/sync")
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
           if test "$actual" != "$CLEAN"; then
             git fetch origin main
             git merge-base --is-ancestor "$CLEAN" "$actual"
@@ -205,6 +164,8 @@ jobs:
           assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
           assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
           assert r['sceneSha256']==m['browserReceipt']['hash']
+          approved=json.loads((Path('reviewed')/profile/'receipt.json').read_text())
+          assert r['screenshots']==approved['screenshots'],'Live screenshots differ from inspected candidate'
           print('UI02_LIVE_PASS',profile)
           PY
             test "$status" = 0
