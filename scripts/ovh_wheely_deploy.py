@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deploy the collision-corrected independent §wheely navigator to the live chat UI with browser QA and rollback."""
-import os,re,subprocess,tempfile,time,urllib.request,sys
+import os,re,subprocess,tempfile,time,urllib.request,sys,hashlib
 from pathlib import Path
 ROOT=Path("/srv/swrlz/staging/chat-ovh-preview")
 UI=ROOT/"chat/§wyrlz/index.html"
@@ -50,17 +50,29 @@ def main():
     with backup.open("xb") as f:f.write(original)
     try:
         atomic(UI,candidate)
-        # Existing server serves the file directly; avoid restarting unless the served bytes are stale.
+        # The station may transform the surrounding HTML at request time.
+        # Require exact equality of BOTH installed component blocks instead.
+        patterns=(rb"<!-- SW_WHEELY_STYLE_BEGIN -->[\s\S]*?<!-- SW_WHEELY_STYLE_END -->",rb"// SW_WHEELY_JS_BEGIN[\s\S]*?// SW_WHEELY_JS_END")
+        expected=[re.findall(p,candidate) for p in patterns]
+        assert all(len(v)==1 for v in expected)
         def live():
-            with urllib.request.urlopen("http://127.0.0.1:8766/",timeout=10) as r:return r.read()
-        if live()!=candidate:
+            req=urllib.request.Request("http://127.0.0.1:8766/",headers={"Cache-Control":"no-cache"})
+            with urllib.request.urlopen(req,timeout=10) as r:return r.read()
+        def matches(raw):
+            return all(re.findall(p,raw)==v for p,v in zip(patterns,expected))
+        raw=live()
+        print("SWRLZ_WHEELY_LIVE_BEFORE",len(raw),hashlib.sha256(raw).hexdigest(),[len(re.findall(p,raw)) for p in patterns],flush=True)
+        if not matches(raw):
             subprocess.run(["/usr/bin/sudo","-n","/usr/bin/systemctl","restart",UNIT],check=True,timeout=45)
-            for _ in range(20):
+            for _ in range(15):
                 try:
-                    if live()==candidate:break
+                    raw=live()
+                    if matches(raw):break
                 except OSError:pass
                 time.sleep(2)
-        assert live()==candidate, "Live response does not match candidate bytes"
+        print("SWRLZ_WHEELY_LIVE_AFTER",len(raw),hashlib.sha256(raw).hexdigest(),[len(re.findall(p,raw)) for p in patterns],flush=True)
+        assert matches(raw), "Live component blocks missing or differ from candidate"
+        print("SWRLZ_WHEELY_LIVE_COMPONENT_BYTES_OK",flush=True)
         subprocess.run([BROWSER,"-I",str(SOURCE/"qa_wheely.py"),"--live"],check=True,timeout=70)
     except BaseException:
         atomic(UI,original)

@@ -74,12 +74,15 @@ jobs:
             -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
             -o ConnectTimeout=15 -o ClearAllForwardings=yes \
             "$LOGIN@$HOST" swrlz-chat-deploy > "$d/build-result"; then
+            # On failure expose only bounded, non-sensitive component QA receipts.
+            grep -E '^SWRLZ_WHEELY_(VIEWPORT_OK|BROWSER_OK|LIVE_BEFORE|LIVE_AFTER|LIVE_COMPONENT_BYTES_OK|LIVE_BROWSER_OK|ROLLBACK)( |$)' "$d/build-result" || true
             echo 'Chat preview deployment failed.' >&2
             exit 1
           fi
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^scripts/(ovh_wheely_deploy\.py|wheely\.(js|css)|qa_wheely\.py)$'; then
             grep -Fxq SWRLZ_WHEELY_BROWSER_OK "$d/build-result"
+            grep -Fxq SWRLZ_WHEELY_LIVE_COMPONENT_BYTES_OK "$d/build-result"
             grep -Fxq SWRLZ_WHEELY_LIVE_BROWSER_OK "$d/build-result"
             grep -Fxq SWRLZ_WHEELY_DEPLOY_OK "$d/build-result"
             cat "$d/build-result"
