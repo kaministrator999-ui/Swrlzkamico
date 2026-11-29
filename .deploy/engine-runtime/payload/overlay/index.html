@@ -9437,55 +9437,6 @@ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=mode
 #se336UVExport.se543-export-highlight{outline:3px solid #ebce83!important;outline-offset:3px;box-shadow:0 0 0 5px #dfb95b44!important}
 
 </style>
-<style id="se581CompactNavigation">
-/* SE581_COMPACT_NAVIGATION: expose all native workspace and lab tabs.
-   Keep utility commands and state in the existing native nav; no duplicate controls. */
-@media(max-width:699px){
- html #modelAtelierPanel[data-se320-ui][data-se251-layout=compact] .se187-model-tabs{
-  flex-wrap:wrap!important;overflow:visible!important;white-space:normal!important;
-  gap:4px!important;padding:4px!important;min-width:0!important;max-width:100%!important;
- }
- html #modelAtelierPanel[data-se320-ui][data-se251-layout=compact] .se187-model-tabs>button:is([data-se187-tab],[data-se225-tab]){
-  box-sizing:border-box!important;flex:1 1 calc(25% - 4px)!important;min-width:0!important;
-  max-width:calc(25% - 3px)!important;min-height:40px!important;padding:4px 3px!important;
-  white-space:normal!important;overflow-wrap:normal!important;font-size:11px!important;
-  line-height:1.15!important;text-align:center!important;justify-content:center!important;
- }
- html #modelAtelierPanel[data-se320-ui][data-se251-layout=compact] .se187-model-tabs>.se187-draft-state{
-  display:none!important;
- }
- html #modelAtelierPanel[data-se320-ui][data-se251-layout=compact] #se496ModeTabs{
-  flex:1 1 100%!important;max-width:100%!important;min-width:0!important;
-  order:1!important;overflow-x:visible!important;box-sizing:border-box!important;
- }
- html #modelAtelierPanel[data-se320-ui][data-se251-layout=compact] #se496ModeTabs>button{
-  flex:1 1 0!important;min-width:0!important;min-height:38px!important;
-  font-size:11px!important;white-space:normal!important;padding:5px 3px!important;
- }
-}
-/* SE582_UI_READABILITY: existing controls only; keep narrow-screen actions discoverable. */
-@media(max-width:699px){
- html #modelAtelierPanel #se340ModelVRStatus{
-  max-width:none!important;white-space:nowrap!important;font-size:10px!important;
- }
- html #se552UVHost #se356UVPreview,
- html #se552UVHost .se356-uv-preview-actions{
-  min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
- }
- html #se552UVHost .se356-uv-preview-actions,
- html #se552UVHost div:has(>button[data-se551="rotateLeft"]){
-  display:flex!important;flex-wrap:wrap!important;overflow:visible!important;
-  gap:4px!important;max-width:100%!important;min-width:0!important;
-  box-sizing:border-box!important;position:static!important;
- }
- html #se552UVHost .se356-uv-preview-actions button,
- html #se552UVHost div:has(>button[data-se551="rotateLeft"])>button{
-  flex:0 0 auto!important;min-height:36px!important;max-width:100%!important;
-  white-space:normal!important;font-size:11px!important;padding:5px 7px!important;
- }
-}
-
-</style>
 </head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
