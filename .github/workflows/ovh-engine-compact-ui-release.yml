@@ -1,0 +1,187 @@
+name: OVH publish visually reviewed compact UI without changing character
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-compact-ui-release.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: compact-ui-ovh-review-evidence
+          path: reviewed
+          run-id: 46217295872
+          github-token: ${{ github.token }}
+      - name: Verify unchanged live baseline before staging the exact reviewed runtime
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-engine-check | grep -Fx SWRLZ_ENGINE_GATE_OK
+          remote swrlz-engine-browser-live > "$d/live"
+          python3 - "$d/live" <<'PY'
+          import base64,io,json,sys,zipfile
+          from pathlib import Path
+          lines=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(lines)==1
+          with zipfile.ZipFile(io.BytesIO(base64.b64decode(lines[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing']
+          assert r['served']['swrlz-engine-v11.552.js']=='ba1c63d2210487954ce38319c028a5ad1c0edcb99559f09611e129b1da2d522f'
+          assert r['served']['modeler.html']=='c3e9d72a529dd5409d2b419f4485348a6858bdf6474a340e3bc02ba60e4c9cfc'
+          assert r['sceneSha256']=='ebf20e100cc6a4ef7111f070be991ce9a30481da0bf09be6122ca8c08dffb737'
+          print('LIVE_BASELINE_MATCH_NO_CHARACTER_CHANGE')
+          PY
+      - name: Seal byte-identical reviewed files and preserve current candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git restore --source=8eed5026696c15177b9a1e0ac49ed81d8552afa3 -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --exit-code 748d2f564b394d27bed7c3d2b1e66dc77bf99e81 -- .deploy/engine-uv/payload/overlay
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('.deploy/engine-runtime/payload');p=root/'manifest.json';m=json.loads(p.read_text())
+          assert m['qaOnly'] is True
+          expected={'modeler.html':'dab61fcccb6d59a3f77b1048306cc55b01ce8b076a3d3b0f4e0525a4a340e202','swrlz-engine-v11.552.js':'5367c5b959c875c76fbb17bc198f929975148cbf962a7b4250e0c941915be751'}
+          for rel,rec in m['assets'].items():
+              data=(root/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==rec['sha256'] and len(data)==rec['bytes']
+          profiles={}
+          for profile in ('mobile','desktop'):
+              folder=Path('reviewed')/profile
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and r['sandbox'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+              assert r['profile']==profile and r['mode']=='candidate'
+              assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+              assert all(r['served'][k]==v==m['assets'][k]['sha256'] for k,v in expected.items())
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png'}
+                  assert hashlib.sha256((folder/name).read_bytes()).hexdigest()==digest
+              profiles[profile]=r
+          m['qaOnly']=False
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':profiles['desktop']['sceneSha256'],'profiles':profiles}
+          m['browserRun']=46217295872
+          m['compactUIReview']={'testedCommit':'8eed5026696c15177b9a1e0ac49ed81d8552afa3','sourceCommit':'133c6e6dd587153f93325f656bcc2dce5c5c93f6','artifactId':15291889796,'scope':'Settings default, compact inspector, workspace/lab tab wrapping, VR capability notice, UV controls','remaining':['camera controls overlap','mobile header height','zoom icon','full interaction coverage']}
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Seal exact reviewed compact UI runtime; no starter asset changes'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:refs/heads/release/compact-ui-reviewed
+      - name: Deploy with restricted runtime-only gate and verify both live browser profiles
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          CLEAN: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          grep -Fxq "$CLEAN" "$d/sync"
+          remote swrlz-engine-runtime-deploy | tee "$d/deploy"
+          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
+          code=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
+          test "$code" = 401
+          grep -qi '^www-authenticate: Basic' "$d/headers"
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-live
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            status=0
+            remote "$cmd" > "$d/live" || status=$?
+            PROFILE="$profile" python3 - "$d/live" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('live-evidence')/profile;out.mkdir(parents=True,exist_ok=True)
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert r['sceneSha256']==m['browserReceipt']['hash']
+          print('COMPACT_UI_LIVE_PASS',profile)
+          PY
+            test "$status" = 0
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-ui-live-evidence
+          path: live-evidence/
+          if-no-files-found: warn
+      - name: Restore concurrent unpromoted character payload, retain clean release branch
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact unpromoted character candidate; preserve reviewed compact UI release branch'
+          git push origin HEAD:main
