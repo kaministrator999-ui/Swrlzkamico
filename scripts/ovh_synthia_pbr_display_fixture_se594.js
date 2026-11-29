@@ -13,7 +13,8 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
  async function se594RunQA(){
   await se594Until(()=>{const {mesh}=se594Selected();return mesh?.material?.map?.image?.width===4096||mesh?.userData?.se455OriginalMaterial?.map?.image?.width===4096},"Native starter texture missing");
   const view=window.SWYRL_ENGINE_MODEL_VIEW;
-  se594Require(view?.setMode?.("shaded"),"cannot enter native material view");
+  const startup=se594Selected();
+  se594Require(view?.inspect?.().mode==="shaded"&&startup.mesh?.material?.map?.image?.width===4096&&startup.mesh.material.map.image.height===4096&&atelierViewFlagsFor(startup.part).colors&&atelierViewFlagsFor(startup.part).textures,"starter did not open in textured Material view");
   await se594Wait(150);
   const {part}=se594Selected(),before=JSON.stringify(part.topologyMesh),paint=part.uvPaintPNG;
   se594RefreshButton();let button=document.getElementById("se594SynthiaPBR");
@@ -44,7 +45,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   await se594Until(()=>!se594Inspect().enabled&&!se594Inspect().active,"preview failed to disable");
   const after=se594Selected(),off=se594Inspect();
   se594Require(off.originalIntact&&after.part.uvPaintPNG===paint&&JSON.stringify(after.part.topologyMesh)===before,"editable source mutated");
-  return {receipt:{ok:true,originalIntact:true,displayClone:true,mapDimensions:on.mapDimensions,uvMatches:true,clayRespected:true,texturesOffRespected:true,viewRebuildRestored:true,changedUVRejected:true,changedPaintRejected:true,sourceUnchanged:true,nativeRenderChanged:true,controlId:"se594SynthiaPBR"},matte,pbr};
+  return {receipt:{ok:true,startupMaterial:true,originalIntact:true,displayClone:true,mapDimensions:on.mapDimensions,uvMatches:true,clayRespected:true,texturesOffRespected:true,viewRebuildRestored:true,changedUVRejected:true,changedPaintRejected:true,sourceUnchanged:true,nativeRenderChanged:true,controlId:"se594SynthiaPBR"},matte,pbr};
  }
  window.SWYRL_ENGINE_SYNTHIA_PBR_QA=Object.freeze({run:se594RunQA});
 }
