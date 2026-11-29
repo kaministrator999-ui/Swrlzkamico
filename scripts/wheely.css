@@ -137,3 +137,12 @@ body.sw-spectral .composer-box{border-radius:24px}}
 @media(prefers-reduced-motion:reduce){.sw-wheel-summon,.sw-wheel-card,.sw-wheel-card::after,.sw-wheel-preview::after,.sw-wheel-art,.sw-chat-arrive .message-list{animation:none!important}}
 body.sw-spectral.a11y-reduced-transparency .first-run-welcome,body.sw-spectral.a11y-reduced-transparency .assistant-body,body.sw-spectral.a11y-reduced-transparency .composer-box,body.sw-spectral.settings-glass-low .assistant-body{background:#211a32!important;backdrop-filter:none!important}
 body.sw-spectral.a11y-high-contrast .first-run-welcome,body.sw-spectral.a11y-high-contrast .assistant-body,body.sw-spectral.a11y-high-contrast .composer-box{border-color:#ede1ff!important;color:#fff!important}
+
+/* Reserve an exactly centered header lane, independent of avatar/status widths. */
+body.sw-spectral .top-edge{grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr)}
+body.sw-spectral .top-brand{position:absolute;left:13px;top:50%;transform:translateY(-50%)}
+body.sw-spectral .top-thread{grid-column:1;padding-left:40px}
+body.sw-spectral .top-status{grid-column:3}
+@media(max-width:680px){body.sw-spectral .top-edge{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr)}
+body.sw-spectral .top-brand{left:9px}
+body.sw-spectral .top-thread{padding-left:32px}}
