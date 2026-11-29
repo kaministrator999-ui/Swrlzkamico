@@ -31,6 +31,9 @@ SWRLZ_GOOGLE_CLIENT_ID ACCOUNT_SESSION_INVALID GOOGLE_AUTH_UNAVAILABLE GOOGLE_CR
 GOOGLE_CREDENTIAL_REQUIRED encrypted-upstash-google-account-chat utf-8 ascii
 """.split())
 SAFE.update(["", "/", ":", "-", "_", ".", ",", "=", " ", "utf8"])
+# Account state keys and identifiers, not credential values.
+SAFE.update("""schema google: google_ google- google/ guest anonymous anon accountOwner account_owner ownerId owner_id ownerKey owner_key accountId account_id activeRequest active_request activeGeneration active_generation generation active activeThread active_thread selectedThreadId selected_thread_id activeThreadId active_thread_id current_thread current_thread_id displayName display_name name googleClientId accountSession account_session sid swrlz_hf_sid swrlz_hf_chat swrlz_hf_chat_session swrlz_hf_session swrlz_session chat_session accountKey account_key""".split())
+
 
 class Redact(ast.NodeTransformer):
     def visit_Constant(self, node):
