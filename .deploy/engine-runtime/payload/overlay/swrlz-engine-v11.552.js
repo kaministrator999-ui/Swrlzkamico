@@ -428,18 +428,18 @@ let lastWave=-999, clock=new THREE.Clock(); function resize(){R.setSize(innerWid
 /* SWRLZ_GEOMETRY_QA_ONLY: native mesh, material and UV readback in Chromium.
    The production runtime must never contain this fixture. */
 if(new URLSearchParams(location.search).get('serverqa')==='1'){
- const se583OriginalInspect=window.SWYRL_ENGINE_UV_NUMBERING.inspect;
- let se583Receipt=null,se583Panel=null,se583Started=false;
+ const se584OriginalInspect=window.SWYRL_ENGINE_UV_NUMBERING.inspect;
+ let se584Receipt=null,se584Panel=null,se584Started=false;
  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({inspect:()=>{
-  const v=se583OriginalInspect();
-  if(se583Panel)se583Panel.style.display=!document.getElementById('se552UVHost')&&v.labels>0?'flex':'none';
-  return {...v,labels:se583Receipt?.ok?v.labels:0,geometryQA:se583Receipt};
+  const v=se584OriginalInspect();
+  if(se584Panel)se584Panel.style.display=!document.getElementById('se552UVHost')&&v.labels>0?'flex':'none';
+  return {...v,labels:se584Receipt?.ok?v.labels:0,geometryQA:se584Receipt};
  }});
- const se583Wait=ms=>new Promise(r=>setTimeout(r,ms));
- const se583Require=(v,m)=>{if(!v)throw Error('Geometry QA: '+m)};
- async function se583Review(){
+ const se584Wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const se584Require=(v,m)=>{if(!v)throw Error('Geometry QA: '+m)};
+ async function se584Review(){
   let t=se551Target(),source=t?.part;
-  se583Require(source?.id==='clean-topology-humanoid-base','wrong starter');
+  se584Require(source?.id==='clean-topology-humanoid-base','wrong starter');
   const expected=source.topologyMesh;
   let mesh,mat,map;
   for(let i=0;i<100;i++){
@@ -447,16 +447,16 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
    mat=mesh?.userData?.se455OriginalMaterial||mesh?.material;
    map=mat?.map;
    if(map?.image?.width===source.uvPaintSourceW&&map?.image?.height===source.uvPaintSourceH&&map.image.complete!==false)break;
-   await se583Wait(100);
+   await se584Wait(100);
   }
-  se583Require(map?.image?.width===4096&&map?.image?.height===4096,'texture not ready');
+  se584Require(map?.image?.width===4096&&map?.image?.height===4096,'texture not ready');
   const p=mesh.geometry.getAttribute('position'),uv=mesh.geometry.getAttribute('uv');
-  se583Require(p.count*3===expected.positions.length&&uv.count*2===expected.uvs.length,'attribute count');
+  se584Require(p.count*3===expected.positions.length&&uv.count*2===expected.uvs.length,'attribute count');
   for(let i=0;i<p.count;i++){
-   for(let d=0;d<3;d++)se583Require(Math.abs(p.array[i*3+d]-expected.positions[i*3+d])<1e-5,'GPU position differs');
-   se583Require(Math.abs(uv.getX(i)-expected.uvs[i*2])<1e-6&&Math.abs(uv.getY(i)-expected.uvs[i*2+1])<1e-6,'GPU UV differs');
+   for(let d=0;d<3;d++)se584Require(Math.abs(p.array[i*3+d]-expected.positions[i*3+d])<1e-5,'GPU position differs');
+   se584Require(Math.abs(uv.getX(i)-expected.uvs[i*2])<1e-6&&Math.abs(uv.getY(i)-expected.uvs[i*2+1])<1e-6,'GPU UV differs');
   }
-  se583Require(renderer?.isWebGLRenderer,'native WebGL renderer absent');
+  se584Require(renderer?.isWebGLRenderer,'native WebGL renderer absent');
   const review=new THREE.Scene();review.background=new THREE.Color('#111827');
   const clay=new THREE.MeshStandardMaterial({color:0xb5c5d4,roughness:.83,metalness:0,side:THREE.DoubleSide});
   const textured=new THREE.MeshStandardMaterial({map,color:0xffffff,roughness:.69,metalness:.08,side:THREE.DoubleSide});
@@ -478,9 +478,9 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
    ['BACK · TEXTURED',Math.PI,center,Math.max(size.y/2,size.x*H/W/2)*1.12,false],
    ['HEAD PROFILE',Math.PI/2,face,.37,false],
    ['UPPER FRONT',0,upper,.70,false],
-   ['UPPER CLAY · THREE-QUARTER',.65,upper,.70,true],
+   ['UPPER BACK',Math.PI,upper,.70,false],
    ['HEAD THREE-QUARTER',.62,face,.37,false],
-   ['HIP FRONT',0,hip,.62,false],
+   ['BOOT PROFILE',Math.PI/2,new THREE.Vector3(.326,.23,.15),.37,false],
    ['HIP SIDE',Math.PI/2,hip,.62,false],
    ['HEAD CLAY · PROFILE',Math.PI/2,face,.37,true],
    ['LOWER FRONT',0,leg,1.13,false],
@@ -501,15 +501,15 @@ if(new URLSearchParams(location.search).get('serverqa')==='1'){
     ctx.fillStyle='#111827';ctx.fillRect(x,y,W,32);ctx.font='600 20px system-ui';ctx.fillStyle='#ffffff';ctx.fillText(name,x+10,y+24);
    }
   }finally{renderer.setRenderTarget(prior);target.dispose();clay.dispose();textured.dispose();}
-  se583Panel=document.createElement('div');Object.assign(se583Panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',alignItems:'center',justifyContent:'center',background:'#111827',pointerEvents:'none'});
+  se584Panel=document.createElement('div');Object.assign(se584Panel.style,{position:'fixed',inset:'0',zIndex:'2147483000',display:'none',alignItems:'center',justifyContent:'center',background:'#111827',pointerEvents:'none'});
   Object.assign(canvas.style,{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'});
-  se583Panel.append(canvas);document.body.append(se583Panel);
+  se584Panel.append(canvas);document.body.append(se584Panel);
   return {ok:true,views:specs.map(s=>s[0]),vertexCount:p.count,textureWidth:map.image.width,textureHeight:map.image.height,positionsMatch:true,uvsMatch:true,mode:'native GPU geometry and texture offscreen WebGL'};
  }
- const se583Open=se552Open;
+ const se584Open=se552Open;
  se552Open=function(){
-  se583Open();if(se583Started)return;se583Started=true;
-  se583Review().then(r=>{se583Receipt=r;se560Feedback('Geometry QA · twelve native WebGL views ready');}).catch(e=>{se583Receipt={ok:false,error:String(e)};se560Feedback(String(e));setTimeout(()=>{throw e},0);});
+  se584Open();if(se584Started)return;se584Started=true;
+  se584Review().then(r=>{se584Receipt=r;se560Feedback('Geometry QA · twelve native WebGL views ready');}).catch(e=>{se584Receipt={ok:false,error:String(e)};se560Feedback(String(e));setTimeout(()=>{throw e},0);});
  };
 }
 
