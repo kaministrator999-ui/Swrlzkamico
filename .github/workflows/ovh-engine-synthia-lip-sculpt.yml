@@ -1,0 +1,172 @@
+name: OVH SE587 SYNTHIA full character visual polish
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-synthia-lip-sculpt.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.stage.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build geometry candidate against last verified runtime
+        run: |
+          set -euo pipefail
+          # Rebuild from the verified production scene, not the unpromoted SE579 candidate.
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert m['qaOnly'] and m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']=='8426086f02f93a3e56e0bc44a79fe84f298a6c1ef645b67f035f5de54b27b2f3'
+          PY
+          git restore --source=4e0ec536510563cb369f70d2faa470dfb42c912c -- .deploy/engine-runtime/payload
+          git restore --source=e1003b0aeb4982276f0ba7c1e6b58777b8ace95a -- .deploy/engine-uv/payload
+          python3 -m pip install --user 'Pillow==11.3.0' 'numpy==2.2.6'
+          python3 -m py_compile scripts/ovh_humanoid_geometry_se587.py
+          python3 scripts/ovh_humanoid_geometry_se587.py
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const core=fs.readFileSync('.deploy/engine-runtime/payload/overlay/assets/uv-unwrapper/uv_lscm_core_v11_555.mjs','utf8');
+          const {se557Audit}=await import('data:text/javascript;base64,'+Buffer.from(core+'\nexport {se557Audit};').toString('base64'));
+          const scene=JSON.parse(fs.readFileSync('.deploy/engine-uv/payload/overlay/scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json','utf8'));
+          const audit=se557Audit(scene.project.modelAtelier.parts[0].topologyMesh);
+          console.log('SE587_EXACT_UV_AUDIT',JSON.stringify(audit));
+          fs.writeFileSync('geometry-evidence/uv-audit.json',JSON.stringify(audit,null,2));
+          if(audit.degenerate||audit.negativeWinding||audit.positiveAreaOverlapPairs)throw Error('UV audit failed');
+          JS
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/geometry-fixture.mjs"
+          node --check "$RUNNER_TEMP/geometry-fixture.mjs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se587-geometry-metrics-and-contact-sheet
+          path: geometry-evidence/
+      - name: Stage QA-only geometry candidate (no production deployment)
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .deploy/engine-uv/payload .deploy/engine-runtime/payload
+          git commit -m 'Stage SE587 integrated armor and panel paint for isolated Chromium review'
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: stage
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        profile: [desktop, mobile]
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stage.outputs.sha }}
+          fetch-depth: 0
+          sparse-checkout: .deploy/engine-runtime/payload/manifest.json
+          sparse-checkout-cone-mode: false
+      - name: Invoke existing OVH Chromium (no runner browser installation)
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          MODE: candidate
+          PROFILE: ${{ matrix.profile }}
+          STAGED_SHA: ${{ needs.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          if test "$MODE" = candidate; then
+            remote swrlz-source-sync > "$d/sync"
+            grep -Fxq SWRLZ_SOURCE_SYNC_OK "$d/sync"
+            actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+            if test "$actual" != "$STAGED_SHA"; then
+              git fetch origin main
+              git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+              git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            fi
+          fi
+          case "$MODE" in live|candidate) ;; *) exit 1 ;; esac
+          status=0
+          case "$PROFILE" in
+            desktop) remote "swrlz-engine-browser-$MODE-desktop" > "$d/evidence" || status=$? ;;
+            mobile) remote "swrlz-engine-browser-$MODE" > "$d/evidence" || status=$? ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p engine-server-qa
+          python3 - "$d/evidence" "$MODE" "$PROFILE" <<'PY'
+          import base64,hashlib,io,json,sys,zipfile
+          from pathlib import Path
+          lines=Path(sys.argv[1]).read_text().splitlines()
+          rows=[s.split(' ',1)[1] for s in lines if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:raise RuntimeError('Missing server browser receipt; verify bridge authorization')
+          raw=base64.b64decode(rows[0],validate=True)
+          assert len(raw)<=8*1024*1024
+          out=Path('engine-server-qa')
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              receipt=json.loads(z.read('receipt.json'))
+              assert receipt['mode']==sys.argv[2] and receipt['sandbox']
+              assert sum(i.file_size for i in z.infolist())<=16*1024*1024
+              for name,digest in receipt['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name)
+                  assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(receipt,indent=2))
+          print(json.dumps({k:v for k,v in receipt.items() if k!='served'},indent=2))
+          assert receipt['ok'] and receipt['realStarterCard']
+          manifest=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert receipt['served']['modeler.html']==manifest['assets']['modeler.html']['sha256']
+          assert receipt['served']['swrlz-engine-v11.552.js']==manifest['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert receipt['sceneSha256']==manifest['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          profile=sys.argv[3]; dims={'width':2560,'height':1440} if profile=='desktop' else {'width':412,'height':915}
+          assert receipt['profile']==profile and receipt['viewport']==dims
+          assert receipt['labels']['labels']>=22 and receipt['errors']==[] and receipt['missing']==[]
+          assert 'functionalQA' not in receipt['labels'] and 'textureQA' not in receipt['labels']
+          q=receipt['labels']['geometryQA']
+          assert q['ok'] and q['positionsMatch'] and q['uvsMatch'] and len(q['views'])==12 and 6418<q['vertexCount']<=9000 and q['textureWidth']==4096 and q['textureHeight']==4096
+          print('SE587_NATIVE_GEOMETRY_VIEWS',json.dumps(q))
+          for name in receipt['screenshots']:
+              data=(out/name).read_bytes()
+              assert int.from_bytes(data[16:20],'big')==dims['width'] and int.from_bytes(data[20:24],'big')==dims['height']
+          print('SWRLZ_OVH_CLEAN_UV_BROWSER_PASS',profile)
+          PY
+          test "$status" = 0
+      - name: Return screenshots from OVH
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovh-se587-geometry-${{ matrix.profile }}-evidence
+          path: engine-server-qa/
+          if-no-files-found: warn
+          retention-days: 30
+
