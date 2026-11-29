@@ -33,7 +33,7 @@ else:
 # The shipped bundle is esbuild whitespace-minified and may rename locals.
 # Match the exact semantic assignments, including their bound local names.
 ident=r'[$A-Za-z_][$\w]*'
-dock=re.compile(r'(?P<state>'+ident+r')\[(?P<key>'+ident+r')\]\.rightCollapsed\s*=\s*(?P<saved>'+ident+r')\.rightCollapsed\s*===\s*(?:true|!0)\s*;')
+dock=re.compile(r'(?P<state>'+ident+r')\[(?P<key>'+ident+r')\]\.rightCollapsed\s*=\s*(?P<saved>'+ident+r')\.rightCollapsed\s*===\s*(?:true|!0)\s*(?:;|(?=\}))')
 def dock_replace(m):
     state,key,saved=(m[k] for k in ('state','key','saved'))
     return f"{state}[{key}].rightCollapsed=typeof {saved}.rightCollapsed==='boolean'?{saved}.rightCollapsed:{key}==='model'&&({state}.mode==='compact'||({state}.mode==='auto'&&innerWidth<700));"
