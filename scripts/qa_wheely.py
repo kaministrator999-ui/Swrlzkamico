@@ -44,6 +44,18 @@ with sync_playwright() as p:
                         assert overlap_x<=1 or overlap_y<=1,(w,h,a,b)
                 raw=page.screenshot(type="jpeg",quality=78)
                 print("SWRLZ_WHEELY_SYNTHETIC_JPEG",w,h,base64.b64encode(raw).decode(),flush=True)
+                # Inspect intermediate positions while rotation is moving, not only the snapped state.
+                stage=page.locator(".sw-wheel-stage").bounding_box()
+                page.mouse.move(stage["x"]+stage["width"]*.8,stage["y"]+stage["height"]*.5)
+                for delta in (22,22,22,22,22,-22,-22,-22,-22,-22):
+                    page.mouse.wheel(0,delta)
+                    page.wait_for_timeout(25)
+                    boxes=page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").evaluate_all("els=>els.map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.right,r.bottom]})")
+                    for i,a in enumerate(boxes):
+                        assert a[0]>=-1 and a[1]>=-1 and a[2]<=w+1 and a[3]<=h+1,(w,h,a)
+                        for b in boxes[i+1:]:
+                            assert min(a[2],b[2])-max(a[0],b[0])<=1 or min(a[3],b[3])-max(a[1],b[1])<=1,(w,h,a,b)
+                print("SWRLZ_WHEELY_ROTATION_OK",w,h,flush=True)
                 page.keyboard.press("ArrowRight");page.wait_for_timeout(150)
                 page.locator('[aria-label="Search"][class*="sw-wheel-shortcut"]').click()
                 page.locator(".sw-wheel-search input").fill("conversation 23")

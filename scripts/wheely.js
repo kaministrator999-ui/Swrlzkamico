@@ -7,7 +7,7 @@ function installWheely(adapter) {
   const overlay=make("div","sw-wheel-overlay",doc.body);overlay.id="swWheely";overlay.hidden=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","§wheely chat navigation");
   const stage=make("div","sw-wheel-stage",overlay);stage.tabIndex=0;stage.setAttribute("aria-label","Chat history wheel. Use arrow keys to browse.");
   const svg=doc.createElementNS("http://www.w3.org/2000/svg","svg");svg.classList.add("sw-wheel-art");svg.setAttribute("aria-hidden","true");stage.append(svg);
-  svg.innerHTML='<defs><linearGradient id="swWyrm"><stop stop-color="#7255c8" stop-opacity=".12"/><stop offset=".35" stop-color="#9c69ed" stop-opacity=".52"/><stop offset=".8" stop-color="#d1acff" stop-opacity=".4"/><stop offset="1" stop-color="#76dbef" stop-opacity=".65"/></linearGradient><linearGradient id="swHorn"><stop stop-color="#9b77ec" stop-opacity=".25"/><stop offset="1" stop-color="#a7efff" stop-opacity=".8"/></linearGradient><radialGradient id="swCoreGlow"><stop stop-color="#9958ed" stop-opacity=".18"/><stop offset="1" stop-color="#9958ed" stop-opacity="0"/></radialGradient></defs><ellipse class="sw-aura" fill="url(#swCoreGlow)"/><path class="sw-guide" fill="none"/><path class="sw-outer-guide" fill="none"/><path class="sw-dragon-glow" fill="none"/><path class="sw-dragon-body" fill="none"/><path class="sw-dragon-spine" fill="none"/><g class="sw-dragon-scales"></g><g class="sw-dragon-head"><path d="M-25 0 Q-13 -10 -12 -17 L-3 -12 8 -19 5 -8 Q17 -9 24 -3 L31 2 23 8 10 9 2 17 -6 11 -16 13 -10 4Z" fill="url(#swHorn)" stroke="#c2a5fa" stroke-opacity=".74"/><path d="M-9 -9 Q-19 -25 -9 -31 L-6 -15 M5 -10 Q11 -27 23 -27 L12 -12" fill="none" stroke="#bca6fa" stroke-width="2" stroke-linecap="round"/><path d="M7 -3 15 -5 11 0Z" fill="#bdf7ff"/><path d="M21 5 Q39 15 44 4 M18 8 Q35 25 48 17 M-9 9 -18 21 -13 11" fill="none" stroke="#a6dff4" stroke-opacity=".7"/><path d="M13 5 25 4" stroke="#ddd1fa" stroke-opacity=".65"/></g>';
+  svg.innerHTML='<defs><linearGradient id="swWyrm"><stop stop-color="#7255c8" stop-opacity=".12"/><stop offset=".35" stop-color="#9c69ed" stop-opacity=".52"/><stop offset=".8" stop-color="#d1acff" stop-opacity=".4"/><stop offset="1" stop-color="#76dbef" stop-opacity=".65"/></linearGradient><linearGradient id="swHorn"><stop stop-color="#9b77ec" stop-opacity=".25"/><stop offset="1" stop-color="#a7efff" stop-opacity=".8"/></linearGradient><radialGradient id="swCoreGlow"><stop stop-color="#9958ed" stop-opacity=".18"/><stop offset="1" stop-color="#9958ed" stop-opacity="0"/></radialGradient></defs><ellipse class="sw-aura" fill="url(#swCoreGlow)"/><path class="sw-guide" fill="none"/><path class="sw-outer-guide" fill="none"/><path class="sw-dragon-glow" fill="none"/><path class="sw-dragon-body" fill="none"/><path class="sw-dragon-spine" fill="none"/><g class="sw-dragon-scales"></g><g class="sw-dragon-head"><path d="M-28 1 Q-20 -5 -19 -12 L-13 -9 -14 -18 -6 -12 Q0 -15 7 -10 L13 -8 22 -8 28 -4 32 1 28 5 18 6 15 9 7 8 -1 15 -8 9 -18 12 -13 4Z" fill="url(#swHorn)" stroke="#cfb5ff" stroke-width="1.2" stroke-opacity=".92"/><path d="M-9 -10 Q-24 -18 -22 -30 Q-16 -23 -10 -20 L-4 -12 M3 -10 Q7 -25 19 -28 L13 -20 12 -12" fill="none" stroke="#cbb4ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 -10 -11 -20 -1 -12 M-15 1 -22 5 -15 8 M-3 8 -9 19 0 13" fill="#b8a1f9" fill-opacity=".55" stroke="#d7c0ff" stroke-width=".7"/><path d="M7 -4 15 -5 12 0 7 -1Z" fill="#bdf7ff"/><path d="M11 -4 11 -1" stroke="#18223b" stroke-width="1.2"/><path d="M18 2 28 1 M22 -3 24 -3 M12 6 18 5" stroke="#e4d5ff" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round"/><path d="M24 4 Q41 14 46 5 M20 7 Q33 24 48 17 M-2 11 Q-1 22 -10 26" fill="none" stroke="#a6dff4" stroke-opacity=".75" stroke-width="1.2"/></g>';
   const controls=make("div","sw-wheel-controls",stage);
   const closeBtn=btn(controls,"sw-wheel-core","Close §wheely","§",()=>close());
   const shortcut=(cls,icon,label,fn)=>{const b=btn(controls,"sw-wheel-shortcut "+cls,label,"",fn);const i=make("span","sw-wheel-icon",b);i.textContent=icon;const t=make("span","sw-wheel-label",b);t.textContent=label;return b};
@@ -43,10 +43,10 @@ function installWheely(adapter) {
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
     const small=w<470, short=h<440;
     const cw=small?82:94,pw=small?100:120,ch=short?42:46,ph=52;
-    const rx2=w/2-pw/2-9,ry2=h/2-ph/2-12;
-    const rx1=small?Math.min(115,rx2-6):short?95:155,ry1=small?125:short?95:155;
+    const rx2=small?w/2-pw/2-9:Math.min(short?230:240,w/2-pw/2-9),ry2=small||short?h/2-ph/2-12:Math.min(240,h/2-ph/2-12);
+    const rx1=small?Math.min(115,rx2-6):short?Math.min(150,rx2-80):150,ry1=small?(w<=370?130:125):short?95:150;
     const count=short||small?5:7, step=count===5?66:46;
-    const hub=Math.min(130,Math.max(102,2*Math.min(rx1-cw/2-5,ry1-ch/2-5)));
+    const hub=Math.min(130,Math.max(102,2*Math.min(rx1-cw/2-5,ry1-ch/2-5))+(short&&!small?14:0));
     geometry={w,h,cx:w/2,cy:h/2,rx1,ry1,rx2,ry2,cw,pw,ch,ph,count,step,hub};
     stage.style.setProperty("--sw-card-w",cw+"px");stage.style.setProperty("--sw-preview-w",pw+"px");stage.style.setProperty("--sw-card-h",ch+"px");stage.style.setProperty("--sw-preview-h",ph+"px");stage.style.setProperty("--sw-hub",hub+"px");
     svg.setAttribute("viewBox","0 0 "+w+" "+h);
@@ -57,12 +57,12 @@ function installWheely(adapter) {
   function dragon(t){
     if(!geometry)return;
     const {cx,cy,rx1,ry1}=geometry;const points=[];
-    for(let i=0;i<=100;i++){const a=(-148+i*296/100)*Math.PI/180, wave=Math.sin(a*6+t)*Math.min(9,rx1*.075)*Math.sin(Math.PI*i/100);points.push([cx+(rx1+wave)*Math.sin(a),cy-(ry1+wave)*Math.cos(a)])}
+    for(let i=0;i<=100;i++){const a=(-165+i*330/100)*Math.PI/180, wave=Math.sin(a*6+t)*Math.min(9,rx1*.075)*Math.sin(Math.PI*i/100);points.push([cx+(rx1+wave)*Math.sin(a),cy-(ry1+wave)*Math.cos(a)])}
     const d=points.map((p,i)=>(i?"L":"M")+p[0].toFixed(2)+" "+p[1].toFixed(2)).join(" ");
     for(const c of [".sw-dragon-glow",".sw-dragon-spine"])svg.querySelector(c).setAttribute("d",d);
     const edges=[[],[]];for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(100,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,thick=1+9*Math.pow(i/100,.75)+1.5*Math.sin(i*.23+t)*Math.sin(Math.PI*i/100);edges[0].push([p[0]-dy/len*thick,p[1]+dx/len*thick]);edges[1].push([p[0]+dy/len*thick,p[1]-dx/len*thick])}const shape=edges[0].concat(edges[1].reverse()).map((p,i)=>(i?"L":"M")+p.map(x=>x.toFixed(2)).join(" ")).join(" ")+"Z";svg.querySelector(".sw-dragon-body").setAttribute("d",shape);
     const tip=points.at(-1),prev=points.at(-3),ang=Math.atan2(tip[1]-prev[1],tip[0]-prev[0])*180/Math.PI;
-    svg.querySelector(".sw-dragon-head").setAttribute("transform","translate("+tip.join(" ")+") rotate("+ang+") scale(.98)");
+    svg.querySelector(".sw-dragon-head").setAttribute("transform","translate("+tip.join(" ")+") rotate("+ang+") scale(1.04)");
     const scales=svg.querySelector(".sw-dragon-scales");if(!scales.childNodes.length){for(let i=4;i<98;i+=3){const p=doc.createElementNS(svg.namespaceURI,"path");p.setAttribute("d","M-7 3 Q-4 -7 1 -10 L3 -3 8 1 Q1 -1 -7 3Z");scales.append(p)}}
     [...scales.children].forEach((s,k)=>{const i=4+k*3,p=points[i],a=points[i+1],angle=Math.atan2(a[1]-p[1],a[0]-p[0])*180/Math.PI;s.setAttribute("transform","translate("+p.join(" ")+") rotate("+angle+") scale("+(.35+.65*i/100)+")")});
   }

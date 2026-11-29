@@ -48,3 +48,10 @@
 .sw-dragon-scales{fill:#c7a9fb;fill-opacity:.44;stroke-opacity:.65}
 @media(max-width:470px){.sw-wheel-stage{height:min(calc(100dvh - 72px),calc(100vw + 97px))}}
 @media(max-height:440px) and (orientation:landscape){.sw-wheel-stage{height:calc(100dvh - 36px)}}
+
+/* R3: preserve the open gap and keep the dragon silhouette visible. */
+.sw-wheel-empty{top:auto;bottom:-24px;font-size:12px;letter-spacing:.02em;color:#a89abf}
+.sw-dragon-head{filter:drop-shadow(0 0 5px #a97ef866)}
+.sw-wheel-core{min-width:34px;min-height:34px}
+.sw-wheel-shortcut{min-width:36px;min-height:36px}
+.sw-wheel-overlay{backdrop-filter:blur(6px)}
