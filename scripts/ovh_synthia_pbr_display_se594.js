@@ -107,7 +107,7 @@ function se594ApplyDisplay(mesh,part){
  if(atelierViewModeFor2(part)!=="shaded"||!flags.colors||!flags.textures||!se594Matches(part,mesh,state.paint))return;
  const display=base.clone();
  display.userData={...base.userData,atelierViewportClone:true,atelierHDMaterial:false,se594PBRDisplay:true};
- display.roughness=1;display.metalness=1;display.roughnessMap=r.packed;display.metalnessMap=r.packed;
+ display.roughness=1;display.metalness=matchMedia('(pointer: coarse)').matches?.32:.78;display.roughnessMap=r.packed;display.metalnessMap=r.packed;
  display.normalMap=r.normal;display.normalScale.set(.7,.7);display.emissive.set(0xffffff);display.emissiveMap=r.emissive;display.emissiveIntensity=1;
  display.envMap=r.env.texture;display.envMapIntensity=1.2;display.needsUpdate=true;mesh.material=display;state.applied++;
  const prior=mesh.onBeforeRender;let uv=mesh.geometry.getAttribute("uv"),version=uv.version,topology=part.topologyMesh;
