@@ -9626,7 +9626,63 @@ html #modelAtelierPanel #se355UVEditorOpen::before{
 }
 
 </style>
-</head>
+<style id="swrlzGameChromeUI24">/* UI24 forward Game Engine chrome: preserve native controls and handlers. */
+html body:not([data-se225-workspace]) .app[data-se320-ui][data-se351-game-actions=true]:not(.runtime-play){
+ grid-template-rows:auto auto minmax(0,1fr) 32px!important;
+}
+html body:not([data-se225-workspace]) .app[data-se320-ui][data-se351-game-actions=true]:not(.runtime-play)>.topbar{
+ height:auto!important;min-height:0!important;max-height:none!important;
+ padding:0!important;margin:0!important;border:0!important;
+}
+html #se320GameHeader #se351GameQuickBar{
+ grid-template-columns:repeat(6,minmax(84px,156px))!important;
+ justify-content:start!important;gap:5px!important;
+}
+html #se320GameHeader #se351GameQuickBar>*{min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+html #se320GameHeader #se351GameQuickBar #se320GameMore>summary{white-space:normal!important;min-height:42px!important}
+html .app[data-se320-ui] .viewport-wrap>.se320-scene-info{
+ display:flex!important;flex-flow:row wrap!important;align-items:center!important;gap:6px!important;
+}
+html .app[data-se320-ui] .se320-scene-info>#st141LevelBar{
+ flex:0 1 auto!important;min-width:0!important;max-width:100%!important;
+}
+html .app[data-se320-ui] .se320-scene-info>.badgeBox{
+ flex:0 0 auto!important;position:relative!important;inset:auto!important;transform:none!important;
+ margin:0!important;max-width:100%!important;box-sizing:border-box!important;
+}
+@media(max-width:699px){
+ html #se320GameHeader>.se187-game-tabs{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;overflow:visible!important;
+  white-space:normal!important;gap:4px!important;padding:5px!important;
+ }
+ html #se320GameHeader>.se187-game-tabs>button:is([data-se187-tab],[data-se225-tab]){
+  width:100%!important;min-width:0!important;max-width:none!important;
+  box-sizing:border-box!important;white-space:normal!important;overflow-wrap:normal!important;
+  padding:4px 3px!important;font-size:11px!important;line-height:1.15!important;min-height:40px!important;
+ }
+ html #se320GameHeader>.se187-game-tabs>.segui-mini{
+  grid-column:1/4!important;min-width:0!important;max-width:100%!important;overflow-x:auto!important;
+ }
+ html #se320GameHeader>.se187-game-tabs>[data-se543-find]{
+  grid-column:4!important;min-width:0!important;max-width:100%!important;white-space:normal!important;
+ }
+ html #se320GameHeader #se351GameQuickBar{
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:5px!important;
+ }
+ html #se320GameHeader #se351GameQuickBar>button,
+ html #se320GameHeader #se351GameQuickBar #se320GameMore>summary{
+  min-height:40px!important;padding:4px!important;white-space:normal!important;
+ }
+ html .app[data-se320-ui] .viewport-wrap>.se320-scene-info{
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;justify-items:start!important;gap:4px!important;
+ }
+ html .app[data-se320-ui] .se320-scene-info>#st141LevelBar{width:min(100%,280px)!important}
+ html .app[data-se320-ui] .se320-scene-info>.badgeBox{justify-self:start!important;white-space:normal!important}
+ html .app[data-se320-ui] .se320-scene-info>#buildStamp{display:none!important}
+}
+</style></head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
  <div id="se476StartupCard">
