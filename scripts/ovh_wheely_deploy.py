@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy §C Spectral station and §wheely R4 with guarded server Chromium QA."""
+"""Deploy §C Spectral R6 with guarded Chromium, multiline and compact viewport QA."""
 import os,re,subprocess,tempfile,time,urllib.request,sys,hashlib
 from pathlib import Path
 ROOT=Path("/srv/swrlz/staging/chat-ovh-preview")
