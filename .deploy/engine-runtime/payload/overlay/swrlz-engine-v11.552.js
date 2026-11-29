@@ -422,7 +422,25 @@ async function se594Toggle(){
   const current=se594Selected();
   if(epoch!==state.epoch||r!==renderer2||!se594Matches(current.part,current.mesh,paint))throw Error("Model or renderer changed during PBR load");
   state.resources=resources;resources=null;state.paint=paint;state.enabled=true;state.applied=0;atelierViewRebuild();
-  if(!se594Selected().mesh?.material?.userData?.se594PBRDisplay)throw Error("Native display did not apply PBR");
+  // renderParts recreates the material and starts a fresh asynchronous base-color decode.
+  // Do not report PBR ready while the new texture is still empty.
+  let ready=false;
+  for(let i=0;i<140;i++){
+   if(epoch!==state.epoch||r!==renderer2||!state.enabled)throw Error("PBR preview changed during loading");
+   const live=se594Selected(),mat=live.mesh?.material,img=mat?.map?.image;
+   if(mat?.userData?.se594PBRDisplay&&img?.width>0&&img?.height>0&&img.complete!==false&&se594Matches(live.part,live.mesh,paint)){
+    r.initTexture?.(mat.map);
+    atelierHDDirty=true;r.render(world,camera2);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const next=se594Selected().mesh?.material;
+    if(next===mat&&epoch===state.epoch&&!r.getContext().isContextLost()){
+     atelierHDDirty=true;r.render(world,camera2);ready=true;break;
+    }
+   }
+   await new Promise(resolve=>setTimeout(resolve,60));
+  }
+  if(!ready)throw Error("PBR base color did not finish loading");
+
   status2("Synthia PBR preview on. Saved model and UV paint unchanged.");return true;
  }catch(error){
   se594Dispose(resources);

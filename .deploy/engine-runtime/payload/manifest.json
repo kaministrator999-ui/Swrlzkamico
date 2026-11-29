@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "4b3db7042bca35f7bd11d071cb00969ae83f67a4b2a1f5a08d2b1a4b55f62c54",
-      "bytes": 14511760
+      "sha256": "6ed505dbdb15030675e81b8ba4a603e0e85002474b1dceb4fa613171b1634585",
+      "bytes": 14512632
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "e88c4fabeea5bebc8d3625f7f2db7b8c2ec83537",
-  "browserRun": 46297974532,
+  "sourceCommit": "e005cd4fc54176fcf618725b67fa36f2fe5b0ed3",
+  "browserRun": 46305716157,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -282,7 +282,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting full visual review"
+      "Awaiting native texture-ready review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -538,7 +538,7 @@
   },
   "characterGeometryRun": 46303221260,
   "cleanGeometryRuntime": {
-    "sha256": "e66aa20884571b251a1d3dce116211fb79513835c950cc97d30d26af35c8a271",
-    "bytes": 12774083
+    "sha256": "e3181a69ede4ca667b1357d1ee4ac6e3ab778e076ba568fa432d126b6e2e9a8f",
+    "bytes": 12774955
   }
 }

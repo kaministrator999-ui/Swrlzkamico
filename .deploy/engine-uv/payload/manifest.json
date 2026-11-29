@@ -1,11 +1,11 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "00cb0a054f315341f5c46096ed1754e359620ff2",
-  "browserRun": 46304883944,
+  "candidateCommit": "e005cd4fc54176fcf618725b67fa36f2fe5b0ed3",
+  "browserRun": 46305716157,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se598-synthia-composite-surface",
+  "candidate": "se599-synthia-surface-ready",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "63b7a6b8fb64612a0c2e001628fb0678ca6b0ac8",
