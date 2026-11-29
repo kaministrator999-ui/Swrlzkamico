@@ -75,7 +75,15 @@ function installWheely(adapter) {
       const show=n>0&&Math.abs(offset)<=half+1&&Math.abs(angle)<151&&!seen.has(index)&&Math.abs(offset)<=Math.min(half+1,Math.floor((n-1)/2)+1);
       for(const e of [v.card,v.p,v.link])e.hidden=!show;if(!show)continue;seen.add(index);
       const t=list[index],a=angle*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
-      const x=g.cx+g.rx1*s,y=g.cy-g.ry1*c,px=g.cx+g.rx2*s,py=g.cy-g.ry2*c;
+      const x=g.cx+g.rx1*s,y=g.cy-g.ry1*c;
+      let px=g.cx+g.rx2*s,py=g.cy-g.ry2*c;
+      // Preserve horizontal cards while separating their radial partners at diagonal angles.
+      const needX=(g.cw+g.pw)/2+5-Math.abs(px-x),needY=(g.ch+g.ph)/2+5-Math.abs(py-y);
+      if(needX>0&&needY>0){
+        const nx=px+Math.sign(s)*needX,ny=py-Math.sign(c)*needY;
+        const xok=nx>=g.pw/2+5&&nx<=g.w-g.pw/2-5,yok=ny>=g.ph/2+5&&ny<=g.h-g.ph/2-5;
+        if(xok&&(!yok||needX<needY))px=nx;else if(yok)py=ny;else if(xok)px=nx;
+      }
       const opacity=Math.min(1,(151-Math.abs(angle))/17+.03);
       const preview=t.preview, title=t.title;
       if(v.card.dataset.threadId!==String(t.id)||v.title.textContent!==title||v.p.textContent!==preview){

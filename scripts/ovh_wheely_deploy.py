@@ -10,10 +10,8 @@ UNIT="swrlz-chat-preview.service"
 ANCHOR='      syncComposerCompanionState("boot");'
 def patch(s):
     # Refresh only the delimited component; preserve all other live UI.
-    s=re.sub(r"<!-- SW_WHEELY_STYLE_BEGIN -->[\s\S]*?<!-- SW_WHEELY_STYLE_END -->\
-?", "", s)
-    s=re.sub(r"// SW_WHEELY_JS_BEGIN[\s\S]*?// SW_WHEELY_JS_END\
-?", "", s)
+    s=re.sub(r"<!-- SW_WHEELY_STYLE_BEGIN -->[\s\S]*?<!-- SW_WHEELY_STYLE_END -->\n?", "", s)
+    s=re.sub(r"// SW_WHEELY_JS_BEGIN[\s\S]*?// SW_WHEELY_JS_END\n?", "", s)
     if "/* §wheely v1 — account-scoped" in s: raise RuntimeError("Unexpected legacy §wheely block")
     assert s.count(ANCHOR)==1 and s.count("</head>")==1
     assert all(x in s for x in ("let chatThreads =","const setCurrentThreadMetadata","const startDraft","const setMenu","const settingsGear","const threadList","const renderConversation"))
@@ -55,14 +53,14 @@ def main():
         # Existing server serves the file directly; avoid restarting unless the served bytes are stale.
         def live():
             with urllib.request.urlopen("http://127.0.0.1:8766/",timeout=10) as r:return r.read()
-        if b"swWheelyLaunch" not in live():
+        if live()!=candidate:
             subprocess.run(["/usr/bin/sudo","-n","/usr/bin/systemctl","restart",UNIT],check=True,timeout=45)
             for _ in range(20):
                 try:
-                    if b"swWheelyLaunch" in live():break
+                    if live()==candidate:break
                 except OSError:pass
                 time.sleep(2)
-        assert b"swWheelyLaunch" in live()
+        assert live()==candidate, "Live response does not match candidate bytes"
         subprocess.run([BROWSER,"-I",str(SOURCE/"qa_wheely.py"),"--live"],check=True,timeout=70)
     except BaseException:
         atomic(UI,original)
