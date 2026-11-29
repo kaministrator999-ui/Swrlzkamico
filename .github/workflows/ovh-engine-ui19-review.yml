@@ -1,0 +1,193 @@
+name: OVH UI19 retained Model Studio frame and visual regression gate
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui19-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage exact clean baseline and preflighted UI candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Capture the latest shared candidate under the existing browser lock.
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Restore the exact last published asset snapshot only inside this isolated candidate.
+          # Include ALL restored overlay bytes in the candidate commit, not just manifests.
+          git restore --source=6409a215230c4db54bc534d7ebfc08e19952f132 -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json'; m=json.loads(p.read_text())
+          assert m['qaOnly'] is False and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76'
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='e3181a69ede4ca667b1357d1ee4ac6e3ab778e076ba568fa432d126b6e2e9a8f'
+          assert m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']=='a9e0ed645fcb3192cc45f3058a004ba2a42f69f975ac1aed7134a4a7dec5b00f'
+          assert m['browserReceipt']['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for rel,meta in u['assets'].items():
+              assert rec((U/'overlay'/rel).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          css="\n/* UI13: use the already-mounted native navigation and controls. */\n@media(max-width:699px){\n html #se320GameHeader>.se187-game-tabs{\n  display:flex!important;flex-wrap:wrap!important;overflow:visible!important;\n  min-width:0!important;max-width:100%!important;width:100%!important;\n  flex:1 1 100%!important;gap:4px!important;padding:4px!important;\n }\n html #se320GameHeader>.se187-game-tabs>button:is([data-se187-tab],[data-se225-tab]),\n html #se225Shell .se225-studio-tabs>button,\n html body[data-se225-workspace=particles] #se249Root .se249-workspaces>button{\n  box-sizing:border-box!important;flex:1 1 0!important;min-width:0!important;\n  max-width:none!important;min-height:38px!important;\n  padding:4px 3px!important;font-size:11px!important;line-height:1.15!important;\n  white-space:normal!important;text-align:center!important;justify-content:center!important;\n }\n html #se225Shell .se225-studio-tabs,\n html body[data-se225-workspace=particles] #se249Root .se249-workspaces{\n  display:flex!important;min-width:0!important;width:100%!important;max-width:100%!important;\n  gap:4px!important;overflow:visible!important;box-sizing:border-box!important;\n }\n html #se225Shell[data-se330-ui] .se225-studio-tabs{padding:4px!important;height:auto!important;min-height:44px!important}\n html #se249Root .se249-workspaces{flex:1 1 100%!important}\n}\n/* The glyph-only buttons keep their existing click handlers, titles and ARIA labels. */\nhtml #se249Root .se249-vertical-tools [data-se249-tool=\"select\"],\nhtml #se249Root .se249-horizontal-tools [data-se249-action=\"focus\"],\nhtml #se249Root .se249-horizontal-tools [data-se249-action=\"grid\"]{font-size:0!important;min-width:38px!important}\nhtml #se249Root .se249-vertical-tools [data-se249-tool=\"select\"]::before,\nhtml #se249Root .se249-horizontal-tools [data-se249-action=\"focus\"]::before,\nhtml #se249Root .se249-horizontal-tools [data-se249-action=\"grid\"]::before{\n font:700 10px/1.2 system-ui,sans-serif;display:inline-block;color:inherit;\n}\nhtml #se249Root .se249-vertical-tools [data-se249-tool=\"select\"]::before{content:\"Pick\"}\nhtml #se249Root .se249-horizontal-tools [data-se249-action=\"focus\"]::before{content:\"Fit\"}\nhtml #se249Root .se249-horizontal-tools [data-se249-action=\"grid\"]::before{content:\"Grid\"}\n\n@media(max-width:699px){\n html #se320GameHeader>.se187-game-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px!important;overflow:visible!important;white-space:normal!important;box-sizing:border-box!important}\n html #se320GameHeader>.se187-game-tabs>button:is([data-se187-tab],[data-se225-tab]){width:100%!important;min-width:0!important;max-width:none!important;min-height:40px!important;white-space:normal!important;line-height:1.15!important}\n html #se320GameHeader>.se187-game-tabs>.segui-mini{grid-column:1/4;max-width:100%;overflow-x:auto}\n html #se320GameHeader>.se187-game-tabs>[data-se543-find]{grid-column:4;justify-self:end;min-width:64px!important}\n html .app[data-se320-ui] .viewport-wrap>.se320-scene-info>#st141LevelBar{max-width:100%!important;min-width:0!important}\n html .app[data-se320-ui] .viewport-wrap>.se320-scene-info>.badgeBox{max-width:100%!important;min-width:0!important}\n}\n\n/* UI19: compact existing controls; retain the native handlers. */\n@media(min-width:700px){\n #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(6,minmax(96px,156px))}\n}\n@media(max-width:699px){\n #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}\n #se320GameHeader #se351GameQuickBar>button,#se320GameHeader #se351GameQuickBar #se320GameMore>summary{min-height:34px!important;padding:4px!important}\n}\nhtml .app[data-se320-ui] .viewport-wrap>.se320-scene-info{display:flex!important;flex-flow:row wrap!important;align-items:center!important;gap:5px!important}\nhtml .app[data-se320-ui] .se320-scene-info>#st141LevelBar,\nhtml .app[data-se320-ui] .se320-scene-info>.badgeBox{position:relative!important;flex:0 1 auto!important;min-width:0!important;max-width:100%!important}\n\n/* Keep rig/animation setup out of the existing camera controls. */\nhtml #modelAtelierPanel:is([data-se496-studio=rig],[data-se496-studio=animate]) #se496RigSetup{\n top:94px!important;left:8px!important;right:auto!important;\n width:min(310px,calc(100% - 16px))!important;\n max-height:calc(100% - 175px)!important;box-sizing:border-box!important;\n}\n@media(max-width:699px){\n html #modelAtelierPanel:is([data-se496-studio=rig],[data-se496-studio=animate]) #se496RigSetup{\n  top:145px!important;width:min(250px,calc(100% - 16px))!important;\n }\n}\n"
+          for rel in ('index.html','modeler.html'):
+              target=R/'overlay'/rel;raw=target.read_bytes()
+              assert rec(raw)==m['assets'][rel]
+              source=raw.decode('utf-8')
+              assert source.count('</head>')==1 and 'UI19VisualPolish' not in source
+              assert '<style id="se513WeightStudioStyle">' in source
+              source=source.replace('</head>','<style id="UI19VisualPolish">\n'+css+'\n</style>\n</head>',1)
+              target.write_bytes(source.encode('utf-8'))
+              m['assets'][rel]=rec(target.read_bytes())
+          # Narrow native renderer change: keep the last completed studio frame
+          # while the HD dirty-frame scheduler or Chromium compositor is idle.
+          rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
+          raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
+          source=raw.decode('utf-8')
+          old='renderer2=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"default"})'
+          new='renderer2=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true,powerPreference:"default"})'
+          assert source.count(old)==1 and source.count(new)==0
+          target.write_bytes(source.replace(old,new,1).encode('utf-8'))
+          m['assets'][rel]=rec(target.read_bytes())
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting UI19 screenshot review']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui19.mjs"
+          node --check "$RUNNER_TEMP/ui19.mjs"
+          git diff --exit-code 6409a215230c4db54bc534d7ebfc08e19952f132 -- .deploy/engine-uv/payload/overlay
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --exit-code 6409a215230c4db54bc534d7ebfc08e19952f132 -- .deploy/engine-uv/payload/overlay
+          git commit -m 'Stage UI19 retained Model Studio drawing buffer and compact controls on SE599'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          status=0
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots']
+          print('UI19_CAPTURED_NOT_VISUALLY_APPROVED',profile)
+          PY
+            test "$status" = 0
+          done
+      - name: Reject blank numbered humanoid viewport using real screenshot pixels
+        run: |
+          set -euo pipefail
+          python3 -c 'import PIL' || { python3 -m venv "$RUNNER_TEMP/ui19-visual"; "$RUNNER_TEMP/ui19-visual/bin/pip" install --disable-pip-version-check 'Pillow==11.3.0'; }
+          PYTHON=python3
+          if test -x "$RUNNER_TEMP/ui19-visual/bin/python"; then PYTHON="$RUNNER_TEMP/ui19-visual/bin/python"; fi
+          "$PYTHON" - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import json
+          results={}
+          for profile in ('mobile','desktop'):
+              p=Path('engine-asset-lab')/profile/'native-numbered-model.png'
+              im=Image.open(p).convert('RGB');w,h=im.size
+              roi=im.crop((int(w*.25),int(h*.43),int(w*.75),int(h*.73)))
+              pixels=list(roi.getdata())
+              colored=sum(max(p)>145 and max(p)-min(p)>35 for p in pixels)
+              ratio=colored/len(pixels)
+              results[profile]={'coloredPixels':colored,'fraction':ratio,'pass':ratio>=.03}
+          Path('engine-asset-lab/ui19-visual-gate.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          assert all(r['pass'] for r in results.values()),'Blank numbered humanoid viewport detected in actual screenshot'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui19-ovh-review-evidence
+          path: engine-asset-lab/
+          if-no-files-found: warn
+      - name: Restore prior shared candidate after isolated UI review
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact prior character candidate after isolated UI screenshot review'
+          git push origin HEAD:main
