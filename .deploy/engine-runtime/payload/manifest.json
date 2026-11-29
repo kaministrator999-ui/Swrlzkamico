@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "df50731700114282365b52626a38d0c47e1ddc145370f065ee3e4a0b85d60f7c",
-      "bytes": 14512539
+      "sha256": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
+      "bytes": 12774923
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -330,7 +330,7 @@
         "ACTUAL VIEWPORT MATTE",
         "ACTUAL VIEWPORT PBR",
         "PBR FULL BACK",
-        "PBR FULL SIDE",
+        "NATIVE FACE PROFILE",
         "NATIVE FACE",
         "PBR FACE",
         "NATIVE TORSO",
@@ -359,8 +359,8 @@
         "startupMaterial": true,
         "startupFramed": true,
         "materialBadge": true,
-        "matteGoldPixels": 23968,
-        "pbrGoldPixels": 20641,
+        "matteGoldPixels": 23946,
+        "pbrGoldPixels": 20616,
         "originalIntact": true,
         "displayClone": true,
         "mapDimensions": [
@@ -386,7 +386,7 @@
         "ACTUAL VIEWPORT MATTE",
         "ACTUAL VIEWPORT PBR",
         "PBR FULL BACK",
-        "PBR FULL SIDE",
+        "NATIVE FACE PROFILE",
         "NATIVE FACE",
         "PBR FACE",
         "NATIVE TORSO",
@@ -416,7 +416,7 @@
         "startupFramed": true,
         "materialBadge": true,
         "matteGoldPixels": 1741,
-        "pbrGoldPixels": 1314,
+        "pbrGoldPixels": 1312,
         "originalIntact": true,
         "displayClone": true,
         "mapDimensions": [
@@ -529,8 +529,8 @@
       "startupMaterial": true,
       "startupFramed": true,
       "materialBadge": true,
-      "matteGoldPixels": 23968,
-      "pbrGoldPixels": 20641,
+      "matteGoldPixels": 23946,
+      "pbrGoldPixels": 20616,
       "originalIntact": true,
       "displayClone": true,
       "mapDimensions": [
@@ -554,7 +554,7 @@
       "startupFramed": true,
       "materialBadge": true,
       "matteGoldPixels": 1741,
-      "pbrGoldPixels": 1314,
+      "pbrGoldPixels": 1312,
       "originalIntact": true,
       "displayClone": true,
       "mapDimensions": [
@@ -585,9 +585,5 @@
     ]
   },
   "characterGeometryRun": 46303221260,
-  "characterSurfaceRun": 46305716157,
-  "cleanGeometryRuntime": {
-    "sha256": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
-    "bytes": 12774923
-  }
+  "characterSurfaceRun": 46311401195
 }
