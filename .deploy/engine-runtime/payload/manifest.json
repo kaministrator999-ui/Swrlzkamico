@@ -12,8 +12,8 @@
       "bytes": 694095
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "1b843da6aaa1b81246ea81a89be5686aeba8b3ac2af440312cb7833f046e1ac6",
-      "bytes": 11894027
+      "sha256": "af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467",
+      "bytes": 10698840
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -327,47 +327,65 @@
     "desktop": {
       "ok": true,
       "views": [
-        "FRONT \u00b7 TEXTURED",
-        "THREE-QUARTER \u00b7 TEXTURED",
-        "PROFILE \u00b7 TEXTURED",
-        "FRONT \u00b7 CLAY",
-        "LIPS FRONT",
-        "LIPS THREE-QUARTER",
-        "LIPS PROFILE",
-        "LIPS CLAY",
-        "BROWS FRONT",
-        "BROWS THREE-QUARTER",
-        "BROW RIDGE CLAY",
-        "FULL CHARACTER"
+        "NATIVE FRONT",
+        "PBR FRONT",
+        "PBR THREE-QUARTER",
+        "PBR HEAD",
+        "NATIVE HAND TOP",
+        "HAND CLAY",
+        "PBR HAND TOP",
+        "BOOT THREE-QUARTER REAR",
+        "NATIVE BOOT SIDE",
+        "NATIVE BOOT REAR",
+        "PBR BOOT SIDE",
+        "PBR TORSO",
+        "PBR FULL BACK",
+        "PBR REAR TORSO",
+        "PBR HEAD PROFILE",
+        "PALM UNDERSIDE"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
       "textureHeight": 4096,
       "positionsMatch": true,
       "uvsMatch": true,
+      "pbrMapsVerified": [
+        2048,
+        2048,
+        2048
+      ],
       "mode": "native GPU geometry and texture offscreen WebGL"
     },
     "mobile": {
       "ok": true,
       "views": [
-        "FRONT \u00b7 TEXTURED",
-        "THREE-QUARTER \u00b7 TEXTURED",
-        "PROFILE \u00b7 TEXTURED",
-        "FRONT \u00b7 CLAY",
-        "LIPS FRONT",
-        "LIPS THREE-QUARTER",
-        "LIPS PROFILE",
-        "LIPS CLAY",
-        "BROWS FRONT",
-        "BROWS THREE-QUARTER",
-        "BROW RIDGE CLAY",
-        "FULL CHARACTER"
+        "NATIVE FRONT",
+        "PBR FRONT",
+        "PBR THREE-QUARTER",
+        "PBR HEAD",
+        "NATIVE HAND TOP",
+        "HAND CLAY",
+        "PBR HAND TOP",
+        "BOOT THREE-QUARTER REAR",
+        "NATIVE BOOT SIDE",
+        "NATIVE BOOT REAR",
+        "PBR BOOT SIDE",
+        "PBR TORSO",
+        "PBR FULL BACK",
+        "PBR REAR TORSO",
+        "PBR HEAD PROFILE",
+        "PALM UNDERSIDE"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
       "textureHeight": 4096,
       "positionsMatch": true,
       "uvsMatch": true,
+      "pbrMapsVerified": [
+        2048,
+        2048,
+        2048
+      ],
       "mode": "native GPU geometry and texture offscreen WebGL"
     }
   },
@@ -446,9 +464,5 @@
       "full menu interaction coverage",
       "all other studios"
     ]
-  },
-  "cleanGeometryRuntime": {
-    "sha256": "af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467",
-    "bytes": 10698840
   }
 }
