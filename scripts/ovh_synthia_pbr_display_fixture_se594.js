@@ -8,7 +8,10 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   renderer2.render(world,camera2);
   const c=renderer2.domElement;
   se594Require(c.width>100&&c.height>100,"native render dimensions");
-  return c.toDataURL("image/png");
+  const copy=document.createElement("canvas");copy.width=c.width;copy.height=c.height;const ctx=copy.getContext("2d",{willReadFrequently:true});ctx.drawImage(c,0,0);
+  const d=ctx.getImageData(0,0,copy.width,copy.height).data;
+  let gold=0;for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2];if(r>85&&g>55&&r>g*1.12&&g>b*1.35)gold++}
+  return {image:copy.toDataURL("image/png"),gold};
  }
  async function se594RunQA(){
   await se594Until(()=>{const {mesh}=se594Selected();return mesh?.material?.map?.image?.width===4096||mesh?.userData?.se455OriginalMaterial?.map?.image?.width===4096},"Native starter texture missing");
@@ -20,13 +23,17 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   se594RefreshButton();let button=document.getElementById("se594SynthiaPBR");
   se594Require(button&&!button.hidden&&!button.disabled,"native PBR control unavailable");
   const baseBefore=se594Inspect();se594Require(!baseBefore.active&&baseBefore.originalIntact,"original editable material unavailable");
-  const matte=se594Shot();
+  const badge=document.getElementById('se455ViewButton');se594Require(badge?.textContent.includes('Material'),'Material badge stale');
+  const bounds=se561ProjectedBounds(),safe=bounds&&se561SafeRect(bounds.cv);
+  se594Require(bounds&&safe&&bounds.right-bounds.left>=64&&bounds.bottom-bounds.top>=64&&bounds.left>=safe.left-3&&bounds.right<=safe.right+3&&bounds.top>=safe.top-3&&bounds.bottom<=safe.bottom+3,'starter outside usable viewport');
+  const matte=se594Shot();se594Require(matte.gold>=80,'starter has no visible gold pigment');
   button.click();
   await se594Until(()=>!se594Inspect().busy,"PBR load timeout");
   const on=se594Inspect();
   se594Require(on.enabled&&on.active&&on.displayClone&&on.originalIntact&&on.uvMatches&&on.mapDimensions.every(x=>x===2048),"native display clone did not load: "+JSON.stringify(on));
   const pbr=se594Shot();
-  se594Require(matte!==pbr,"native renderer output unchanged");
+  se594Require(matte.image!==pbr.image,"native renderer output unchanged");
+  se594Require(pbr.gold>=matte.gold*.50,'PBR lost authored gold pigment: '+pbr.gold+'/'+matte.gold);
   se594Require(view.setMode("clay"),"cannot switch to clay");
   await se594Wait(100);se594Require(!se594Inspect().active&&se594Inspect().originalIntact,"PBR leaked into clay");
   se594Require(view.setMode("shaded"),"cannot restore material view");
@@ -45,7 +52,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   await se594Until(()=>!se594Inspect().enabled&&!se594Inspect().active,"preview failed to disable");
   const after=se594Selected(),off=se594Inspect();
   se594Require(off.originalIntact&&after.part.uvPaintPNG===paint&&JSON.stringify(after.part.topologyMesh)===before,"editable source mutated");
-  return {receipt:{ok:true,startupMaterial:true,originalIntact:true,displayClone:true,mapDimensions:on.mapDimensions,uvMatches:true,clayRespected:true,texturesOffRespected:true,viewRebuildRestored:true,changedUVRejected:true,changedPaintRejected:true,sourceUnchanged:true,nativeRenderChanged:true,controlId:"se594SynthiaPBR"},matte,pbr};
+  return {receipt:{ok:true,startupMaterial:true,startupFramed:true,materialBadge:true,matteGoldPixels:matte.gold,pbrGoldPixels:pbr.gold,originalIntact:true,displayClone:true,mapDimensions:on.mapDimensions,uvMatches:true,clayRespected:true,texturesOffRespected:true,viewRebuildRestored:true,changedUVRejected:true,changedPaintRejected:true,sourceUnchanged:true,nativeRenderChanged:true,controlId:"se594SynthiaPBR"},matte:matte.image,pbr:pbr.image};
  }
  window.SWYRL_ENGINE_SYNTHIA_PBR_QA=Object.freeze({run:se594RunQA});
 }
