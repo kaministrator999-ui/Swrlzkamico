@@ -1,19 +1,19 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "790f168080b35c52e7c8149054f7017ce944c9c6",
-  "browserRun": 46243420637,
+  "candidateCommit": "5412c93314ed762cd211329ef86c8a2b053f9871",
+  "browserRun": 46302791200,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se593-synthia-crown-knuckles-spine",
+  "candidate": "se595-synthia-chest-contour",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "86c4900b06f129e624ca7806ea167b6489e8d1b3",
-      "sha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
-      "bytes": 4329773
+      "baselineGitBlobSha1": "68dc04892c717dcbd1031841b5fb90f7cda28710",
+      "sha256": "661cdd92e83c594d4f6a25be38edffa765234e4883e939ae4b7c850c821f52da",
+      "bytes": 4329790
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "33135923c04f92852c9b9592287a6eef471a2610",
+      "baselineGitBlobSha1": "6e133ef1ef51dd4ea0c343ac4b21cd07ebd034ce",
       "sha256": "30a3f10e32a91e3cda68ecabc7d0f8edf90c632a8174d07c06d60f119ab30f96",
       "bytes": 2662423
     },
