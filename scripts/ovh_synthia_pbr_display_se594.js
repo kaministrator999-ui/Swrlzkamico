@@ -17,6 +17,7 @@ function se594Matches(part,mesh,paint){
  return true;
 }
 function se594Selected(){
+ if(!modelRoot2)return {part:null,mesh:null};
  const part=partById2("clean-topology-humanoid-base");
  const mesh=modelRoot2?.children.find(o=>o.isMesh&&o.userData?.atelierId===part?.id);
  return {part,mesh};
@@ -40,6 +41,7 @@ function se594RefreshButton(){
   button.addEventListener("click",()=>{void se594Toggle()});
  }
  state.button=button;button.hidden=!part||!mesh;
+ if(button.hidden&&(state.enabled||state.busy)){se594Disable(false);return}
  button.disabled=state.busy;button.textContent=state.busy?"PBR loading…":state.enabled?"Synthia PBR · On":"Synthia PBR · Off";
  button.setAttribute("aria-pressed",String(state.enabled));
 }
