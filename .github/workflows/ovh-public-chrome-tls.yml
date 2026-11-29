@@ -1,0 +1,63 @@
+name: OVH independent public Chrome TLS diagnostics
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ovh-public-chrome-tls.yml'
+permissions:
+  contents: read
+jobs:
+  tls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install browser driver only
+        run: python -m pip install 'playwright>=1.50,<2'
+      - name: Compare actual Chrome TLS and CT on public origins
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json,re,subprocess
+          targets=[
+            'https://swrlz-chat.duckdns.org:8443/api/account/status',
+            'https://swrlz-engine.duckdns.org/',
+            'https://valid.ye.test-certs.letsencrypt.org/',
+            'https://valid.yr.test-certs.letsencrypt.org/'
+          ]
+          print(subprocess.check_output(['google-chrome','--version'],text=True).strip())
+          with sync_playwright() as pw:
+            browser=pw.chromium.launch(channel='chrome',headless=True,chromium_sandbox=True)
+            for url in targets:
+              ctx=browser.new_context(ignore_https_errors=False)
+              page=ctx.new_page()
+              session=ctx.new_cdp_session(page)
+              session.send('Security.enable')
+              session.send('Network.enable')
+              def response(e):
+                r=e.get('response',{})
+                if r.get('url','').rstrip('/')!=url.rstrip('/'): return
+                sec=r.get('securityDetails') or {}
+                print('PUBLIC_CHROME_TLS',url,json.dumps({
+                  'httpStatus':r.get('status'),'securityState':r.get('securityState'),
+                  'protocol':sec.get('protocol'),'issuer':sec.get('issuer'),
+                  'ctCompliance':sec.get('certificateTransparencyCompliance'),
+                  'scts':[{'status':s.get('status'),'origin':s.get('origin'),'log':s.get('logDescription')} for s in sec.get('signedCertificateTimestampList',[])]
+                }),flush=True)
+              def security(e):
+                s=e.get('visibleSecurityState',{})
+                print('PUBLIC_CHROME_STATE',url,json.dumps({'state':s.get('securityState'),'issues':s.get('securityStateIssueIds'),'certificateError':(s.get('certificateSecurityState') or {}).get('certificateNetworkError')}),flush=True)
+              session.on('Network.responseReceived',response)
+              session.on('Security.visibleSecurityStateChanged',security)
+              try: page.goto(url,wait_until='domcontentloaded',timeout=20000)
+              except Exception as e:
+                m=re.search(r'net::ERR_[A-Z0-9_]+',str(e))
+                print('PUBLIC_CHROME_NAV',url,m.group() if m else type(e).__name__,flush=True)
+              page.wait_for_timeout(700)
+              ctx.close()
+            browser.close()
+          print('SWRLZ_PUBLIC_CHROME_TLS_DIAGNOSTIC_COMPLETE')
+          PY
