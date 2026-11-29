@@ -159,8 +159,16 @@ function installWheely(adapter) {
     doc.body.classList.add("sw-spectral");
     const footer=doc.querySelector(".composer-shell");
     if(footer&&typeof ResizeObserver!=="undefined"){
-      const syncDock=()=>doc.body.style.setProperty("--sw-dock-reserve",(footer.classList.contains("collapsed")?34:Math.ceil(footer.offsetHeight)+7)+"px");
-      new ResizeObserver(syncDock).observe(footer);new MutationObserver(syncDock).observe(footer,{attributes:true,attributeFilter:["class"]});syncDock();
+      const viewport=doc.querySelector(".chat-viewport");
+      const syncDock=()=>{
+        const reserve=footer.classList.contains("collapsed")?38:Math.ceil(footer.getBoundingClientRect().height)+18;
+        doc.body.style.setProperty("--sw-dock-reserve",reserve+"px");
+        if(viewport)viewport.style.setProperty("bottom",reserve+"px","important");
+      };
+      new ResizeObserver(syncDock).observe(footer,{box:"border-box"});
+      new MutationObserver(syncDock).observe(footer,{attributes:true,attributeFilter:["class"]});
+      doc.querySelector("#prompt")?.addEventListener("input",()=>{syncDock();requestAnimationFrame(syncDock)});
+      window.addEventListener("resize",syncDock,{passive:true});syncDock();
     }
   }
   return {open,close,refresh};

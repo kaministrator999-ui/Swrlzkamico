@@ -51,10 +51,11 @@ with sync_playwright() as p:
             page.locator("#prompt").fill("Demo input")
             assert page.locator("#prompt").input_value()=="Demo input"
             page.locator("#prompt").fill("Demo line\n"*7)
-            page.wait_for_timeout(120)
+            page.wait_for_function("""()=>{const v=document.querySelector('#chatViewport').getBoundingClientRect(),f=document.querySelector('#composerShell').getBoundingClientRect();return v.bottom<=f.top+1}""",timeout=2500)
             shell=page.locator("#composerShell").bounding_box()
             view=page.locator("#chatViewport").bounding_box()
             assert view["y"]+view["height"]<=shell["y"]+1,(view,shell)
+            print("SWRLZ_SPECTRAL_MULTILINE_OK",flush=True)
             page.locator("#prompt").fill("")
             page.locator("#prompt").blur()
             print("SWRLZ_SPECTRAL_CHAT_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=80)).decode(),flush=True)
