@@ -96,6 +96,17 @@ def main():
     result=subprocess.check_output(cmd+["-c",
         "SELECT count(*) FROM information_schema.columns WHERE table_schema='swrlz_account' AND table_name='login_session' AND column_name IN ('user_key_id','user_ciphertext')"],text=True,timeout=15).strip()
     assert result=="2"
+    # Verify the real, hash-bound source patch without writing live files.
+    import importlib.util
+    spec=importlib.util.spec_from_file_location("account_cutover_preflight",SOURCE/"cutover_ovh_station.py")
+    module=importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    ast.parse(module.patch_store((ROOT/"account_chat_store.py").read_text()))
+    ast.parse(module.patch_station((ROOT/"station.py").read_text()))
+    for name in ("account_store.py","station_account_adapter.py"):
+        assert not (ROOT/name).exists() and not (ROOT/name).is_symlink(),"Adapter path already exists: "+name
+        ast.parse((SOURCE/name).read_bytes())
+    print("SWRLZ_ACCOUNT_REAL_SOURCE_PATCH_PREFLIGHT_OK",flush=True)
     print("SWRLZ_ACCOUNT_STAGE_OK",flush=True)
 
 if __name__=="__main__":
