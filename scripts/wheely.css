@@ -165,3 +165,10 @@ body.sw-spectral .first-run-welcome::before{content:"";position:absolute;z-index
 @keyframes swNodeSpark{0%,100%{opacity:.2}50%{opacity:1}}
 .sw-wheel-link.sw-focused{height:2px;background:linear-gradient(90deg,#8de9ff,#e9dcff,#8de9ff);background-size:200% 100%;animation:swEdgeFlow 1.4s linear infinite}
 @media(prefers-reduced-motion:reduce){body.sw-spectral .top-edge::after,body.sw-spectral .sw-wheel-launch::after,body.sw-spectral .composer-box::after,.sw-wheel-card.sw-focused::before,.sw-wheel-preview.sw-focused::before,.sw-wheel-link.sw-focused{animation:none!important}}
+
+/* Keep the reading surface centered on large screens; align title with its avatar. */
+body.sw-spectral .first-run-welcome{width:min(600px,100%)!important;max-width:600px!important;align-self:center;margin:auto!important;box-sizing:border-box}
+body.sw-spectral .top-thread{text-align:left;justify-self:stretch;padding-left:47px}
+body.sw-spectral .top-brand{left:13px;justify-content:flex-start}
+body.sw-spectral .work-count[data-empty="true"]{opacity:.8;color:#d0bafa}
+@media(max-width:680px){body.sw-spectral .top-thread{padding-left:37px}body.sw-spectral .top-brand{left:9px}}

@@ -32,6 +32,10 @@ with sync_playwright() as p:
             print("SWRLZ_SPECTRAL_GUEST_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
             page.set_viewport_size({"width":1280,"height":800})
             page.wait_for_timeout(250)
+            welcome=page.locator(".first-run-welcome").bounding_box()
+            assert welcome["width"]<=601 and abs(welcome["x"]+welcome["width"]/2-640)<=12,welcome
+            assert page.locator("#topThreadTitle").evaluate("e=>getComputedStyle(e).textAlign")=="left"
+            print("SWRLZ_SPECTRAL_DESKTOP_LAYOUT_OK",flush=True)
             print("SWRLZ_SPECTRAL_DESKTOP_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
             page.set_viewport_size({"width":393,"height":740})
             page.locator("#swWheelyLaunch").click()
