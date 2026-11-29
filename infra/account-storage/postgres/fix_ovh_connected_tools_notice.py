@@ -34,13 +34,15 @@ def atomic(data,mode):
         if os.path.exists(name): os.unlink(name)
 
 def verify_js(s):
+    node=subprocess.check_output(["/srv/swrlz/browser-venv/bin/python","-I","-c","from playwright._impl._driver import compute_driver_executable; print(compute_driver_executable()[0])"],text=True,timeout=10).strip()
+    assert Path(node).is_file() and os.access(node,os.X_OK)
     blocks=re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>",s,re.I)
     assert blocks
     for block in blocks:
         if not block.strip(): continue
         with tempfile.NamedTemporaryFile(suffix=".js",mode="w",encoding="utf-8") as f:
             f.write(block);f.flush()
-            subprocess.run(["node","--check",f.name],check=True,timeout=20)
+            subprocess.run([node,"--check",f.name],check=True,timeout=20)
 
 def main():
     assert os.geteuid()!=0 and UI.is_file() and not UI.is_symlink()
