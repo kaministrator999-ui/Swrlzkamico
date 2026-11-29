@@ -19,7 +19,7 @@ def patch(s):
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
       installWheely({
-        theme:true, manage:()=>setMenu(true),
+        theme:true, manage:()=>{setMenu(true);document.getElementById("swManageDismiss")?.focus({preventScroll:true})}, closeManage:()=>setMenu(false),
         threads:()=>chatThreads, active:()=>activeThreadId, historyNode:threadList,
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},
         newChat:()=>startDraft(),

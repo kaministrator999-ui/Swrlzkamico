@@ -4,7 +4,7 @@ function installWheely(adapter) {
   const make=(tag,cls,parent)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(parent)parent.append(n);return n};
   const btn=(parent,cls,label,text,fn)=>{const b=make("button",cls,parent);b.type="button";b.setAttribute("aria-label",label);b.textContent=text;b.addEventListener("click",fn);return b};
   const launch=btn(doc.body,"sw-wheel-launch","Open §wheely","§",()=>open());launch.id="swWheelyLaunch";launch.setAttribute("aria-controls","swWheely");launch.setAttribute("aria-expanded","false");
-  const overlay=make("div","sw-wheel-overlay",doc.body);overlay.id="swWheely";overlay.hidden=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","§wheely chat navigation");
+  const overlay=make("div","sw-wheel-overlay",doc.body);overlay.id="swWheely";overlay.hidden=true;overlay.inert=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","§wheely chat navigation");
   const stage=make("div","sw-wheel-stage",overlay);stage.tabIndex=0;stage.setAttribute("aria-label","Chat history wheel. Use arrow keys to browse.");
   const svg=doc.createElementNS("http://www.w3.org/2000/svg","svg");svg.classList.add("sw-wheel-art");svg.setAttribute("aria-hidden","true");stage.append(svg);
   svg.innerHTML='<defs><linearGradient id="swWyrm"><stop stop-color="#7255c8" stop-opacity=".12"/><stop offset=".35" stop-color="#9c69ed" stop-opacity=".52"/><stop offset=".8" stop-color="#d1acff" stop-opacity=".4"/><stop offset="1" stop-color="#76dbef" stop-opacity=".65"/></linearGradient><linearGradient id="swHorn"><stop stop-color="#9b77ec" stop-opacity=".25"/><stop offset="1" stop-color="#a7efff" stop-opacity=".8"/></linearGradient><radialGradient id="swCoreGlow"><stop stop-color="#9958ed" stop-opacity=".18"/><stop offset="1" stop-color="#9958ed" stop-opacity="0"/></radialGradient></defs><ellipse class="sw-aura" fill="url(#swCoreGlow)"/><path class="sw-guide" fill="none"/><path class="sw-outer-guide" fill="none"/><path class="sw-dragon-glow" fill="none"/><path class="sw-dragon-body" fill="none"/><path class="sw-dragon-spine" fill="none"/><g class="sw-dragon-scales"></g><g class="sw-dragon-head"><path d="M-28 1 Q-20 -5 -19 -12 L-13 -9 -14 -18 -6 -12 Q0 -15 7 -10 L13 -8 22 -8 28 -4 32 1 28 5 18 6 15 9 7 8 -1 15 -8 9 -18 12 -13 4Z" fill="url(#swHorn)" stroke="#cfb5ff" stroke-width="1.2" stroke-opacity=".92"/><path d="M-9 -10 Q-24 -18 -22 -30 Q-16 -23 -10 -20 L-4 -12 M3 -10 Q7 -25 19 -28 L13 -20 12 -12" fill="none" stroke="#cbb4ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 -10 -11 -20 -1 -12 M-15 1 -22 5 -15 8 M-3 8 -9 19 0 13" fill="#b8a1f9" fill-opacity=".55" stroke="#d7c0ff" stroke-width=".7"/><path d="M7 -4 15 -5 12 0 7 -1Z" fill="#bdf7ff"/><path d="M11 -4 11 -1" stroke="#18223b" stroke-width="1.2"/><path d="M18 2 28 1 M22 -3 24 -3 M12 6 18 5" stroke="#e4d5ff" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round"/><path d="M24 4 Q41 14 46 5 M20 7 Q33 24 48 17 M-2 11 Q-1 22 -10 26" fill="none" stroke="#a6dff4" stroke-opacity=".75" stroke-width="1.2"/></g>';
@@ -119,13 +119,13 @@ function installWheely(adapter) {
     const anim=f.animate(reverse?[pos(b),pos(a)]:[pos(a),pos(b)],{duration:310,easing:"cubic-bezier(.2,.75,.25,1)",fill:"both"});anim.onfinish=()=>{f.remove();if(flight===f)flight=null};
   }
   function open(){
-    if(visible)return;adapter.closeOther();visible=true;overlay.hidden=false;launch.setAttribute("aria-expanded","true");
+    if(visible)return;adapter.closeOther();visible=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute("aria-expanded","true");
     searchBox.hidden=true;searchInput.value="";phase=0;velocity=0;lastTime=0;layout();refresh(true);
     const current=list.findIndex(t=>String(t.id)===String(adapter.active()));if(current>=0)phase=current;
     paint();requestAnimationFrame(()=>{if(visible){overlay.classList.add("sw-open");fly(false);launch.classList.add("sw-away");closeBtn.focus({preventScroll:true})}});
     if(!frame)frame=requestAnimationFrame(loop);
   }
-  function close(focus=true){if(!visible)return;fly(true);visible=false;cancelAnimationFrame(frame);frame=0;pointer=null;velocity=0;overlay.classList.remove("sw-open");launch.classList.remove("sw-away");launch.setAttribute("aria-expanded","false");
+  function close(focus=true){if(!visible)return;fly(true);visible=false;overlay.inert=true;cancelAnimationFrame(frame);frame=0;pointer=null;velocity=0;overlay.classList.remove("sw-open");launch.classList.remove("sw-away");launch.setAttribute("aria-expanded","false");
     setTimeout(()=>{if(!visible){overlay.hidden=true;for(const v of nodes){v.excerpt.textContent="";v.title.textContent="";v.card.dataset.threadId="";v.p.removeAttribute("title");v.p.removeAttribute("aria-label");v.card.removeAttribute("title");v.card.removeAttribute("aria-label")}list=[]}},reduce()?0:330);if(focus)launch.focus({preventScroll:true})
   }
   function step(d){if(!list.length)return;velocity=0;phase=Math.round(phase)+d;paint()}
@@ -138,12 +138,20 @@ function installWheely(adapter) {
   stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);stage.addEventListener("lostpointercapture",up);
   stage.addEventListener("wheel",e=>{e.preventDefault();if(list.length){const d=e.deltaY||e.deltaX;phase+=Math.max(-1.5,Math.min(1.5,d/110));velocity=0;paint()}},{passive:false});
   overlay.addEventListener("click",e=>{if(e.target===overlay)close()});
-  overlay.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}else if(e.target!==searchInput&&["ArrowLeft","ArrowUp","ArrowRight","ArrowDown"].includes(e.key)){e.preventDefault();step(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)}else if(e.key==="Tab"){const f=[...overlay.querySelectorAll("button,input,[tabindex='0']")].filter(el=>el.getClientRects().length&&!el.hidden);if(!f.length)return;const i=f.indexOf(doc.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
+  overlay.addEventListener("keydown",e=>{if(e.key==="Escape"&&visible){e.preventDefault();e.stopPropagation();close()}else if(e.target!==searchInput&&["ArrowLeft","ArrowUp","ArrowRight","ArrowDown"].includes(e.key)){e.preventDefault();step(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)}else if(e.key==="Tab"){const f=[...overlay.querySelectorAll("button,input,[tabindex='0']")].filter(el=>el.getClientRects().length&&!el.hidden);if(!f.length)return;const i=f.indexOf(doc.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
   window.addEventListener("resize",()=>{if(visible){layout();paint()}});
   let edge=null;
   doc.addEventListener("touchstart",e=>{const t=e.touches[0];edge=!visible&&t.clientX<18&&!e.target.closest("input,textarea,button,[contenteditable]")?{x:t.clientX,y:t.clientY}:null},{passive:true});
   doc.addEventListener("touchend",e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>65&&Math.abs(t.clientY-edge.y)<48)open();edge=null},{passive:true});
   const observer=new MutationObserver(()=>{if(visible)refresh()});observer.observe(adapter.historyNode,{childList:true});
-  if(adapter.theme)doc.body.classList.add("sw-spectral");
+  if(adapter.theme){
+    const brand=doc.querySelector(".side-menu .side-brand");
+    if(brand&&adapter.closeManage){
+      const dismiss=btn(brand,"sw-manage-dismiss","Close chat management","×",()=>{adapter.closeManage();launch.focus()});
+      dismiss.id="swManageDismiss";
+      doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&doc.body.classList.contains("menu-open"))setTimeout(()=>launch.focus(),0)},true);
+    }
+    doc.body.classList.add("sw-spectral");
+  }
   return {open,close,refresh};
 }

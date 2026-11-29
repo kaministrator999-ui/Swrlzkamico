@@ -35,7 +35,12 @@ with sync_playwright() as p:
             page.locator(".sw-wheel-manage").click()
             assert page.locator("body.menu-open").count()==1
             page.keyboard.press("Escape")
-            assert page.locator("body.menu-open").count()==0
+            page.locator("body.menu-open").wait_for(state="detached")
+            page.locator("#swWheely").wait_for(state="hidden")
+            page.locator("#swWheelyLaunch").click()
+            page.locator(".sw-wheel-manage").click()
+            page.locator("#swManageDismiss").click()
+            page.locator("body.menu-open").wait_for(state="detached")
             print("SWRLZ_SPECTRAL_HEADER_MANAGE_OK",flush=True)
             print("SWRLZ_WHEELY_LIVE_BROWSER_OK",flush=True)
         else:

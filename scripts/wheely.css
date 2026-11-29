@@ -146,3 +146,10 @@ body.sw-spectral .top-status{grid-column:3}
 @media(max-width:680px){body.sw-spectral .top-edge{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr)}
 body.sw-spectral .top-brand{left:9px}
 body.sw-spectral .top-thread{padding-left:32px}}
+
+/* The retiring wheel cannot capture clicks or keys; management retains an explicit exit. */
+.sw-wheel-overlay:not(.sw-open){pointer-events:none}
+body.sw-spectral .sw-manage-dismiss{width:38px;height:38px;flex:0 0 38px;border-radius:11px;border:1px solid #a489d77a;background:#2b2242;color:#f0e6ff;font:26px/1 system-ui,sans-serif;cursor:pointer}
+body.sw-spectral .side-brand{gap:8px}
+body.sw-spectral .side-brand-copy{overflow:hidden}
+body.sw-spectral .side-brand-name{overflow:hidden;text-overflow:ellipsis}
