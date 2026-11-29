@@ -54,38 +54,23 @@ jobs:
           rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
           raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
           source=raw.decode('utf-8')
-          import re
-          # Extract the actual assembled runtime, not stale generator whitespace.
-          for needle in ('let se556Labels=', 'const se556ModelBase=', 'se552ModelRegions=function(t)', 'Numbered UV overlay active'):
-              matches=list(re.finditer(re.escape(needle),source))
-              print('UI20_ASSEMBLED_ANCHOR',needle,len(matches))
-              for match in matches[:6]:
-                  print(source[max(0,match.start()-220):match.start()+1000])
-          # Require exactly one native wrapper and one numbered-model handler.
+          # Use the exact minified SE600 anchors returned by the previous preflight.
           decl='let se556Labels=null,se556LabelsSource=null,se556ShowModel=true;'
-          assert source.count(decl)==1
-          pattern=r'(const\s+se556ModelBase\s*=\s*se552ModelRegions\s*;\s*se552ModelRegions\s*=\s*function\s*\(\s*t\s*\)\s*\{)'
-          wrappers=list(re.finditer(pattern,source))
-          assert len(wrappers)==1,('UI20 wrapper mismatch',len(wrappers))
-          # Keep the original handler's close/status semantics and every existing wrapper.
-          status_line="status('Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.');"
-          hits=list(re.finditer(re.escape(status_line),source))
-          assert len(hits)==1
-          end=hits[0].end()
-          begin=source.rfind("view.addEventListener('click',()=>{",max(0,end-3500),end)
-          assert begin>=0, 'UI20 native numbered button handler mismatch'
-          handler=source[begin:end]
-          assert handler.count('se552Portal?.close();')==1 and handler.count("document.getElementById('se355UVClose')?.click();")==1
-          assert handler.count('se552ModelRegions(se551Target());')==1
-          print('UI20_NUMBERED_HANDLER',handler)
-          # Hold the diagnostic creation while the native modal closes.
-          handler=handler.replace("view.addEventListener('click',()=>{","view.addEventListener('click',()=>{\n se556ReturnPending=true;se552ClearRegionMesh();",1)
-          handler=handler.replace('se552ModelRegions(se551Target());','',1)
-          handler=handler.replace(status_line,"requestAnimationFrame(()=>requestAnimationFrame(()=>{\n se556ReturnPending=false;\n if(se552Portal){se356UVPreviewSchedule();return;}\n if(window.SWYRL_ENGINE_STUDIOS?.active?.()!=='modeler')return;\n se552ModelRegions(se551Target());atelierHDDirty=true;se356UVPreviewSchedule();\n "+status_line+"\n}));",1)
-          source=source[:begin]+handler+source[end:]
-          source=source.replace(decl,decl+'\nlet se556ReturnPending=false;',1)
-          source,n=re.subn(pattern,lambda m:m.group(1)+'\n if(se556ReturnPending)return;',source)
-          assert n==1
+          wrapper='const se556ModelBase=se552ModelRegions;se552ModelRegions=function(t){'
+          status_line='status2("Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.")'
+          close_line='se552ModelRegions(se551Target());se552Portal?.close();document.getElementById("se355UVClose")?.click();'+status_line
+          for anchor in (decl,wrapper,close_line):
+              assert source.count(anchor)==1,('UI20 exact minified anchor mismatch',anchor,source.count(anchor))
+          start=source.index(close_line)
+          prefix='se556ShowModel=true;check.checked=true;if(regions){regions.checked=true;regions.dispatchEvent(new Event("change"))}'
+          assert source[start-len(prefix):start]==prefix
+          original=prefix+close_line
+          replacement='se556ReturnPending=true;se552ClearRegionMesh();'+prefix+'se552Portal?.close();document.getElementById("se355UVClose")?.click();requestAnimationFrame(()=>requestAnimationFrame(()=>{se556ReturnPending=false;if(se552Portal){se356UVPreviewSchedule();return}if(window.SWYRL_ENGINE_STUDIOS?.active?.()!=="modeler")return;se552ModelRegions(se551Target());atelierHDDirty=true;se356UVPreviewSchedule();'+status_line+'}))'
+          assert source.count(original)==1
+          source=source.replace(original,replacement,1)
+          source=source.replace(decl,decl+'let se556ReturnPending=false;',1)
+          source=source.replace(wrapper,wrapper+'if(se556ReturnPending)return;',1)
+          print('UI20_PATCHED_EXACT_SE600_HANDLER',replacement)
           target.write_bytes(source.encode('utf-8'))
           m['assets'][rel]=rec(target.read_bytes())
           m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
