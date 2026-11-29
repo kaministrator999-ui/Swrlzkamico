@@ -122,7 +122,9 @@ def main():
  clean=s.encode();(out/'clean-runtime.js').write_bytes(clean)
  rt['assets']['swrlz-engine-v11.552.js']=dict(sha256=sha(clean),bytes=len(clean))
  marker='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze(';assert s.count(marker)==1
- runtime.write_text(s.replace(marker,Path('scripts/ovh_humanoid_geometry_fixture_se597.js').read_text().replace('SE590_PBR_DATA_PLACEHOLDER',json.dumps(pbr_urls,separators=(',',':')))+'\n'+marker,1))
+ native_anchor='function atelierViewRebuild(){';assert s.count(native_anchor)==1
+ s=s.replace(native_anchor,Path('scripts/ovh_synthia_pbr_display_fixture_se594.js').read_text()+'\n'+native_anchor,1)
+ runtime.write_text(s.replace(marker,Path('scripts/ovh_humanoid_geometry_fixture_se598.js').read_text().replace('SE590_PBR_DATA_PLACEHOLDER',json.dumps(pbr_urls,separators=(',',':')))+'\n'+marker,1))
  rt['cleanGeometryRuntime']=rt['assets']['swrlz-engine-v11.552.js'];rt['assets']['swrlz-engine-v11.552.js']=dict(sha256=sha(runtime.read_bytes()),bytes=runtime.stat().st_size)
  rt['requiredStarterAssets']=manifest['assets'];rt['qaOnly']=True;rt['browserReceipt']={'realStarterCard':False,'errors':['Awaiting full visual review']}
  (T/'manifest.json').write_text(json.dumps(rt,indent=2)+'\n')
