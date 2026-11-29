@@ -1,8 +1,8 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "0ea12668d04af9b83b1617f64739e341cfab9d2b",
-  "candidateCommit": "844a21f5c30f002478bc44e7b16b09decce5918a",
-  "browserRun": 46205910563,
+  "candidateCommit": "2674d8819747215d57ecd70210275211a5bb4809",
+  "browserRun": 46205985268,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
   "candidate": "se577-synthia-lateral-thigh-armor",
