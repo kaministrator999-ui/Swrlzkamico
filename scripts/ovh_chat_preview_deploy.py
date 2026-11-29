@@ -605,6 +605,10 @@ def main():
         text=True).splitlines()
     if ".deploy/account-storage/CONNECTED_TOOLS.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/CONNECTED_TOOLS.json").read_text())
+        if request.get("mode") == "deploy-github-repo-panel":
+            subprocess.run([PYTHON,"-I",str(SOURCE/"infra/account-storage/postgres/deploy_github_repo_panel.py")],check=True,timeout=240)
+            print(rev)
+            return
         if request.get("mode") == "inspect-github-repo-routing":
             subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/inspect_github_repo_routing.py")],check=True,timeout=45)
             print(rev)

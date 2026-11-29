@@ -73,7 +73,11 @@ jobs:
           fi
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/CONNECTED_TOOLS.json; then
-            if grep -Fq '"mode": "inspect-github-repo-routing"' .deploy/account-storage/CONNECTED_TOOLS.json; then
+            if grep -Fq '"mode": "deploy-github-repo-panel"' .deploy/account-storage/CONNECTED_TOOLS.json; then
+              grep -Fxq SWRLZ_GITHUB_PANEL_BROWSER_OK "$d/build-result"
+              grep -Fxq SWRLZ_GITHUB_PANEL_LIVE_HTML_OK "$d/build-result"
+              grep -Fxq SWRLZ_GITHUB_REPO_PANEL_DEPLOY_OK "$d/build-result"
+            elif grep -Fq '"mode": "inspect-github-repo-routing"' .deploy/account-storage/CONNECTED_TOOLS.json; then
               grep -Fxq SWRLZ_GITHUB_REPO_ROUTING_INSPECTED "$d/build-result"
             elif grep -Fq '"mode": "activate-github-oauth-storage"' .deploy/account-storage/CONNECTED_TOOLS.json; then
               grep -Fxq SWRLZ_GITHUB_OAUTH_STATUS_CONTRACT_OK "$d/build-result"

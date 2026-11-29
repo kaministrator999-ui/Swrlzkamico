@@ -1,4 +1,5 @@
 {
-  "mode": "inspect-github-repo-routing",
-  "request": "2026-11-29-station-routing-boundary"
+  "mode": "deploy-github-repo-panel",
+  "request": "2026-11-29-agent-first-panel",
+  "validated_ci_run": 46312638592
 }

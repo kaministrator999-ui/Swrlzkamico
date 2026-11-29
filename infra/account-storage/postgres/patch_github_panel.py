@@ -8,7 +8,7 @@ def patch_ui(s):
     one('<label for="githubRepoSelect">Repository</label>','<label for="githubRepoSelect">Default repository (optional)</label>')
     one('<option value="">Choose a repository…</option>','<option value="">No default repository</option>')
     one('new Option("Choose a repository…","")','new Option("No default repository","")')
-    one('<input id="githubRepoManual"', '<p class="github-connect-status" style="margin:8px 0">Ask §wyrlz to work in a specific repository in chat. Access and approvals are checked by the server.</p>\n          <div hidden style="display:none" aria-hidden="true">\n          <input id="githubRepoManual"')
+    one('<input id="githubRepoManual"', '<p class="github-connect-status" style="margin:8px 0">Name a repository in chat to inspect it, for example owner/repository. Access and write approvals remain server-controlled.</p>\n          <div hidden style="display:none" aria-hidden="true">\n          <input id="githubRepoManual"')
     one('<button id="githubAuthorizeAccess" type="button" hidden>Authorize required access</button>','</div>\n          <button id="githubAuthorizeAccess" type="button" hidden>Authorize required access</button>')
     one('githubRepoSelect.addEventListener("change",()=>{if(githubRepoSelect.value)githubRepoManual.value=githubRepoSelect.value;});','githubRepoSelect.addEventListener("change",()=>{githubRepoManual.value=githubRepoSelect.value;githubRepoSave.click();});')
     one('githubRepoSave.disabled=true;', 'githubRepoSave.disabled=true;githubRepoSelect.disabled=true;')
