@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "4d4bc02f5b7201de7f76e6019eaf33b3497de895dd5353fc7d0a97c25ee42a76",
-      "bytes": 12783289
+      "sha256": "7fdf32fd053eea41698abe8487bf2290ff8704434c75d023d0f375a1c68ea371",
+      "bytes": 12775264
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "e6999ccca39781a48620f39d5bed71ad07475380",
-  "browserRun": 46316802091,
+  "sourceCommit": "e40fb5e399d463c0145db540875776a9875d0954",
+  "browserRun": 46318801379,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -55,123 +55,10 @@
     ]
   },
   "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
-    "profiles": {
-      "desktop": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "desktop",
-        "viewport": {
-          "width": 2560,
-          "height": 1440
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": false,
-        "hasTouch": false,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 2560,
-          "height": 1440,
-          "dpr": 1,
-          "screenWidth": 2560,
-          "screenHeight": 1440,
-          "touch": 0,
-          "coarse": false,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 2,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
-          "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
-        },
-        "durationMs": 48341,
-        "screenshots": {
-          "starter-library.png": "fb782a1f07656b7dc0b12071f778b8fb213d0d698a684a0b8984e559cb95c1a0",
-          "native-starter.png": "fbde2c4a46f82b68d46d51bd5de1a0310100d472efcbb4249739b1feb6da2bad",
-          "expanded-uv-default.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
-          "native-uv-numbered.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
-          "native-numbered-model.png": "8484342833ea6466681570dfb424ab1e3bdf93e76b09471a5a980a0853ca3bfc"
-        }
-      },
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 2,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
-          "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
-        },
-        "durationMs": 31064,
-        "screenshots": {
-          "starter-library.png": "35e5fecb599c46019a0db9bc48ff69b4a09e8aa80cbf6395b6188f4a482e696e",
-          "native-starter.png": "a9941f43c94539c47d843de7bad8d07bf733d8cfe55905e5f46b82a08193a95b",
-          "expanded-uv-default.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
-          "native-uv-numbered.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
-          "native-numbered-model.png": "2a2d14c47c73a63d28bd7c37a31e663b88c70f61b1eb575b405a81faeb1e19d5"
-        }
-      }
-    }
+    "realStarterCard": false,
+    "errors": [
+      "Awaiting native rig lab tests"
+    ]
   },
   "previousCandidateBrowserReceipt": {
     "realStarterCard": false,
@@ -282,7 +169,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting native rig lab tests"
+      "Awaiting UI21 screenshot review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -589,5 +476,12 @@
   "cleanGeometryRuntime": {
     "sha256": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
     "bytes": 12774923
+  },
+  "ui21Integration": {
+    "ui20TestedCommit": "6af065e9f4378fa72ed9c8944db209a62ad27462",
+    "ui20BrowserRun": 46316516038,
+    "rigBrowserRun": 46316802091,
+    "sceneSha256": "41049f4ff7a1e406cdf0a1093b6aacf4ea350754bcf218d553a9d73460ee4857",
+    "fixtureFree": true
   }
 }
