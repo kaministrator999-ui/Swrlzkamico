@@ -1,0 +1,186 @@
+name: OVH UI24 Game Engine compact chrome visual review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui24-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage exact clean baseline and preflighted UI candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Capture the latest shared candidate under the existing browser lock.
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          BASE=$(git rev-parse HEAD)
+          # Temporarily review only the exact live UI22 baseline under the browser lock.
+          # Restore the newer character candidate afterward, byte-for-byte.
+          git restore --source=d013f2213c63adcf876e50915c91ee5bc1c1cb43 -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json'; m=json.loads(p.read_text())
+          scene='scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json'
+          assert not m['qaOnly'] and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76'
+          assert m['requiredStarterAssets'][scene]['sha256']=='c23c3864d9b56d5a3d6ed340ac66a15a19d5c767ef2a1fc348bb3048153c26cd'
+          rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
+          raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
+          assert rec(raw)['sha256']=='07d53955d62af963d6c113be5876cf3abec397b9cb15c915b929e66c4e861110'
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for path,meta in u['assets'].items():
+              assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          css=Path('projects/swrlz-forge-moba/runtime/game_chrome_forward_ui24.css').read_text()
+          style='<style id="swrlzGameChromeUI24">'+css+'</style>'
+          for page in ('index.html','modeler.html'):
+              path=R/'overlay'/page
+              data=path.read_bytes();assert rec(data)==m['assets'][page]
+              html=data.decode()
+              assert '</head>' in html and 'swrlzGameChromeUI24' not in html
+              html=html.replace('</head>',style+'</head>',1)
+              path.write_bytes(html.encode())
+              m['assets'][page]=rec(path.read_bytes())
+          source=raw.decode()
+          anchor='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze('
+          assert source.count(anchor)==1
+          fixture="\n// UI24 GAME QA ONLY: Native navigation, no forced rendering or fabricated game scene.\nif(new URLSearchParams(location.search).get(\"serverqa\")===\"1\"){\n const api=window.SWYRL_ENGINE_UV_NUMBERING;\n const original=api.inspect.bind(api);\n let armed=false,uvReceipt=null,ready=false,started=false,eventSeen=false;\n let state=null;\n const loadApi=()=>window.SWYRL_ENGINE_PROJECT_LOAD?.read?.();\n const perf=()=>window.SWYRL_ENGINE_PERFORMANCE_V11190?.snapshot?.();\n const studio=()=>window.SWYRL_ENGINE_STUDIOS?.active?.();\n document.addEventListener(\"click\",e=>{\n  if(e.target?.closest?.(\"[data-se556-view]\"))armed=true;\n },true);\n function visibleCanvas(){\n  return Array.from(document.querySelectorAll(\"canvas\")).some(c=>{\n   const r=c.getBoundingClientRect(),s=getComputedStyle(c);\n   if(r.width<100||r.height<100||!c.width||!c.height||s.display===\"none\"||s.visibility===\"hidden\")return false;\n   const x=Math.min(innerWidth-1,Math.max(0,r.left+r.width*.5)),y=Math.min(innerHeight-1,Math.max(0,r.top+r.height*.5));\n   const hit=document.elementFromPoint(x,y);\n   return hit===c;\n  });\n }\n function navigate(){\n  const previous=loadApi()?.lastName;\n  window.addEventListener(\"swrlz:project-loaded\",e=>{if(e.detail?.studio===\"game\")eventSeen=true;});\n  if(window.SWYRL_ENGINE_STUDIOS?.change?.(\"game\")!==true)throw Error(\"UI24 native game navigation failed\");\n  const project=document.getElementById(\"projectBtn\");\n  if(!project)throw Error(\"UI24 project menu missing\");\n  project.click();\n  document.getElementById(\"se236StarterTab-games\")?.click();\n  const card=document.querySelector('button[data-project-template=\"glitch-dragons-den\"]');\n  if(!card)throw Error(\"UI24 Dragon Den starter missing\");\n  card.click();\n  let framesAtLoad=null,stable=0;\n  const start=performance.now();\n  function observe(){\n   const load=loadApi(),p=perf(),hub=document.getElementById(\"projectHub\");\n   const loaded=eventSeen&&studio()===\"game\"&&!load?.active&&load?.lastOutcome===\"success\"&&load?.lastName!==previous&&!hub?.classList.contains(\"show\");\n   if(loaded&&framesAtLoad===null)framesAtLoad=p?.totalRendered;\n   const rendered=loaded&&Number.isFinite(framesAtLoad)&&p?.totalRendered>=framesAtLoad+3&&p?.draws>0&&p?.triangles>0&&visibleCanvas();\n   stable=rendered?stable+1:0;\n   state={studio:studio(),loadedEvent:eventSeen,load:load?.lastOutcome,name:load?.lastName,loading:load?.active,renderedFrames:framesAtLoad===null?0:p?.totalRendered-framesAtLoad,draws:p?.draws,triangles:p?.triangles,visibleCanvas:visibleCanvas(),stable};\n   if(stable>=3){\n    const report=document.createElement(\"pre\");\n    Object.assign(report.style,{position:\"fixed\",bottom:\"4px\",left:\"4px\",zIndex:\"2147483000\",margin:\"0\",maxWidth:\"calc(100vw - 8px)\",background:\"#101828\",color:\"#d9f4ff\",font:\"10px monospace\",padding:\"4px\",whiteSpace:\"pre-wrap\",pointerEvents:\"none\"});\n    report.textContent=\"UI24 GAME READY \"+JSON.stringify(state);\n    document.body.append(report);\n    ready=true;return;\n   }\n   if(performance.now()-start>17000)throw Error(\"UI24 game readiness timeout \"+JSON.stringify(state));\n   requestAnimationFrame(observe);\n  }\n  requestAnimationFrame(observe);\n }\n window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){\n  const actual=original(...args);\n  if(!armed)return actual;\n  if(!started&&!document.getElementById(\"se552UVHost\")&&actual.labels>=1){\n   uvReceipt=actual;started=true;setTimeout(navigate,0);\n  }\n  // The fixed QA harness waits for the prior model receipt before its final screenshot.\n  // Hold that real receipt until native game loading and rendering finish.\n  // This final screenshot is explicitly GAME evidence, not a UV screenshot.\n  if(started)return ready?{...uvReceipt,gameQA:state}:{...actual,labels:0};\n  return actual;\n }});\n}\n// UI24 GAME QA END\n"
+          target.write_bytes(source.replace(anchor,fixture+'\n'+anchor,1).encode())
+          m['assets'][rel]=rec(target.read_bytes())
+          m['ui24GameReview']={'qaOnly':True,'baseline':rec(raw),'starter':'glitch-dragons-den','screenshot':'native-numbered-model.png is the final loaded game view'}
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting UI24 screenshot review']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui24.mjs"
+          node --check "$RUNNER_TEMP/ui24.mjs"
+          git diff --exit-code d013f2213c63adcf876e50915c91ee5bc1c1cb43 -- .deploy/engine-uv/payload/overlay
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --exit-code d013f2213c63adcf876e50915c91ee5bc1c1cb43 -- .deploy/engine-uv/payload/overlay
+          git commit -m 'Stage isolated UI24 game chrome and readiness fixture on exact live UI22'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          status=0
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots']
+          print('UI24_CAPTURED_NOT_VISUALLY_APPROVED',profile)
+          PY
+            test "$status" = 0
+          done
+      - name: Require final loaded game screenshots and preserve explicit evidence names
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,hashlib,shutil
+          from pathlib import Path
+          for profile in ('mobile','desktop'):
+              folder=Path('engine-asset-lab')/profile
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and not r['errors'] and not r['missing']
+              shot=folder/'native-numbered-model.png'
+              assert hashlib.sha256(shot.read_bytes()).hexdigest()==r['screenshots'][shot.name]
+              shutil.copyfile(shot,folder/'game-loaded.png')
+              print('UI24 loaded game gate completed; final layout requires visual review',profile)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui24-ovh-review-evidence
+          path: engine-asset-lab/
+          if-no-files-found: warn
+      - name: Restore prior shared candidate after isolated UI review
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact prior character candidate after isolated UI screenshot review'
+          git push origin HEAD:main
