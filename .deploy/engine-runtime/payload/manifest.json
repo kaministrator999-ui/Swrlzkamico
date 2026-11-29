@@ -12,8 +12,8 @@
       "bytes": 689826
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "4ed19b3582cd62ef1c505e19535cf6573de2cc93f89bcad9f6c7ac3a531fe5d0",
-      "bytes": 10703415
+      "sha256": "5367c5b959c875c76fbb17bc198f929975148cbf962a7b4250e0c941915be751",
+      "bytes": 10697545
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -328,17 +328,17 @@
       "ok": true,
       "views": [
         "FRONT \u00b7 TEXTURED",
-        "HIP FRONT",
-        "HIP REAR",
-        "HIP RIGHT SIDE",
-        "HIP LEFT SIDE",
-        "RIGHT FRONT THREE-QUARTER",
-        "LEFT FRONT THREE-QUARTER",
-        "RIGHT REAR THREE-QUARTER",
-        "LEFT REAR THREE-QUARTER",
-        "RIGHT PAD \u00b7 CLAY",
-        "LEFT PAD \u00b7 CLAY",
-        "HIP HIGH ANGLE"
+        "THREE-QUARTER \u00b7 TEXTURED",
+        "PROFILE \u00b7 TEXTURED",
+        "FRONT \u00b7 CLAY",
+        "LIPS FRONT",
+        "LIPS THREE-QUARTER",
+        "LIPS PROFILE",
+        "LIPS CLAY",
+        "BROWS FRONT",
+        "BROWS THREE-QUARTER",
+        "BROW RIDGE CLAY",
+        "FULL CHARACTER"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
@@ -351,17 +351,17 @@
       "ok": true,
       "views": [
         "FRONT \u00b7 TEXTURED",
-        "HIP FRONT",
-        "HIP REAR",
-        "HIP RIGHT SIDE",
-        "HIP LEFT SIDE",
-        "RIGHT FRONT THREE-QUARTER",
-        "LEFT FRONT THREE-QUARTER",
-        "RIGHT REAR THREE-QUARTER",
-        "LEFT REAR THREE-QUARTER",
-        "RIGHT PAD \u00b7 CLAY",
-        "LEFT PAD \u00b7 CLAY",
-        "HIP HIGH ANGLE"
+        "THREE-QUARTER \u00b7 TEXTURED",
+        "PROFILE \u00b7 TEXTURED",
+        "FRONT \u00b7 CLAY",
+        "LIPS FRONT",
+        "LIPS THREE-QUARTER",
+        "LIPS PROFILE",
+        "LIPS CLAY",
+        "BROWS FRONT",
+        "BROWS THREE-QUARTER",
+        "BROW RIDGE CLAY",
+        "FULL CHARACTER"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
@@ -426,9 +426,5 @@
       "zoom icon",
       "full interaction coverage"
     ]
-  },
-  "cleanGeometryRuntime": {
-    "sha256": "5367c5b959c875c76fbb17bc198f929975148cbf962a7b4250e0c941915be751",
-    "bytes": 10697545
   }
 }
