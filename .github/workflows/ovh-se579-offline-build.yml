@@ -1,0 +1,33 @@
+name: SE579 isolated character build and UV audit
+on:
+  push:
+    branches: ['se579-visual-polish']
+    paths: ['.github/workflows/ovh-se579-offline-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exact live-model candidate without touching server or main
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user 'Pillow==11.3.0' 'numpy==2.2.6'
+          python3 -m py_compile scripts/ovh_humanoid_geometry_se579.py
+          python3 scripts/ovh_humanoid_geometry_se579.py
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const core=fs.readFileSync('.deploy/engine-runtime/payload/overlay/assets/uv-unwrapper/uv_lscm_core_v11_555.mjs','utf8');
+          const {se557Audit}=await import('data:text/javascript;base64,'+Buffer.from(core+'\nexport {se557Audit};').toString('base64'));
+          const scene=JSON.parse(fs.readFileSync('.deploy/engine-uv/payload/overlay/scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json','utf8'));
+          const audit=se557Audit(scene.project.modelAtelier.parts[0].topologyMesh);
+          console.log('SE579_EXACT_UV_AUDIT',JSON.stringify(audit));
+          fs.writeFileSync('geometry-evidence/uv-audit.json',JSON.stringify(audit,null,2));
+          if(audit.degenerate||audit.negativeWinding||audit.positiveAreaOverlapPairs)throw Error('UV audit failed');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se579-isolated-model-and-texture
+          path: geometry-evidence/
