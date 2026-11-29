@@ -55,6 +55,61 @@ def main():
         tls=subprocess.run(["openssl","s_client","-connect",f"{host}:{port}","-servername",host,"-verify_hostname",host,"-verify_return_error"],input="",capture_output=True,text=True,timeout=20)
         cert=subprocess.run(["openssl","x509","-noout","-issuer","-subject","-dates","-ext","subjectAltName"],input=tls.stdout,capture_output=True,text=True,timeout=10)
         print("TLS_CERT",host,port,"verified",tls.returncode==0,cert.stdout.strip())
+    # Static inventory of insecure URL literals: emit only scheme, host and
+    # port, not query strings, credentials, paths, or source lines.
+    from urllib.parse import urlsplit
+    from collections import Counter
+    urls=Counter()
+    for match in re.finditer(r"""(?:http|ws)://[^\s"'<>\x60\\)]+""",s,re.I):
+        try:
+            u=urlsplit(match.group())
+            if u.hostname:
+                urls[(u.scheme,u.hostname,u.port)] += 1
+        except ValueError:
+            pass
+    for (scheme,host,port),count in sorted(urls.items(),key=lambda x:str(x[0])):
+        print("INSECURE_LITERAL",json.dumps({"scheme":scheme,"host":host,"port":port,"count":count}))
+    import socket
+    for host,port in HOSTS:
+        print("DNS_ADDRESSES",host,sorted({i[4][0] for i in socket.getaddrinfo(host,port,type=socket.SOCK_STREAM)}))
+    # Verify TLS with a fresh Chromium profile, no certificate override.
+    # The protected origin may respond with 401; this is not authenticated QA.
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("CHROMIUM_PROBE_UNAVAILABLE", "playwright missing")
+    else:
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,chromium_sandbox=True,
+                args=["--disable-dev-shm-usage","--disable-background-networking"],timeout=20000)
+            try:
+                ctx=browser.new_context(ignore_https_errors=False)
+                page=ctx.new_page()
+                cdp=ctx.new_cdp_session(page)
+                cdp.send("Security.enable")
+                cdp.send("Network.enable")
+                def security(event):
+                    state=event.get("visibleSecurityState",{})
+                    print("CHROMIUM_SECURITY",json.dumps({"state":state.get("securityState"),
+                        "issues":state.get("securityStateIssueIds"),
+                        "certificateError":(state.get("certificateSecurityState") or {}).get("certificateNetworkError")}),flush=True)
+                def response(event):
+                    res=event.get("response",{})
+                    if res.get("url","").rstrip("/")=="https://swrlz-chat.duckdns.org:8443":
+                        sec=res.get("securityDetails") or {}
+                        print("CHROMIUM_ORIGIN",json.dumps({"status":res.get("status"),"securityState":res.get("securityState"),
+                            "issuer":sec.get("issuer"),"protocol":sec.get("protocol")}),flush=True)
+                cdp.on("Security.visibleSecurityStateChanged",security)
+                cdp.on("Network.responseReceived",response)
+                try:
+                    page.goto("https://swrlz-chat.duckdns.org:8443/",wait_until="domcontentloaded",timeout=15000)
+                except Exception as exc:
+                    # Only report Chromium's standardized network error code.
+                    match=re.search(r"net::ERR_[A-Z0-9_]+",str(exc))
+                    print("CHROMIUM_NAVIGATION",match.group() if match else type(exc).__name__)
+                page.wait_for_timeout(1000)
+            finally:
+                browser.close()
     with urllib.request.urlopen("http://127.0.0.1:8766/api/account/status",timeout=10) as response:
         obj=json.load(response)
     print("ACCOUNT_STATUS",json.dumps({"durable":obj.get("durable"),"authority":obj.get("authority")}))
