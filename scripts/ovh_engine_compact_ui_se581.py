@@ -30,13 +30,22 @@ if re.search(pattern,text):
 else:
     assert text.count('swrlz-atelier-top-settings-open-v1')==1
     assert re.search(r'\bconst\s+defaultOpen\s*=\s*false;',text)
-old='state[k].rightCollapsed=r.rightCollapsed===true;'
-new="state[k].rightCollapsed=typeof r.rightCollapsed==='boolean'?r.rightCollapsed:k==='model'&&(state.mode==='compact'||(state.mode==='auto'&&innerWidth<700));"
-text=once(text,old,new)
-# Preserve actual VR errors while distinguishing unsupported hardware.
-old_vr="  if(state.error){status.textContent=state.error;status.dataset.error='true';}\n  else if(state.supported===false){status.textContent='Headset browser required';status.dataset.error='false';}"
-new_vr="  // Missing immersive support is a capability notice, not a model error.\n  if(state.supported===false&&!state.active&&!state.busy){status.textContent='VR: headset required';status.dataset.error='false';}\n  else if(state.error){status.textContent=state.error;status.dataset.error='true';}"
-text=once(text,old_vr,new_vr)
+# The shipped bundle is esbuild whitespace-minified and may rename locals.
+# Match the exact semantic assignments, including their bound local names.
+ident=r'[$A-Za-z_][$\w]*'
+dock=re.compile(r'(?P<state>'+ident+r')\[(?P<key>'+ident+r')\]\.rightCollapsed\s*=\s*(?P<saved>'+ident+r')\.rightCollapsed\s*===\s*(?:true|!0)\s*;')
+def dock_replace(m):
+    state,key,saved=(m[k] for k in ('state','key','saved'))
+    return f"{state}[{key}].rightCollapsed=typeof {saved}.rightCollapsed==='boolean'?{saved}.rightCollapsed:{key}==='model'&&({state}.mode==='compact'||({state}.mode==='auto'&&innerWidth<700));"
+text,n=dock.subn(dock_replace,text)
+assert n==1,('exact dock restore assignment count',n, [text[max(0,m.start()-90):m.end()+90] for m in list(re.finditer(r'\.rightCollapsed\s*=',text))[:12]])
+# Match the two adjacent status branches with the same identifiers throughout.
+vr=re.compile(r'if\s*\(\s*(?P<state>'+ident+r')\.error\s*\)\s*\{\s*(?P<status>'+ident+r')\.textContent\s*=\s*(?P=state)\.error\s*;\s*(?P=status)\.dataset\.error\s*=\s*["\x27]true["\x27]\s*;?\s*\}\s*else\s+if\s*\(\s*(?P=state)\.supported\s*===\s*(?:false|!1)\s*\)\s*\{\s*(?P=status)\.textContent\s*=\s*["\x27]Headset browser required["\x27]\s*;\s*(?P=status)\.dataset\.error\s*=\s*["\x27]false["\x27]\s*;?\s*\}')
+def vr_replace(m):
+    state,status=m['state'],m['status']
+    return f"if({state}.supported===false&&!{state}.active&&!{state}.busy){{{status}.textContent='VR: headset required';{status}.dataset.error='false';}}else if({state}.error){{{status}.textContent={state}.error;{status}.dataset.error='true';}}"
+text,n=vr.subn(vr_replace,text)
+assert n==1,('exact VR status branches count',n, [text[max(0,m.start()-220):m.end()+150] for m in list(re.finditer('Headset browser required',text))[:4]])
 target.write_text(text)
 m['assets'][rel]=record(target.read_bytes())
 css=(SOURCE/'studio_editor_layout_v11_320.css').read_text()
