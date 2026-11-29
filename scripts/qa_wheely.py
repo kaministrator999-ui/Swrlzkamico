@@ -38,6 +38,28 @@ with sync_playwright() as p:
             print("SWRLZ_SPECTRAL_DESKTOP_LAYOUT_OK",flush=True)
             print("SWRLZ_SPECTRAL_DESKTOP_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
             page.set_viewport_size({"width":393,"height":740})
+            # Use the real guest DOM and styles; never send or persist demo messages.
+            page.evaluate("""()=>{const list=document.querySelector('.message-list');list.querySelector('.first-run-welcome')?.remove();const user=document.createElement('article');user.className='user-message rendered-message';user.innerHTML='<div class="user-meta">You</div><div class="user-bubble">Can we make the interface look like the spectral dragon wheel?</div><div class="user-avatar-fallback">Y</div>';list.append(user);const a=document.querySelector('#assistantTemplate')?.cloneNode(true)||document.createElement('article');a.removeAttribute('id');a.removeAttribute('aria-hidden');a.className='message assistant-message rendered-message visible';if(!a.querySelector('.assistant-body'))a.innerHTML='<div class="assistant-head"><img class="kompanion-icon" src="/chat/§wyrlz/assets/kompanion.png" alt=""><div class="assistant-name">§wyrlz</div></div><div class="assistant-body"></div>';a.querySelector('.assistant-body').textContent='The spectral header and composer now share the same luminous frame, curved energy lines and violet-cyan accents.';const details=document.createElement('details');details.className='message-evidence';details.innerHTML='<summary>Evidence / provenance</summary><div class="message-evidence-body">Demonstration source only.</div>';a.append(details);const actions=document.createElement('div');actions.className='assistant-actions';actions.innerHTML='<button type="button" class="copy-response">Copy</button>';a.append(actions);list.append(a);document.querySelector('#topThreadTitle').textContent='Spectral design';document.querySelector('#chatViewport').scrollTop=0}""")
+            page.wait_for_timeout(400)
+            for selector in (".sw-crown-art",".sw-dock-art",".sw-input-art"):
+                assert page.locator(selector).count()==1
+                assert page.locator(selector).evaluate("e=>getComputedStyle(e).pointerEvents")=="none"
+            assert page.locator("#chatViewport").bounding_box()["y"]>=page.locator("#topEdge").bounding_box()["y"]+page.locator("#topEdge").bounding_box()["height"]
+            page.locator(".message-evidence summary").click()
+            assert page.locator(".message-evidence").evaluate("e=>e.open")
+            page.locator(".message-evidence summary").click()
+            page.locator("#prompt").fill("Demo input")
+            assert page.locator("#prompt").input_value()=="Demo input"
+            page.locator("#prompt").fill("")
+            page.locator("#prompt").blur()
+            print("SWRLZ_SPECTRAL_CHAT_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=80)).decode(),flush=True)
+            page.locator("#composerCollapse").click()
+            page.wait_for_timeout(350)
+            assert page.locator("#composerShell").evaluate("e=>e.classList.contains('collapsed')")
+            page.locator("#composerCollapse").click()
+            page.wait_for_timeout(350)
+            assert not page.locator("#composerShell").evaluate("e=>e.classList.contains('collapsed')")
+            print("SWRLZ_SPECTRAL_CHASSIS_OK",flush=True)
             page.locator("#swWheelyLaunch").click()
             page.locator(".sw-wheel-manage").click()
             assert page.locator("body.menu-open").count()==1
