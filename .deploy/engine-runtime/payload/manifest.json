@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "4d4bc02f5b7201de7f76e6019eaf33b3497de895dd5353fc7d0a97c25ee42a76",
-      "bytes": 12783289
+      "sha256": "03a8e4ba10ea19a04c7a71309d8f5b926da8a82644c3510c24398fb32662e9e4",
+      "bytes": 12783379
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -27,8 +27,8 @@
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "def636738bc04bff5babec376d14dda33b88b1a1",
-      "sha256": "41049f4ff7a1e406cdf0a1093b6aacf4ea350754bcf218d553a9d73460ee4857",
-      "bytes": 7530291
+      "sha256": "c23c3864d9b56d5a3d6ed340ac66a15a19d5c767ef2a1fc348bb3048153c26cd",
+      "bytes": 7579352
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "e6999ccca39781a48620f39d5bed71ad07475380",
-  "browserRun": 46316802091,
+  "sourceCommit": "f8488d25ac2bd36202a43e8a623e279cb5c5ef63",
+  "browserRun": 46319145504,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -282,7 +282,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting native rig lab tests"
+      "Awaiting native animation review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -587,7 +587,7 @@
   "characterGeometryRun": 46303221260,
   "characterSurfaceRun": 46311401195,
   "cleanGeometryRuntime": {
-    "sha256": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
-    "bytes": 12774923
+    "sha256": "d3c1fc8435ad2b6d38b67a9fc5b1fe49b08a458d53511f5c5012b8aa39a4e262",
+    "bytes": 12775040
   }
 }

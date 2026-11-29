@@ -1,16 +1,16 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "e6999ccca39781a48620f39d5bed71ad07475380",
-  "browserRun": 46316802091,
+  "candidateCommit": "f8488d25ac2bd36202a43e8a623e279cb5c5ef63",
+  "browserRun": 46319145504,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se601-synthia-native-rig",
+  "candidate": "se602-synthia-native-animation",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "def636738bc04bff5babec376d14dda33b88b1a1",
-      "sha256": "41049f4ff7a1e406cdf0a1093b6aacf4ea350754bcf218d553a9d73460ee4857",
-      "bytes": 7530291
+      "sha256": "c23c3864d9b56d5a3d6ed340ac66a15a19d5c767ef2a1fc348bb3048153c26cd",
+      "bytes": 7579352
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
