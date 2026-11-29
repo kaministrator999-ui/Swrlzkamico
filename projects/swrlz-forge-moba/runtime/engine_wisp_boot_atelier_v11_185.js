@@ -54,7 +54,7 @@ function se185InstallAtelierToggle(panel){
  const key='swrlz-atelier-top-settings-open-v1';
  let saved=null;
  try{saved=localStorage.getItem(key)}catch(_){}
- const defaultOpen=!window.matchMedia('(max-width:700px), (pointer:coarse)').matches;
+ const defaultOpen=false;
  let open=saved===null?defaultOpen:saved==='1';
  const apply=()=>{
   panel.classList.toggle('se185-top-collapsed',!open);
