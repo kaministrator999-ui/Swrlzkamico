@@ -4,12 +4,12 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
-      "bytes": 694094
+      "sha256": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
+      "bytes": 697704
     },
     "modeler.html": {
-      "sha256": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
-      "bytes": 694094
+      "sha256": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
+      "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
       "sha256": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "d6d3f1e09fae5d206ff81cdc2c937313ed46c16f",
-  "browserRun": 46295200952,
+  "sourceCommit": "e88c4fabeea5bebc8d3625f7f2db7b8c2ec83537",
+  "browserRun": 46297974532,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -101,18 +101,18 @@
         "errors": [],
         "missing": [],
         "served": {
-          "modeler.html": "53c94d5e21bd011ed5c14ef4b6111022049739b735e754c70de2cb91392b1ae2",
-          "swrlz-engine-v11.552.js": "af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467",
+          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
+          "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
           "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
           "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
         },
-        "durationMs": 44366,
+        "durationMs": 48341,
         "screenshots": {
           "starter-library.png": "fb782a1f07656b7dc0b12071f778b8fb213d0d698a684a0b8984e559cb95c1a0",
-          "native-starter.png": "a2729f08db6ab57c8986a4396fe6c7919785b947835fe9f33f71220768d28a81",
+          "native-starter.png": "fbde2c4a46f82b68d46d51bd5de1a0310100d472efcbb4249739b1feb6da2bad",
           "expanded-uv-default.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
           "native-uv-numbered.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
-          "native-numbered-model.png": "fa60c6da8a93ef96c48033490568d245c44680c2c9a189e71a2a1be898e03908"
+          "native-numbered-model.png": "8484342833ea6466681570dfb424ab1e3bdf93e76b09471a5a980a0853ca3bfc"
         }
       },
       "mobile": {
@@ -157,18 +157,18 @@
         "errors": [],
         "missing": [],
         "served": {
-          "modeler.html": "53c94d5e21bd011ed5c14ef4b6111022049739b735e754c70de2cb91392b1ae2",
-          "swrlz-engine-v11.552.js": "af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467",
+          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
+          "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
           "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
           "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
         },
-        "durationMs": 29508,
+        "durationMs": 31064,
         "screenshots": {
-          "starter-library.png": "257c9f4f7503b62b25a7fc29c600ce46ed977f22fd64e762842ed3c46637b8f9",
-          "native-starter.png": "997189a87bff66746f9eeda234989b6c515ec6dba177465b7b54f66e0129157a",
+          "starter-library.png": "35e5fecb599c46019a0db9bc48ff69b4a09e8aa80cbf6395b6188f4a482e696e",
+          "native-starter.png": "a9941f43c94539c47d843de7bad8d07bf733d8cfe55905e5f46b82a08193a95b",
           "expanded-uv-default.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
           "native-uv-numbered.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
-          "native-numbered-model.png": "4e7a58a78453f7215ebdabff6d8ed94a025222bc678ad420eb7a66ea88577c70"
+          "native-numbered-model.png": "2a2d14c47c73a63d28bd7c37a31e663b88c70f61b1eb575b405a81faeb1e19d5"
         }
       }
     }
@@ -284,62 +284,6 @@
     "errors": [],
     "hash": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
     "profiles": {
-      "desktop": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "desktop",
-        "viewport": {
-          "width": 2560,
-          "height": 1440
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": false,
-        "hasTouch": false,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 2560,
-          "height": 1440,
-          "dpr": 1,
-          "screenWidth": 2560,
-          "screenHeight": 1440,
-          "touch": 0,
-          "coarse": false,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 2,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
-          "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
-        },
-        "durationMs": 48341,
-        "screenshots": {
-          "starter-library.png": "fb782a1f07656b7dc0b12071f778b8fb213d0d698a684a0b8984e559cb95c1a0",
-          "native-starter.png": "fbde2c4a46f82b68d46d51bd5de1a0310100d472efcbb4249739b1feb6da2bad",
-          "expanded-uv-default.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
-          "native-uv-numbered.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
-          "native-numbered-model.png": "8484342833ea6466681570dfb424ab1e3bdf93e76b09471a5a980a0853ca3bfc"
-        }
-      },
       "mobile": {
         "mode": "candidate",
         "executionHost": "swrlz-server",
@@ -382,18 +326,74 @@
         "errors": [],
         "missing": [],
         "served": {
-          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
+          "modeler.html": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
           "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
           "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
           "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
         },
-        "durationMs": 31064,
+        "durationMs": 31321,
         "screenshots": {
-          "starter-library.png": "35e5fecb599c46019a0db9bc48ff69b4a09e8aa80cbf6395b6188f4a482e696e",
-          "native-starter.png": "a9941f43c94539c47d843de7bad8d07bf733d8cfe55905e5f46b82a08193a95b",
+          "starter-library.png": "4ddea81c22a645bf5d8a6d8922143957b8efc8ecd1f7625f974d82c7002b54ae",
+          "native-starter.png": "041e519816c031b60634b04536d7d6e98dbb2d64f5a74e600703c1fc3ad52316",
           "expanded-uv-default.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
           "native-uv-numbered.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
-          "native-numbered-model.png": "2a2d14c47c73a63d28bd7c37a31e663b88c70f61b1eb575b405a81faeb1e19d5"
+          "native-numbered-model.png": "2af6d248d156109b2055da30722417a7c2301e19ccc1b88f7f049229b159881f"
+        }
+      },
+      "desktop": {
+        "mode": "candidate",
+        "executionHost": "swrlz-server",
+        "browserExecutable": "/usr/bin/chromium",
+        "origin": "https://40.160.61.231",
+        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
+        "accountIntegrationVerified": false,
+        "sandbox": true,
+        "profile": "desktop",
+        "viewport": {
+          "width": 2560,
+          "height": 1440
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": false,
+        "hasTouch": false,
+        "chromiumVersion": "156.0.8078.114",
+        "browserDisplay": {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1,
+          "screenWidth": 2560,
+          "screenHeight": 1440,
+          "touch": 0,
+          "coarse": false,
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+        },
+        "ok": true,
+        "realStarterCard": true,
+        "sceneSha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
+        "labels": {
+          "enabled": true,
+          "model": true,
+          "labels": 93,
+          "target": "clean-topology-humanoid-base",
+          "selected": "clean-topology-humanoid-base",
+          "meshCount": 2,
+          "attached": true
+        },
+        "errors": [],
+        "missing": [],
+        "served": {
+          "modeler.html": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
+          "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
+          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
+        },
+        "durationMs": 50298,
+        "screenshots": {
+          "starter-library.png": "bf7b388d0e746c1e76295ff3ec1479b245c737e158dc6221b5389869666880f9",
+          "native-starter.png": "a893425c9b8ee09f6ea435e9e60516ce23c86d95d72f9a8fb183754e5d8e0258",
+          "expanded-uv-default.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
+          "native-uv-numbered.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
+          "native-numbered-model.png": "01df1022096ae32d312f23200e00994cc15be6f0ef715e905f76c90c7ed6edf9"
         }
       }
     }
@@ -637,5 +637,16 @@
       "nativeRenderChanged": true,
       "controlId": "se594SynthiaPBR"
     }
+  },
+  "ui09Review": {
+    "testedCommit": "ef93f411a9a6a2034761bbb7853cf4c8ba07d6c4",
+    "sourceCommit": "e88c4fabeea5bebc8d3625f7f2db7b8c2ec83537",
+    "artifactId": 15324519620,
+    "scope": "Camera positioning and contrast, readable category identifiers and UV Editor label; inspected native Model Studio screenshots",
+    "remaining": [
+      "Full interactive studio audit",
+      "mobile workspace tabs",
+      "particle control icons"
+    ]
   }
 }
