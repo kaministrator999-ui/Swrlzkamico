@@ -86,11 +86,22 @@ const se430ModelCamera=(()=>{
    selectedIds:[...atelierMeshActiveIds()],interior:!!atelierCameraInterior};
  }
  function safeTop(){
-  if(!stage)return 8;const rect=stage.getBoundingClientRect();let bottom=rect.top;
-  for(const node of [$m('ViewportModes'),panel?.querySelector('[data-component-controls]')]){
-   if(!node||node.hidden)continue;const r=node.getBoundingClientRect();if(r.bottom>rect.top&&r.top<rect.bottom)bottom=Math.max(bottom,r.bottom);
+  if(!stage)return 8;
+  const rect=stage.getBoundingClientRect();
+  // Only controls intersecting the orientation widget's right-hand column
+  // can obstruct its axis buttons. Include the real pose and transform UI.
+  let bottom=rect.top;
+  const nodes=[$m('ViewportModes'),panel?.querySelector('[data-component-controls]'),
+   panel?.querySelector('#modelAtelierPoseDeck'),panel?.querySelector('#se320ModelTransform'),
+   panel?.querySelector('#se474SpecificModes')];
+  for(const node of nodes){
+   if(!node||node.hidden)continue;
+   const r=node.getBoundingClientRect();
+   if(r.width<=0||r.height<=0||r.right<=rect.right-132||r.left>=rect.right||
+      r.bottom<=rect.top||r.top>=rect.bottom)continue;
+   bottom=Math.max(bottom,r.bottom);
   }
-  return Math.max(8,Math.round(bottom-rect.top+8));
+  return Math.max(8,Math.ceil(bottom-rect.top+8));
  }
  function refresh(){
   if(!panel||!camera)return;
@@ -102,7 +113,11 @@ const se430ModelCamera=(()=>{
   for(const b of panel.querySelectorAll('[data-se430-frame]'))b.disabled=!usable()||b.dataset.se430Frame==='selected'&&!atelierMeshActiveIds().length;
   for(const b of panel.querySelectorAll('[data-at-view]'))b.setAttribute('aria-pressed',String(b.dataset.atView===state.view));
   const widget=state.widget;if(!widget)return;
-  widget.hidden=!usable();widget.style.top=safeTop()+'px';
+  const top=safeTop(),available=stage?.getBoundingClientRect().height||0;
+  // A large open pose deck may leave no room. The View menu remains
+  // available; restore the orientation widget when the deck is closed.
+  widget.hidden=!usable()||top+120>available-56;
+  widget.style.top=top+'px';
   const output=widget.querySelector('output');output.textContent=(labels[state.view]||'Free orbit')+' · '+(projection==='orthographic'?'Ortho':'Persp');
   camera.updateMatrixWorld(true);const inverse=camera.quaternion.clone().invert();
   for(const b of widget.querySelectorAll('[data-se430-axis]')){
@@ -135,6 +150,7 @@ const se430ModelCamera=(()=>{
   }else if(stage)state.widget=stage.querySelector('[data-se430-orientation]');
   if(state.installedPanel!==panel){
    state.installedPanel=panel;
+   panel.addEventListener('toggle',()=>requestAnimationFrame(refresh),true);
    panel.addEventListener('click',event=>{
     const b=event.target?.closest?.('button');if(!b||!panel.contains(b))return;
     const projection=b.dataset.se430Projection,scope=b.dataset.se430Frame,view=b.dataset.se430View||b.dataset.atView;
