@@ -36,7 +36,7 @@ new=src[src.index(' function safeTop(){'):src.index('\n function refresh(){')].s
 s=s[:a]+new+s[end+1:]
 # Bound the same widget refresh expression in the existing camera owner.
 pattern=r"widget\.hidden\s*=\s*!usable\(\)\s*;\s*widget\.style\.top\s*=\s*safeTop\(\)\s*\+\s*['\"]px['\"]\s*;"
-new_refresh=src[src.index('  const top=safeTop(),available='):src.index('\n  const output=widget.querySelector')].strip()
+new_refresh=src[src.index('  const placement=orientationPlacement()'):src.index('\n  const output=widget.querySelector')].strip()
 s,n=re.subn(pattern,lambda _:new_refresh,s);assert n==1,('camera refresh',n)
 pattern=r"(state\.installedPanel\s*=\s*panel\s*;)(?=panel\.addEventListener\(['\"]click['\"])"
 s,n=re.subn(pattern,lambda a:a[1]+"panel.addEventListener('toggle',()=>requestAnimationFrame(refresh),true);",s);assert n==1,('camera install',n)
@@ -47,6 +47,10 @@ def zoom(m):
     return m[1]+'+'+m[3]
 s,n=re.subn(pattern,zoom,s)
 assert n==1,('zoom label',n,[s[max(0,m.start()-100):m.end()+140] for m in list(re.finditer('modelAtelierZoomIn',s))[:4]])
+# Keep the collapsed native pose menu on one line at compact widths.
+pattern=r'<summary>[^<>]{0,24}Pose & camera frames</summary>'
+s,n=re.subn(pattern,lambda _: '<summary>Pose & camera</summary>',s)
+assert n==1,('pose summary',n,[s[max(0,m.start()-100):m.end()+80] for m in list(re.finditer('Pose & camera frames',s))[:3]])
 target.write_text(s)
 m['assets'][rel]=rec(target.read_bytes())
 m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True

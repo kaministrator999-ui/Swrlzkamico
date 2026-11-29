@@ -44,7 +44,7 @@ def apply(html):
     assert 'V11_11_FACE_POSE_FRAMES' in code
     html=once(html,'  function refreshList(){',code+'\n  function refreshList(){')
     deck="""<details id="modelAtelierPoseDeck" class="atelier-pose-deck">
-      <summary>✦ Pose & camera frames</summary>
+      <summary>Pose & camera</summary>
       <div class="atelier-pose-controls">
         <label>Pose <select id="modelAtelierPoseSelect" aria-label="Choose pose"></select></label>
         <button type="button" id="modelAtelierPoseApply">Apply pose</button>

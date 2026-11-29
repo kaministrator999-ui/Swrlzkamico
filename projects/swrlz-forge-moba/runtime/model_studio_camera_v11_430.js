@@ -103,6 +103,22 @@ const se430ModelCamera=(()=>{
   }
   return Math.max(8,Math.ceil(bottom-rect.top+8));
  }
+ function orientationPlacement(){
+  const rect=stage?.getBoundingClientRect();
+  if(!rect)return {top:8,hidden:true};
+  const top=safeTop();
+  let bottom=rect.height-56;
+  const controls=panel?.querySelector('.atelier-viewport-controls');
+  if(controls&&!controls.hidden){
+   const r=controls.getBoundingClientRect();
+   if(r.width>0&&r.height>0&&r.right>rect.right-132&&r.left<rect.right&&
+      r.top>rect.top&&r.top<rect.bottom)bottom=Math.min(rect.height-8,r.top-rect.top-8);
+  }
+  // On narrow canvases use the lower corner, not the arm/face area.
+  // A large open panel may temporarily occupy the entire safe column.
+  const y=rect.width<=600?Math.max(top,Math.floor(bottom-120)):top;
+  return {top:y,hidden:y+120>bottom};
+ }
  function refresh(){
   if(!panel||!camera)return;
   const projection=camera.isOrthographicCamera?'orthographic':'perspective',viewport=$m('Viewport');
@@ -113,11 +129,9 @@ const se430ModelCamera=(()=>{
   for(const b of panel.querySelectorAll('[data-se430-frame]'))b.disabled=!usable()||b.dataset.se430Frame==='selected'&&!atelierMeshActiveIds().length;
   for(const b of panel.querySelectorAll('[data-at-view]'))b.setAttribute('aria-pressed',String(b.dataset.atView===state.view));
   const widget=state.widget;if(!widget)return;
-  const top=safeTop(),available=stage?.getBoundingClientRect().height||0;
-  // A large open pose deck may leave no room. The View menu remains
-  // available; restore the orientation widget when the deck is closed.
-  widget.hidden=!usable()||top+120>available-56;
-  widget.style.top=top+'px';
+  const placement=orientationPlacement();
+  widget.hidden=!usable()||placement.hidden;
+  widget.style.top=placement.top+'px';
   const output=widget.querySelector('output');output.textContent=(labels[state.view]||'Free orbit')+' · '+(projection==='orthographic'?'Ortho':'Persp');
   camera.updateMatrixWorld(true);const inverse=camera.quaternion.clone().invert();
   for(const b of widget.querySelectorAll('[data-se430-axis]')){
