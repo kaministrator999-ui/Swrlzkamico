@@ -53,6 +53,16 @@ def main():
         if len(data) > 2 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest:
             raise RuntimeError("Source drift; refresh read-only inventory before inspecting " + name)
         tree = ast.parse(data)
+        # The dictionary keys of the reviewed load_chat return are interface
+        # names only (not values). Expose exactly those five keys.
+        if name == "account_chat_store.py":
+            fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "load_chat")
+            returns = [n.value for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict)]
+            assert len(returns) == 1 and len(returns[0].keys) == 5
+            keys = [k.value for k in returns[0].keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+            assert len(keys) == 5 and all(k.isascii() and k.replace("_", "").isalnum() and len(k) <= 32 for k in keys)
+            print("STATION_CHAT_STATE_KEYS", ",".join(keys))
+            SAFE.update(keys)
         print("=== REDACTED ACCOUNT SEMANTICS", name, "===")
         for node in tree.body:
             if isinstance(node, (ast.Import, ast.ImportFrom)):
