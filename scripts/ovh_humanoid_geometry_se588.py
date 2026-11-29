@@ -192,7 +192,7 @@ def main():
  a['topologyMesh']['positions']=b['topologyMesh']['positions'];assert after==prior
  assets={S:new,P:texture,G:old[G]}
  manifest=json.loads((R/'manifest.json').read_text());manifest['assets'].update(manifest.pop('unchangedAssets',{}))
- for rel,data in assets.items():(R/'overlay'/rel).write_bytes(data)
+ for rel,asset_bytes in assets.items():(R/'overlay'/rel).write_bytes(asset_bytes)
  manifest['assets']={rel:dict(baselineGitBlobSha1=hashlib.sha1(b'blob '+str(len(old[rel])).encode()+b'\0'+old[rel]).hexdigest(),sha256=sha(data),bytes=len(data)) for rel,data in assets.items()}
  manifest.update(candidate='se588-synthia-static-finish',baselineCommit=os.environ['GITHUB_SHA'],candidateCommit=os.environ['GITHUB_SHA'],browserRun=int(os.environ['GITHUB_RUN_ID']),texturePngSha256=sha(texture))
  (R/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')

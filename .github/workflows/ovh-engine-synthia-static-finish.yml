@@ -1,4 +1,4 @@
-name: OVH SE588 SYNTHIA static finish and portable PBR
+name: OVH SE588 SYNTHIA static finish and validated PBR export
 on:
   push:
     branches: [main]
