@@ -15,7 +15,7 @@ def clips():
  def idle(t):
   d=stance();d['chest']=[.025*math.sin(t*2*math.pi),0,0];d['head']=[0,.06*math.sin(t*2*math.pi),0];return d
  def guard(t):
-  d=stance(.76,.65);d['thigh_pos']=[-.18,0,.06];d['thigh_neg']=[.10,0,-.06];d['shin_pos']=[.28,0,0];d['shin_neg']=[.22,0,0];d['upper_arm_pos']=[-.20,-.23,-.76];d['upper_arm_neg']=[-.20,.23,.76];d['spine']=[.06,.045*math.sin(t*2*math.pi),0];return d
+  d=stance(.76,.65);d['thigh_pos']=[-.18,0,.06];d['thigh_neg']=[.10,0,-.06];d['shin_pos']=[.28,0,0];d['shin_neg']=[.22,0,0];d['foot_pos']=[-.20,0,0];d['foot_neg']=[-.20,0,0];d['upper_arm_pos']=[-.20,-.23,-.76];d['upper_arm_neg']=[-.20,.23,.76];d['spine']=[.06,.045*math.sin(t*2*math.pi),0];return d
  def ability(t):
   b=math.sin(math.pi*t)**2;d=guard(t);d['upper_arm_pos']=[-.10,-.35*b,-.76+.30*b];d['upper_arm_neg']=[-.10,.35*b,.76-.30*b];d['forearm_pos']=[0,-.65-.25*b,0];d['forearm_neg']=[0,.65+.25*b,0];d['head']=[-.10*b,0,0]
   for side,sg in [('pos',-1),('neg',1)]:
