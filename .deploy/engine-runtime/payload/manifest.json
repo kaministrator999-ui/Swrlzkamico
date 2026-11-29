@@ -12,8 +12,8 @@
       "bytes": 694094
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "7041c304987a569f3ac6e0d181959f147edf68a127ac5beaa0462b0ab321462c",
-      "bytes": 12243994
+      "sha256": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
+      "bytes": 12237151
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -475,8 +475,54 @@
       "all other studios"
     ]
   },
-  "cleanPBRRuntime": {
-    "sha256": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
-    "bytes": 12237151
+  "pbrVerification": {
+    "desktop": {
+      "ok": true,
+      "startupMaterial": true,
+      "startupFramed": true,
+      "materialBadge": true,
+      "matteGoldPixels": 25241,
+      "pbrGoldPixels": 24856,
+      "originalIntact": true,
+      "displayClone": true,
+      "mapDimensions": [
+        2048,
+        2048,
+        2048
+      ],
+      "uvMatches": true,
+      "clayRespected": true,
+      "texturesOffRespected": true,
+      "viewRebuildRestored": true,
+      "changedUVRejected": true,
+      "changedPaintRejected": true,
+      "sourceUnchanged": true,
+      "nativeRenderChanged": true,
+      "controlId": "se594SynthiaPBR"
+    },
+    "mobile": {
+      "ok": true,
+      "startupMaterial": true,
+      "startupFramed": true,
+      "materialBadge": true,
+      "matteGoldPixels": 2361,
+      "pbrGoldPixels": 2000,
+      "originalIntact": true,
+      "displayClone": true,
+      "mapDimensions": [
+        2048,
+        2048,
+        2048
+      ],
+      "uvMatches": true,
+      "clayRespected": true,
+      "texturesOffRespected": true,
+      "viewRebuildRestored": true,
+      "changedUVRejected": true,
+      "changedPaintRejected": true,
+      "sourceUnchanged": true,
+      "nativeRenderChanged": true,
+      "controlId": "se594SynthiaPBR"
+    }
   }
 }
