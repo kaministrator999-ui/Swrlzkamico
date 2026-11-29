@@ -108,6 +108,8 @@ def main():
  assert not rt['qaOnly'] and sha(clean)==rt['assets']['swrlz-engine-v11.552.js']['sha256']=='a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1'
  out=Path('geometry-evidence');out.mkdir(exist_ok=True);(out/'clean-runtime.js').write_bytes(clean)
  s=clean.decode();marker='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze(';assert s.count(marker)==1
+ inner='function atelierViewRebuild(){';assert s.count(inner)==1
+ s=s.replace(inner,Path('scripts/ovh_synthia_rig_fixture_inner_se601.js').read_text()+'\n'+inner,1)
  path.write_text(s.replace(marker,Path('scripts/ovh_synthia_rig_fixture_se601.js').read_text()+'\n'+marker,1))
  rt['cleanGeometryRuntime']=rt['assets']['swrlz-engine-v11.552.js'];rt['assets']['swrlz-engine-v11.552.js']=dict(sha256=sha(path.read_bytes()),bytes=path.stat().st_size);rt['requiredStarterAssets']=u['assets'];rt['qaOnly']=True;rt['browserReceipt']={'realStarterCard':False,'errors':['Awaiting native rig lab tests']};rt['sourceCommit']=os.environ['GITHUB_SHA'];rt['browserRun']=int(os.environ['GITHUB_RUN_ID']);mp.write_text(json.dumps(rt,indent=2)+'\n')
  (out/'rig-report.json').write_text(json.dumps(report,indent=2));(out/'SYNTHIA-SE601.swyrl.json').write_bytes(new)
