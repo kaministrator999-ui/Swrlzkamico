@@ -603,7 +603,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "scripts/ovh_wheely_deploy.py" in changed_paths:
+    if set(changed_paths)&{"scripts/ovh_wheely_deploy.py","scripts/wheely.js","scripts/wheely.css","scripts/qa_wheely.py"}:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_wheely_deploy.py")],check=True,timeout=220)
         print(rev)
         return
