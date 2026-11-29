@@ -33,6 +33,10 @@ else:
 old='state[k].rightCollapsed=r.rightCollapsed===true;'
 new="state[k].rightCollapsed=typeof r.rightCollapsed==='boolean'?r.rightCollapsed:k==='model'&&(state.mode==='compact'||(state.mode==='auto'&&innerWidth<700));"
 text=once(text,old,new)
+# Preserve actual VR errors while distinguishing unsupported hardware.
+old_vr="  if(state.error){status.textContent=state.error;status.dataset.error='true';}\n  else if(state.supported===false){status.textContent='Headset browser required';status.dataset.error='false';}"
+new_vr="  // Missing immersive support is a capability notice, not a model error.\n  if(state.supported===false&&!state.active&&!state.busy){status.textContent='VR: headset required';status.dataset.error='false';}\n  else if(state.error){status.textContent=state.error;status.dataset.error='true';}"
+text=once(text,old_vr,new_vr)
 target.write_text(text)
 m['assets'][rel]=record(target.read_bytes())
 css=(SOURCE/'studio_editor_layout_v11_320.css').read_text()
@@ -46,7 +50,7 @@ for rel in ('modeler.html','index.html'):
     text=once(text,'</head>','<style id="se581CompactNavigation">\n'+extra+'\n</style>\n</head>')
     target.write_text(text);m['assets'][rel]=record(target.read_bytes())
 m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
-m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting SE581 mobile and desktop review']}
+m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting SE581/SE582 UI mobile and desktop review']}
 m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
 p.write_text(json.dumps(m,indent=2)+'\n')
 print('SE581_CANDIDATE',json.dumps(m['assets']))

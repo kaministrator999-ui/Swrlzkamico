@@ -278,3 +278,24 @@ html #modelAtelierPanel[data-se320-ui] #se320ModelTransform button:disabled{
   font-size:11px!important;white-space:normal!important;padding:5px 3px!important;
  }
 }
+/* SE582_UI_READABILITY: existing controls only; keep narrow-screen actions discoverable. */
+@media(max-width:699px){
+ html #modelAtelierPanel #se340ModelVRStatus{
+  max-width:none!important;white-space:nowrap!important;font-size:10px!important;
+ }
+ html #se552UVHost #se356UVPreview,
+ html #se552UVHost .se356-uv-preview-actions{
+  min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+ }
+ html #se552UVHost .se356-uv-preview-actions,
+ html #se552UVHost div:has(>button[data-se551="rotateLeft"]){
+  display:flex!important;flex-wrap:wrap!important;overflow:visible!important;
+  gap:4px!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;position:static!important;
+ }
+ html #se552UVHost .se356-uv-preview-actions button,
+ html #se552UVHost div:has(>button[data-se551="rotateLeft"])>button{
+  flex:0 0 auto!important;min-height:36px!important;max-width:100%!important;
+  white-space:normal!important;font-size:11px!important;padding:5px 7px!important;
+ }
+}

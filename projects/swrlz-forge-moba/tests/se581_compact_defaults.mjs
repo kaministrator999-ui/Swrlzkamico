@@ -19,3 +19,23 @@ assert(settings.includes('const defaultOpen=false;'));
 assert(css.includes('SE581_COMPACT_NAVIGATION'));
 assert(css.includes('[data-se187-tab],[data-se225-tab]'));
 console.log('SE581 source checks passed: fresh and saved dock preferences');
+const vr=fs.readFileSync('projects/swrlz-forge-moba/runtime/model_vr_entry_v11_340.js','utf8');
+const refresh=vr.slice(vr.indexOf(' function refresh(){'),vr.indexOf(' function mount(){'));
+const readout=new Function('state','button','status','window','se181XRLabel',refresh+';refresh();');
+function statusFor(state){
+ const button={setAttribute(){}},status={dataset:{}};
+ readout(state,button,status,{SWYRL_ENGINE_MODEL_VR:{read:()=>state}},()=>{});
+ return {button,status};
+}
+let a=statusFor({supported:false,error:'Model VR needs an immersive WebXR browser, such as Meta Quest Browser.'});
+assert.equal(a.button.disabled,true);
+assert.equal(a.status.textContent,'VR: headset required');
+assert.equal(a.status.dataset.error,'false');
+a=statusFor({supported:true,error:'Session failed'});
+assert.equal(a.status.textContent,'Session failed');
+assert.equal(a.status.dataset.error,'true');
+a=statusFor({supported:true,busy:true});
+assert.equal(a.button.disabled,true);
+assert(css.includes('SE582_UI_READABILITY'));
+assert(css.includes('button[data-se551="rotateLeft"]'));
+console.log('SE582 capability notice and UV transform selector source checks passed');

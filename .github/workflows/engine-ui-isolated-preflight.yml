@@ -1,0 +1,31 @@
+name: Isolated compact UI source and runtime preflight
+on:
+  push:
+    branches: ['review/se579-native-ui-visual-loop']
+    paths:
+      - 'scripts/ovh_engine_compact_ui_se581.py'
+      - 'projects/swrlz-forge-moba/runtime/**'
+      - 'projects/swrlz-forge-moba/tests/se581_compact_defaults.mjs'
+      - '.github/workflows/engine-ui-isolated-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test actual source preference and VR notice paths
+        run: |
+          node --check projects/swrlz-forge-moba/runtime/model_vr_entry_v11_340.js
+          node --check projects/swrlz-forge-moba/runtime/shared_editor_workstations_v11_251.js
+          node projects/swrlz-forge-moba/tests/se581_compact_defaults.mjs
+          python3 -m py_compile scripts/ovh_engine_compact_ui_se581.py scripts/ovh_engine_visual_review_se579.py
+      - name: Build and syntax-check isolated candidate from branch baseline
+        run: |
+          set -euo pipefail
+          python3 scripts/ovh_engine_compact_ui_se581.py
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/compact-ui.mjs"
+          node --check "$RUNNER_TEMP/compact-ui.mjs"
+          git diff --exit-code -- .deploy/engine-uv/payload/overlay
+          echo SE582_ISOLATED_BUILD_PASS

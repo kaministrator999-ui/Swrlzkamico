@@ -9,8 +9,9 @@
   button.textContent=state.active?'Exit model VR':state.busy?'Opening model VR…':'Enter model VR';
   button.setAttribute('aria-pressed',String(!!state.active));
   button.title=state.supported===false?'Immersive WebXR requires a headset browser, such as Meta Quest Browser.':'Open this native model in an immersive controller workspace';
-  if(state.error){status.textContent=state.error;status.dataset.error='true';}
-  else if(state.supported===false){status.textContent='Headset browser required';status.dataset.error='false';}
+  // Missing immersive support is a capability notice, not a model error.
+  if(state.supported===false&&!state.active&&!state.busy){status.textContent='VR: headset required';status.dataset.error='false';}
+  else if(state.error){status.textContent=state.error;status.dataset.error='true';}
   else if(!state.active&&!state.busy){status.textContent='';status.dataset.error='false';}
   se181XRLabel();
  }
