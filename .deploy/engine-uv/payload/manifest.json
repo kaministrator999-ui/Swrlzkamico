@@ -1,21 +1,21 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "e619471cbc0c9370167b61f670753ac2371c336c",
-  "browserRun": 46311401195,
+  "candidateCommit": "e005cd4fc54176fcf618725b67fa36f2fe5b0ed3",
+  "browserRun": 46305716157,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se600-synthia-face-polish",
+  "candidate": "se599-synthia-surface-ready",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "2d1f938316efa8e5b114494688f23c9c0bc78017",
-      "sha256": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd",
-      "bytes": 7253017
+      "baselineGitBlobSha1": "63b7a6b8fb64612a0c2e001628fb0678ca6b0ac8",
+      "sha256": "a9e0ed645fcb3192cc45f3058a004ba2a42f69f975ac1aed7134a4a7dec5b00f",
+      "bytes": 7244081
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "ffa916d81a4e4ac08bfabf98d7543013a46bbdcb",
-      "sha256": "10e49f0ed67b3df6201f9998d0f6d9a37b477372e094c087dec30c36fc5bd8f8",
-      "bytes": 4854841
+      "baselineGitBlobSha1": "6e133ef1ef51dd4ea0c343ac4b21cd07ebd034ce",
+      "sha256": "6401026646b598bf89e7b125673279fda072672ecbb74d1fa51c4acb5271e61f",
+      "bytes": 4848140
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
       "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
@@ -24,7 +24,7 @@
     }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
-  "texturePngSha256": "10e49f0ed67b3df6201f9998d0f6d9a37b477372e094c087dec30c36fc5bd8f8",
+  "texturePngSha256": "6401026646b598bf89e7b125673279fda072672ecbb74d1fa51c4acb5271e61f",
   "anatomicalReport": {
     "mode": "ai-anatomical",
     "packing": {
