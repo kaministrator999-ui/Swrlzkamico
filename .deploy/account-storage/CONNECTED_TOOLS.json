@@ -1,5 +1,6 @@
 {
-  "mode": "stage-github-oauth",
-  "request": "2026-11-29-github-oauth-stage-retry-02",
-  "storage_test_run": 46305616226
+  "mode": "activate-github-oauth-storage",
+  "request": "2026-11-29-github-oauth-storage-activation",
+  "validated_ci_run": 46305616226,
+  "validated_stage_run": 46305721088
 }

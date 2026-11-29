@@ -605,6 +605,12 @@ def main():
         text=True).splitlines()
     if ".deploy/account-storage/CONNECTED_TOOLS.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/CONNECTED_TOOLS.json").read_text())
+        if request.get("mode") == "activate-github-oauth-storage":
+            if request.get("validated_ci_run") != 46305616226 or request.get("validated_stage_run") != 46305721088:
+                raise RuntimeError("Unexpected GitHub OAuth activation request")
+            subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/activate_github_oauth.py")],check=True,timeout=240)
+            print(rev)
+            return
         if request.get("mode") == "stage-github-oauth":
             subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/stage_github_oauth.py")],check=True,timeout=90)
             print(rev)
