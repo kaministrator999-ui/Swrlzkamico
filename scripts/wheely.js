@@ -20,7 +20,7 @@ function installWheely(adapter) {
   const searchClose=btn(searchBox,"sw-search-close","Close search","×",()=>{searchBox.hidden=true;searchInput.value="";refresh(true);stage.focus()});
   const empty=make("div","sw-wheel-empty",stage);empty.hidden=true;
   const items=make("div","sw-wheel-items",stage);
-  let visible=false, list=[], nodes=[], phase=0, velocity=0, frame=0, lastTime=0, pointer=null, suppressUntil=0, previousFocus=null, geometry=null;
+  let visible=false, list=[], nodes=[], phase=0, velocity=0, frame=0, lastTime=0, lastDragon=0, pointer=null, suppressUntil=0, geometry=null, flight=null;
   const reduce=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
   const mod=(n,m)=>((n%m)+m)%m;
   const clean=t=>String(t??"").replace(/[\s]+/g," ").trim();
@@ -28,7 +28,7 @@ function installWheely(adapter) {
   function refresh(reset=false){
     const query=clean(searchInput.value).toLowerCase(), active=adapter.active();
     const old=list[Math.round(mod(phase,Math.max(1,list.length)))%Math.max(1,list.length)]?.id;
-    list=adapter.threads().filter(t=>!query||clean(t.title).toLowerCase().includes(query)||getPreview(t).toLowerCase().includes(query));
+    list=adapter.threads().map(t=>({id:t.id,title:clean(t.title)||"New conversation",preview:getPreview(t),pinned:!!t.pinned,count:(t.messages||[]).length})).filter(t=>!query||t.title.toLowerCase().includes(query)||t.preview.toLowerCase().includes(query));
     if(reset){phase=0;velocity=0}else if(old){const k=list.findIndex(t=>t.id===old);if(k>=0)phase=k+(phase-Math.round(phase))}
     if(!nodes.length)build();
     paint();
@@ -42,11 +42,11 @@ function installWheely(adapter) {
   function layout(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
     const small=w<470, short=h<440;
-    const cw=small?64:100,pw=small?76:126,ch=36,ph=small?40:46;
+    const cw=small?52:w<550?76:94,pw=small?66:w<550?100:120,ch=34,ph=small?38:44;
     const rx2=w/2-pw/2-9,ry2=h/2-ph/2-12;
     const rx1=Math.max(42,rx2-(cw+pw)/2-10),ry1=Math.max(42,ry2-(ch+ph)/2-15);
-    const count=short?5:7, step=count===5?66:46;
-    const hub=Math.min(126, Math.max(74,2*Math.min(rx1-8,ry1-8)));
+    const count=short||small?5:7, step=count===5?66:46;
+    const hub=Math.min(112, Math.max(78,2*Math.min(rx1-cw/2-7,ry1-ch/2-7)));
     geometry={w,h,cx:w/2,cy:h/2,rx1,ry1,rx2,ry2,cw,pw,ch,ph,count,step,hub};
     stage.style.setProperty("--sw-card-w",cw+"px");stage.style.setProperty("--sw-preview-w",pw+"px");stage.style.setProperty("--sw-card-h",ch+"px");stage.style.setProperty("--sw-preview-h",ph+"px");stage.style.setProperty("--sw-hub",hub+"px");
     svg.setAttribute("viewBox","0 0 "+w+" "+h);
@@ -70,16 +70,16 @@ function installWheely(adapter) {
     if(!visible||!geometry)return;const g=geometry, n=list.length;
     empty.hidden=!!n;empty.textContent=searchInput.value?"No matching chats":"No conversations yet";
     const focus=Math.round(phase), frac=phase-focus, half=Math.floor(g.count/2), seen=new Set();
-    for(let j=0;j<nodes.length;j++){
-      const v=nodes[j], offset=j-4, index=n?mod(focus+offset,n):0, angle=(offset-frac)*g.step;
+    for(const offset of [0,-1,1,-2,2,-3,3,-4,4]){
+      const v=nodes[offset+4], index=n?mod(focus+offset,n):0, angle=(offset-frac)*g.step;
       const show=n>0&&Math.abs(offset)<=half+1&&Math.abs(angle)<151&&!seen.has(index)&&Math.abs(offset)<=Math.min(half+1,Math.floor((n-1)/2)+1);
       for(const e of [v.card,v.p,v.link])e.hidden=!show;if(!show)continue;seen.add(index);
       const t=list[index],a=angle*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
       const x=g.cx+g.rx1*s,y=g.cy-g.ry1*c,px=g.cx+g.rx2*s,py=g.cy-g.ry2*c;
       const opacity=Math.min(1,(151-Math.abs(angle))/17+.03);
-      const preview=getPreview(t), title=clean(t.title)||"New conversation";
+      const preview=t.preview, title=t.title;
       if(v.card.dataset.threadId!==String(t.id)||v.title.textContent!==title||v.p.textContent!==preview){
-        v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":(t.messages||[]).length+" msgs";v.p.textContent=preview;
+        v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":t.count+" msgs";v.p.textContent=preview;
         v.card.title=title;v.card.setAttribute("aria-label","Open "+title);v.p.title=preview;v.p.setAttribute("aria-label",title+": "+preview.slice(0,140));
       }
       v.card.classList.toggle("sw-current",String(t.id)===String(adapter.active()));
@@ -91,16 +91,22 @@ function installWheely(adapter) {
   }
   function loop(now){if(!visible)return;const dt=Math.min(32,now-(lastTime||now));lastTime=now;
     if(!pointer){phase+=velocity*dt;velocity*=Math.pow(.94,dt/16);if(Math.abs(velocity)<.0008){velocity=0;phase+=(Math.round(phase)-phase)*Math.min(1,dt*.022)}}
-    if(list.length)phase=mod(phase,list.length);paint();if(!reduce())dragon(now*.0016+phase*.18);frame=requestAnimationFrame(loop);
+    if(list.length)phase=mod(phase,list.length);paint();if(!reduce()&&now-lastDragon>33){lastDragon=now;dragon(now*.0016+phase*.18)}frame=requestAnimationFrame(loop);
+  }
+  function fly(reverse){
+    if(reduce())return;flight?.remove();const a=launch.getBoundingClientRect(),b=closeBtn.getBoundingClientRect();if(!b.width)return;
+    flight=make("div","sw-wheel-flight",doc.body);flight.textContent="§";const f=flight;
+    const pos=r=>({transform:"translate("+(r.left+r.width/2)+"px,"+(r.top+r.height/2)+"px) translate(-50%,-50%) scale("+(r.width/48)+")"});
+    const anim=f.animate(reverse?[pos(b),pos(a)]:[pos(a),pos(b)],{duration:310,easing:"cubic-bezier(.2,.75,.25,1)",fill:"both"});anim.onfinish=()=>{f.remove();if(flight===f)flight=null};
   }
   function open(){
-    if(visible)return;adapter.closeOther();previousFocus=doc.activeElement;visible=true;overlay.hidden=false;launch.setAttribute("aria-expanded","true");
+    if(visible)return;adapter.closeOther();visible=true;overlay.hidden=false;launch.setAttribute("aria-expanded","true");
     searchBox.hidden=true;searchInput.value="";phase=0;velocity=0;lastTime=0;layout();refresh(true);
     const current=list.findIndex(t=>String(t.id)===String(adapter.active()));if(current>=0)phase=current;
-    paint();requestAnimationFrame(()=>{if(visible){overlay.classList.add("sw-open");launch.classList.add("sw-away");closeBtn.focus({preventScroll:true})}});
+    paint();requestAnimationFrame(()=>{if(visible){overlay.classList.add("sw-open");fly(false);launch.classList.add("sw-away");closeBtn.focus({preventScroll:true})}});
     if(!frame)frame=requestAnimationFrame(loop);
   }
-  function close(focus=true){if(!visible)return;visible=false;cancelAnimationFrame(frame);frame=0;pointer=null;velocity=0;overlay.classList.remove("sw-open");launch.classList.remove("sw-away");launch.setAttribute("aria-expanded","false");
+  function close(focus=true){if(!visible)return;fly(true);visible=false;cancelAnimationFrame(frame);frame=0;pointer=null;velocity=0;overlay.classList.remove("sw-open");launch.classList.remove("sw-away");launch.setAttribute("aria-expanded","false");
     setTimeout(()=>{if(!visible){overlay.hidden=true;for(const v of nodes){v.p.textContent="";v.title.textContent="";v.card.dataset.threadId="";v.p.removeAttribute("title");v.p.removeAttribute("aria-label");v.card.removeAttribute("title");v.card.removeAttribute("aria-label")}list=[]}},reduce()?0:330);if(focus)launch.focus({preventScroll:true})
   }
   function step(d){if(!list.length)return;velocity=0;phase=Math.round(phase)+d;paint()}

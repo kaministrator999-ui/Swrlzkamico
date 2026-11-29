@@ -27,8 +27,16 @@ with sync_playwright() as p:
                 assert page.locator(".sw-wheel-card:visible").count()>=3
                 assert page.locator(".sw-wheel-preview:visible").count()==page.locator(".sw-wheel-card:visible").count()
                 assert page.locator(".sw-wheel-preview:visible").first.inner_text().startswith("Latest response")
+                assert page.locator(".sw-wheel-card.sw-current:visible").count()==1
                 for el in page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").all():
                     r=el.bounding_box();assert r["x"]>=-1 and r["y"]>=-1 and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1,(w,h,r)
+                cards=page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").all()
+                boxes=[el.bounding_box() for el in cards]
+                for i,a in enumerate(boxes):
+                    for b in boxes[i+1:]:
+                        overlap_x=min(a["x"]+a["width"],b["x"]+b["width"])-max(a["x"],b["x"])
+                        overlap_y=min(a["y"]+a["height"],b["y"]+b["height"])-max(a["y"],b["y"])
+                        assert overlap_x<=1 or overlap_y<=1,(w,h,a,b)
                 if w==393:
                     raw=page.screenshot(type="jpeg",quality=78)
                     print("SWRLZ_WHEELY_SYNTHETIC_JPEG",base64.b64encode(raw).decode(),flush=True)
