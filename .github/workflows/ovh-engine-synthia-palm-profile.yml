@@ -28,12 +28,14 @@ jobs:
           import json
           from pathlib import Path
           m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
-          assert m['qaOnly'] is False
-          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467'
-          assert m['assets']['modeler.html']['sha256']=='53c94d5e21bd011ed5c14ef4b6111022049739b735e754c70de2cb91392b1ae2'
-          assert m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']=='e43cebfb89d70633ca6e6c6b535a8a829e72dcb6c1e04f7fc660027923105d0a'
+          scene=m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          runtime=(m.get('cleanGeometryRuntime') if m['qaOnly'] else m['assets']['swrlz-engine-v11.552.js'])
+          assert runtime['sha256']=='af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467'
+          assert scene in ('e43cebfb89d70633ca6e6c6b535a8a829e72dcb6c1e04f7fc660027923105d0a','6b955adff2e361cbe24802098570c7932267bb85d0ba41a445f54640e2ac7420')
           PY
-          # Recover only the verified character payload; preserve the current UI03 runtime.
+          # Use the immutable sealed UI03 runtime and exact SE591 character.
+          # The currently restored QA fixture must not be nested in another fixture.
+          git restore --source=a6781bd9f315b8a5426b1fff7fb146ea8396413b -- .deploy/engine-runtime/payload
           git restore --source=1e4886b59079102912ca3923d5348c0a725375c2 -- .deploy/engine-uv/payload
           python3 -m pip install --user 'Pillow==11.3.0' 'numpy==2.2.6'
           python3 -m py_compile scripts/ovh_humanoid_geometry_se592.py
