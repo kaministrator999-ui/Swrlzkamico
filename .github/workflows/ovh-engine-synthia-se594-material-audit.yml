@@ -1,0 +1,54 @@
+name: OVH SE594 native SYNTHIA material lifecycle audit
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-synthia-se594-material-audit.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2184cdf5dd20527669c6590e2bdd65a9a53ee764
+          sparse-checkout: |
+            .deploy/engine-runtime/payload
+            .deploy/engine-uv/payload
+            scripts/ovh_humanoid_geometry_se593.py
+          sparse-checkout-cone-mode: false
+      - name: Inspect exact released renderer and material rebuild contracts
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,re
+          from pathlib import Path
+          root=Path('.deploy/engine-runtime/payload')
+          m=json.loads((root/'manifest.json').read_text())
+          s=(root/'overlay/swrlz-engine-v11.552.js').read_text()
+          assert hashlib.sha256(s.encode()).hexdigest()==m['assets']['swrlz-engine-v11.552.js']['sha256']=='af10be6ae6c17133d132641c6a810885d9b574e5ac5c937be0922f52c8a45467'
+          assert not m['qaOnly'] and m['browserReceipt']['realStarterCard']
+          scene=Path('.deploy/engine-uv/payload/overlay/scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json')
+          assert hashlib.sha256(scene.read_bytes()).hexdigest()=='6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d'
+          out=Path('material-audit');out.mkdir()
+          lines=s.splitlines()
+          patterns=['se455OriginalMaterial','function renderPreview','function atelierViewFlagsFor','function atelierViewModeFor','uvPaintPNG','new THREE.MeshStandardMaterial','function se565ShowStarterMaterial','function.*[Aa]telier.*[Mm]aterial','function.*[Aa]telier.*[Mm]esh','material\\.dispose','metalnessMap','roughnessMap','normalMap','emissiveMap']
+          results={}
+          for pattern in patterns:
+              hits=[]
+              for i,l in enumerate(lines):
+                  if re.search(pattern,l):
+                      if len(l)>12000:
+                          match=re.search(pattern,l);a=max(0,match.start()-400);b=min(len(l),match.end()+600);chunk=l[a:b]
+                      else:
+                          chunk='\n'.join(x[:3000] for x in lines[max(0,i-4):i+5])
+                      hits.append({'line':i+1,'source':chunk})
+              results[pattern]=hits[:45]
+          (out/'material-contracts.json').write_text(json.dumps(results,indent=2))
+          for k,v in results.items():
+              print('SE594_MATERIAL_CONTRACT',k,len(v),[i['line'] for i in v])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se594-native-material-contracts
+          path: material-audit/
