@@ -37,6 +37,10 @@ s=s.replace(anchor,anchor+'se594RefreshButton();',1)
 anchor='ModelAtelier.syncProject();initializeHistory("Opened Clean Topology Humanoid'
 assert s.count(anchor)==1
 s=s.replace(anchor,'ModelAtelier.syncProject();if(!await window.SWYRL_ENGINE_SYNTHIA_PBR.prepareStarter())throw Error("Synthia material startup unavailable");initializeHistory("Opened Clean Topology Humanoid',1)
+# Do not reset the carefully fitted startup camera two frames after completion.
+anchor='requestAnimationFrame(()=>requestAnimationFrame(()=>window.SWYRL_ENGINE_MODEL_ATELIER?.view?.("front")));toast("UV-first humanoid'
+assert s.count(anchor)==1
+s=s.replace(anchor,'toast("UV-first humanoid',1)
 assert s.count('SE594_SYNTHIA_PBR_DISPLAY:')==1
 out=Path('pbr-evidence');out.mkdir(exist_ok=True)
 clean=s.encode()
