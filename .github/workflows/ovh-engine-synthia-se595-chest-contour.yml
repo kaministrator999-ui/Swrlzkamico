@@ -32,6 +32,7 @@ jobs:
           assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4'
           assert m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']=='6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d'
           PY
+          # Retry after the completed UI12 diagnostic released the shared browser lock.
           # Keep the current approved UI and production PBR renderer.
           python3 -m pip install --user 'Pillow==11.3.0' 'numpy==2.2.6'
           python3 -m py_compile scripts/ovh_humanoid_geometry_se595.py
