@@ -1,0 +1,42 @@
+name: OVH Google account DNS preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ovh-google-auth-preflight.yml'
+      - 'scripts/ovh_google_auth_preflight.py'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate only the two application origins
+        run: |
+          python3 scripts/ovh_google_auth_preflight.py --self-test
+          python3 scripts/ovh_google_auth_preflight.py --engine-origin https://swrlz-engine.duckdns.org --chat-origin https://swrlz-chat.duckdns.org:8443
+      - name: Verify public DNS matches the configured OVH host
+        env:
+          EXPECTED_HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+        run: |
+          python3 - <<'PY'
+          import os, socket, sys
+          def ipv4(host):
+              return {x[4][0] for x in socket.getaddrinfo(host, None, socket.AF_INET)}
+          expected = ipv4(os.environ["EXPECTED_HOST"])
+          assert expected, "OVH host resolution failed"
+          ok = True
+          for host in ("swrlz-engine.duckdns.org", "swrlz-chat.duckdns.org"):
+              try:
+                  match = ipv4(host) == expected
+              except OSError:
+                  match = False
+              print(host, "DNS MATCH" if match else "DNS NOT VERIFIED")
+              ok = ok and match
+          sys.exit(0 if ok else 1)
+          PY
