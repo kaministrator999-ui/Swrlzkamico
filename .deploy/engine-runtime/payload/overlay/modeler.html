@@ -9486,6 +9486,107 @@ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=mode
 }
 
 </style>
+<style id="ui03CompactHeader">
+/* UI03_HEADER_COMPACTION — keep the native controls; remove redundant Find only
+   when the standalone Model Studio workspace already supplies it. */
+html #modelAtelierPanel.se187-modeler-page:has(>.se187-model-tabs:not([hidden])>[data-se543-find]:not([hidden])) .atelier-head>[data-se543-find]{
+ display:none!important;
+}
+@media (max-width:699px){
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head{
+  display:flex!important;flex-flow:row wrap!important;justify-content:flex-start!important;
+  align-items:center!important;align-content:start!important;
+  min-height:0!important;padding:5px!important;gap:4px!important;min-width:0!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>strong{
+  order:0!important;flex:0 1 auto!important;min-width:0!important;
+  max-width:100%!important;font-size:12px!important;overflow:hidden!important;text-overflow:ellipsis!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se340-model-vr-entry{
+  order:0!important;flex:0 1 auto!important;max-width:100%!important;min-width:0!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se340-model-vr-entry:has(#se340ModelVRStatus:empty){
+  display:none!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head #se340ModelVRStatus{
+  max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>:is(#se355UVEditorOpen,#se320ModelProjects,[data-se543-find]){
+  order:0!important;flex:0 0 auto!important;min-width:0!important;min-height:36px!important;
+  padding:5px 7px!important;font-size:11px!important;max-width:100%!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>#se496ModeTabs{
+  order:1!important;flex:1 1 100%!important;min-width:0!important;max-width:100%!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.atelier-actions{
+  order:2!important;flex:1 1 100%!important;min-width:0!important;
+  display:flex!important;flex-wrap:wrap!important;justify-content:flex-start!important;
+  margin:0!important;gap:4px!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.atelier-actions>:is(button,details){
+  flex:1 1 auto!important;min-width:0!important;max-width:100%!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.atelier-actions>details>summary{
+  box-sizing:border-box!important;text-align:center!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se251-external-layout{
+  order:3!important;flex:1 1 108px!important;max-width:132px!important;
+  min-width:0!important;gap:4px!important;justify-content:flex-start!important;margin:0!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se251-external-layout select{
+  flex:1 1 76px!important;min-width:74px!important;max-width:104px!important;
+  min-height:36px!important;box-sizing:border-box!important;padding:4px 6px!important;
+  font-size:11px!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se251-external-collapse{
+  order:4!important;flex:1 1 100px!important;min-width:0!important;min-height:36px!important;
+  max-width:100%!important;font-size:11px!important;white-space:normal!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se320-diagnostics-slot{
+  order:5!important;flex:1 1 auto!important;min-width:0!important;
+ }
+ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se251-layout=compact] .atelier-head>.se320-diagnostics-slot #se274HUD>button{
+  min-height:36px!important;max-width:100%!important;white-space:normal!important;
+ }
+}
+
+</style>
+<style id="ui04CameraReadability">
+/* UI04_CAMERA_READABILITY — isolated presentation-only candidate. */
+html #modelAtelierPanel .se430-camera-orientation{
+ background:#101827!important;border-color:#9aacc6!important;
+ box-shadow:0 4px 14px #000b!important;backdrop-filter:none!important;
+}
+html #modelAtelierPanel .se430-camera-orientation line{opacity:1!important;stroke-width:2!important}
+html #modelAtelierPanel .se430-camera-orientation button{
+ background:#101b2c!important;color:var(--axis,#e6edf7)!important;
+ border-color:var(--axis,#e6edf7)!important;font-weight:800!important;
+ box-shadow:0 1px 4px #0008!important;
+}
+html #modelAtelierPanel .se430-camera-orientation button[aria-pressed=true]{
+ background:var(--axis,#e6edf7)!important;color:#101827!important;
+}
+html #modelAtelierPanel .se430-camera-orientation button:focus-visible{
+ outline:2px solid #fff!important;outline-offset:2px!important;
+}
+html #modelAtelierPanel .se430-camera-orientation output{
+ color:#f4f7ff!important;font-weight:700!important;text-shadow:none!important;
+}
+/* Keep the secondary pose deck outside the upper-right camera overlay. */
+html #modelAtelierPanel .atelier-scene .atelier-pose-deck{
+ top:auto!important;bottom:10px!important;right:10px!important;left:auto!important;
+ max-height:calc(100% - 32px)!important;box-sizing:border-box!important;
+}
+html #modelAtelierPanel .atelier-scene .atelier-pose-deck>summary{
+ color:#f4f7ff!important;min-height:32px!important;box-sizing:border-box!important;
+}
+@media(max-width:699px){
+ html #modelAtelierPanel .atelier-scene .atelier-pose-deck{
+  bottom:8px!important;right:8px!important;max-width:calc(100% - 16px)!important;
+  max-height:55%!important;
+ }
+}
+</style>
 </head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
