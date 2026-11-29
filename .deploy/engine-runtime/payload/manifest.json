@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "5b81a1fc96bb512a38d207ce0a6dc6e9ed6cd1d33af0508026a70ec87f1606ca",
-      "bytes": 13432351
+      "sha256": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
+      "bytes": 12237151
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -331,13 +331,13 @@
         "PBR FRONT",
         "PBR THREE-QUARTER",
         "PBR HEAD",
-        "NATIVE HAND TOP",
-        "HAND CLAY",
-        "PBR HAND TOP",
-        "BOOT THREE-QUARTER REAR",
-        "NATIVE BOOT SIDE",
-        "NATIVE BOOT REAR",
-        "PBR BOOT SIDE",
+        "NATIVE CHEST FRONT",
+        "CHEST CLAY THREE QUARTER",
+        "PBR CHEST THREE QUARTER",
+        "NATIVE CHEST SIDE",
+        "PBR CHEST SIDE",
+        "CLAY CHEST SIDE",
+        "NATIVE FULL SIDE",
         "PBR TORSO",
         "PBR FULL BACK",
         "PBR REAR TORSO",
@@ -363,13 +363,13 @@
         "PBR FRONT",
         "PBR THREE-QUARTER",
         "PBR HEAD",
-        "NATIVE HAND TOP",
-        "HAND CLAY",
-        "PBR HAND TOP",
-        "BOOT THREE-QUARTER REAR",
-        "NATIVE BOOT SIDE",
-        "NATIVE BOOT REAR",
-        "PBR BOOT SIDE",
+        "NATIVE CHEST FRONT",
+        "CHEST CLAY THREE QUARTER",
+        "PBR CHEST THREE QUARTER",
+        "NATIVE CHEST SIDE",
+        "PBR CHEST SIDE",
+        "CLAY CHEST SIDE",
+        "NATIVE FULL SIDE",
         "PBR TORSO",
         "PBR FULL BACK",
         "PBR REAR TORSO",
@@ -536,8 +536,5 @@
       "particle control icons"
     ]
   },
-  "cleanGeometryRuntime": {
-    "sha256": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
-    "bytes": 12237151
-  }
+  "characterGeometryRun": 46303221260
 }
