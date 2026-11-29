@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Read-only browser acceptance against actual loopback dashboard; publish masked screenshots only."""
+import base64, json, os, sys
+from playwright.sync_api import sync_playwright
+ORIGIN='http://127.0.0.1:8768'
+def main():
+    assert os.geteuid()!=0
+    receipts=[]
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,chromium_sandbox=True,args=['--disable-dev-shm-usage','--disable-background-networking'],timeout=20000)
+        try:
+            for label,width,height in [('desktop',1440,1050),('mobile',412,915)]:
+                ctx=browser.new_context(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=label=='mobile',has_touch=label=='mobile',service_workers='block')
+                ctx.route('**/*',lambda r:r.continue_() if r.request.url.startswith(ORIGIN+'/') and r.request.method=='GET' else r.abort())
+                page=ctx.new_page(); errors=[]
+                page.on('pageerror',lambda e:errors.append(str(e)[:200]))
+                page.goto(ORIGIN+'/',wait_until='domcontentloaded',timeout=20000)
+                page.wait_for_function("document.querySelector('#connection').classList.contains('good') && document.querySelectorAll('#cores .coreItem').length>0 && document.querySelectorAll('#peaks dd').length===4",timeout=20000)
+                for seconds in (86400,604800,300):
+                    with page.expect_response(lambda r:r.url.endswith('/api/history?seconds='+str(seconds)) and r.status==200,timeout=15000):
+                        page.locator('[data-range="'+str(seconds)+'"]').click()
+                    assert page.locator('[data-range="'+str(seconds)+'"]').get_attribute('aria-pressed')=='true'
+                with page.expect_response(lambda r:r.url.endswith('/api/metrics') and r.status==200,timeout=15000):
+                    page.locator('#refresh').click()
+                page.wait_for_function("!document.querySelector('#connection').classList.contains('bad')")
+                layout=page.evaluate("()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,cores:document.querySelectorAll('#cores .coreItem').length,panels:document.querySelectorAll('article').length})")
+                assert layout['scroll']<=layout['width']+1 and layout['panels']>=10 and not errors
+                # Public workflow logs must never expose private telemetry values.
+                mask=page.locator('#cpu,#ram,#disk,#uptime,#cpuNote,#ramNote,#diskNote,#load,#specs dd,#extra dd,#services b,#cores strong,#cores .meter,#alerts,#peaks dd,#workloads b,#runtime dd,#updated,#chart,.cards .meter,#connection')
+                shot=page.screenshot(type='jpeg',quality=48,full_page=True,mask=[mask],mask_color='#35435c',timeout=20000)
+                assert len(shot)<300000
+                print('SWRLZ_DASHBOARD_MASKED_'+label.upper()+' '+base64.b64encode(shot).decode(),flush=True)
+                receipts.append({'profile':label,'width':width,'horizontalOverflow':False,'rangeControls':True,'refresh':True,'pageErrors':len(errors)})
+                ctx.close()
+        finally: browser.close()
+    print('SWRLZ_DASHBOARD_BROWSER_OK '+json.dumps(receipts),flush=True)
+if __name__=='__main__': main()

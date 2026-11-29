@@ -110,6 +110,7 @@ def publish(port,rev):
             if shutil.which("node"):
                 subprocess.run(["node","--check",str(release/"dashboard.js")],check=True,timeout=10)
             print("SWRLZ_TELEMETRY_EXTENDED_OK",flush=True)
+            subprocess.run(["/srv/swrlz/browser-venv/bin/python","-I",str(release/"browser_qa.py")],check=True,timeout=100)
             for asset in ("style.css","dashboard.js"):
                 if get(f"http://127.0.0.1:{upstream}/{asset}")!=(release/asset).read_bytes():
                     raise RuntimeError("Dashboard asset mismatch")

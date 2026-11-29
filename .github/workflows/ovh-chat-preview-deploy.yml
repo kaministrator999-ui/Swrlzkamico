@@ -11,13 +11,19 @@ on:
 concurrency:
   group: ovh-chat-preview-deploy
   cancel-in-progress: false
-permissions: {}
+permissions:
+  contents: read
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
+      - name: Compile dashboard before server deployment
+        run: |
+          python3 -m py_compile hosting/slot-8445/telemetry.py hosting/slot-8445/browser_qa.py scripts/ovh_static_hosting.py
+          node --check hosting/slot-8445/dashboard.js
       - name: Synchronize and deploy private chat preview
         shell: bash
         env:
@@ -65,6 +71,20 @@ jobs:
           grep -F 'SWRLZ_HOSTING_SLOT_OK port=8445 ' "$d/build-result"
           grep -Fxq SWRLZ_TELEMETRY_API_OK "$d/build-result"
           grep -Fxq SWRLZ_TELEMETRY_EXTENDED_OK "$d/build-result"
+          grep '^SWRLZ_DASHBOARD_BROWSER_OK ' "$d/build-result"
+          grep '^SWRLZ_DASHBOARD_MASKED_' "$d/build-result" > "$d/masked"
+          python3 - "$d/masked" <<'PY'
+          import base64, pathlib, sys
+          out=pathlib.Path('dashboard-qa');out.mkdir()
+          for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+              key,data=line.split(' ',1)
+              assert key in ('SWRLZ_DASHBOARD_MASKED_DESKTOP','SWRLZ_DASHBOARD_MASKED_MOBILE')
+              raw=base64.b64decode(data,validate=True)
+              assert raw[:2]==b'\xff\xd8' and len(raw)<300000
+              (out/(key.rsplit('_',1)[1].lower()+'.jpg')).write_bytes(raw)
+          PY
+          # Masked images only; never publish unredacted telemetry.
+          cat "$d/masked"
           for port in 443 8443 8444 8445; do
             status=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST:$port/")
             test "$status" = 401
