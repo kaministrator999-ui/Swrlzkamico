@@ -1,0 +1,36 @@
+name: UI forward stylesheet generator regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/swrlz-forge-moba/patches/ovh_ui07_stylesheet_boundary.py'
+      - '.github/workflows/ovh-ui-stylesheet-regression.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check synthetic fixture and exact historically approved HTML
+        run: |
+          set -euo pipefail
+          python3 projects/swrlz-forge-moba/patches/ovh_ui07_stylesheet_boundary.py
+          python3 - <<'PY'
+          import importlib.util,subprocess,hashlib
+          from pathlib import Path
+          p=Path('projects/swrlz-forge-moba/patches/ovh_ui07_stylesheet_boundary.py')
+          spec=importlib.util.spec_from_file_location('ui_repair',p)
+          mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+          for page in ('index.html','modeler.html'):
+              path='.deploy/engine-runtime/payload/overlay/'+page
+              old=subprocess.check_output(['git','show','bf2f858f69f43b9a4c5bec869aa2225529691075:'+path])
+              approved=subprocess.check_output(['git','show','cc1c7c695096cb9e3dc33f7c08d008c35ff94ce0:'+path])
+              actual=mod.apply(old.decode()).encode()
+              assert actual==approved, (page,hashlib.sha256(actual).hexdigest(),hashlib.sha256(approved).hexdigest())
+              assert mod.apply(actual.decode()).encode()==actual
+              print(page,'byte-identical to historical visually approved fix',hashlib.sha256(actual).hexdigest())
+          PY
