@@ -1,0 +1,80 @@
+name: OVH UI02 read-only live screenshot reconciliation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui02-live-recheck.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui02-r2-ovh-review-evidence
+          path: reviewed
+          run-id: 46224411520
+          github-token: ${{ github.token }}
+      - name: Capture live mobile and desktop through installed Chromium
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-live
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            status=0
+            remote "$cmd" > "$d/live" || status=$?
+            PROFILE="$profile" python3 - "$d/live" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('live-evidence')/profile;out.mkdir(parents=True,exist_ok=True)
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
+          assert set(r['screenshots'])=={'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png'}
+          approved=json.loads((Path('reviewed')/profile/'receipt.json').read_text())
+          same_files=r['served']==approved['served'] and r['sceneSha256']==approved['sceneSha256']
+          differences=[k for k,v in r['screenshots'].items() if v!=approved['screenshots'].get(k)]
+          comparison={'sameFiles':same_files,'differentScreenshots':differences,'runtimeSha256':r['served']['swrlz-engine-v11.552.js'],'sceneSha256':r['sceneSha256'],'visualApproval':False}
+          (out/'comparison.json').write_text(json.dumps(comparison,indent=2))
+          print('LIVE_CAPTURED_REQUIRES_VISUAL_REVIEW',profile,json.dumps(comparison))
+          PY
+            test "$status" = 0
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui02-live-recheck-evidence
+          path: live-evidence/
+          if-no-files-found: warn
