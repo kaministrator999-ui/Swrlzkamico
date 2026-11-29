@@ -15,7 +15,9 @@ function restore(){try{
   for(const side of ['left','right'])if(Number.isFinite(r[side]))
    state[k][side]=Math.max(140,Math.min(480,r[side]));
   state[k].collapsed=r.collapsed===true;
-  state[k].rightCollapsed=r.rightCollapsed===true;
+  // Fresh compact model sessions prioritize the canvas; explicit saved choices win.
+  state[k].rightCollapsed=typeof r.rightCollapsed==='boolean'?r.rightCollapsed:
+   k==='model'&&(state.mode==='compact'||(state.mode==='auto'&&innerWidth<700));
  }
 }catch(e){}}
 function layout(){return state.mode==='auto'?(innerWidth<700?'compact':'desktop'):state.mode}
