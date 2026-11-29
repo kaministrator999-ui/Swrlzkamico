@@ -1,0 +1,189 @@
+name: OVH UI20 deferred numbered overlay and visual regression gate
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui20-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage exact clean baseline and preflighted UI candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Capture the latest shared candidate under the existing browser lock.
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          BASE=$(git rev-parse HEAD)
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json'; m=json.loads(p.read_text())
+          assert m['qaOnly'] is False and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76'
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1'
+          assert m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']=='201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd'
+          assert m['browserReceipt']['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for rel,meta in u['assets'].items():
+              assert rec((U/'overlay'/rel).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          # Rebuild the UV diagnostic only after the portal and popup close.
+          # Preserve all existing material, geometry, label identities and render scheduling.
+          rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
+          raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
+          source=raw.decode('utf-8')
+          pairs=[
+            ('let se556Labels=null,se556LabelsSource=null,se556ShowModel=true;',
+             'let se556Labels=null,se556LabelsSource=null,se556ShowModel=true;\nlet se556ReturnPending=false;'),
+            ('se552ModelRegions=function(t){\n if(!se556ShowModel',
+             'se552ModelRegions=function(t){\n if(se556ReturnPending)return;\n if(!se556ShowModel'),
+            ("  se556ShowModel=true;check.checked=true;\n  if(regions){regions.checked=true;regions.dispatchEvent(new Event('change'));}\n  se552ModelRegions(se551Target());se552Portal?.close();\n  document.getElementById('se355UVClose')?.click();\n  status('Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.');",
+             "  se556ReturnPending=true;\n  se552ClearRegionMesh();\n  se556ShowModel=true;check.checked=true;\n  if(regions){regions.checked=true;regions.dispatchEvent(new Event('change'));}\n  se552Portal?.close();\n  document.getElementById('se355UVClose')?.click();\n  requestAnimationFrame(()=>requestAnimationFrame(()=>{\n   se556ReturnPending=false;\n   if(se552Portal){se356UVPreviewSchedule();return;}\n   if(window.SWYRL_ENGINE_STUDIOS?.active?.()!=='modeler')return;\n   se552ModelRegions(se551Target());\n   atelierHDDirty=true;\n   se356UVPreviewSchedule();\n   status('Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.');\n  }));")
+          ]
+          for old,new in pairs:
+              assert source.count(old)==1,('UI20 exact source anchor missing',old[:110])
+              source=source.replace(old,new,1)
+          target.write_bytes(source.encode('utf-8'))
+          m['assets'][rel]=rec(target.read_bytes())
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting UI20 screenshot review']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui20.mjs"
+          node --check "$RUNNER_TEMP/ui20.mjs"
+          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay
+          git commit -m 'Stage UI20 deferred UV overlay on exact SE600 without changing character assets'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          status=0
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots']
+          print('UI20_CAPTURED_NOT_VISUALLY_APPROVED',profile)
+          PY
+            test "$status" = 0
+          done
+      - name: Reject blank numbered humanoid viewport using real screenshot pixels
+        run: |
+          set -euo pipefail
+          python3 -c 'import PIL' || { python3 -m venv "$RUNNER_TEMP/ui20-visual"; "$RUNNER_TEMP/ui20-visual/bin/pip" install --disable-pip-version-check 'Pillow==11.3.0'; }
+          PYTHON=python3
+          if test -x "$RUNNER_TEMP/ui20-visual/bin/python"; then PYTHON="$RUNNER_TEMP/ui20-visual/bin/python"; fi
+          "$PYTHON" - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import json
+          results={}
+          for profile in ('mobile','desktop'):
+              p=Path('engine-asset-lab')/profile/'native-numbered-model.png'
+              im=Image.open(p).convert('RGB');w,h=im.size
+              roi=im.crop((int(w*.25),int(h*.43),int(w*.75),int(h*.73)))
+              pixels=list(roi.getdata())
+              colored=sum(max(p)>145 and max(p)-min(p)>35 for p in pixels)
+              ratio=colored/len(pixels)
+              results[profile]={'coloredPixels':colored,'fraction':ratio,'pass':ratio>=.03}
+          Path('engine-asset-lab/ui20-visual-gate.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          assert all(r['pass'] for r in results.values()),'Blank numbered humanoid viewport detected in actual screenshot'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui20-ovh-review-evidence
+          path: engine-asset-lab/
+          if-no-files-found: warn
+      - name: Restore prior shared candidate after isolated UI review
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact prior character candidate after isolated UI screenshot review'
+          git push origin HEAD:main
