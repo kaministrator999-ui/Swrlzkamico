@@ -1,0 +1,164 @@
+name: OVH UI14 UV return viewport geometry diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui14-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        studio: [uv, rig, animate]
+    env:
+      AUDIT_STUDIO: ${{ matrix.studio }}
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage exact clean baseline and preflighted UI candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Capture the latest shared candidate under the existing browser lock.
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Snapshot the last sealed UI09 runtime under the shared browser lock.
+          # The pending SE595 candidate is restored byte-for-byte by the existing cleanup.
+          git restore --source=0f8e037670d627590604cbf273fe6d69154e671b -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json';m=json.loads(p.read_text())
+          assert m['qaOnly'] is False and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76'
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4'
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for rel,meta in u['assets'].items():
+              assert rec((U/'overlay'/rel).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
+          raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
+          fixture="\n// UI14 — browser-only measurement. No production or saved model changes.\nif(new URLSearchParams(location.search).get('serverqa')==='1'){\n let armed=false,switched=false;\n const mode='__AUDIT_TARGET__';\n document.addEventListener('click',e=>{\n  if(armed||!e.target?.closest?.('[data-se556-view]'))return;\n  armed=true;\n  const api=window.SWYRL_ENGINE_UV_NUMBERING;\n  if(!api||typeof api.inspect!=='function')throw Error('UI14 UV API unavailable');\n  const original=api.inspect.bind(api);\n  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){\n   const result=original(...args);\n   if(!switched&&!document.getElementById('se552UVHost')&&result.labels>=1){\n    switched=true;\n    if(mode!=='uv'){\n     setTimeout(()=>{\n      if(window.SWYRL_ENGINE_MINI_STUDIOS_496?.set?.(mode,false)!==true)throw Error('UI14 native lab switch failed');\n     },30);\n    }\n    const report=document.createElement('pre');\n    Object.assign(report.style,{position:'fixed',bottom:'26px',left:'4px',zIndex:'2147483640',margin:'0',maxWidth:'calc(100vw - 8px)',background:'#101828',color:'#d9f4ff',font:'10px monospace',padding:'5px',border:'1px solid #81acbf',whiteSpace:'pre-wrap',pointerEvents:'none'});\n    document.body.append(report);\n    let frame=0;const update=()=>{\n     const p=se561ProjectedBounds(),s=p&&se561SafeRect(p.cv),{mesh}=se594Selected(),el=document.querySelector('#modelAtelierPanel');\n     const n=v=>Number.isFinite(v)?Math.round(v):null;\n     const rect=p?[p.left,p.top,p.right,p.bottom].map(n):null;\n     const safe=s?[s.left,s.top,s.right,s.bottom].map(n):null;\n     const viewport=p?[p.cv.width,p.cv.height].map(n):null;\n     const camera=se430ModelCamera2.inspect?.();\n     const state={mode:el?.dataset.se496Studio,viewport,rect,safe,visible:mesh?.visible??false,labels:window.SWYRL_ENGINE_UV_VISUAL_REVIEW?.inspect?.()?.visibleLabels,frame:++frame,cameraDistance:camera?.distance??null};\n     report.textContent='UI14 QA · '+JSON.stringify(state);\n     if(frame<20)requestAnimationFrame(update);\n    };\n    requestAnimationFrame(update);\n   }\n   return result;\n  }});\n },true);\n}\n"
+          mode=os.environ['AUDIT_STUDIO'];assert mode in ('uv','rig','animate')
+          source=raw.decode('utf-8');anchor='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze('
+          assert source.count(anchor)==1
+          target.write_bytes(source.replace(anchor,fixture.replace('__AUDIT_TARGET__',mode)+'\n'+anchor,1).encode('utf-8'))
+          m['assets'][rel]=rec(target.read_bytes())
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['UI14 isolated browser-only native studio inspection; never deploy']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui14.mjs"
+          node --check "$RUNNER_TEMP/ui14.mjs"
+          git diff --exit-code 0f8e037670d627590604cbf273fe6d69154e671b -- .deploy/engine-uv/payload/overlay
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload/manifest.json
+          git commit -m "Stage UI14 isolated native $AUDIT_STUDIO visual probe"
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          status=0
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots'] and 'native-numbered-model.png' in r['screenshots']
+          # Final screenshot is a native studio navigation probe, not a numbered model capture.
+          (out/'final-studio-probe.png').write_bytes((out/'native-numbered-model.png').read_bytes())
+          print('UI14_CAPTURED_NOT_VISUALLY_APPROVED',profile)
+          PY
+            test "$status" = 0
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui14-ovh-${{ matrix.studio }}-evidence
+          path: engine-asset-lab/
+          if-no-files-found: warn
+      - name: Restore prior shared candidate after isolated UI review
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact prior character candidate after isolated UI screenshot review'
+          git push origin HEAD:main
