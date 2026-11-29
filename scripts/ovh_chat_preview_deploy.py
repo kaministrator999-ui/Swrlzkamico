@@ -603,6 +603,14 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if ".deploy/account-storage/CONNECTED_TOOLS.json" in changed_paths:
+        request = json.loads((SOURCE/".deploy/account-storage/CONNECTED_TOOLS.json").read_text())
+        if request.get("mode") != "inspect-connected-tools":
+            raise RuntimeError("Unexpected connected-tools request")
+        subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/inspect_ovh_connected_tools.py")],
+                       check=True, timeout=150)
+        print(rev)
+        return
     if ".deploy/account-storage/CUTOVER.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/CUTOVER.json").read_text())
         if request.get("mode") != "activate-postgres-station" or request.get("validated_ci_run") != 46286697461:
