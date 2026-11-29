@@ -129,7 +129,22 @@ function se594Inspect(){
  const state=se594GetState(),{mesh}=se594Selected(),base=mesh?.userData?.se455OriginalMaterial,mat=mesh?.material;
  return {enabled:state.enabled,busy:state.busy,error:state.error,applied:state.applied,button:!!document.getElementById("se594SynthiaPBR"),active:!!mat?.userData?.se594PBRDisplay,originalIntact:!!base?.map&&!base.normalMap&&!base.metalnessMap&&!base.roughnessMap&&!base.emissiveMap,displayClone:!!base&&mat!==base,mapDimensions:[mat?.metalnessMap?.image?.width||0,mat?.normalMap?.image?.width||0,mat?.emissiveMap?.image?.width||0],uvMatches:!!state.paint&&se594Matches(se594Selected().part,mesh,state.paint)};
 }
-window.SWYRL_ENGINE_SYNTHIA_PBR=Object.freeze({inspect:se594Inspect});
+async function se594PrepareStarter(){
+ // Reset only the view on opening this starter, never the saved geometry or paint.
+ if(se594GetState().enabled||se594GetState().busy)se594Disable(false);
+ atelierViewGlobal="shaded";atelierViewOverrides.clear();
+ atelierViewColors=true;atelierViewTextures=true;atelierViewMaterialOverrides.clear();
+ atelierViewRebuild();atelierViewportControlsRefresh();
+ for(let i=0;i<100;i++){
+  const {part,mesh}=se594Selected(),mat=mesh?.material;
+  if(part&&atelierViewModeFor2(part)==="shaded"&&mat?.map?.image?.width===4096&&mat.map.image.height===4096&&mat.map.image.complete!==false){
+   renderPreview2();return true;
+  }
+  await new Promise(r=>setTimeout(r,80));
+ }
+ return false;
+}
+window.SWYRL_ENGINE_SYNTHIA_PBR=Object.freeze({inspect:se594Inspect,prepareStarter:se594PrepareStarter});
 document.addEventListener("click",e=>{
  if(e.target?.closest?.('#se355UVEditorOpen,[data-se551="expand"]')&&(se594GetState().enabled||se594GetState().busy))se594Disable();
 },true);
