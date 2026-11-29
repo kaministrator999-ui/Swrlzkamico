@@ -50,6 +50,9 @@ def publish(port,rev):
                f"ExecStart=/usr/bin/python3 -m http.server {upstream} --bind 127.0.0.1 --directory {current}\n"
                "Restart=on-failure\nRestartSec=2\nNoNewPrivileges=yes\n"
                "[Install]\nWantedBy=default.target\n")
+    if port==8445:
+        # Fixed read-only dashboard in the pre-authorized spare slot.
+        unit_text=unit_text.replace(f"-m http.server {upstream} --bind 127.0.0.1 --directory {current}",f"{current}/telemetry.py")
     had_unit=unitpath.exists()
     if had_unit and unitpath.read_text()!=unit_text:
         raise RuntimeError("Refusing to overwrite different service")
@@ -76,6 +79,9 @@ def publish(port,rev):
             candidate=stage/source
             if not (candidate/"index.html").is_file(): raise RuntimeError("Missing entry page")
             candidate.rename(release)
+    if port==8445:
+        subprocess.run(["/usr/bin/python3","-m","py_compile",str(release/"telemetry.py")],check=True,timeout=10)
+        subprocess.run(["/usr/bin/python3",str(release/"telemetry.py"),"--check"],check=True,timeout=15)
     expected=hashlib.sha256((release/"index.html").read_bytes()).hexdigest()
     try:
         atomic_link(current,release)
@@ -90,6 +96,15 @@ def publish(port,rev):
             except (OSError,urllib.error.URLError): pass
             time.sleep(1)
         else: raise RuntimeError("Static HTTP verification failed")
+        if port==8445:
+            import json
+            metrics=json.loads(get(f"http://127.0.0.1:{upstream}/api/metrics"))
+            if not metrics["memory"]["total"] or not metrics["disk"]["total"]:
+                raise RuntimeError("Telemetry verification failed")
+            for asset in ("style.css","dashboard.js"):
+                if get(f"http://127.0.0.1:{upstream}/{asset}")!=(release/asset).read_bytes():
+                    raise RuntimeError("Dashboard asset mismatch")
+            print("SWRLZ_TELEMETRY_API_OK",flush=True)
         ctl("is-enabled",unit)
         ctl("is-active",unit)
     except Exception:

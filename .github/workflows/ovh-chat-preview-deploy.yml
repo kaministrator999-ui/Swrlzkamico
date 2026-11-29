@@ -62,7 +62,9 @@ jobs:
           echo SWRLZ_CHAT_PREVIEW_DEPLOY_OK
           printf 'Verified chat deployment revision: %s\n' "$GITHUB_SHA"
           grep '^SWRLZ_HOSTING_SLOT_OK ' "$d/build-result"
-          for port in 443 8443 8444; do
+          grep -F 'SWRLZ_HOSTING_SLOT_OK port=8445 ' "$d/build-result"
+          grep -Fxq SWRLZ_TELEMETRY_API_OK "$d/build-result"
+          for port in 443 8443 8444 8445; do
             status=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST:$port/")
             test "$status" = 401
             grep -qi '^www-authenticate: Basic' "$d/headers"
