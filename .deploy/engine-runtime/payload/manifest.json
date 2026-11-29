@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "6ed505dbdb15030675e81b8ba4a603e0e85002474b1dceb4fa613171b1634585",
-      "bytes": 14512632
+      "sha256": "e3181a69ede4ca667b1357d1ee4ac6e3ab778e076ba568fa432d126b6e2e9a8f",
+      "bytes": 12774955
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -327,22 +327,22 @@
     "desktop": {
       "ok": true,
       "views": [
-        "NATIVE FRONT",
-        "PBR FRONT",
-        "PBR THREE-QUARTER",
-        "PBR HEAD",
-        "NATIVE CHEST FRONT",
-        "CHEST CLAY THREE QUARTER",
-        "PBR CHEST THREE QUARTER",
-        "NATIVE CHEST SIDE",
-        "PBR CHEST SIDE",
-        "CLAY CHEST SIDE",
-        "NATIVE FULL SIDE",
-        "PBR TORSO",
+        "ACTUAL VIEWPORT MATTE",
+        "ACTUAL VIEWPORT PBR",
         "PBR FULL BACK",
-        "PBR REAR TORSO",
-        "PBR HEAD PROFILE",
-        "PALM UNDERSIDE"
+        "PBR FULL SIDE",
+        "NATIVE FACE",
+        "PBR FACE",
+        "NATIVE TORSO",
+        "PBR TORSO",
+        "PBR BACK PANELS",
+        "PBR WAIST AND BELT",
+        "PBR UPPER ARM",
+        "PBR WRIST AND HAND",
+        "NATIVE LEGS",
+        "PBR LEGS",
+        "PBR BOOTS",
+        "NATIVE REAR TORSO"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
@@ -354,27 +354,51 @@
         2048,
         2048
       ],
+      "nativePreview": {
+        "ok": true,
+        "startupMaterial": true,
+        "startupFramed": true,
+        "materialBadge": true,
+        "matteGoldPixels": 23968,
+        "pbrGoldPixels": 20641,
+        "originalIntact": true,
+        "displayClone": true,
+        "mapDimensions": [
+          2048,
+          2048,
+          2048
+        ],
+        "uvMatches": true,
+        "clayRespected": true,
+        "texturesOffRespected": true,
+        "viewRebuildRestored": true,
+        "changedUVRejected": true,
+        "changedPaintRejected": true,
+        "sourceUnchanged": true,
+        "nativeRenderChanged": true,
+        "controlId": "se594SynthiaPBR"
+      },
       "mode": "native GPU geometry and texture offscreen WebGL"
     },
     "mobile": {
       "ok": true,
       "views": [
-        "NATIVE FRONT",
-        "PBR FRONT",
-        "PBR THREE-QUARTER",
-        "PBR HEAD",
-        "NATIVE CHEST FRONT",
-        "CHEST CLAY THREE QUARTER",
-        "PBR CHEST THREE QUARTER",
-        "NATIVE CHEST SIDE",
-        "PBR CHEST SIDE",
-        "CLAY CHEST SIDE",
-        "NATIVE FULL SIDE",
-        "PBR TORSO",
+        "ACTUAL VIEWPORT MATTE",
+        "ACTUAL VIEWPORT PBR",
         "PBR FULL BACK",
-        "PBR REAR TORSO",
-        "PBR HEAD PROFILE",
-        "PALM UNDERSIDE"
+        "PBR FULL SIDE",
+        "NATIVE FACE",
+        "PBR FACE",
+        "NATIVE TORSO",
+        "PBR TORSO",
+        "PBR BACK PANELS",
+        "PBR WAIST AND BELT",
+        "PBR UPPER ARM",
+        "PBR WRIST AND HAND",
+        "NATIVE LEGS",
+        "PBR LEGS",
+        "PBR BOOTS",
+        "NATIVE REAR TORSO"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
@@ -386,6 +410,30 @@
         2048,
         2048
       ],
+      "nativePreview": {
+        "ok": true,
+        "startupMaterial": true,
+        "startupFramed": true,
+        "materialBadge": true,
+        "matteGoldPixels": 1741,
+        "pbrGoldPixels": 1314,
+        "originalIntact": true,
+        "displayClone": true,
+        "mapDimensions": [
+          2048,
+          2048,
+          2048
+        ],
+        "uvMatches": true,
+        "clayRespected": true,
+        "texturesOffRespected": true,
+        "viewRebuildRestored": true,
+        "changedUVRejected": true,
+        "changedPaintRejected": true,
+        "sourceUnchanged": true,
+        "nativeRenderChanged": true,
+        "controlId": "se594SynthiaPBR"
+      },
       "mode": "native GPU geometry and texture offscreen WebGL"
     }
   },
@@ -481,8 +529,8 @@
       "startupMaterial": true,
       "startupFramed": true,
       "materialBadge": true,
-      "matteGoldPixels": 25241,
-      "pbrGoldPixels": 24856,
+      "matteGoldPixels": 23968,
+      "pbrGoldPixels": 20641,
       "originalIntact": true,
       "displayClone": true,
       "mapDimensions": [
@@ -505,8 +553,8 @@
       "startupMaterial": true,
       "startupFramed": true,
       "materialBadge": true,
-      "matteGoldPixels": 2361,
-      "pbrGoldPixels": 2000,
+      "matteGoldPixels": 1741,
+      "pbrGoldPixels": 1314,
       "originalIntact": true,
       "displayClone": true,
       "mapDimensions": [
@@ -537,8 +585,5 @@
     ]
   },
   "characterGeometryRun": 46303221260,
-  "cleanGeometryRuntime": {
-    "sha256": "e3181a69ede4ca667b1357d1ee4ac6e3ab778e076ba568fa432d126b6e2e9a8f",
-    "bytes": 12774955
-  }
+  "characterSurfaceRun": 46305716157
 }
