@@ -605,6 +605,10 @@ def main():
         text=True).splitlines()
     if ".deploy/account-storage/CONNECTED_TOOLS.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/CONNECTED_TOOLS.json").read_text())
+        if request.get("mode") == "stage-github-oauth":
+            subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/stage_github_oauth.py")],check=True,timeout=90)
+            print(rev)
+            return
         if request.get("mode") == "inspect-github-storage-callers":
             subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/inspect_github_storage_callers.py")],check=True,timeout=45)
             print(rev)

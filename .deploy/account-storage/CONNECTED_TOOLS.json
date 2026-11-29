@@ -1,4 +1,5 @@
 {
-  "mode": "inspect-github-storage-callers",
-  "request": "2026-11-29-github-storage-contract"
+  "mode": "stage-github-oauth",
+  "request": "2026-11-29-github-oauth-additive-schema-stage",
+  "storage_test_run": 46305393553
 }
