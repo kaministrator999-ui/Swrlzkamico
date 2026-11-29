@@ -1,0 +1,383 @@
+name: OVH SE594 verified native PBR and material startup release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-synthia-se594-release.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  clean_stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      sha: ${{ steps.stage.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ovh-se594-pbr-*-evidence
+          run-id: 46295200952
+          github-token: ${{ github.token }}
+          path: fixture-receipts
+      - uses: actions/download-artifact@v4
+        with:
+          name: se594-clean-pbr-runtime
+          run-id: 46295200952
+          github-token: ${{ github.token }}
+          path: clean-build
+      - name: Seal visually approved exact PBR runtime
+        run: |
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('.deploy/engine-runtime/payload');p=root/'manifest.json';m=json.loads(p.read_text())
+          assert m['qaOnly'] and m['browserRun']==46295200952
+          assert m['assets']['modeler.html']['sha256']=='7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f'
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='7041c304987a569f3ac6e0d181959f147edf68a127ac5beaa0462b0ab321462c'
+          scene='scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json'
+          assert m['requiredStarterAssets'][scene]['sha256']=='6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d'
+          verified={}
+          for profile in ('desktop','mobile'):
+              folder=Path('fixture-receipts')/('ovh-se594-pbr-'+profile+'-evidence')
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and r['realStarterCard'] and r['sandbox'] and not r['errors'] and not r['missing']
+              assert r['sceneSha256']==m['requiredStarterAssets'][scene]['sha256']
+              assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+              for name,digest in r['screenshots'].items():
+                  assert hashlib.sha256((folder/name).read_bytes()).hexdigest()==digest
+              q=r['labels']['pbrQA']
+              assert q['ok'] and q['mapDimensions']==[2048,2048,2048] and q['matteGoldPixels']>=80 and q['pbrGoldPixels']>=q['matteGoldPixels']*.5
+              for key in ('startupMaterial','startupFramed','materialBadge','originalIntact','displayClone','uvMatches','clayRespected','texturesOffRespected','viewRebuildRestored','changedUVRejected','changedPaintRejected','sourceUnchanged','nativeRenderChanged'):assert q[key],key
+              verified[profile]=q
+          data=Path('clean-build/clean-runtime.js').read_bytes()
+          expected=m.pop('cleanPBRRuntime')
+          assert hashlib.sha256(data).hexdigest()==expected['sha256']=='7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4' and len(data)==expected['bytes']
+          assert b'SWRLZ_SE594_PBR_QA_ONLY' not in data and b'SWRLZ_SE594_PBR_RECEIPT_QA_ONLY' not in data
+          (root/'overlay/swrlz-engine-v11.552.js').write_bytes(data)
+          m['assets']['swrlz-engine-v11.552.js']=expected;m['qaOnly']=False;m['pbrVerification']=verified
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+      - name: Stage clean exact SYNTHIA candidate
+        id: stage
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .deploy/engine-runtime/payload
+          git commit -m 'Restore byte-identical production runtime; retain verified SYNTHIA starter candidate'
+          # Preserve concurrent unrelated commits; conflicts fail closed.
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  clean_browser:
+    needs: clean_stage
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        profile: [desktop, mobile]
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.clean_stage.outputs.sha }}
+          fetch-depth: 0
+          sparse-checkout: .deploy/engine-runtime/payload/manifest.json
+          sparse-checkout-cone-mode: false
+      - name: Invoke existing OVH Chromium (no runner browser installation)
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          MODE: candidate
+          PROFILE: ${{ matrix.profile }}
+          STAGED_SHA: ${{ needs.clean_stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          if test "$MODE" = candidate; then
+            remote swrlz-source-sync > "$d/sync"
+            grep -Fxq SWRLZ_SOURCE_SYNC_OK "$d/sync"
+            actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+            if test "$actual" != "$STAGED_SHA"; then
+              git fetch origin main
+              git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+              git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            fi
+          fi
+          case "$MODE" in live|candidate) ;; *) exit 1 ;; esac
+          status=0
+          case "$PROFILE" in
+            desktop) remote "swrlz-engine-browser-$MODE-desktop" > "$d/evidence" || status=$? ;;
+            mobile) remote "swrlz-engine-browser-$MODE" > "$d/evidence" || status=$? ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p engine-server-qa
+          python3 - "$d/evidence" "$MODE" "$PROFILE" <<'PY'
+          import base64,hashlib,io,json,sys,zipfile
+          from pathlib import Path
+          lines=Path(sys.argv[1]).read_text().splitlines()
+          rows=[s.split(' ',1)[1] for s in lines if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:raise RuntimeError('Missing server browser receipt; verify bridge authorization')
+          raw=base64.b64decode(rows[0],validate=True)
+          assert len(raw)<=8*1024*1024
+          out=Path('engine-server-qa')
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              receipt=json.loads(z.read('receipt.json'))
+              assert receipt['mode']==sys.argv[2] and receipt['sandbox']
+              assert sum(i.file_size for i in z.infolist())<=16*1024*1024
+              for name,digest in receipt['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name)
+                  assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(receipt,indent=2))
+          print(json.dumps({k:v for k,v in receipt.items() if k!='served'},indent=2))
+          assert receipt['ok'] and receipt['realStarterCard']
+          manifest=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert receipt['served']['modeler.html']==manifest['assets']['modeler.html']['sha256']
+          assert receipt['served']['swrlz-engine-v11.552.js']==manifest['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert receipt['sceneSha256']==manifest['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          profile=sys.argv[3]; dims={'width':2560,'height':1440} if profile=='desktop' else {'width':412,'height':915}
+          assert receipt['profile']==profile and receipt['viewport']==dims
+          assert receipt['labels']['labels']>=22 and receipt['errors']==[] and receipt['missing']==[]
+          assert 'functionalQA' not in receipt['labels'] and 'geometryQA' not in receipt['labels']
+          for name in receipt['screenshots']:
+              data=(out/name).read_bytes()
+              assert int.from_bytes(data[16:20],'big')==dims['width'] and int.from_bytes(data[20:24],'big')==dims['height']
+          print('SWRLZ_OVH_CLEAN_UV_BROWSER_PASS',profile)
+          PY
+          test "$status" = 0
+      - name: Return screenshots from OVH
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovh-se594-clean-${{ matrix.profile }}-evidence
+          path: engine-server-qa/
+          if-no-files-found: warn
+          retention-days: 30
+  promote:
+    needs: [clean_stage, clean_browser]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      sha: ${{ steps.publish.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ovh-se594-clean-*-evidence
+          path: verified
+      - name: Seal clean candidate receipts
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path('.deploy/engine-runtime/payload/manifest.json');m=json.loads(p.read_text())
+          assert m['qaOnly'] is False and set(m['pbrVerification'])=={'desktop','mobile'}
+          assert m['browserReceipt']['realStarterCard'] is False
+          for rel,rec in m['assets'].items():
+              data=(p.parent/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==rec['sha256'] and len(data)==rec['bytes']
+          verified={}
+          for profile,dims in [('desktop',{'width':2560,'height':1440}),('mobile',{'width':412,'height':915})]:
+              path=Path('verified')/('ovh-se594-clean-'+profile+'-evidence')/'receipt.json'
+              r=json.loads(path.read_text())
+              assert r['mode']=='candidate' and r['profile']==profile and r['viewport']==dims
+              assert r['ok'] and r['realStarterCard'] and r['sandbox'] and r['errors']==[] and r['missing']==[]
+              assert r['labels']['labels']>=22 and 'functionalQA' not in r['labels']
+              for rel in ('modeler.html','swrlz-engine-v11.552.js'):
+                  assert r['served'][rel]==m['assets'][rel]['sha256']
+              scene='scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json'
+              assert r['sceneSha256']==m['requiredStarterAssets'][scene]['sha256']
+              verified[profile]=r
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':verified['desktop']['sceneSha256'],'profiles':verified}
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          u=Path('.deploy/engine-uv/payload/manifest.json');v=json.loads(u.read_text())
+          assert v['assets']==m['requiredStarterAssets']
+          for rel,rec in v['assets'].items():
+              data=(u.parent/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==rec['sha256'] and len(data)==rec['bytes']
+          assert v['assets'][scene]['sha256']=='6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d'
+          PY
+      - name: Publish only the verified runtime using existing restricted gate
+        id: publish
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .deploy/engine-runtime/payload/manifest.json
+          git commit -m 'Seal clean desktop and mobile SYNTHIA starter receipts for authorized asset promotion'
+          # Preserve concurrent unrelated commits; conflicts fail closed.
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
+          release=$(git rev-parse HEAD)
+          echo "sha=$release" >> "$GITHUB_OUTPUT"
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-engine-check | tee "$d/check"
+          grep -Fxq SWRLZ_ENGINE_GATE_OK "$d/check"
+          remote swrlz-source-sync > "$d/sync"
+          grep -Fxq SWRLZ_SOURCE_SYNC_OK "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$release"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$release" "$actual"
+            git diff --quiet "$release" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          remote swrlz-engine-runtime-deploy | tee "$d/result"
+          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/result"
+          code=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
+          test "$code" = 401
+          grep -qi '^www-authenticate: Basic' "$d/headers"
+          echo SWRLZ_ENGINE_HTTPS_AUTH_PRESERVED
+  live_verify:
+    needs: [clean_stage, promote]
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        profile: [desktop, mobile]
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.promote.outputs.sha }}
+          sparse-checkout: .deploy/engine-runtime/payload/manifest.json
+          sparse-checkout-cone-mode: false
+      - name: Invoke existing OVH Chromium (no runner browser installation)
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          MODE: live
+          PROFILE: ${{ matrix.profile }}
+          STAGED_SHA: ${{ needs.clean_stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          if test "$MODE" = candidate; then
+            remote swrlz-source-sync > "$d/sync"
+            grep -Fxq "$STAGED_SHA" "$d/sync"
+          fi
+          case "$MODE" in live|candidate) ;; *) exit 1 ;; esac
+          status=0
+          case "$PROFILE" in
+            desktop) remote "swrlz-engine-browser-$MODE-desktop" > "$d/evidence" || status=$? ;;
+            mobile) remote "swrlz-engine-browser-$MODE" > "$d/evidence" || status=$? ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p engine-server-qa
+          python3 - "$d/evidence" "$MODE" "$PROFILE" <<'PY'
+          import base64,hashlib,io,json,sys,zipfile
+          from pathlib import Path
+          lines=Path(sys.argv[1]).read_text().splitlines()
+          rows=[s.split(' ',1)[1] for s in lines if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:raise RuntimeError('Missing server browser receipt; verify bridge authorization')
+          raw=base64.b64decode(rows[0],validate=True)
+          assert len(raw)<=8*1024*1024
+          out=Path('engine-server-qa')
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              receipt=json.loads(z.read('receipt.json'))
+              assert receipt['mode']==sys.argv[2] and receipt['sandbox']
+              assert sum(i.file_size for i in z.infolist())<=16*1024*1024
+              for name,digest in receipt['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name)
+                  assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(receipt,indent=2))
+          print(json.dumps({k:v for k,v in receipt.items() if k!='served'},indent=2))
+          assert receipt['ok'] and receipt['realStarterCard']
+          manifest=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert receipt['served']['modeler.html']==manifest['assets']['modeler.html']['sha256']
+          assert receipt['served']['swrlz-engine-v11.552.js']==manifest['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert receipt['sceneSha256']==manifest['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          profile=sys.argv[3]; dims={'width':2560,'height':1440} if profile=='desktop' else {'width':412,'height':915}
+          assert receipt['profile']==profile and receipt['viewport']==dims
+          assert receipt['labels']['labels']>=22 and receipt['errors']==[] and receipt['missing']==[]
+          assert 'functionalQA' not in receipt['labels']
+          for name in receipt['screenshots']:
+              data=(out/name).read_bytes()
+              assert int.from_bytes(data[16:20],'big')==dims['width'] and int.from_bytes(data[20:24],'big')==dims['height']
+          print('SWRLZ_OVH_LIVE_UV_BROWSER_PASS',profile)
+          PY
+          test "$status" = 0
+      - name: Return screenshots from OVH
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovh-se594-live-${{ matrix.profile }}-evidence
+          path: engine-server-qa/
+          if-no-files-found: warn
+          retention-days: 30
