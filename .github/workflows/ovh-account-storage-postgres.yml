@@ -48,6 +48,7 @@ jobs:
           for i in 1 2; do
             psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/001_account_store.sql
             psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/002_station_compat.sql
+            psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/003_github_oauth.sql
           done
           psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/test_account_store.sql
       - uses: actions/setup-python@v5
