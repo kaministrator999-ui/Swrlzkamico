@@ -276,3 +276,6 @@ body.sw-spectral .chat-viewport{bottom:var(--sw-dock-reserve,96px)}}
 @media(max-height:440px) and (orientation:landscape){body.sw-spectral .chat-viewport{bottom:var(--sw-dock-reserve,93px)}}
 @media(prefers-reduced-motion:reduce){body.sw-spectral .sw-crown-wing-light{animation:none!important}}
 body.sw-spectral.motion-off .sw-crown-wing-light,body.sw-spectral.motion-reduced .sw-crown-wing-light{animation:none!important}
+
+/* R6: Keep decorative crest behind reading text. */
+body.sw-spectral .first-run-welcome .first-run-title{z-index:1}
