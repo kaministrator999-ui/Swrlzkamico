@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/ovh_chat_preview_deploy.py'
       - 'scripts/ovh_static_hosting.py'
+      - '.deploy/account-storage/SEMANTICS.json'
       - 'hosting/**'
       - '.github/workflows/ovh-chat-preview-deploy.yml'
 concurrency:
@@ -20,10 +21,14 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - name: Compile dashboard before server deployment
         run: |
           python3 -m py_compile hosting/slot-8445/telemetry.py hosting/slot-8445/browser_qa.py scripts/ovh_static_hosting.py
           node --check hosting/slot-8445/dashboard.js
+          python3 -m py_compile scripts/ovh_chat_preview_deploy.py infra/account-storage/postgres/inspect_account_semantics.py
       - name: Synchronize and deploy private chat preview
         shell: bash
         env:
@@ -64,6 +69,11 @@ jobs:
             exit 1
           fi
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/SEMANTICS.json; then
+            grep -Fxq SWRLZ_ACCOUNT_SEMANTICS_OK "$d/build-result"
+            cat "$d/build-result"
+            exit 0
+          fi
           grep -Fxq SWRLZ_CHAT_PREVIEW_DEPLOY_OK "$d/build-result"
           echo SWRLZ_CHAT_PREVIEW_DEPLOY_OK
           printf 'Verified chat deployment revision: %s\n' "$GITHUB_SHA"
