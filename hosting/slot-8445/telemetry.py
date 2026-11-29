@@ -97,7 +97,7 @@ def sample():
         m=mem(); disk=shutil.disk_usage('/')
         info=next((r.split(':',1)[1].strip() for r in fields('/proc/cpuinfo') if r.startswith('model name')),platform.machine())
         services=[check('§E protected gateway','https://127.0.0.1/',True),check('§C chat','http://127.0.0.1:8766/'),check('AI inference','http://127.0.0.1:16947/health')]
-        d={'timestamp':time.time(),'cpu':cpu,'cores':cores,'workloads':processes(),'inference':inference_metrics(),'memory':usage(m['MemTotal'],m['MemAvailable']),'swap':usage(m['SwapTotal'],m['SwapFree']),'disk':usage(disk.total,disk.free),'uptime':float(fields('/proc/uptime')[0].split()[0]),'load':os.getloadavg(),'network':{'rx':rx,'tx':tx},'spec':{'cpu':info,'cores':os.cpu_count(),'os':platform.freedesktop_os_release().get('PRETTY_NAME','Linux'),'arch':platform.machine()},'services':services}
+        d={'revision':ROOT.name if re.fullmatch(r'[0-9a-f]{40}',ROOT.name) else None,'timestamp':time.time(),'cpu':cpu,'cores':cores,'workloads':processes(),'inference':inference_metrics(),'memory':usage(m['MemTotal'],m['MemAvailable']),'swap':usage(m['SwapTotal'],m['SwapFree']),'disk':usage(disk.total,disk.free),'uptime':float(fields('/proc/uptime')[0].split()[0]),'load':os.getloadavg(),'network':{'rx':rx,'tx':tx},'spec':{'cpu':info,'cores':os.cpu_count(),'os':platform.freedesktop_os_release().get('PRETTY_NAME','Linux'),'arch':platform.machine()},'services':services}
         CACHE=(now,d)
         return d
 DB=Path.home()/'.local/share/swrlz-hosting/8445/telemetry-history.sqlite3'

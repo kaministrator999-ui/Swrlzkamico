@@ -29,12 +29,17 @@ def main():
                 page.locator('#connection.good').wait_for(state='visible',timeout=20000)
                 layout=page.locator('html').evaluate("(node)=>({width:node.clientWidth,scroll:node.scrollWidth,cores:node.querySelectorAll('#cores .coreItem').length,panels:node.querySelectorAll('article').length})")
                 assert layout['scroll']<=layout['width']+1 and layout['panels']>=10 and not errors
+                assert page.locator('.radial').count()==3
+                for target in ('health','hardware','workload','release','overview'):
+                    page.locator('nav a[href="#'+target+'"]').click()
+                    assert page.locator('nav a[href="#'+target+'"]').get_attribute('aria-current')=='location'
+                page.locator('#overview').scroll_into_view_if_needed()
                 # Public workflow logs must never expose private telemetry values.
-                mask=page.locator('#cpu,#ram,#disk,#uptime,#cpuNote,#ramNote,#diskNote,#load,#specs dd,#extra dd,#services b,#cores strong,#cores .meter,#alerts,#peaks dd,#workloads b,#runtime dd,#updated,#chart,.cards .meter,#connection')
+                mask=page.locator('#cpu,#ram,#disk,#uptime,#cpuNote,#ramNote,#diskNote,#load,#specs dd,#extra dd,#services b,#cores strong,#cores .meter,#alerts,#peaks dd,#workloads b,#runtime dd,#updated,#chart,.cards .meter,#connection,#releaseInfo dd')
                 shot=page.screenshot(type='jpeg',quality=48,full_page=True,mask=[mask],mask_color='#35435c',timeout=20000)
                 assert len(shot)<300000
                 print('SWRLZ_DASHBOARD_MASKED_'+label.upper()+' '+base64.b64encode(shot).decode(),flush=True)
-                receipts.append({'profile':label,'width':width,'horizontalOverflow':False,'rangeControls':True,'refresh':True,'pageErrors':len(errors)})
+                receipts.append({'profile':label,'width':width,'horizontalOverflow':False,'rangeControls':True,'refresh':True,'navigation':True,'radialGauges':3,'pageErrors':len(errors)})
                 ctx.close()
         finally: browser.close()
     print('SWRLZ_DASHBOARD_BROWSER_OK '+json.dumps(receipts),flush=True)
