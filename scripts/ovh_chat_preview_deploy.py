@@ -603,6 +603,14 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if ".deploy/account-storage/CUTOVER.json" in changed_paths:
+        request = json.loads((SOURCE/".deploy/account-storage/CUTOVER.json").read_text())
+        if request.get("mode") != "activate-postgres-station" or request.get("validated_ci_run") != 46286697461:
+            raise RuntimeError("Unexpected account cutover request")
+        subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/cutover_ovh_station.py")],
+                       check=True, timeout=240)
+        print(rev)
+        return
     if ".deploy/account-storage/STAGE.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/STAGE.json").read_text())
         if request.get("mode") != "stage-postgres-station":
