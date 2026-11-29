@@ -41,7 +41,7 @@ def verify_contract():
             if isinstance(n,ast.Attribute) and isinstance(n.value,ast.Name) and n.value.id in aliases:
                 found.add((p.name,n.attr))
     for name,method in sorted(found):
-        print("ACCOUNT_STORE_CALLER",name,method,flush=True)
+        print("ACCOUNT_STORE_CALLER",name,method,flush=True,file=sys.stderr)
     unexpected={method for _,method in found}-SUPPORTED
     if unexpected:
         raise RuntimeError("Additional account interface requires review: "+",".join(sorted(unexpected)))
