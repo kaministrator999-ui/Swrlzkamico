@@ -138,7 +138,7 @@ async function se594PrepareStarter(){
  for(let i=0;i<100;i++){
   const {part,mesh}=se594Selected(),mat=mesh?.material;
   if(part&&atelierViewModeFor2(part)==="shaded"&&mat?.map?.image?.width===4096&&mat.map.image.height===4096&&mat.map.image.complete!==false){
-   renderPreview2();return true;
+   if(renderer2&&world&&camera2)renderer2.render(world,camera2);return true;
   }
   await new Promise(r=>setTimeout(r,80));
  }
