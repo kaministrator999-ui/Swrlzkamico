@@ -7,6 +7,24 @@ Google sign-in in §wyrlz Web Chat, including the isolated §E account connectio
 
 ---
 
+## OVH migration gate — 2026-11-28 (BLOCKED, not live-accepted)
+
+The private OVH deployment currently uses a direct-IP TLS origin for §E and a separate HTTPS port for §C. The Basic Auth ingress remains in place. Google production Web OAuth rejects public raw-IP origins and redirect URIs even when the IP has a valid TLS certificate. See https://developers.google.com/identity/protocols/oauth2/javascript-implicit-flow#origin-validation and https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation.
+
+Do not change the canonical client ID or disable existing ingress protection to work around this restriction. The owner must authorize a DNS hostname for this service; no domain acquisition or Cloud Console change is implied by this source update.
+
+Migration sequence:
+1. Establish owner-authorized DNS and trusted TLS for distinct Engine and Chat origins; retain existing ports if desired. Prefer distinct subdomains for host-only cookie isolation. Confirm Nginx forwarding, exact browser origins and existing access restrictions.
+2. Run `python3 scripts/ovh_google_auth_preflight.py --engine-origin ENGINE_ORIGIN --chat-origin CHAT_ORIGIN`. This is only a syntax gate, not proof of domain ownership, Google configuration or successful login.
+3. Add the exact Chat origin (including non-default port) to the existing Google Web client's authorized JavaScript origins. Register an Engine origin only if Engine itself initializes GIS. Add a redirect URI only if the actual flow uses redirect mode. Keep old working origins until migration acceptance.
+4. Inspect the deployed OVH Chat backend (`ovh_chat.py`) and its live `/api/account/status`, `/api/account/google`, `/api/account/me`, and logout routes. Do not assume the historical HF station or Vercel API is the running backend. Restore verified identity, durable account storage and revocable sessions if missing; do not log credentials or expose storage secrets. Confirm owner namespace continuity before touching imported history or saved projects.
+5. Inspect the live Engine account transport and Chat pairing endpoints. Replace only retired origin bindings with configured exact origins; retain PKCE, opener/channel binding, explicit pairing consent, expiry and scoped authorization. No wildcard credentialed CORS or token transport in query parameters.
+6. Use the existing gated server Chromium deployment/QA path for actual button and popup checks, account endpoint failure handling, reload, logout and guest access. Then verify real Google login with the owner in their own browser, shared account identity across §E/§C, persistence and isolation. A rendered button or mock token is not acceptance.
+
+Status: origin restriction confirmed from Google's documentation and the previous deployment design. No live Google Cloud, DNS, backend session or Chromium account acceptance has been performed by this change. No production services changed.
+
+---
+
 ## Current HF Chat and §E account connection — 2026-10-29
 
 This section describes the current integration source. Its release/build/device
