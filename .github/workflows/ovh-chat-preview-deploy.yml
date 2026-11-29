@@ -31,6 +31,8 @@ jobs:
         run: |
           python3 -m py_compile hosting/slot-8445/telemetry.py hosting/slot-8445/browser_qa.py scripts/ovh_static_hosting.py
           node --check hosting/slot-8445/dashboard.js
+          node --check scripts/wheely.js
+          python3 -m py_compile scripts/ovh_wheely_deploy.py scripts/qa_wheely.py
           python3 -m py_compile scripts/ovh_chat_preview_deploy.py infra/account-storage/postgres/inspect_account_semantics.py infra/account-storage/postgres/stage_ovh_station.py infra/account-storage/postgres/cutover_ovh_station.py infra/account-storage/postgres/inspect_ovh_connected_tools.py infra/account-storage/postgres/activate_github_oauth.py
       - name: Synchronize and deploy private chat preview
         shell: bash
@@ -72,6 +74,13 @@ jobs:
             exit 1
           fi
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_wheely_deploy.py; then
+            grep -Fxq SWRLZ_WHEELY_BROWSER_OK "$d/build-result"
+            grep -Fxq SWRLZ_WHEELY_LIVE_BROWSER_OK "$d/build-result"
+            grep -Fxq SWRLZ_WHEELY_DEPLOY_OK "$d/build-result"
+            cat "$d/build-result"
+            exit 0
+          fi
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/CONNECTED_TOOLS.json; then
             if grep -Fq '"mode": "deploy-github-repo-panel"' .deploy/account-storage/CONNECTED_TOOLS.json; then
               grep -Fxq SWRLZ_GITHUB_PANEL_BROWSER_OK "$d/build-result"

@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Chromium geometry, history, gestures, shortcuts and actual live guest smoke."""
+import sys,base64
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+D=Path(__file__).resolve().parent
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path="/usr/bin/chromium",headless=True,chromium_sandbox=True,args=["--disable-dev-shm-usage"])
+    try:
+        if "--live" in sys.argv:
+            page=browser.new_page(viewport={"width":393,"height":740})
+            page.goto("http://127.0.0.1:8766/",wait_until="domcontentloaded",timeout=30000)
+            page.locator("#swWheelyLaunch").click(timeout=15000)
+            assert page.locator("#swWheely").is_visible()
+            page.locator(".sw-wheel-core").click()
+            page.locator("#swWheely").wait_for(state="hidden")
+            assert page.locator("#menuButton").count()==1
+            print("SWRLZ_WHEELY_LIVE_BROWSER_OK",flush=True)
+        else:
+            for w,h in [(393,740),(360,640),(868,393),(1280,800)]:
+                page=browser.new_page(viewport={"width":w,"height":h},device_scale_factor=1)
+                page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0e0c16"><button id="menuButton">Menu</button><div id="history"></div></body>')
+                page.add_style_tag(content=(D/"wheely.css").read_text())
+                page.add_script_tag(content=(D/"wheely.js").read_text())
+                page.evaluate("""()=>{window.calls=[];const threads=Array.from({length:24},(_,i)=>({id:'t'+i,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:'Question'},{role:'assistant',text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]}));installWheely({threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
+                page.locator("#swWheelyLaunch").click();page.wait_for_timeout(450)
+                assert page.locator(".sw-wheel-card:visible").count()>=3
+                assert page.locator(".sw-wheel-preview:visible").count()==page.locator(".sw-wheel-card:visible").count()
+                assert page.locator(".sw-wheel-preview:visible").first.inner_text().startswith("Latest response")
+                for el in page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").all():
+                    r=el.bounding_box();assert r["x"]>=-1 and r["y"]>=-1 and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1,(w,h,r)
+                if w==393:
+                    raw=page.screenshot(type="jpeg",quality=78)
+                    print("SWRLZ_WHEELY_SYNTHETIC_JPEG",base64.b64encode(raw).decode(),flush=True)
+                page.keyboard.press("ArrowRight");page.wait_for_timeout(150)
+                page.locator('[aria-label="Search"][class*="sw-wheel-shortcut"]').click()
+                page.locator(".sw-wheel-search input").fill("conversation 23")
+                assert page.locator(".sw-wheel-card:visible").count()==1
+                page.locator(".sw-wheel-card:visible").click()
+                assert page.evaluate("calls.at(-1)")=="t23"
+                page.locator("#swWheely").wait_for(state="hidden")
+                page.locator("#swWheelyLaunch").click();page.locator(".sw-up").click()
+                assert page.evaluate("calls.at(-1)")=="new"
+                page.locator("#swWheely").wait_for(state="hidden")
+                page.locator("#swWheelyLaunch").click();page.locator(".sw-left").click()
+                assert page.evaluate("calls.at(-1)")=="settings"
+                page.close()
+                print("SWRLZ_WHEELY_VIEWPORT_OK",w,h,flush=True)
+            print("SWRLZ_WHEELY_BROWSER_OK",flush=True)
+    finally:browser.close()

@@ -1,0 +1,123 @@
+/* §wheely v1 — account-scoped, presentation only. */
+function installWheely(adapter) {
+  const doc=document, $=s=>doc.querySelector(s);
+  const make=(tag,cls,parent)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(parent)parent.append(n);return n};
+  const btn=(parent,cls,label,text,fn)=>{const b=make("button",cls,parent);b.type="button";b.setAttribute("aria-label",label);b.textContent=text;b.addEventListener("click",fn);return b};
+  const launch=btn(doc.body,"sw-wheel-launch","Open §wheely","§",()=>open());launch.id="swWheelyLaunch";launch.setAttribute("aria-controls","swWheely");launch.setAttribute("aria-expanded","false");
+  const overlay=make("div","sw-wheel-overlay",doc.body);overlay.id="swWheely";overlay.hidden=true;overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","§wheely chat navigation");
+  const stage=make("div","sw-wheel-stage",overlay);stage.tabIndex=0;stage.setAttribute("aria-label","Chat history wheel. Use arrow keys to browse.");
+  const svg=doc.createElementNS("http://www.w3.org/2000/svg","svg");svg.classList.add("sw-wheel-art");svg.setAttribute("aria-hidden","true");stage.append(svg);
+  svg.innerHTML='<defs><linearGradient id="swWyrm"><stop stop-color="#7255c8" stop-opacity=".12"/><stop offset=".35" stop-color="#9c69ed" stop-opacity=".52"/><stop offset=".8" stop-color="#d1acff" stop-opacity=".4"/><stop offset="1" stop-color="#76dbef" stop-opacity=".65"/></linearGradient><linearGradient id="swHorn"><stop stop-color="#9b77ec" stop-opacity=".25"/><stop offset="1" stop-color="#a7efff" stop-opacity=".8"/></linearGradient><radialGradient id="swCoreGlow"><stop stop-color="#9958ed" stop-opacity=".18"/><stop offset="1" stop-color="#9958ed" stop-opacity="0"/></radialGradient></defs><ellipse class="sw-aura" fill="url(#swCoreGlow)"/><path class="sw-guide" fill="none"/><path class="sw-outer-guide" fill="none"/><path class="sw-dragon-glow" fill="none"/><path class="sw-dragon-body" fill="none"/><path class="sw-dragon-spine" fill="none"/><g class="sw-dragon-scales"></g><g class="sw-dragon-head"><path d="M-25 0 Q-13 -10 -12 -17 L-3 -12 8 -19 5 -8 Q17 -9 24 -3 L31 2 23 8 10 9 2 17 -6 11 -16 13 -10 4Z" fill="url(#swHorn)" stroke="#c2a5fa" stroke-opacity=".74"/><path d="M-9 -9 Q-19 -25 -9 -31 L-6 -15 M5 -10 Q11 -27 23 -27 L12 -12" fill="none" stroke="#bca6fa" stroke-width="2" stroke-linecap="round"/><path d="M7 -3 15 -5 11 0Z" fill="#bdf7ff"/><path d="M21 5 Q39 15 44 4 M18 8 Q35 25 48 17 M-9 9 -18 21 -13 11" fill="none" stroke="#a6dff4" stroke-opacity=".7"/><path d="M13 5 25 4" stroke="#ddd1fa" stroke-opacity=".65"/></g>';
+  const controls=make("div","sw-wheel-controls",stage);
+  const closeBtn=btn(controls,"sw-wheel-core","Close §wheely","§",()=>close());
+  const shortcut=(cls,icon,label,fn)=>{const b=btn(controls,"sw-wheel-shortcut "+cls,label,"",fn);const i=make("span","sw-wheel-icon",b);i.textContent=icon;const t=make("span","sw-wheel-label",b);t.textContent=label;return b};
+  shortcut("sw-up","+","New chat",()=>{close(false);adapter.newChat()});
+  shortcut("sw-left","⚙","Settings",()=>{close(false);adapter.settings()});
+  shortcut("sw-right","⌕","Search",()=>{searchBox.hidden=!searchBox.hidden;if(!searchBox.hidden)searchInput.focus();else{searchInput.value="";refresh(true)}});
+  shortcut("sw-down","◎","Profile",()=>{close(false);adapter.profile()});
+  const searchBox=make("div","sw-wheel-search",overlay);searchBox.hidden=true;
+  const searchInput=make("input","",searchBox);searchInput.type="search";searchInput.placeholder="Search chats";searchInput.setAttribute("aria-label","Search chats");searchInput.addEventListener("input",()=>refresh(true));
+  const searchClose=btn(searchBox,"sw-search-close","Close search","×",()=>{searchBox.hidden=true;searchInput.value="";refresh(true);stage.focus()});
+  const empty=make("div","sw-wheel-empty",stage);empty.hidden=true;
+  const items=make("div","sw-wheel-items",stage);
+  let visible=false, list=[], nodes=[], phase=0, velocity=0, frame=0, lastTime=0, pointer=null, suppressUntil=0, previousFocus=null, geometry=null;
+  const reduce=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mod=(n,m)=>((n%m)+m)%m;
+  const clean=t=>String(t??"").replace(/[\s]+/g," ").trim();
+  const getPreview=t=>{const a=(t.messages||[]).filter(m=>m.role==="assistant"&&clean(m.text??m.content)).at(-1);return a?clean(a.text??a.content):"No assistant response yet"};
+  function refresh(reset=false){
+    const query=clean(searchInput.value).toLowerCase(), active=adapter.active();
+    const old=list[Math.round(mod(phase,Math.max(1,list.length)))%Math.max(1,list.length)]?.id;
+    list=adapter.threads().filter(t=>!query||clean(t.title).toLowerCase().includes(query)||getPreview(t).toLowerCase().includes(query));
+    if(reset){phase=0;velocity=0}else if(old){const k=list.findIndex(t=>t.id===old);if(k>=0)phase=k+(phase-Math.round(phase))}
+    if(!nodes.length)build();
+    paint();
+  }
+  function build(){for(let i=0;i<9;i++){
+    const link=make("div","sw-wheel-link",items);const p=make("button","sw-wheel-preview",items);p.type="button";const card=make("button","sw-wheel-card",items);card.type="button";
+    const title=make("span","sw-wheel-title",card);const sub=make("span","sw-wheel-meta",card);
+    const activate=()=>{if(performance.now()<suppressUntil||!card.dataset.threadId)return;const id=card.dataset.threadId;close(false);adapter.select(id)};
+    card.addEventListener("click",activate);p.addEventListener("click",activate);nodes.push({link,p,card,title,sub});
+  }}
+  function layout(){
+    const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
+    const small=w<470, short=h<440;
+    const cw=small?64:100,pw=small?76:126,ch=36,ph=small?40:46;
+    const rx2=w/2-pw/2-9,ry2=h/2-ph/2-12;
+    const rx1=Math.max(42,rx2-(cw+pw)/2-10),ry1=Math.max(42,ry2-(ch+ph)/2-15);
+    const count=short?5:7, step=count===5?66:46;
+    const hub=Math.min(126, Math.max(74,2*Math.min(rx1-8,ry1-8)));
+    geometry={w,h,cx:w/2,cy:h/2,rx1,ry1,rx2,ry2,cw,pw,ch,ph,count,step,hub};
+    stage.style.setProperty("--sw-card-w",cw+"px");stage.style.setProperty("--sw-preview-w",pw+"px");stage.style.setProperty("--sw-card-h",ch+"px");stage.style.setProperty("--sw-preview-h",ph+"px");stage.style.setProperty("--sw-hub",hub+"px");
+    svg.setAttribute("viewBox","0 0 "+w+" "+h);
+    const {cx,cy}=geometry, aura=svg.querySelector(".sw-aura");for(const [k,v] of Object.entries({cx,cy,rx:w/2,ry:h/2}))aura.setAttribute(k,v);
+    const pathFor=(rx,ry)=>{const a=-148*Math.PI/180,b=148*Math.PI/180;return "M"+(cx+rx*Math.sin(a))+" "+(cy-ry*Math.cos(a))+" A"+rx+" "+ry+" 0 1 1 "+(cx+rx*Math.sin(b))+" "+(cy-ry*Math.cos(b))};
+    svg.querySelector(".sw-guide").setAttribute("d",pathFor(rx1,ry1));svg.querySelector(".sw-outer-guide").setAttribute("d",pathFor(rx2,ry2));dragon(0);
+  }
+  function dragon(t){
+    if(!geometry)return;
+    const {cx,cy,rx1,ry1}=geometry;const points=[];
+    for(let i=0;i<=100;i++){const a=(-148+i*296/100)*Math.PI/180, wave=Math.sin(a*6+t)*Math.min(5,rx1*.045)*Math.sin(Math.PI*i/100);points.push([cx+(rx1+wave)*Math.sin(a),cy-(ry1+wave)*Math.cos(a)])}
+    const d=points.map((p,i)=>(i?"L":"M")+p[0].toFixed(2)+" "+p[1].toFixed(2)).join(" ");
+    for(const c of [".sw-dragon-glow",".sw-dragon-body",".sw-dragon-spine"])svg.querySelector(c).setAttribute("d",d);
+    const tip=points.at(-1),prev=points.at(-3),ang=Math.atan2(tip[1]-prev[1],tip[0]-prev[0])*180/Math.PI;
+    svg.querySelector(".sw-dragon-head").setAttribute("transform","translate("+tip.join(" ")+") rotate("+ang+") scale(.75)");
+    const scales=svg.querySelector(".sw-dragon-scales");if(!scales.childNodes.length){for(let i=4;i<98;i+=3){const p=doc.createElementNS(svg.namespaceURI,"path");p.setAttribute("d","M-6 4 Q0 -11 6 4 Q0 0 -6 4");scales.append(p)}}
+    [...scales.children].forEach((s,k)=>{const i=4+k*3,p=points[i],a=points[i+1],angle=Math.atan2(a[1]-p[1],a[0]-p[0])*180/Math.PI;s.setAttribute("transform","translate("+p.join(" ")+") rotate("+angle+") scale("+(.35+.65*i/100)+")")});
+  }
+  const place=(el,x,y)=>{el.style.left=x+"px";el.style.top=y+"px"};
+  function paint(){
+    if(!visible||!geometry)return;const g=geometry, n=list.length;
+    empty.hidden=!!n;empty.textContent=searchInput.value?"No matching chats":"No conversations yet";
+    const focus=Math.round(phase), frac=phase-focus, half=Math.floor(g.count/2), seen=new Set();
+    for(let j=0;j<nodes.length;j++){
+      const v=nodes[j], offset=j-4, index=n?mod(focus+offset,n):0, angle=(offset-frac)*g.step;
+      const show=n>0&&Math.abs(offset)<=half+1&&Math.abs(angle)<151&&!seen.has(index)&&Math.abs(offset)<=Math.min(half+1,Math.floor((n-1)/2)+1);
+      for(const e of [v.card,v.p,v.link])e.hidden=!show;if(!show)continue;seen.add(index);
+      const t=list[index],a=angle*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
+      const x=g.cx+g.rx1*s,y=g.cy-g.ry1*c,px=g.cx+g.rx2*s,py=g.cy-g.ry2*c;
+      const opacity=Math.min(1,(151-Math.abs(angle))/17+.03);
+      const preview=getPreview(t), title=clean(t.title)||"New conversation";
+      if(v.card.dataset.threadId!==String(t.id)||v.title.textContent!==title||v.p.textContent!==preview){
+        v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":(t.messages||[]).length+" msgs";v.p.textContent=preview;
+        v.card.title=title;v.card.setAttribute("aria-label","Open "+title);v.p.title=preview;v.p.setAttribute("aria-label",title+": "+preview.slice(0,140));
+      }
+      v.card.classList.toggle("sw-current",String(t.id)===String(adapter.active()));
+      place(v.card,x,y);place(v.p,px,py);
+      const dx=x-px,dy=y-py,dist=Math.hypot(dx,dy);place(v.link,px,py);v.link.style.width=dist+"px";v.link.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
+      for(const e of [v.card,v.p,v.link])e.style.opacity=String(Math.max(0,opacity));
+      v.p.classList.toggle("sw-fast",Math.abs(velocity)>.045);
+    }
+  }
+  function loop(now){if(!visible)return;const dt=Math.min(32,now-(lastTime||now));lastTime=now;
+    if(!pointer){phase+=velocity*dt;velocity*=Math.pow(.94,dt/16);if(Math.abs(velocity)<.0008){velocity=0;phase+=(Math.round(phase)-phase)*Math.min(1,dt*.022)}}
+    if(list.length)phase=mod(phase,list.length);paint();if(!reduce())dragon(now*.0016+phase*.18);frame=requestAnimationFrame(loop);
+  }
+  function open(){
+    if(visible)return;adapter.closeOther();previousFocus=doc.activeElement;visible=true;overlay.hidden=false;launch.setAttribute("aria-expanded","true");
+    searchBox.hidden=true;searchInput.value="";phase=0;velocity=0;lastTime=0;layout();refresh(true);
+    const current=list.findIndex(t=>String(t.id)===String(adapter.active()));if(current>=0)phase=current;
+    paint();requestAnimationFrame(()=>{if(visible){overlay.classList.add("sw-open");launch.classList.add("sw-away");closeBtn.focus({preventScroll:true})}});
+    if(!frame)frame=requestAnimationFrame(loop);
+  }
+  function close(focus=true){if(!visible)return;visible=false;cancelAnimationFrame(frame);frame=0;pointer=null;velocity=0;overlay.classList.remove("sw-open");launch.classList.remove("sw-away");launch.setAttribute("aria-expanded","false");
+    setTimeout(()=>{if(!visible){overlay.hidden=true;for(const v of nodes){v.p.textContent="";v.title.textContent="";v.card.dataset.threadId="";v.p.removeAttribute("title");v.p.removeAttribute("aria-label");v.card.removeAttribute("title");v.card.removeAttribute("aria-label")}list=[]}},reduce()?0:330);if(focus)launch.focus({preventScroll:true})
+  }
+  function step(d){if(!list.length)return;velocity=0;phase=Math.round(phase)+d;paint()}
+  stage.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest(".sw-wheel-controls"))return;const r=stage.getBoundingClientRect();const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;pointer={id:e.pointerId,x:e.clientX,y:e.clientY,a:Math.atan2(x,-y),time:performance.now(),moved:false};velocity=0});
+  stage.addEventListener("pointermove",e=>{if(!pointer||pointer.id!==e.pointerId||!geometry)return;const r=stage.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,a=Math.atan2(x,-y),now=performance.now();if(!pointer.moved&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<7)return;
+    if(!pointer.moved){pointer.moved=true;stage.setPointerCapture(e.pointerId)}
+    let da=a-pointer.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;const delta=-da*180/Math.PI/geometry.step;phase+=delta;velocity=Math.max(-.09,Math.min(.09,delta/Math.max(8,now-pointer.time)));pointer.a=a;pointer.time=now;suppressUntil=now+250;paint()
+  });
+  const up=e=>{if(pointer?.id!==e.pointerId)return;if(pointer.moved){suppressUntil=performance.now()+250;if(reduce())velocity=0}else velocity=0;pointer=null};
+  stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);stage.addEventListener("lostpointercapture",up);
+  stage.addEventListener("wheel",e=>{e.preventDefault();if(list.length){const d=e.deltaY||e.deltaX;phase+=Math.max(-1.5,Math.min(1.5,d/110));velocity=0;paint()}},{passive:false});
+  overlay.addEventListener("click",e=>{if(e.target===overlay)close()});
+  overlay.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();close()}else if(e.target!==searchInput&&["ArrowLeft","ArrowUp","ArrowRight","ArrowDown"].includes(e.key)){e.preventDefault();step(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)}else if(e.key==="Tab"){const f=[...overlay.querySelectorAll("button,input,[tabindex='0']")].filter(el=>el.getClientRects().length&&!el.hidden);if(!f.length)return;const i=f.indexOf(doc.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
+  window.addEventListener("resize",()=>{if(visible){layout();paint()}});
+  let edge=null;
+  doc.addEventListener("touchstart",e=>{const t=e.touches[0];edge=!visible&&t.clientX<18&&!e.target.closest("input,textarea,button,[contenteditable]")?{x:t.clientX,y:t.clientY}:null},{passive:true});
+  doc.addEventListener("touchend",e=>{if(!edge)return;const t=e.changedTouches[0];if(t.clientX-edge.x>65&&Math.abs(t.clientY-edge.y)<48)open();edge=null},{passive:true});
+  const observer=new MutationObserver(()=>{if(visible)refresh()});observer.observe(adapter.historyNode,{childList:true});
+  return {open,close,refresh};
+}

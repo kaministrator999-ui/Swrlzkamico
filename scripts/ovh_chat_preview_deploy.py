@@ -603,6 +603,10 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "scripts/ovh_wheely_deploy.py" in changed_paths:
+        subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_wheely_deploy.py")],check=True,timeout=220)
+        print(rev)
+        return
     if ".deploy/account-storage/CONNECTED_TOOLS.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/CONNECTED_TOOLS.json").read_text())
         if request.get("mode") == "deploy-github-repo-panel":
