@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deploy the collision-corrected independent §wheely navigator to the live chat UI with browser QA and rollback."""
+"""Deploy §wheely R2 visual refinement with guarded server Chromium QA."""
 import os,re,subprocess,tempfile,time,urllib.request,sys,hashlib
 from pathlib import Path
 ROOT=Path("/srv/swrlz/staging/chat-ovh-preview")

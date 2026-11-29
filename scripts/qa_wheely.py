@@ -12,6 +12,11 @@ with sync_playwright() as p:
             page.goto("http://127.0.0.1:8766/",wait_until="domcontentloaded",timeout=30000)
             page.locator("#swWheelyLaunch").click(timeout=15000)
             assert page.locator("#swWheely").is_visible()
+            page.wait_for_timeout(450)
+            # Fresh isolated guest only. Capture wheel region, never the account or conversation background.
+            if page.locator(".sw-wheel-card:visible").count()==0:
+                raw=page.locator(".sw-wheel-stage").screenshot(type="jpeg",quality=78)
+                print("SWRLZ_WHEELY_LIVE_GUEST_JPEG",base64.b64encode(raw).decode(),flush=True)
             page.locator(".sw-wheel-core").click()
             page.locator("#swWheely").wait_for(state="hidden")
             assert page.locator("#menuButton").count()==1
@@ -37,9 +42,8 @@ with sync_playwright() as p:
                         overlap_x=min(a["x"]+a["width"],b["x"]+b["width"])-max(a["x"],b["x"])
                         overlap_y=min(a["y"]+a["height"],b["y"]+b["height"])-max(a["y"],b["y"])
                         assert overlap_x<=1 or overlap_y<=1,(w,h,a,b)
-                if w==393:
-                    raw=page.screenshot(type="jpeg",quality=78)
-                    print("SWRLZ_WHEELY_SYNTHETIC_JPEG",base64.b64encode(raw).decode(),flush=True)
+                raw=page.screenshot(type="jpeg",quality=78)
+                print("SWRLZ_WHEELY_SYNTHETIC_JPEG",w,h,base64.b64encode(raw).decode(),flush=True)
                 page.keyboard.press("ArrowRight");page.wait_for_timeout(150)
                 page.locator('[aria-label="Search"][class*="sw-wheel-shortcut"]').click()
                 page.locator(".sw-wheel-search input").fill("conversation 23")

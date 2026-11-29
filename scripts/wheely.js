@@ -35,18 +35,18 @@ function installWheely(adapter) {
   }
   function build(){for(let i=0;i<9;i++){
     const link=make("div","sw-wheel-link",items);const p=make("button","sw-wheel-preview",items);p.type="button";const card=make("button","sw-wheel-card",items);card.type="button";
-    const title=make("span","sw-wheel-title",card);const sub=make("span","sw-wheel-meta",card);
+    const title=make("span","sw-wheel-title",card);const sub=make("span","sw-wheel-meta",card);const excerpt=make("span","sw-wheel-excerpt",p);
     const activate=()=>{if(performance.now()<suppressUntil||!card.dataset.threadId)return;const id=card.dataset.threadId;close(false);adapter.select(id)};
-    card.addEventListener("click",activate);p.addEventListener("click",activate);nodes.push({link,p,card,title,sub});
+    card.addEventListener("click",activate);p.addEventListener("click",activate);nodes.push({link,p,card,title,sub,excerpt});
   }}
   function layout(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
     const small=w<470, short=h<440;
-    const cw=small?52:w<550?76:94,pw=small?66:w<550?100:120,ch=34,ph=small?38:44;
+    const cw=small?82:94,pw=small?100:120,ch=short?42:46,ph=52;
     const rx2=w/2-pw/2-9,ry2=h/2-ph/2-12;
-    const rx1=Math.max(42,rx2-(cw+pw)/2-10),ry1=Math.max(42,ry2-(ch+ph)/2-15);
+    const rx1=small?Math.min(115,rx2-6):short?95:155,ry1=small?125:short?95:155;
     const count=short||small?5:7, step=count===5?66:46;
-    const hub=Math.min(112, Math.max(78,2*Math.min(rx1-cw/2-7,ry1-ch/2-7)));
+    const hub=Math.min(130,Math.max(102,2*Math.min(rx1-cw/2-5,ry1-ch/2-5)));
     geometry={w,h,cx:w/2,cy:h/2,rx1,ry1,rx2,ry2,cw,pw,ch,ph,count,step,hub};
     stage.style.setProperty("--sw-card-w",cw+"px");stage.style.setProperty("--sw-preview-w",pw+"px");stage.style.setProperty("--sw-card-h",ch+"px");stage.style.setProperty("--sw-preview-h",ph+"px");stage.style.setProperty("--sw-hub",hub+"px");
     svg.setAttribute("viewBox","0 0 "+w+" "+h);
@@ -57,12 +57,13 @@ function installWheely(adapter) {
   function dragon(t){
     if(!geometry)return;
     const {cx,cy,rx1,ry1}=geometry;const points=[];
-    for(let i=0;i<=100;i++){const a=(-148+i*296/100)*Math.PI/180, wave=Math.sin(a*6+t)*Math.min(5,rx1*.045)*Math.sin(Math.PI*i/100);points.push([cx+(rx1+wave)*Math.sin(a),cy-(ry1+wave)*Math.cos(a)])}
+    for(let i=0;i<=100;i++){const a=(-148+i*296/100)*Math.PI/180, wave=Math.sin(a*6+t)*Math.min(9,rx1*.075)*Math.sin(Math.PI*i/100);points.push([cx+(rx1+wave)*Math.sin(a),cy-(ry1+wave)*Math.cos(a)])}
     const d=points.map((p,i)=>(i?"L":"M")+p[0].toFixed(2)+" "+p[1].toFixed(2)).join(" ");
-    for(const c of [".sw-dragon-glow",".sw-dragon-body",".sw-dragon-spine"])svg.querySelector(c).setAttribute("d",d);
+    for(const c of [".sw-dragon-glow",".sw-dragon-spine"])svg.querySelector(c).setAttribute("d",d);
+    const edges=[[],[]];for(let i=0;i<points.length;i++){const p=points[i],a=points[Math.max(0,i-1)],b=points[Math.min(100,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1,thick=1+9*Math.pow(i/100,.75)+1.5*Math.sin(i*.23+t)*Math.sin(Math.PI*i/100);edges[0].push([p[0]-dy/len*thick,p[1]+dx/len*thick]);edges[1].push([p[0]+dy/len*thick,p[1]-dx/len*thick])}const shape=edges[0].concat(edges[1].reverse()).map((p,i)=>(i?"L":"M")+p.map(x=>x.toFixed(2)).join(" ")).join(" ")+"Z";svg.querySelector(".sw-dragon-body").setAttribute("d",shape);
     const tip=points.at(-1),prev=points.at(-3),ang=Math.atan2(tip[1]-prev[1],tip[0]-prev[0])*180/Math.PI;
-    svg.querySelector(".sw-dragon-head").setAttribute("transform","translate("+tip.join(" ")+") rotate("+ang+") scale(.75)");
-    const scales=svg.querySelector(".sw-dragon-scales");if(!scales.childNodes.length){for(let i=4;i<98;i+=3){const p=doc.createElementNS(svg.namespaceURI,"path");p.setAttribute("d","M-6 4 Q0 -11 6 4 Q0 0 -6 4");scales.append(p)}}
+    svg.querySelector(".sw-dragon-head").setAttribute("transform","translate("+tip.join(" ")+") rotate("+ang+") scale(.98)");
+    const scales=svg.querySelector(".sw-dragon-scales");if(!scales.childNodes.length){for(let i=4;i<98;i+=3){const p=doc.createElementNS(svg.namespaceURI,"path");p.setAttribute("d","M-7 3 Q-4 -7 1 -10 L3 -3 8 1 Q1 -1 -7 3Z");scales.append(p)}}
     [...scales.children].forEach((s,k)=>{const i=4+k*3,p=points[i],a=points[i+1],angle=Math.atan2(a[1]-p[1],a[0]-p[0])*180/Math.PI;s.setAttribute("transform","translate("+p.join(" ")+") rotate("+angle+") scale("+(.35+.65*i/100)+")")});
   }
   const place=(el,x,y)=>{el.style.left=x+"px";el.style.top=y+"px"};
@@ -86,13 +87,13 @@ function installWheely(adapter) {
       }
       const opacity=Math.min(1,(151-Math.abs(angle))/17+.03);
       const preview=t.preview, title=t.title;
-      if(v.card.dataset.threadId!==String(t.id)||v.title.textContent!==title||v.p.textContent!==preview){
-        v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":t.count+" msgs";v.p.textContent=preview;
+      if(v.card.dataset.threadId!==String(t.id)||v.title.textContent!==title||v.excerpt.textContent!==preview){
+        v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":t.count+" msgs";v.excerpt.textContent=preview;
         v.card.title=title;v.card.setAttribute("aria-label","Open "+title);v.p.title=preview;v.p.setAttribute("aria-label",title+": "+preview.slice(0,140));
       }
       v.card.classList.toggle("sw-current",String(t.id)===String(adapter.active()));
       place(v.card,x,y);place(v.p,px,py);
-      const dx=x-px,dy=y-py,dist=Math.hypot(dx,dy);place(v.link,px,py);v.link.style.width=dist+"px";v.link.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
+      const dx=x-px,dy=y-py,dist=Math.hypot(dx,dy)||1,ux=dx/dist,uy=dy/dist;const start=Math.min(g.pw/2/Math.max(.001,Math.abs(ux)),g.ph/2/Math.max(.001,Math.abs(uy))),end=Math.min(g.cw/2/Math.max(.001,Math.abs(ux)),g.ch/2/Math.max(.001,Math.abs(uy)));place(v.link,px+ux*start,py+uy*start);v.link.style.width=Math.max(0,dist-start-end)+"px";v.link.style.transform="rotate("+Math.atan2(dy,dx)+"rad)";
       for(const e of [v.card,v.p,v.link])e.style.opacity=String(Math.max(0,opacity));
       v.p.classList.toggle("sw-fast",Math.abs(velocity)>.045);
     }
@@ -115,7 +116,7 @@ function installWheely(adapter) {
     if(!frame)frame=requestAnimationFrame(loop);
   }
   function close(focus=true){if(!visible)return;fly(true);visible=false;cancelAnimationFrame(frame);frame=0;pointer=null;velocity=0;overlay.classList.remove("sw-open");launch.classList.remove("sw-away");launch.setAttribute("aria-expanded","false");
-    setTimeout(()=>{if(!visible){overlay.hidden=true;for(const v of nodes){v.p.textContent="";v.title.textContent="";v.card.dataset.threadId="";v.p.removeAttribute("title");v.p.removeAttribute("aria-label");v.card.removeAttribute("title");v.card.removeAttribute("aria-label")}list=[]}},reduce()?0:330);if(focus)launch.focus({preventScroll:true})
+    setTimeout(()=>{if(!visible){overlay.hidden=true;for(const v of nodes){v.excerpt.textContent="";v.title.textContent="";v.card.dataset.threadId="";v.p.removeAttribute("title");v.p.removeAttribute("aria-label");v.card.removeAttribute("title");v.card.removeAttribute("aria-label")}list=[]}},reduce()?0:330);if(focus)launch.focus({preventScroll:true})
   }
   function step(d){if(!list.length)return;velocity=0;phase=Math.round(phase)+d;paint()}
   stage.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest(".sw-wheel-controls"))return;const r=stage.getBoundingClientRect();const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;pointer={id:e.pointerId,x:e.clientX,y:e.clientY,a:Math.atan2(x,-y),time:performance.now(),moved:false};velocity=0});
