@@ -31,13 +31,27 @@ jobs:
           set -euo pipefail
           git fetch origin main
           git checkout --detach origin/main
+          # Recover the exact sealed UI07 runtime; the failed QA payload is not a release.
+          git restore --source=dead408acbfbe37991c2436e14687bc1f80a6f4e -- .deploy/engine-runtime/payload
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('.deploy/engine-uv/payload/manifest.json')
+          m=json.loads(p.read_text())
+          m['assets'].update(m.pop('unchangedAssets',{}))
+          assert len(m['assets'])==3
+          for rel,rec in m['assets'].items():
+              b=(p.parent/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==rec['sha256'] and len(b)==rec['bytes']
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
           python3 -m py_compile scripts/ovh_patch_synthia_pbr_se594.py
           python3 scripts/ovh_patch_synthia_pbr_se594.py
           cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/pbr-fixture.mjs"
           cp pbr-evidence/clean-runtime.js "$RUNNER_TEMP/pbr-clean.mjs"
           node --check "$RUNNER_TEMP/pbr-fixture.mjs"
           node --check "$RUNNER_TEMP/pbr-clean.mjs"
-          git diff --exit-code -- .deploy/engine-uv/payload
+          git diff --exit-code -- .deploy/engine-uv/payload/overlay
       - uses: actions/upload-artifact@v4
         with:
           name: se594-clean-pbr-runtime
@@ -48,7 +62,7 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add .deploy/engine-runtime/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload/manifest.json
           git commit -m 'Stage SE594 native optional PBR preview for isolated Chromium review'
           git fetch origin main
           git rebase origin/main
