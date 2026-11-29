@@ -160,7 +160,8 @@ jobs:
           assert 'functionalQA' not in receipt['labels'] and 'textureQA' not in receipt['labels']
           q=receipt['labels']['pbrQA']
           assert q['ok'] and q['mapDimensions']==[2048,2048,2048] and q['controlId']=='se594SynthiaPBR'
-          for key in ('startupMaterial','originalIntact','displayClone','uvMatches','clayRespected','texturesOffRespected','viewRebuildRestored','changedUVRejected','changedPaintRejected','sourceUnchanged','nativeRenderChanged'):
+          assert q['matteGoldPixels']>=80 and q['pbrGoldPixels']>=q['matteGoldPixels']*.50
+          for key in ('startupMaterial','startupFramed','materialBadge','originalIntact','displayClone','uvMatches','clayRespected','texturesOffRespected','viewRebuildRestored','changedUVRejected','changedPaintRejected','sourceUnchanged','nativeRenderChanged'):
               assert q[key] is True,key
           print('SE594_NATIVE_PBR_DISPLAY_PASS',json.dumps(q))
           for name in receipt['screenshots']:
