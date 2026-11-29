@@ -15,15 +15,19 @@ def main():
                 page=ctx.new_page(); errors=[]
                 page.on('pageerror',lambda e:errors.append(str(e)[:200]))
                 page.goto(ORIGIN+'/',wait_until='domcontentloaded',timeout=20000)
-                page.wait_for_function("document.querySelector('#connection').classList.contains('good') && document.querySelectorAll('#cores .coreItem').length>0 && document.querySelectorAll('#peaks dd').length===4",timeout=20000)
+                page.locator('#connection.good').wait_for(state='visible',timeout=20000)
+                page.locator('#cores .coreItem').first.wait_for(state='visible',timeout=20000)
+                page.locator('#peaks dd').nth(3).wait_for(state='visible',timeout=20000)
+                page.locator('#refresh:not([disabled])').wait_for(state='visible',timeout=20000)
                 for seconds in (86400,604800,300):
                     with page.expect_response(lambda r:r.url.endswith('/api/history?seconds='+str(seconds)) and r.status==200,timeout=15000):
                         page.locator('[data-range="'+str(seconds)+'"]').click()
                     assert page.locator('[data-range="'+str(seconds)+'"]').get_attribute('aria-pressed')=='true'
                 with page.expect_response(lambda r:r.url.endswith('/api/metrics') and r.status==200,timeout=15000):
                     page.locator('#refresh').click()
-                page.wait_for_function("!document.querySelector('#connection').classList.contains('bad')")
-                layout=page.evaluate("()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,cores:document.querySelectorAll('#cores .coreItem').length,panels:document.querySelectorAll('article').length})")
+                page.locator('#refresh:not([disabled])').wait_for(state='visible',timeout=20000)
+                page.locator('#connection.good').wait_for(state='visible',timeout=20000)
+                layout=page.locator('html').evaluate("(node)=>({width:node.clientWidth,scroll:node.scrollWidth,cores:node.querySelectorAll('#cores .coreItem').length,panels:node.querySelectorAll('article').length})")
                 assert layout['scroll']<=layout['width']+1 and layout['panels']>=10 and not errors
                 # Public workflow logs must never expose private telemetry values.
                 mask=page.locator('#cpu,#ram,#disk,#uptime,#cpuNote,#ramNote,#diskNote,#load,#specs dd,#extra dd,#services b,#cores strong,#cores .meter,#alerts,#peaks dd,#workloads b,#runtime dd,#updated,#chart,.cards .meter,#connection')
