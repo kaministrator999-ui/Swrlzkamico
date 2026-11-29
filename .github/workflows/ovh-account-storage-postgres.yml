@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 5
     services:
       postgres:
-        image: postgres:16
+        image: postgres:15
         env:
           POSTGRES_PASSWORD: ci-disposable-only
           POSTGRES_DB: swrlz_test
@@ -47,6 +47,7 @@ jobs:
         run: |
           for i in 1 2; do
             psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/001_account_store.sql
+            psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/002_station_compat.sql
           done
           psql -h 127.0.0.1 -U swrlz_app -d swrlz_test -v ON_ERROR_STOP=1 -f infra/account-storage/postgres/test_account_store.sql
       - uses: actions/setup-python@v5
@@ -56,6 +57,6 @@ jobs:
         env:
           SWRLZ_TEST_POSTGRES_DSN: postgresql://swrlz_app:ci-app-disposable-only@127.0.0.1:5432/swrlz_test
         run: |
-          python -m pip install 'psycopg[binary]>=3.2,<4' 'cryptography>=44,<48'
-          python -m py_compile infra/account-storage/postgres/account_store.py infra/account-storage/postgres/test_account_store.py
-          python -m unittest discover -s infra/account-storage/postgres -p 'test_account_store.py' -v
+          python -m pip install 'psycopg[binary]>=3.2,<4' 'cryptography>=44,<48' 'fastapi>=0.115,<1'
+          python -m compileall -q infra/account-storage/postgres
+          python -m unittest discover -s infra/account-storage/postgres -p 'test_*.py' -v
