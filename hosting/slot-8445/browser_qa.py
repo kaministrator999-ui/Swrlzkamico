@@ -16,8 +16,7 @@ def main():
                 page.on('pageerror',lambda e:errors.append(str(e)[:200]))
                 page.goto(ORIGIN+'/',wait_until='domcontentloaded',timeout=20000)
                 page.locator('#connection.good').wait_for(state='visible',timeout=20000)
-                page.locator('#cores .coreItem').first.wait_for(state='visible',timeout=20000)
-                page.locator('#peaks dd').nth(3).wait_for(state='visible',timeout=20000)
+                page.locator('#overviewSummary dd').nth(3).wait_for(state='visible',timeout=20000)
                 page.locator('#refresh:not([disabled])').wait_for(state='visible',timeout=20000)
                 for seconds in (86400,604800,300):
                     with page.expect_response(lambda r:r.url.endswith('/api/history?seconds='+str(seconds)) and r.status==200,timeout=15000):
@@ -30,16 +29,32 @@ def main():
                 layout=page.locator('html').evaluate("(node)=>({width:node.clientWidth,scroll:node.scrollWidth,cores:node.querySelectorAll('#cores .coreItem').length,panels:node.querySelectorAll('article').length})")
                 assert layout['scroll']<=layout['width']+1 and layout['panels']>=10 and not errors
                 assert page.locator('.radial').count()==3
-                for target in ('health','hardware','workload','release','overview'):
+                expected={'health':'#services','hardware':'#cores .coreItem','workload':'#workloads','release':'#releaseInfo','overview':'#metrics'}
+                for target,selector in expected.items():
                     page.locator('nav a[href="#'+target+'"]').click()
-                    assert page.locator('nav a[href="#'+target+'"]').get_attribute('aria-current')=='location'
-                page.locator('#overview').scroll_into_view_if_needed()
+                    assert page.locator('nav a[href="#'+target+'"]').get_attribute('aria-current')=='page'
+                    assert page.locator('.opsView:visible').count()==1
+                    assert page.locator('#view-'+target).is_visible()
+                    page.locator(selector).first.wait_for(state='visible',timeout=10000)
+                    for other in expected:
+                        if other!=target: assert not page.locator('#view-'+other).is_visible()
+                    dimensions=page.locator('html').evaluate("(n)=>({width:n.clientWidth,scroll:n.scrollWidth,y:window.scrollY})")
+                    assert dimensions['scroll']<=dimensions['width']+1 and dimensions['y']<=1
+                page.go_back()
+                page.locator('#view-release').wait_for(state='visible',timeout=10000)
+                page.go_forward()
+                page.locator('#view-overview').wait_for(state='visible',timeout=10000)
+                page.locator('a[data-nav="health"]').last.click()
+                page.locator('#view-health').wait_for(state='visible',timeout=10000)
+                page.locator('#peaks dd').nth(3).wait_for(state='visible',timeout=10000)
+                page.locator('nav a[data-nav="overview"]').click()
+                page.locator('#view-overview').wait_for(state='visible',timeout=10000)
                 # Public workflow logs must never expose private telemetry values.
-                mask=page.locator('#cpu,#ram,#disk,#uptime,#cpuNote,#ramNote,#diskNote,#load,#specs dd,#extra dd,#services b,#cores strong,#cores .meter,#alerts,#peaks dd,#workloads b,#runtime dd,#updated,#chart,.cards .meter,#connection,#releaseInfo dd')
+                mask=page.locator('#cpu,#ram,#disk,#uptime,#cpuNote,#ramNote,#diskNote,#load,#specs dd,#extra dd,#services b,#cores strong,#cores .meter,#alerts,#peaks dd,#workloads b,#runtime dd,#updated,#chart,.cards .meter,#connection,#releaseInfo dd,#overviewSummary dd')
                 shot=page.screenshot(type='jpeg',quality=48,full_page=True,mask=[mask],mask_color='#35435c',timeout=20000)
                 assert len(shot)<300000
                 print('SWRLZ_DASHBOARD_MASKED_'+label.upper()+' '+base64.b64encode(shot).decode(),flush=True)
-                receipts.append({'profile':label,'width':width,'horizontalOverflow':False,'rangeControls':True,'refresh':True,'navigation':True,'radialGauges':3,'pageErrors':len(errors)})
+                receipts.append({'profile':label,'width':width,'horizontalOverflow':False,'rangeControls':True,'refresh':True,'navigation':True,'exclusiveViews':5,'browserBackForward':True,'radialGauges':3,'pageErrors':len(errors)})
                 ctx.close()
         finally: browser.close()
     print('SWRLZ_DASHBOARD_BROWSER_OK '+json.dumps(receipts),flush=True)
