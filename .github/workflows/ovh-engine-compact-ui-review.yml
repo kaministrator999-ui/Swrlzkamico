@@ -69,7 +69,12 @@ jobs:
               -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
           }
           remote swrlz-source-sync > "$d/sync"
-          actual=$(grep -E '^[0-9a-f]{40}
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
           status=0
           for profile in mobile desktop; do
             cmd=swrlz-engine-browser-candidate
