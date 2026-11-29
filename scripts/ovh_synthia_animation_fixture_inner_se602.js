@@ -44,13 +44,14 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
     for(const v of q){req(v.toArray().every(Number.isFinite),"nonfinite posed geometry");minFloor=Math.min(minFloor,v.y)}
     for(let k=0;k<tri.length;k+=3){const ratio=areas(q,tri[k],tri[k+1],tri[k+2])/base[k/3];minArea=Math.min(minArea,ratio);maxArea=Math.max(maxArea,ratio)}
    }
-   req(minArea>.08&&maxArea<8&&seamError<1e-5&&movement>.005,"deformation failed "+id+" "+minArea+"/"+maxArea+"/"+movement);
+   req(minArea>.08&&maxArea<8&&seamError<1e-5&&movement>.005&&minFloor>=0,"deformation failed "+id+" "+minArea+"/"+maxArea+"/"+movement);
    const end=scrub(duration),loopError=loop?diff(first,end):null;req(!loop||loopError<1e-5,"loop discontinuity "+id);
    scrub(0);play.click();req(api.playing,"native Play did not start");
    let progressed=false,playMotion=0;
    for(let i=0;i<30;i++){await wait(35);const t=Number(time.value);playMotion=Math.max(playMotion,diff(first,positions()));if(t>.04&&playMotion>.005){progressed=true;break}}
-   req(progressed,"actual playback did not move "+id);stop.click();req(!api.playing,"native Stop failed");
-   metrics.push({id,minArea,maxArea,seamError,movement,loopError,minFloor,playMotion,playback:true});
+   req(progressed,"actual playback did not move "+id);const paused=positions();stop.click();req(!api.playing&&diff(paused,positions())<1e-5,"native Stop failed to hold pose");
+   if(!loop){scrub(duration-.15);play.click();for(let n=0;n<50&&api.playing;n++)await wait(50);req(!api.playing&&Math.abs(Number(time.value)-duration)<.02&&diff(end,positions())<1e-5,"one-shot clip did not retain final pose");}
+   metrics.push({id,minArea,maxArea,seamError,movement,loopError,minFloor,playMotion,playback:true,pauseHoldsPose:true});
    scrub(duration*(id==="walk"||id==="run"?.25:.5));
    await capture(id.toUpperCase()+" · NATIVE THREE-QUARTER",.64,"all");
    if(id==="run")await capture("RUN · SIDE KNEE + BOOT",Math.PI/2,"leg");
