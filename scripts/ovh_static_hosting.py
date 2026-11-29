@@ -101,6 +101,15 @@ def publish(port,rev):
             metrics=json.loads(get(f"http://127.0.0.1:{upstream}/api/metrics"))
             if not metrics["memory"]["total"] or not metrics["disk"]["total"]:
                 raise RuntimeError("Telemetry verification failed")
+            if "cores" not in metrics or "workloads" not in metrics or "inference" not in metrics:
+                raise RuntimeError("Extended telemetry missing")
+            for seconds in (300,86400,604800):
+                hist=json.loads(get(f"http://127.0.0.1:{upstream}/api/history?seconds={seconds}"))
+                if "points" not in hist or "peaks" not in hist:
+                    raise RuntimeError("History endpoint verification failed")
+            if shutil.which("node"):
+                subprocess.run(["node","--check",str(release/"dashboard.js")],check=True,timeout=10)
+            print("SWRLZ_TELEMETRY_EXTENDED_OK",flush=True)
             for asset in ("style.css","dashboard.js"):
                 if get(f"http://127.0.0.1:{upstream}/{asset}")!=(release/asset).read_bytes():
                     raise RuntimeError("Dashboard asset mismatch")
