@@ -47,6 +47,14 @@ jobs:
           (out/'material-contracts.json').write_text(json.dumps(results,indent=2))
           for k,v in results.items():
               print('SE594_MATERIAL_CONTRACT',k,len(v),[i['line'] for i in v])
+          # Exact bounded function spans, including later minified occurrences.
+          names=['function atelierViewModeApply2','function atelierViewModeApply(','function atelierViewRebuild','function se551Target','const se336BaseMaterial=material','function se557Prepare','function renderPreview2','function se565','window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze(','function se554Open']
+          exact={}
+          for name in names:
+              offsets=[x.start() for x in re.finditer(re.escape(name),s)]
+              exact[name]=[s[max(0,i-100):i+3600] for i in offsets[:8]]
+          (out/'exact-contracts.json').write_text(json.dumps(exact,indent=2))
+          print('SE594_EXACT_CONTRACTS',[(k,len(v)) for k,v in exact.items()])
           PY
       - uses: actions/upload-artifact@v4
         with:
