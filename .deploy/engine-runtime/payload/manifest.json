@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
-      "bytes": 12774923
+      "sha256": "4d4bc02f5b7201de7f76e6019eaf33b3497de895dd5353fc7d0a97c25ee42a76",
+      "bytes": 12783289
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -26,12 +26,12 @@
   },
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "2d1f938316efa8e5b114494688f23c9c0bc78017",
-      "sha256": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd",
-      "bytes": 7253017
+      "baselineGitBlobSha1": "def636738bc04bff5babec376d14dda33b88b1a1",
+      "sha256": "41049f4ff7a1e406cdf0a1093b6aacf4ea350754bcf218d553a9d73460ee4857",
+      "bytes": 7530291
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "ffa916d81a4e4ac08bfabf98d7543013a46bbdcb",
+      "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
       "sha256": "10e49f0ed67b3df6201f9998d0f6d9a37b477372e094c087dec30c36fc5bd8f8",
       "bytes": 4854841
     },
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "e619471cbc0c9370167b61f670753ac2371c336c",
-  "browserRun": 46311401195,
+  "sourceCommit": "e6999ccca39781a48620f39d5bed71ad07475380",
+  "browserRun": 46316802091,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
+  "qaOnly": true,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -280,123 +280,10 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd",
-    "profiles": {
-      "desktop": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "desktop",
-        "viewport": {
-          "width": 2560,
-          "height": 1440
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": false,
-        "hasTouch": false,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 2560,
-          "height": 1440,
-          "dpr": 1,
-          "screenWidth": 2560,
-          "screenHeight": 1440,
-          "touch": 0,
-          "coarse": false,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 2,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
-          "swrlz-engine-v11.552.js": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd"
-        },
-        "durationMs": 60956,
-        "screenshots": {
-          "starter-library.png": "bf7b388d0e746c1e76295ff3ec1479b245c737e158dc6221b5389869666880f9",
-          "native-starter.png": "daae4aef38eedd16a4a25b53fb0d4c1bbd26dcd5e486c2f2eccadcf3e1a464c6",
-          "expanded-uv-default.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-uv-numbered.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-numbered-model.png": "ad8e7a20d35a30946879746f6bbca036237e4acf863620c82aa3d6071df3286c"
-        }
-      },
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 2,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
-          "swrlz-engine-v11.552.js": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "201a524e7730a9b5bc0be2e774fd639608a69d706639f5c5647606cdb478e6dd"
-        },
-        "durationMs": 32620,
-        "screenshots": {
-          "starter-library.png": "4ddea81c22a645bf5d8a6d8922143957b8efc8ecd1f7625f974d82c7002b54ae",
-          "native-starter.png": "593b48fa20fffebe853cd32125ae137324e6aa5d6f6b7fa63c6922f91e81371c",
-          "expanded-uv-default.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-uv-numbered.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-numbered-model.png": "725378c88f36ade6a354490436ace6e0e5fe762bcc1c2008db2c3e1f21ac7ae6"
-        }
-      }
-    }
+    "realStarterCard": false,
+    "errors": [
+      "Awaiting native rig lab tests"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -698,5 +585,9 @@
     ]
   },
   "characterGeometryRun": 46303221260,
-  "characterSurfaceRun": 46311401195
+  "characterSurfaceRun": 46311401195,
+  "cleanGeometryRuntime": {
+    "sha256": "a005cf0dc925d2e863f626968ac6994128ed2b54cbde753c0a761289f7bf64d1",
+    "bytes": 12774923
+  }
 }
