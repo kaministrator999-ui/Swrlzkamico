@@ -107,9 +107,12 @@ function se594ApplyDisplay(mesh,part){
  if(atelierViewModeFor2(part)!=="shaded"||!flags.colors||!flags.textures||!se594Matches(part,mesh,state.paint))return;
  const display=base.clone();
  display.userData={...base.userData,atelierViewportClone:true,atelierHDMaterial:false,se594PBRDisplay:true};
- display.roughness=1;display.metalness=matchMedia('(pointer: coarse)').matches?.32:.78;display.roughnessMap=r.packed;display.metalnessMap=r.packed;
- display.normalMap=r.normal;display.normalScale.set(.7,.7);display.emissive.set(0xffffff);display.emissiveMap=r.emissive;display.emissiveIntensity=1;
- display.envMap=r.env.texture;display.envMapIntensity=1.2;display.needsUpdate=true;mesh.material=display;state.applied++;
+ display.roughness=1;display.metalness=.28;display.roughnessMap=r.packed;display.metalnessMap=r.packed;
+ display.normalMap=r.normal;display.normalScale.set(.45,.45);display.emissive.set(0xffffff);display.emissiveMap=r.emissive;display.emissiveIntensity=1;
+ display.envMap=r.env.texture;display.envMapIntensity=1.45;
+ // Preserve authored pigment under weak environment reflection; this is a studio preview, not exported lighting.
+ display.onBeforeCompile=shader=>{const anchor='#include <emissivemap_fragment>';if(!shader.fragmentShader.includes(anchor))throw Error('PBR fill shader anchor missing');shader.fragmentShader=shader.fragmentShader.replace(anchor,anchor+'\n totalEmissiveRadiance += diffuseColor.rgb * 0.42;');};
+ display.customProgramCacheKey=()=> 'se594-pigment-fill-v2';display.needsUpdate=true;mesh.material=display;state.applied++;
  const prior=mesh.onBeforeRender;let uv=mesh.geometry.getAttribute("uv"),version=uv.version,topology=part.topologyMesh;
  mesh.onBeforeRender=function(...args){
   prior?.apply(this,args);
@@ -119,7 +122,7 @@ function se594ApplyDisplay(mesh,part){
   const invalid=!state.enabled||state.resources!==r||part.uvPaintPNG!==state.paint||(part.uvPaintOffset||[0,0]).some(x=>x!==0)||changed&&!se594Matches(part,mesh,state.paint);
   if(invalid){
    // Do not render misregistered PBR channels even for the current frame.
-   display.copy(base);display.userData={...base.userData,atelierViewportClone:true};display.needsUpdate=true;
+   display.copy(base);display.onBeforeCompile=base.onBeforeCompile;display.customProgramCacheKey=base.customProgramCacheKey;display.userData={...base.userData,atelierViewportClone:true};display.needsUpdate=true;
    queueMicrotask(()=>{if(state.enabled&&state.resources===r)se594Disable()});
   }else if(changed){uv=current;version=current.version;topology=part.topologyMesh}
  };
@@ -130,15 +133,27 @@ function se594Inspect(){
  return {enabled:state.enabled,busy:state.busy,error:state.error,applied:state.applied,button:!!document.getElementById("se594SynthiaPBR"),active:!!mat?.userData?.se594PBRDisplay,originalIntact:!!base?.map&&!base.normalMap&&!base.metalnessMap&&!base.roughnessMap&&!base.emissiveMap,displayClone:!!base&&mat!==base,mapDimensions:[mat?.metalnessMap?.image?.width||0,mat?.normalMap?.image?.width||0,mat?.emissiveMap?.image?.width||0],uvMatches:!!state.paint&&se594Matches(se594Selected().part,mesh,state.paint)};
 }
 async function se594PrepareStarter(){
- // Reset only the view on opening this starter, never the saved geometry or paint.
  if(se594GetState().enabled||se594GetState().busy)se594Disable(false);
  atelierViewGlobal="shaded";atelierViewOverrides.clear();
  atelierViewColors=true;atelierViewTextures=true;atelierViewMaterialOverrides.clear();
  atelierViewRebuild();atelierViewportControlsRefresh();
+ const frames=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+ // The project hub must be closed before measuring the actual stage.
+ document.getElementById("projectHub")?.classList.remove("show");
+ await frames();
+ const view=window.SWYRL_ENGINE_VIEW_READABILITY_455;
+ if(!view?.choose("shaded"))return false;
  for(let i=0;i<100;i++){
   const {part,mesh}=se594Selected(),mat=mesh?.material;
-  if(part&&atelierViewModeFor2(part)==="shaded"&&mat?.map?.image?.width===4096&&mat.map.image.height===4096&&mat.map.image.complete!==false){
-   if(renderer2&&world&&camera2)renderer2.render(world,camera2);return true;
+  if(part&&mesh.visible&&atelierViewModeFor2(part)==="shaded"&&mat?.map?.image?.width===4096&&mat.map.image.height===4096&&mat.map.image.complete!==false){
+   resize2();se430ModelCamera2.setView("front");await frames();
+   resize2();if(!se561FrameReference())return false;
+   await frames();if(!se561FrameReference())return false;
+   view.choose("shaded");atelierViewportControlsRefresh();
+   atelierHDDirty=true;renderer2.render(world,camera2);
+   const b=se561ProjectedBounds(),safe=b&&se561SafeRect(b.cv);
+   if(!b||!safe||b.right-b.left<64||b.bottom-b.top<64||b.left<safe.left-3||b.right>safe.right+3||b.top<safe.top-3||b.bottom>safe.bottom+3)return false;
+   return true;
   }
   await new Promise(r=>setTimeout(r,80));
  }
