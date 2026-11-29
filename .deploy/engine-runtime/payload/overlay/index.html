@@ -9626,6 +9626,78 @@ html #modelAtelierPanel #se355UVEditorOpen::before{
 }
 
 </style>
+<style id="UI17VisualPolish">
+
+/* UI13: use the already-mounted native navigation and controls. */
+@media(max-width:699px){
+ html #se320GameHeader>.se187-game-tabs{
+  display:flex!important;flex-wrap:wrap!important;overflow:visible!important;
+  min-width:0!important;max-width:100%!important;width:100%!important;
+  flex:1 1 100%!important;gap:4px!important;padding:4px!important;
+ }
+ html #se320GameHeader>.se187-game-tabs>button:is([data-se187-tab],[data-se225-tab]),
+ html #se225Shell .se225-studio-tabs>button,
+ html body[data-se225-workspace=particles] #se249Root .se249-workspaces>button{
+  box-sizing:border-box!important;flex:1 1 0!important;min-width:0!important;
+  max-width:none!important;min-height:38px!important;
+  padding:4px 3px!important;font-size:11px!important;line-height:1.15!important;
+  white-space:normal!important;text-align:center!important;justify-content:center!important;
+ }
+ html #se225Shell .se225-studio-tabs,
+ html body[data-se225-workspace=particles] #se249Root .se249-workspaces{
+  display:flex!important;min-width:0!important;width:100%!important;max-width:100%!important;
+  gap:4px!important;overflow:visible!important;box-sizing:border-box!important;
+ }
+ html #se225Shell[data-se330-ui] .se225-studio-tabs{padding:4px!important;height:auto!important;min-height:44px!important}
+ html #se249Root .se249-workspaces{flex:1 1 100%!important}
+}
+/* The glyph-only buttons keep their existing click handlers, titles and ARIA labels. */
+html #se249Root .se249-vertical-tools [data-se249-tool="select"],
+html #se249Root .se249-horizontal-tools [data-se249-action="focus"],
+html #se249Root .se249-horizontal-tools [data-se249-action="grid"]{font-size:0!important;min-width:38px!important}
+html #se249Root .se249-vertical-tools [data-se249-tool="select"]::before,
+html #se249Root .se249-horizontal-tools [data-se249-action="focus"]::before,
+html #se249Root .se249-horizontal-tools [data-se249-action="grid"]::before{
+ font:700 10px/1.2 system-ui,sans-serif;display:inline-block;color:inherit;
+}
+html #se249Root .se249-vertical-tools [data-se249-tool="select"]::before{content:"Pick"}
+html #se249Root .se249-horizontal-tools [data-se249-action="focus"]::before{content:"Fit"}
+html #se249Root .se249-horizontal-tools [data-se249-action="grid"]::before{content:"Grid"}
+
+@media(max-width:699px){
+ html #se320GameHeader>.se187-game-tabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px!important;overflow:visible!important;white-space:normal!important;box-sizing:border-box!important}
+ html #se320GameHeader>.se187-game-tabs>button:is([data-se187-tab],[data-se225-tab]){width:100%!important;min-width:0!important;max-width:none!important;min-height:40px!important;white-space:normal!important;line-height:1.15!important}
+ html #se320GameHeader>.se187-game-tabs>.segui-mini{grid-column:1/4;max-width:100%;overflow-x:auto}
+ html #se320GameHeader>.se187-game-tabs>[data-se543-find]{grid-column:4;justify-self:end;min-width:64px!important}
+ html .app[data-se320-ui] .viewport-wrap>.se320-scene-info>#st141LevelBar{max-width:100%!important;min-width:0!important}
+ html .app[data-se320-ui] .viewport-wrap>.se320-scene-info>.badgeBox{max-width:100%!important;min-width:0!important}
+}
+
+/* UI17: compact existing controls; retain the native handlers. */
+@media(min-width:700px){
+ #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(6,minmax(96px,156px))}
+}
+@media(max-width:699px){
+ #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ #se320GameHeader #se351GameQuickBar>button,#se320GameHeader #se351GameQuickBar #se320GameMore>summary{min-height:34px!important;padding:4px!important}
+}
+html .app[data-se320-ui] .viewport-wrap>.se320-scene-info{display:flex!important;flex-flow:row wrap!important;align-items:center!important;gap:5px!important}
+html .app[data-se320-ui] .se320-scene-info>#st141LevelBar,
+html .app[data-se320-ui] .se320-scene-info>.badgeBox{position:relative!important;flex:0 1 auto!important;min-width:0!important;max-width:100%!important}
+
+/* Keep rig/animation setup out of the existing camera controls. */
+html #modelAtelierPanel:is([data-se496-studio=rig],[data-se496-studio=animate]) #se496RigSetup{
+ top:94px!important;left:8px!important;right:auto!important;
+ width:min(310px,calc(100% - 16px))!important;
+ max-height:calc(100% - 175px)!important;box-sizing:border-box!important;
+}
+@media(max-width:699px){
+ html #modelAtelierPanel:is([data-se496-studio=rig],[data-se496-studio=animate]) #se496RigSetup{
+  top:102px!important;width:min(270px,calc(100% - 16px))!important;
+ }
+}
+
+</style>
 </head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">

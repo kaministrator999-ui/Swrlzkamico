@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
-      "bytes": 697704
+      "sha256": "51c32de051947fad29cc8fc11a267f21aa2905878b06c30bb413ca78cac52f47",
+      "bytes": 702309
     },
     "modeler.html": {
-      "sha256": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
-      "bytes": 697704
+      "sha256": "51c32de051947fad29cc8fc11a267f21aa2905878b06c30bb413ca78cac52f47",
+      "bytes": 702309
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "4b3db7042bca35f7bd11d071cb00969ae83f67a4b2a1f5a08d2b1a4b55f62c54",
-      "bytes": 14511760
+      "sha256": "cbbf0b8d6d9787c3d78c2e2f3cc8c067054fa049f20e647657964452c3ac57da",
+      "bytes": 12237933
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -26,14 +26,14 @@
   },
   "requiredStarterAssets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "63b7a6b8fb64612a0c2e001628fb0678ca6b0ac8",
-      "sha256": "a9e0ed645fcb3192cc45f3058a004ba2a42f69f975ac1aed7134a4a7dec5b00f",
-      "bytes": 7244081
+      "baselineGitBlobSha1": "68dc04892c717dcbd1031841b5fb90f7cda28710",
+      "sha256": "5c86f16de47865cb464e5e561a4245d0eba0040906bfbf3e3296ebb150f992d8",
+      "bytes": 4329793
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "6e133ef1ef51dd4ea0c343ac4b21cd07ebd034ce",
-      "sha256": "6401026646b598bf89e7b125673279fda072672ecbb74d1fa51c4acb5271e61f",
-      "bytes": 4848140
+      "sha256": "30a3f10e32a91e3cda68ecabc7d0f8edf90c632a8174d07c06d60f119ab30f96",
+      "bytes": 2662423
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
       "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "e88c4fabeea5bebc8d3625f7f2db7b8c2ec83537",
-  "browserRun": 46297974532,
+  "sourceCommit": "a802c66bce5435b584f0a0f7e51f963b79605023",
+  "browserRun": 46305596083,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -57,7 +57,7 @@
   "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
-    "hash": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
+    "hash": "5c86f16de47865cb464e5e561a4245d0eba0040906bfbf3e3296ebb150f992d8",
     "profiles": {
       "desktop": {
         "mode": "candidate",
@@ -88,7 +88,7 @@
         },
         "ok": true,
         "realStarterCard": true,
-        "sceneSha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
+        "sceneSha256": "5c86f16de47865cb464e5e561a4245d0eba0040906bfbf3e3296ebb150f992d8",
         "labels": {
           "enabled": true,
           "model": true,
@@ -101,18 +101,18 @@
         "errors": [],
         "missing": [],
         "served": {
-          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
+          "modeler.html": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
           "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
           "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "5c86f16de47865cb464e5e561a4245d0eba0040906bfbf3e3296ebb150f992d8"
         },
-        "durationMs": 48341,
+        "durationMs": 47705,
         "screenshots": {
-          "starter-library.png": "fb782a1f07656b7dc0b12071f778b8fb213d0d698a684a0b8984e559cb95c1a0",
-          "native-starter.png": "fbde2c4a46f82b68d46d51bd5de1a0310100d472efcbb4249739b1feb6da2bad",
+          "starter-library.png": "bf7b388d0e746c1e76295ff3ec1479b245c737e158dc6221b5389869666880f9",
+          "native-starter.png": "b45c57ee85bc14a883b14ad7a5ec21e96db5b993ec6ac628a88676a9e456fa40",
           "expanded-uv-default.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
           "native-uv-numbered.png": "0e21dbde4b2ae9632014df9bfadc089e2c72e236ae2c5e2a79fa92b320a9443a",
-          "native-numbered-model.png": "8484342833ea6466681570dfb424ab1e3bdf93e76b09471a5a980a0853ca3bfc"
+          "native-numbered-model.png": "ad8e7a20d35a30946879746f6bbca036237e4acf863620c82aa3d6071df3286c"
         }
       },
       "mobile": {
@@ -144,7 +144,7 @@
         },
         "ok": true,
         "realStarterCard": true,
-        "sceneSha256": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d",
+        "sceneSha256": "5c86f16de47865cb464e5e561a4245d0eba0040906bfbf3e3296ebb150f992d8",
         "labels": {
           "enabled": true,
           "model": true,
@@ -157,18 +157,18 @@
         "errors": [],
         "missing": [],
         "served": {
-          "modeler.html": "7bf33274c76f6d78c9f0da464087ea3ec5a02d04cf75cdf6afcbaf633c85556f",
+          "modeler.html": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
           "swrlz-engine-v11.552.js": "7606b7730a430d65e7614861587bfa2817f2a7b94d1625a940aeabcf0d30fca4",
           "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "6438b058b779a879ff67d254931f0d5f485c01b00ed5f777479914b44ab9fe7d"
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "5c86f16de47865cb464e5e561a4245d0eba0040906bfbf3e3296ebb150f992d8"
         },
-        "durationMs": 31064,
+        "durationMs": 31204,
         "screenshots": {
-          "starter-library.png": "35e5fecb599c46019a0db9bc48ff69b4a09e8aa80cbf6395b6188f4a482e696e",
-          "native-starter.png": "a9941f43c94539c47d843de7bad8d07bf733d8cfe55905e5f46b82a08193a95b",
+          "starter-library.png": "9273abe4cca6d34d1e77ff1babacfe015cc9a6a204b18e8267748c8d5bf5efa0",
+          "native-starter.png": "ce665cbb9c1f21a548fa4ad8dc176c0b9db7f5cd12073c1e8ca34e925aa947a3",
           "expanded-uv-default.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
           "native-uv-numbered.png": "1dd74029de1fa06c2b392d3cc6ef9077d5b5211669989f33c5d79fd9fb658d32",
-          "native-numbered-model.png": "2a2d14c47c73a63d28bd7c37a31e663b88c70f61b1eb575b405a81faeb1e19d5"
+          "native-numbered-model.png": "2af6d248d156109b2055da30722417a7c2301e19ccc1b88f7f049229b159881f"
         }
       }
     }
@@ -282,7 +282,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting full visual review"
+      "Awaiting UI17 screenshot review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -536,9 +536,5 @@
       "particle control icons"
     ]
   },
-  "characterGeometryRun": 46303221260,
-  "cleanGeometryRuntime": {
-    "sha256": "e66aa20884571b251a1d3dce116211fb79513835c950cc97d30d26af35c8a271",
-    "bytes": 12774083
-  }
+  "characterGeometryRun": 46303221260
 }
