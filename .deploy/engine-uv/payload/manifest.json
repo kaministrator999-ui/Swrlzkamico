@@ -11,16 +11,6 @@
       "baselineGitBlobSha1": "77ed1399ffe582770e83527b519a7b2b15fda82d",
       "sha256": "ebf20e100cc6a4ef7111f070be991ce9a30481da0bf09be6122ca8c08dffb737",
       "bytes": 5756580
-    },
-    "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "871646b9df1b7eef2864063f9d5c06054afcfc76",
-      "sha256": "09d51f65c184027837bc02e5ed16960e2bdc3f76dbedff76741087ec6a8e662f",
-      "bytes": 3734803
-    },
-    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
-      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
-      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
-      "bytes": 50293
     }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -202,6 +192,18 @@
         "w": 0.28385931101129697,
         "h": 0.4286566261189807
       }
+    }
+  },
+  "unchangedAssets": {
+    "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
+      "baselineGitBlobSha1": "871646b9df1b7eef2864063f9d5c06054afcfc76",
+      "sha256": "09d51f65c184027837bc02e5ed16960e2bdc3f76dbedff76741087ec6a8e662f",
+      "bytes": 3734803
+    },
+    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
+      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
+      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
+      "bytes": 50293
     }
   }
 }
