@@ -40,8 +40,13 @@ new_refresh=src[src.index('  const top=safeTop(),available='):src.index('\n  con
 s,n=re.subn(pattern,lambda _:new_refresh,s);assert n==1,('camera refresh',n)
 pattern=r"(state\.installedPanel\s*=\s*panel\s*;)(?=panel\.addEventListener\(['\"]click['\"])"
 s,n=re.subn(pattern,lambda a:a[1]+"panel.addEventListener('toggle',()=>requestAnimationFrame(refresh),true);",s);assert n==1,('camera install',n)
-pattern=r'(aria-label\\?"Zoom in\\?">)(?:＋|\\u[fF][fF]0[bB])'
-s,n=re.subn(pattern,lambda a:a[1]+'+',s);assert n==1,('zoom label',n)
+# Match only the existing native zoom-in button, independent of bundler escaping.
+pattern=r'(<button\s+id\s*=\s*\\?["\x27]modelAtelierZoomIn\\?["\x27][^<>]*>)([^<>]*)(</button>)'
+def zoom(m):
+    assert 'Zoom in' in m[1],m[1]
+    return m[1]+'+'+m[3]
+s,n=re.subn(pattern,zoom,s)
+assert n==1,('zoom label',n,[s[max(0,m.start()-100):m.end()+140] for m in list(re.finditer('modelAtelierZoomIn',s))[:4]])
 target.write_text(s)
 m['assets'][rel]=rec(target.read_bytes())
 m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
