@@ -26,11 +26,14 @@ with sync_playwright() as p:
             status=page.locator(".top-status").bounding_box()
             assert title["x"]+title["width"]<=notch["x"]+1 and notch["x"]+notch["width"]<=status["x"]+1,(title,notch,status)
             page.wait_for_timeout(350)
-            # Fresh isolated guest, no personal chat/account data in screenshots.
-            if page.locator(".first-run-welcome").count()==0 or page.locator(".first-run-welcome").inner_text().lower().find("hey ")<0:
-                print("SWRLZ_SPECTRAL_GUEST_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
-            else:
-                print("SWRLZ_SPECTRAL_GUEST_HEADER_JPEG",base64.b64encode(page.locator("#topEdge").screenshot(type="jpeg",quality=80)).decode(),flush=True)
+            # Isolated guest. Full-frame screenshot uses DOM-only demo copy, never real account or message content.
+            page.evaluate("""()=>{const list=document.querySelector('.message-list');if(!list)throw Error('missing message list');list.replaceChildren();const card=document.createElement('section');card.className='first-run-welcome rendered-message';for(const [tag,cls,txt] of [['div','first-run-kicker','First conversation'],['h2','first-run-title','Welcome to the Dragon Den.'],['p','first-run-copy','I’m §wyrlz, your Glitch Dragon Kompanion. Start chatting whenever you are ready.'],['p','first-run-hint','Profile, preferences and companion settings are available from Settings.']]){const el=document.createElement(tag);el.className=cls;el.textContent=txt;card.append(el)}list.append(card);document.querySelector('#topThreadTitle').textContent='New conversation';document.querySelector('#prompt').value=''}""")
+            page.wait_for_timeout(400)
+            print("SWRLZ_SPECTRAL_GUEST_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
+            page.set_viewport_size({"width":1280,"height":800})
+            page.wait_for_timeout(250)
+            print("SWRLZ_SPECTRAL_DESKTOP_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=75)).decode(),flush=True)
+            page.set_viewport_size({"width":393,"height":740})
             page.locator("#swWheelyLaunch").click()
             page.locator(".sw-wheel-manage").click()
             assert page.locator("body.menu-open").count()==1
@@ -83,6 +86,7 @@ with sync_playwright() as p:
                 page.keyboard.press("ArrowRight");page.wait_for_timeout(150)
                 assert page.locator(".sw-wheel-card.sw-focused:visible").count()==1
                 assert page.locator(".sw-wheel-preview.sw-focused:visible").count()==1
+                assert page.locator(".sw-wheel-link.sw-focused:visible").count()==1
                 page.locator('[aria-label="Search"][class*="sw-wheel-shortcut"]').click()
                 page.locator(".sw-wheel-search input").fill("conversation 23")
                 assert page.locator(".sw-wheel-card:visible").count()==1

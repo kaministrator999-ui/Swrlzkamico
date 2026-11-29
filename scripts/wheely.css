@@ -153,3 +153,15 @@ body.sw-spectral .sw-manage-dismiss{width:38px;height:38px;flex:0 0 38px;border-
 body.sw-spectral .side-brand{gap:8px}
 body.sw-spectral .side-brand-copy{overflow:hidden}
 body.sw-spectral .side-brand-name{overflow:hidden;text-overflow:ellipsis}
+
+/* Spectral accents: restrained movement in the peripheral chrome, not the reading surface. */
+body.sw-spectral .top-edge::after{height:2px;background:linear-gradient(90deg,transparent 0%,#9766ed 18%,#d9beff 32%,#7aeaff 48%,#c6a1ff 63%,#9766ed 80%,transparent 100%);background-size:175% 100%;animation:swEdgeFlow 8s ease-in-out infinite;box-shadow:0 0 7px #b892ff}
+body.sw-spectral .sw-wheel-launch::after{animation:swNotchGlow 3.6s ease-in-out infinite}
+body.sw-spectral .composer-box::after{content:"";position:absolute;pointer-events:none;left:12%;right:12%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,#b68afc,#8ce7fa,#b68afc,transparent);background-size:180% 100%;animation:swEdgeFlow 9s ease-in-out infinite;opacity:.75}
+body.sw-spectral .first-run-welcome::before{content:"";position:absolute;z-index:-1;right:-36px;top:-48px;width:166px;height:166px;border-radius:50%;pointer-events:none;background:repeating-radial-gradient(circle,transparent 0 18px,#c7a8ff19 19px 20px,transparent 21px 28px),conic-gradient(from 40deg,transparent 0deg,#a881ff1a 50deg,transparent 125deg,#83dff51a 195deg,transparent 275deg);mask-image:radial-gradient(circle,#000 10%,transparent 76%)}
+@keyframes swEdgeFlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes swNotchGlow{0%,100%{opacity:.5}50%{opacity:1}}
+.sw-wheel-card.sw-focused::before,.sw-wheel-preview.sw-focused::before{content:"";position:absolute;pointer-events:none;inset:2px;border-radius:6px;background:radial-gradient(circle at 7px 7px,#bcefff 0 1px,transparent 2px),radial-gradient(circle at calc(100% - 7px) calc(100% - 7px),#d8bbff 0 1px,transparent 2px);animation:swNodeSpark 2.4s ease-in-out infinite}
+@keyframes swNodeSpark{0%,100%{opacity:.2}50%{opacity:1}}
+.sw-wheel-link.sw-focused{height:2px;background:linear-gradient(90deg,#8de9ff,#e9dcff,#8de9ff);background-size:200% 100%;animation:swEdgeFlow 1.4s linear infinite}
+@media(prefers-reduced-motion:reduce){body.sw-spectral .top-edge::after,body.sw-spectral .sw-wheel-launch::after,body.sw-spectral .composer-box::after,.sw-wheel-card.sw-focused::before,.sw-wheel-preview.sw-focused::before,.sw-wheel-link.sw-focused{animation:none!important}}
