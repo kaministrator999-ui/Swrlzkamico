@@ -159,6 +159,9 @@ jobs:
           assert 'functionalQA' not in receipt['labels'] and 'textureQA' not in receipt['labels']
           q=receipt['labels']['geometryQA']
           assert q['ok'] and q['positionsMatch'] and q['uvsMatch'] and len(q['views'])==16 and 6418<q['vertexCount']<=9000 and q['textureWidth']==4096 and q['textureHeight']==4096 and q['pbrMapsVerified']==[2048,2048,2048]
+          n=q['nativePreview']
+          assert n['ok'] and n['startupMaterial'] and n['startupFramed'] and n['originalIntact'] and n['sourceUnchanged'] and n['nativeRenderChanged']
+          assert n['mapDimensions']==[2048,2048,2048] and n['pbrGoldPixels']>=n['matteGoldPixels']*.5
           print('SE598_NATIVE_GEOMETRY_VIEWS',json.dumps(q))
           for name in receipt['screenshots']:
               data=(out/name).read_bytes()
