@@ -12,8 +12,8 @@
       "bytes": 687188
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "55eebb8256daed93278836e148303c979f38ad4c94912675a68386b0464acc59",
-      "bytes": 10703280
+      "sha256": "ba1c63d2210487954ce38319c028a5ad1c0edcb99559f09611e129b1da2d522f",
+      "bytes": 10697472
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -99,7 +99,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -247,17 +247,17 @@
       "ok": true,
       "views": [
         "FRONT \u00b7 TEXTURED",
-        "LEGS FRONT \u00b7 TEXTURED",
-        "LEGS REAR \u00b7 TEXTURED",
-        "LEGS SIDE \u00b7 TEXTURED",
-        "LEGS THREE-QUARTER RIGHT",
-        "LEGS THREE-QUARTER LEFT",
-        "THIGHS FRONT",
-        "SHINS FRONT",
-        "THIGHS REAR",
-        "SHINS REAR",
-        "BOOTS FRONT",
-        "BOOTS REAR"
+        "HIP FRONT",
+        "HIP REAR",
+        "HIP RIGHT SIDE",
+        "HIP LEFT SIDE",
+        "RIGHT FRONT THREE-QUARTER",
+        "LEFT FRONT THREE-QUARTER",
+        "RIGHT REAR THREE-QUARTER",
+        "LEFT REAR THREE-QUARTER",
+        "RIGHT PAD \u00b7 CLAY",
+        "LEFT PAD \u00b7 CLAY",
+        "HIP HIGH ANGLE"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
@@ -270,17 +270,17 @@
       "ok": true,
       "views": [
         "FRONT \u00b7 TEXTURED",
-        "LEGS FRONT \u00b7 TEXTURED",
-        "LEGS REAR \u00b7 TEXTURED",
-        "LEGS SIDE \u00b7 TEXTURED",
-        "LEGS THREE-QUARTER RIGHT",
-        "LEGS THREE-QUARTER LEFT",
-        "THIGHS FRONT",
-        "SHINS FRONT",
-        "THIGHS REAR",
-        "SHINS REAR",
-        "BOOTS FRONT",
-        "BOOTS REAR"
+        "HIP FRONT",
+        "HIP REAR",
+        "HIP RIGHT SIDE",
+        "HIP LEFT SIDE",
+        "RIGHT FRONT THREE-QUARTER",
+        "LEFT FRONT THREE-QUARTER",
+        "RIGHT REAR THREE-QUARTER",
+        "LEFT REAR THREE-QUARTER",
+        "RIGHT PAD \u00b7 CLAY",
+        "LEFT PAD \u00b7 CLAY",
+        "HIP HIGH ANGLE"
       ],
       "vertexCount": 8880,
       "textureWidth": 4096,
@@ -333,9 +333,5 @@
       "nativeInputChangeImported": true,
       "parts": 3
     }
-  },
-  "cleanGeometryRuntime": {
-    "sha256": "ba1c63d2210487954ce38319c028a5ad1c0edcb99559f09611e129b1da2d522f",
-    "bytes": 10697472
   }
 }
