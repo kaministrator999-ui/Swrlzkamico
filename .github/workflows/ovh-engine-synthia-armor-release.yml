@@ -1,4 +1,4 @@
-name: OVH SE577 SYNTHIA lateral thigh armor and live release
+name: OVH SE577 SYNTHIA lateral armor with current File menu runtime
 on:
   push:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
       - name: Build geometry candidate against last verified runtime
         run: |
           set -euo pipefail
-          git restore --source=5997b2563930e02a51bd6464d33732403de23c72 -- .deploy/engine-runtime/payload
+          git restore --source=0ea12668d04af9b83b1617f64739e341cfab9d2b -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           python3 -m pip install --user 'Pillow==11.3.0' 'numpy==2.2.6'
           python3 -m py_compile scripts/ovh_humanoid_geometry_se577.py
           python3 scripts/ovh_humanoid_geometry_se577.py
@@ -188,7 +188,7 @@ jobs:
               assert q['ok'] and q['positionsMatch'] and q['uvsMatch'] and q['vertexCount']==8880 and q['textureWidth']==4096 and q['textureHeight']==4096 and len(q['views'])==12
               verified[profile]=q
           path=root/'overlay/swrlz-engine-v11.552.js'
-          data=subprocess.check_output(['git','show','5997b2563930e02a51bd6464d33732403de23c72:'+str(path)])
+          data=subprocess.check_output(['git','show','0ea12668d04af9b83b1617f64739e341cfab9d2b:'+str(path)])
           expected=m.pop('cleanGeometryRuntime')
           assert hashlib.sha256(data).hexdigest()==expected['sha256'] and len(data)==expected['bytes']
           assert b'SWRLZ_GEOMETRY_QA_ONLY' not in data
