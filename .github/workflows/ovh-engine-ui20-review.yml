@@ -54,17 +54,38 @@ jobs:
           rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
           raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
           source=raw.decode('utf-8')
-          pairs=[
-            ('let se556Labels=null,se556LabelsSource=null,se556ShowModel=true;',
-             'let se556Labels=null,se556LabelsSource=null,se556ShowModel=true;\nlet se556ReturnPending=false;'),
-            ('se552ModelRegions=function(t){\n if(!se556ShowModel',
-             'se552ModelRegions=function(t){\n if(se556ReturnPending)return;\n if(!se556ShowModel'),
-            ("  se556ShowModel=true;check.checked=true;\n  if(regions){regions.checked=true;regions.dispatchEvent(new Event('change'));}\n  se552ModelRegions(se551Target());se552Portal?.close();\n  document.getElementById('se355UVClose')?.click();\n  status('Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.');",
-             "  se556ReturnPending=true;\n  se552ClearRegionMesh();\n  se556ShowModel=true;check.checked=true;\n  if(regions){regions.checked=true;regions.dispatchEvent(new Event('change'));}\n  se552Portal?.close();\n  document.getElementById('se355UVClose')?.click();\n  requestAnimationFrame(()=>requestAnimationFrame(()=>{\n   se556ReturnPending=false;\n   if(se552Portal){se356UVPreviewSchedule();return;}\n   if(window.SWYRL_ENGINE_STUDIOS?.active?.()!=='modeler')return;\n   se552ModelRegions(se551Target());\n   atelierHDDirty=true;\n   se356UVPreviewSchedule();\n   status('Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.');\n  }));")
-          ]
-          for old,new in pairs:
-              assert source.count(old)==1,('UI20 exact source anchor missing',old[:110])
-              source=source.replace(old,new,1)
+          import re
+          # Extract the actual assembled runtime, not stale generator whitespace.
+          for needle in ('let se556Labels=', 'const se556ModelBase=', 'se552ModelRegions=function(t)', 'Numbered UV overlay active'):
+              matches=list(re.finditer(re.escape(needle),source))
+              print('UI20_ASSEMBLED_ANCHOR',needle,len(matches))
+              for match in matches[:6]:
+                  print(source[max(0,match.start()-220):match.start()+1000])
+          # Require exactly one native wrapper and one numbered-model handler.
+          decl='let se556Labels=null,se556LabelsSource=null,se556ShowModel=true;'
+          assert source.count(decl)==1
+          pattern=r'(const\s+se556ModelBase\s*=\s*se552ModelRegions\s*;\s*se552ModelRegions\s*=\s*function\s*\(\s*t\s*\)\s*\{)'
+          wrappers=list(re.finditer(pattern,source))
+          assert len(wrappers)==1,('UI20 wrapper mismatch',len(wrappers))
+          # Keep the original handler's close/status semantics and every existing wrapper.
+          status_line="status('Numbered UV overlay active. Reopen expanded UV Editor to toggle it off.');"
+          hits=list(re.finditer(re.escape(status_line),source))
+          assert len(hits)==1
+          end=hits[0].end()
+          begin=source.rfind("view.addEventListener('click',()=>{",max(0,end-3500),end)
+          assert begin>=0, 'UI20 native numbered button handler mismatch'
+          handler=source[begin:end]
+          assert handler.count('se552Portal?.close();')==1 and handler.count("document.getElementById('se355UVClose')?.click();")==1
+          assert handler.count('se552ModelRegions(se551Target());')==1
+          print('UI20_NUMBERED_HANDLER',handler)
+          # Hold the diagnostic creation while the native modal closes.
+          handler=handler.replace("view.addEventListener('click',()=>{","view.addEventListener('click',()=>{\n se556ReturnPending=true;se552ClearRegionMesh();",1)
+          handler=handler.replace('se552ModelRegions(se551Target());','',1)
+          handler=handler.replace(status_line,"requestAnimationFrame(()=>requestAnimationFrame(()=>{\n se556ReturnPending=false;\n if(se552Portal){se356UVPreviewSchedule();return;}\n if(window.SWYRL_ENGINE_STUDIOS?.active?.()!=='modeler')return;\n se552ModelRegions(se551Target());atelierHDDirty=true;se356UVPreviewSchedule();\n "+status_line+"\n}));",1)
+          source=source[:begin]+handler+source[end:]
+          source=source.replace(decl,decl+'\nlet se556ReturnPending=false;',1)
+          source,n=re.subn(pattern,lambda m:m.group(1)+'\n if(se556ReturnPending)return;',source)
+          assert n==1
           target.write_bytes(source.encode('utf-8'))
           m['assets'][rel]=rec(target.read_bytes())
           m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
