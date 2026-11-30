@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SE605: natural opposing arm swing; separate transient controller arm pose layer."""
+"""SE605: explicit tracked versus full-body animation authority."""
 import copy,hashlib,json,os
 from pathlib import Path
 R=Path('.deploy/engine-uv/payload');T=Path('.deploy/engine-runtime/payload')
@@ -54,7 +54,7 @@ def main():
  patch(':"17 hierarchical bones \\xB7 four-influence mesh skinning. Save Project or JSON to keep poses and clip."',' :String(se220Rig()?.bones?.length||0)+" hierarchical bones · four-influence mesh skinning. Save Project or JSON to keep poses and clip."')
  inner='function atelierViewRebuild(){';marker='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze('
  assert s.count(inner)==s.count(marker)==1
- s=s.replace(inner,Path('scripts/ovh_avatar_authority_se605.js').read_text()+'\\n'+inner,1)
+ s=s.replace(inner,Path('scripts/ovh_avatar_authority_se605.js').read_text()+'\n'+inner,1)
  clean=s.encode();out=Path('geometry-evidence');out.mkdir(exist_ok=True);(out/'clean-runtime.js').write_bytes(clean)
  s=s.replace(inner,Path('scripts/ovh_synthia_animation_fixture_inner_se605.js').read_text()+'\n'+inner,1)
  s=s.replace(marker,Path('scripts/ovh_synthia_animation_fixture_se605.js').read_text()+'\n'+marker,1)
