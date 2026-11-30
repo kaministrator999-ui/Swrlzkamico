@@ -1,4 +1,4 @@
-name: OVH Modeling wheelie candidate 6 screenshot review
+name: OVH Modeling wheelie candidate 7 screenshot review
 on:
   push:
     branches: [main]
