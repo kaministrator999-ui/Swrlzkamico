@@ -25,7 +25,8 @@ jobs:
           "$RUNNER_TEMP/qa-venv/bin/pip" install playwright==1.55.0
           "$RUNNER_TEMP/qa-venv/bin/python" -m playwright install --with-deps chromium
       - name: Test wheel UI in Chromium (fixture only)
-        run: "$RUNNER_TEMP/qa-venv/bin/python" scripts/test_model_wheelie_fixture.py
+        run: |
+          "$RUNNER_TEMP/qa-venv/bin/python" scripts/test_model_wheelie_fixture.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
