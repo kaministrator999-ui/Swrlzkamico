@@ -9758,6 +9758,77 @@ html .app[data-se320-ui] .viewport-wrap:has(> #st141LevelBar.se183-expanded:not(
   top:calc(var(--se-mobile-controls-bottom,64px) + var(--se320-scene-info-height,45px) + 8px)!important;
  }
 }
+</style><style id="swrlzParticleChromeUI30">/* UI30: preserve native commands, fit workspace tabs and dock selectors. */
+@media(max-width:699px){
+ body[data-se225-workspace=particles] #se249Root[data-se320-ui] .se249-header>.se249-workspaces{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:4px!important;padding:4px!important;overflow:visible!important;
+ }
+ #se249Root[data-se320-ui] .se249-workspaces button{
+  min-width:0!important;max-width:100%!important;width:100%!important;
+  padding:3px 2px!important;font-size:10px!important;line-height:1.12!important;
+  white-space:normal!important;overflow-wrap:normal!important;
+ }
+ /* Keep the deliberate scrollable command strip, with a clearly visible
+    scrollbar and no hidden command endpoints. All actions remain native. */
+ #se249Root[data-se320-ui] .se249-commandbar{
+  scrollbar-width:thin!important;scrollbar-color:#a789c5 #20162e!important;
+  padding:4px 6px!important;gap:4px!important;
+ }
+ #se249Root[data-se320-ui] .se249-commandbar button{
+  min-height:34px!important;font-size:10px!important;padding:4px 6px!important;
+ }
+ #se249Root[data-se320-ui] .se249-bottom>.se249-tabbar{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) 32px!important;
+  padding:2px 4px!important;gap:3px!important;overflow:visible!important;
+ }
+ #se249Root[data-se320-ui] .se249-bottom>.se249-tabbar>[role=tab]{
+  width:100%!important;min-width:0!important;min-height:26px!important;
+  padding:2px!important;font-size:10px!important;
+ }
+ #se249Root[data-se320-ui] .se249-bottom>.se249-tabbar>.se250-collapse{
+  position:static!important;inset:auto!important;width:100%!important;min-height:26px!important;
+ }
+}
+body[data-se225-workspace=particles] #se249Root[data-se320-ui] .se249-right>.se249-tabbar{
+ display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr)) 27px!important;
+ padding:3px!important;gap:2px!important;overflow:visible!important;
+}
+body[data-se225-workspace=particles] #se249Root[data-se320-ui] .se249-right>.se249-tabbar>[role=tab]{
+ width:100%!important;min-width:0!important;max-width:100%!important;white-space:normal!important;
+ font-size:10px!important;line-height:1.1!important;padding:2px!important;
+}
+body[data-se225-workspace=particles] #se249Root[data-se320-ui] .se249-right>.se249-tabbar>.se250-collapse{
+ position:static!important;inset:auto!important;width:100%!important;align-self:center;
+}
+body[data-se225-workspace=particles][data-se250-layout=desktop] #se249Root[data-se320-ui][data-se250-right-collapsed=true] .se249-right>.se249-tabbar{
+ display:flex!important;
+}
+</style><style id="swrlzMaterialChromeUI33">/* UI33: compact Materials & Textures navigation and readable preset controls. */
+@media(max-width:699px){
+ body[data-se225-workspace=materials] #se225Shell[data-se330-ui]{--se330-nav:48px}
+ body[data-se225-workspace=materials] #se225Shell[data-se330-ui]>.se225-workspace-header .se225-studio-tabs{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.25fr) minmax(0,.52fr);
+  align-items:stretch;gap:3px!important;padding:4px!important;overflow:visible!important;
+ }
+ body[data-se225-workspace=materials] #se225Shell[data-se330-ui]>.se225-workspace-header .se225-studio-tabs button{
+  min-width:0!important;max-width:100%!important;width:100%!important;min-height:36px!important;
+  white-space:normal!important;overflow-wrap:normal!important;line-height:1.12!important;
+  font-size:10px!important;padding:3px 2px!important;
+ }
+}
+body[data-se225-workspace=materials] #se225MaterialsPanel[data-se330-ui] .se330-preset-card{
+ flex-wrap:wrap!important;align-items:stretch!important;
+}
+body[data-se225-workspace=materials] #se225MaterialsPanel[data-se330-ui] .se330-preset-card label{
+ flex:1 1 100%!important;min-width:0!important;
+}
+body[data-se225-workspace=materials] #se225MaterialsPanel[data-se330-ui] .se330-preset-card #se225MPreset{
+ width:100%!important;min-width:0!important;
+}
+body[data-se225-workspace=materials] #se225MaterialsPanel[data-se330-ui] .se330-preset-card #se225MCreate{
+ flex:1 1 100%!important;
+}
 </style></head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
