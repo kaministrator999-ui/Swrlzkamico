@@ -1,16 +1,16 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "090eb5afa5ba604e9d1e3a63473d9b987555606a",
-  "browserRun": 46336881121,
+  "candidateCommit": "d49b17cca34eb9bf4a78b95321b5f96cbed8c822",
+  "browserRun": 46353557257,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se605-synthia-avatar-authority",
+  "candidate": "se606-synthia-thumb-thigh-authority",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
       "baselineGitBlobSha1": "0cd2d4ac8b5ae6f635ece4d30b5b983e6ce38b78",
-      "sha256": "7ef96b93f7be51ada78e48b2f67cccc5db0355e6aaacf133ef5ac30bd35b161e",
-      "bytes": 7607685
+      "sha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+      "bytes": 7617025
     },
     "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
       "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
