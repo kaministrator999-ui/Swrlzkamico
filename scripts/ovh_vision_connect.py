@@ -88,6 +88,8 @@ def main():
     assert not RUNTIME.exists() and not RUNTIME.is_symlink()
     candidate=patch(original.decode()).encode()
     runtime=(SOURCE/"ovh_vision_runtime.py").read_bytes();ast.parse(runtime)
+    # Preflight the exact live UI patch before changing the Station service.
+    wheel.patch(ui_original.decode())
     # Verify actual image events and authentication before promoting UI.
     backup=STATION.with_name("station.py.pre-vision-"+str(time.time_ns())+".bak")
     with backup.open("xb") as f:f.write(original)

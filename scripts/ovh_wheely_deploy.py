@@ -33,13 +33,30 @@ def patch(s):
     fail='          setCompanionState("error","client-transport");\n'
     assert s.count(fail)==1
     s=s.replace(fail,fail+'      // SW_ATTACH_FAIL_BEGIN\n          if(swWheel.attachment.failed(swDraft)&&!prompt.value){prompt.value=swDraft.original;prompt.dispatchEvent(new Event("input"));}\n      // SW_ATTACH_FAIL_END\n',1)
-    # Add only the image payload to the existing Station ingress. Never put bytes in
-    # optimistic history, telemetry or prompt text. Reapplying this patch is idempotent.
-    base='profileId:"LALM",ingress:"SWRLZ_LALM_STATION"})});'
-    extended='profileId:"LALM",ingress:"SWRLZ_LALM_STATION",...(swDraft.images?.length?{visionImages:swDraft.images}:{})})});'
-    if extended in s:s=s.replace(extended,base,1)
-    assert s.count(base)==1
-    s=s.replace(base,extended,1)
+    # Insert at the start of the actual Station send JSON object; the live
+    # request may contain extra fields not present in the repository mirror.
+    extra='...(swDraft.images?.length?{visionImages:swDraft.images}:{}),'
+    s=s.replace(extra,"")
+    # Remove the older trailing hook if a prior revision installed it.
+    s=s.replace(',...(swDraft.images?.length?{visionImages:swDraft.images}:{})','')
+    send_start=s.index("const commitDraftFromPrompt")
+    send_end=s.index('sendButton.addEventListener("click",commitDraftFromPrompt)',send_start)
+    send=s[send_start:send_end]
+    candidates=list(re.finditer(r'fetch\(\s*(?:sendPath|["\x27]/api/lalm_station/send["\x27])\s*,',send))
+    if len(candidates)!=1:
+        print("SWRLZ_VISION_UI_SEND_CANDIDATES",len(candidates),flush=True)
+        # Source code only, no runtime data: show matching request construction.
+        for line in send.splitlines():
+            if "lalm_station/send" in line or ("fetch(" in line and "JSON.stringify" in line):
+                print("SWRLZ_VISION_UI_SEND_SHAPE",line[:1200],flush=True)
+        raise RuntimeError("Unexpected Station send fetch shape")
+    tail=send[candidates[0].end():]
+    match=re.search(r'body\s*:\s*JSON\.stringify\(\s*\{',tail[:3000])
+    if not match:
+        print("SWRLZ_VISION_UI_SEND_SHAPE",tail[:1000],flush=True)
+        raise RuntimeError("Station send JSON object not found")
+    pos=send_start+candidates[0].end()+match.end()
+    s=s[:pos]+extra+s[pos:]
     css=(SOURCE/"wheely.css").read_text()
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
