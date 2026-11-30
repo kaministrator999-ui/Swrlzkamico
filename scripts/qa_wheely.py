@@ -109,7 +109,7 @@ with sync_playwright() as p:
                     assert b["y"]>=0 and b["y"]+b["height"]<=height,(width,b)
                 assert page.locator("#sendButton").is_visible()
             page.set_viewport_size({"width":393,"height":740})
-            assert "vision unavailable" in page.locator(".sw-attachment-tray").inner_text()
+            assert "sign in for vision" in page.locator(".sw-attachment-tray").inner_text()
             page.locator("#swWheely").wait_for(state="hidden")
             page.wait_for_timeout(120)
             print("SWRLZ_WHEELY_IMAGE_PREVIEW_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)

@@ -33,11 +33,18 @@ def patch(s):
     fail='          setCompanionState("error","client-transport");\n'
     assert s.count(fail)==1
     s=s.replace(fail,fail+'      // SW_ATTACH_FAIL_BEGIN\n          if(swWheel.attachment.failed(swDraft)&&!prompt.value){prompt.value=swDraft.original;prompt.dispatchEvent(new Event("input"));}\n      // SW_ATTACH_FAIL_END\n',1)
+    # Add only the image payload to the existing Station ingress. Never put bytes in
+    # optimistic history, telemetry or prompt text. Reapplying this patch is idempotent.
+    base='profileId:"LALM",ingress:"SWRLZ_LALM_STATION"})});'
+    extended='profileId:"LALM",ingress:"SWRLZ_LALM_STATION",...(swDraft.images?.length?{visionImages:swDraft.images}:{})})});'
+    if extended in s:s=s.replace(extended,base,1)
+    assert s.count(base)==1
+    s=s.replace(base,extended,1)
     css=(SOURCE/"wheely.css").read_text()
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
       const swWheel = installWheely({
-        attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending,account:()=>String(chatAccountUser?.id||"guest")},
+        attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending,account:()=>String(chatAccountUser?.id||"guest"),canVision:()=>String(chatAccountUser?.id||"").startsWith("google:")},
         theme:true, manage:()=>{setMenu(true);document.getElementById("swManageDismiss")?.focus({preventScroll:true})}, closeManage:()=>setMenu(false),
         threads:()=>chatThreads, active:()=>activeThreadId, historyNode:threadList,
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},
