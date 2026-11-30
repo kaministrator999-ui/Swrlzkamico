@@ -1,0 +1,298 @@
+name: OVH release reviewed SE608 Fractured Reality with inherited UI28 entry pages
+on:
+  workflow_dispatch:
+    inputs:
+      clean_run:
+        description: Successful visually reviewed fixture-free SE608 browser run
+        required: true
+        type: string
+      game_run:
+        description: Successful visually reviewed native SE608 gameplay run
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require successful exact clean and game workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLEAN_RUN: ${{ inputs.clean_run || '46381400660' }}
+          GAME_RUN: ${{ inputs.game_run || '46378017542' }}
+        run: |
+          set -euo pipefail
+          [[ "$CLEAN_RUN" =~ ^[0-9]+$ && "$GAME_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLEAN_RUN" > "$RUNNER_TEMP/clean-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GAME_RUN" > "$RUNNER_TEMP/game-run.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          for name,path in [('clean','ovh-engine-synthia-se608-clean-review.yml'),('game','ovh-engine-synthia-se608-visual-review.yml')]:
+              r=json.loads((Path(os.environ['RUNNER_TEMP'])/(name+'-run.json')).read_text())
+              assert r['conclusion']=='success and r['status']=='completed' and r['head_branch']=='main'
+              assert r['path'].split('@')[0]=='.github/workflows/'+path
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: se608-clean-ovh-review-evidence
+          path: reviewed
+          run-id: ${{ inputs.clean_run || '46381400660' }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ovh-se608-visual-*-evidence
+          path: game-reviewed
+          run-id: ${{ inputs.game_run || '46378017542' }}
+          github-token: ${{ github.token }}
+      - name: Verify unchanged live baseline before staging the exact reviewed runtime
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-engine-check | grep -Fx SWRLZ_ENGINE_GATE_OK
+          remote swrlz-engine-browser-live > "$d/live"
+          python3 - "$d/live" <<'PY'
+          import base64,io,json,sys,zipfile
+          from pathlib import Path
+          lines=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(lines)==1
+          with zipfile.ZipFile(io.BytesIO(base64.b64decode(lines[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing']
+          assert r['served']['swrlz-engine-v11.552.js']=='570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'
+          assert r['served']['modeler.html']=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          assert r['sceneSha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          print('LIVE_BASELINE_MATCH_NO_CHARACTER_CHANGE')
+          PY
+      - name: Seal byte-identical reviewed runtime without altering character payload
+        id: stage
+        env:
+          CLEAN_RUN: ${{ inputs.clean_run || '46381400660' }}
+          GAME_RUN: ${{ inputs.game_run || '46378017542' }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          BASE=$(git rev-parse HEAD)
+          # Accept only the exact game candidate that the clean review restored.
+          SHA=$(cat reviewed/clean-commit.txt)
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$SHA" HEAD
+          git show "$SHA:.deploy/engine-runtime/payload/manifest.json" > "$RUNNER_TEMP/review-manifest.json"
+          cmp "$RUNNER_TEMP/review-manifest.json" reviewed/clean-manifest.json
+          cp .deploy/engine-runtime/payload/manifest.json "$RUNNER_TEMP/game-current.json"
+          git restore --source="$SHA" -- .deploy/engine-runtime/payload
+          # No scene, texture, UV guide or other starter file changes.
+          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload
+          python3 -m venv "$RUNNER_TEMP/se608-receipt"
+          "$RUNNER_TEMP/se608-receipt/bin/pip" install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/se608-receipt/bin/python" - <<'PY'
+          import hashlib,json,os,sys
+          sys.path.insert(0,'scripts')
+          from ovh_se607_game_receipt import read_game_result
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload');U=Path('.deploy/engine-uv/payload')
+          p=R/'manifest.json';m=json.loads(p.read_text())
+          current=json.loads((Path(os.environ['RUNNER_TEMP'])/'game-current.json').read_text())
+          game_run=int(os.environ['GAME_RUN']);clean_run=int(os.environ['CLEAN_RUN'])
+          approved='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          rel='swrlz-engine-v11.552.js'
+          def rec(b):return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          def screenshot_receipt(folder,r):
+              assert r['ok'] and r['sandbox'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+              assert set(r['screenshots'])=={'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png'}
+              for name,digest in r['screenshots'].items():
+                  assert rec((folder/name).read_bytes())['sha256']==digest
+          lineage=m['se608CleanReview']
+          assert m['qaOnly'] and current['qaOnly'] and m['browserRun']==clean_run and current['browserRun']==game_run
+          assert lineage['gameRun']==game_run and lineage['fixtureFree'] is True and lineage['approvedEntrySha256']==approved
+          assert current['assets'][rel]==lineage['gameFixture'] and current['cleanGeometryRuntime']==lineage['cleanRuntime']==m['assets'][rel]
+          assert m['assets'][rel]['sha256']=='f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b'
+          assert current['requiredStarterAssets']==m['requiredStarterAssets']
+          scene=m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert scene=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          u=json.loads((U/'manifest.json').read_text())
+          assert {**u['assets'],**u.get('unchangedAssets',{})}==m['requiredStarterAssets']
+          for path,meta in m['requiredStarterAssets'].items():
+              assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          for name,meta in m['assets'].items():
+              assert rec((R/'overlay'/name).read_bytes())==meta
+          for page in ('modeler.html','index.html'):
+              assert m['assets'][page]==current['assets'][page] and m['assets'][page]['sha256']==approved
+          assert (R/'overlay/index.html').read_bytes()==(R/'overlay/modeler.html').read_bytes()
+          runtime=(R/'overlay'/rel).read_bytes()
+          assert b'SWRLZ_SE608_ARENA_QA_ONLY' not in runtime and b'SE607_GAME_AVATAR' in runtime and b'SE608_FRACTURED_REALITY' in runtime
+          gate=json.loads(Path('reviewed/se608-clean-visual-gate.json').read_text())
+          assert set(gate)=={'mobile','desktop'} and all(v['pass'] and v['fraction']>=.03 for v in gate.values())
+          profiles={};game_profiles={}
+          for profile in ('mobile','desktop'):
+              folder=Path('reviewed')/profile;r=json.loads((folder/'receipt.json').read_text())
+              screenshot_receipt(folder,r)
+              assert r['profile']==profile and r['mode']=='candidate' and r['sceneSha256']==scene
+              assert r['served']['modeler.html']==approved and r['served'][rel]==m['assets'][rel]['sha256']
+              assert r['labels']['labels']>=22 and 'gameQA' not in r['labels']
+              profiles[profile]=r
+              folder=Path('game-reviewed')/('ovh-se608-visual-'+profile+'-evidence')
+              g=json.loads((folder/'receipt.json').read_text());screenshot_receipt(folder,g)
+              assert g['profile']==profile and g['mode']=='candidate' and g['sceneSha256']==scene
+              assert g['served']['modeler.html']==approved and g['served'][rel]==lineage['gameFixture']['sha256']
+              q=read_game_result(folder)
+              assert q==json.loads((folder/'game-qa.json').read_text())
+              assert q['ok'] and q['vertices']==8880 and q['bones']==44 and q['maxHandError']<.001
+              for key in ('starterCard','nativeScene','walk','run','syntheticGrip','cameraOffset','cancel','autoComplete','deathHold','respawn','sourceUnchanged','projectRoundTrip','oldAvatarDisposed'):
+                  assert q[key],key
+              assert q['headsetTested'] is False and q['draws']>0 and q['triangles']>0
+              assert q['nativeProjectLoaded']=='success' and q['arenaActors']==29 and q['relayCount']==3
+              assert q['circuitClearance']>.01 and q['gateClear'] and q['relayObjective'] and q['editRoundTrip'] and q['labPreserved']
+              game_profiles[profile]=q
+          m.pop('cleanGeometryRuntime',None)
+          m['qaOnly']=False
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':scene,'profiles':profiles}
+          m['se608Release']={'gameRun':game_run,'cleanRun':clean_run,'approvedEntrySha256':approved,'fixtureFree':True,'gameProfiles':game_profiles,'physicalHeadsetVerified':False}
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          # Preserve the exact released starter manifest: SE608 has no asset changes.
+          git diff --exit-code 9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-uv/payload/overlay
+          git restore --source=bad91b6377e18e2a13daa6ebe5817beb2ecd7c7d -- .deploy/engine-uv/payload/manifest.json
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload/manifest.json
+          git commit -m 'Seal reviewed SE608 Fractured Reality arena runtime with unchanged character assets'
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git merge-base --is-ancestor "$BASE" origin/main
+            git diff --quiet "$BASE" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            git rebase origin/main
+            BASE=$(git rev-parse HEAD^)
+            if git push origin HEAD:main; then pushed=true; break; fi
+          done
+          test "$pushed" = true
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:refs/heads/release/se608-reviewed
+      - name: Deploy with restricted runtime-only gate and verify both live browser profiles
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          CLEAN: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$CLEAN"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$CLEAN" "$actual"
+            git diff --quiet "$CLEAN" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          remote swrlz-engine-runtime-deploy | tee "$d/deploy"
+          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
+          code=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
+          test "$code" = 401
+          grep -qi '^www-authenticate: Basic' "$d/headers"
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-live
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            status=0
+            remote "$cmd" > "$d/live" || status=$?
+            PROFILE="$profile" python3 - "$d/live" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('live-evidence')/profile;out.mkdir(parents=True,exist_ok=True)
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert r['sceneSha256']==m['browserReceipt']['hash']
+          approved=json.loads((Path('reviewed')/profile/'receipt.json').read_text())
+          assert r['served']==approved['served'] and r['sceneSha256']==approved['sceneSha256']
+          assert set(r['screenshots'])==set(approved['screenshots'])
+          differences=[k for k,v in r['screenshots'].items() if v!=approved['screenshots'][k]]
+          (out/'comparison.json').write_text(json.dumps({'differentScreenshots':differences,'sameFiles':True,'visualApproval':False},indent=2))
+          print('SE608_LIVE_CAPTURED',profile,json.dumps(differences))
+          PY
+            test "$status" = 0
+          done
+      - name: Reject live blank viewport using actual screenshot pixels
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/se608-live"
+          "$RUNNER_TEMP/se608-live/bin/pip" install --disable-pip-version-check 'Pillow==11.3.0'
+          "$RUNNER_TEMP/se608-live/bin/python" - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import json
+          results={}
+          for profile in ('mobile','desktop'):
+              p=Path('live-evidence')/profile/'native-numbered-model.png'
+              im=Image.open(p).convert('RGB');w,h=im.size
+              roi=im.crop((int(w*.25),int(h*.43),int(w*.75),int(h*.73)))
+              pixels=list(roi.getdata())
+              colored=sum(max(p)>145 and max(p)-min(p)>35 for p in pixels)
+              ratio=colored/len(pixels)
+              results[profile]={'coloredPixels':colored,'fraction':ratio,'pass':ratio>=.03}
+          Path('live-evidence/se608-live-visual-gate.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          assert all(r['pass'] for r in results.values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se608-live-evidence
+          path: live-evidence/
+          if-no-files-found: warn
