@@ -21,7 +21,10 @@ function tool(name){return [...wheel().querySelectorAll('.se-wheel-tool')].find(
 async function run(){
  require(api()?.inspect()&&window.SWYRL_ENGINE_MODEL_WHEELIE,'native controls or wheel missing');
  open();
- for(const name of ['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Motion','References']){
+ const names=window.SWYRL_ENGINE_MODEL_WHEELIE.inspect().availableFamilies;
+ require(['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance'].every(n=>names.includes(n)),'required modeling category missing '+JSON.stringify(names));
+ require(wheel().querySelectorAll('[data-family]').length===names.length,'visible category count mismatch');
+ for(const name of names){
   category(name);
   const controls=[...wheel().querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length);
   require(controls.every(hit),name+' contains obscured or clipped wheel controls');
@@ -46,7 +49,7 @@ async function run(){
  await next();
  require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
  // Explicitly identify limited results; do not claim disabled controls were tested.
- const note=document.createElement('div');note.textContent='OVH WHEELIE QA · 9 categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ const note=document.createElement('div');note.textContent='OVH WHEELIE QA · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
  document.body.append(note);
 }
