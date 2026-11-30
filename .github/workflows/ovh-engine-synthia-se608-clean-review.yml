@@ -1,4 +1,4 @@
-name: OVH SE608 clean runtime and inherited entry-page review
+name: OVH SE608 clean runtime with approved UI34 inheritance
 on:
   push:
     branches: [main]
@@ -36,12 +36,12 @@ jobs:
         with:
           name: se608-native-arena-source-build
           path: game-source
-          run-id: ${{ inputs.build_run || '46358364240' }}
+          run-id: ${{ inputs.build_run || '46372484566' }}
           github-token: ${{ github.token }}
       - name: Stage exact clean baseline and preflighted UI candidate
         id: stage
         env:
-          BUILD_RUN: ${{ inputs.build_run || '46358364240' }}
+          BUILD_RUN: ${{ inputs.build_run || '46372484566' }}
           GAME_RUN: ${{ inputs.game_run || '46378017542' }}
         run: |
           set -euo pipefail
@@ -53,7 +53,7 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
           BASE=$(git rev-parse HEAD)
           python3 - <<'PY'
-          import hashlib,json,os
+          import hashlib,json,os,subprocess
           from pathlib import Path
           R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
           def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
@@ -70,11 +70,20 @@ jobs:
           assert rec(clean)=={'sha256':build['candidate'],'bytes':build['bytes']}==m['cleanGeometryRuntime']
           assert rec(clean)['sha256']=='f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b'
           assert b'SWRLZ_SE608_ARENA_QA_ONLY' not in clean and b'SE607_GAME_AVATAR' in clean and b'SE608_FRACTURED_REALITY' in clean
-          approved='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          gameEntry='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          approved='83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c'
+          uiCommit='cf1534943450117f68d5174ec6ab8c0779d05182'
+          def from_ui(path):return subprocess.check_output(['git','show',uiCommit+':'+str(path)])
+          ui=json.loads(from_ui(p))
+          assert not ui['qaOnly'] and ui['browserReceipt']['realStarterCard'] and not ui['browserReceipt']['errors']
+          assert ui['assets'][rel]['sha256']==build['baseline'] and ui['requiredStarterAssets']==m['requiredStarterAssets']
           for page in ('index.html','modeler.html'):
-              data=(R/'overlay'/page).read_bytes()
-              assert rec(data)==m['assets'][page] and rec(data)['sha256']==approved
+              original=(R/'overlay'/page).read_bytes()
+              assert rec(original)==m['assets'][page] and rec(original)['sha256']==gameEntry
+              data=from_ui(R/'overlay'/page);assert rec(data)==ui['assets'][page] and rec(data)['sha256']==approved
+              (R/'overlay'/page).write_bytes(data);m['assets'][page]=rec(data)
           assert (R/'overlay/index.html').read_bytes()==(R/'overlay/modeler.html').read_bytes()
+          for key in ('ui34Integration','ui34Review'):m[key]=ui[key]
           u=json.loads((U/'manifest.json').read_text())
           assert {**u['assets'],**u.get('unchangedAssets',{})}==m['requiredStarterAssets']
           for path,meta in m['requiredStarterAssets'].items():
@@ -82,7 +91,7 @@ jobs:
           u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
           (U/'manifest.json').write_text(json.dumps(u,indent=2)+'\n')
           (R/'overlay'/rel).write_bytes(clean);m['assets'][rel]=rec(clean)
-          m['se608CleanReview']={'buildRun':int(os.environ['BUILD_RUN']),'gameRun':int(os.environ['GAME_RUN']),'gameFixture':rec(fixture),'approvedEntrySha256':approved,'cleanRuntime':rec(clean),'fixtureFree':True}
+          m['se608CleanReview']={'buildRun':int(os.environ['BUILD_RUN']),'gameRun':int(os.environ['GAME_RUN']),'gameFixture':rec(fixture),'approvedEntrySha256':approved,'gameEntrySha256':gameEntry,'ui34ReleaseCommit':uiCommit,'cleanRuntime':rec(clean),'fixtureFree':True}
           m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
           m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting SE608_CLEAN screenshot review']}
           m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
@@ -90,10 +99,11 @@ jobs:
           PY
           cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/se608-clean.mjs"
           node --check "$RUNNER_TEMP/se608-clean.mjs"
-          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/modeler.html .deploy/engine-runtime/payload/overlay/index.html
+          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay
+          git diff --exit-code cf1534943450117f68d5174ec6ab8c0779d05182 -- .deploy/engine-runtime/payload/overlay/modeler.html .deploy/engine-runtime/payload/overlay/index.html
           git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
-          git diff --cached --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/modeler.html .deploy/engine-runtime/payload/overlay/index.html
-          git commit -m 'Stage SE608 fixture-free runtime with exact inherited UI28 entry pages'
+          git diff --cached --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay
+          git commit -m 'Stage SE608 fixture-free runtime with exact approved UI34 entry pages'
           # Concurrent unrelated chat commits must not invalidate a reviewed build.
           pushed=false
           for attempt in 1 2 3 4 5; do
