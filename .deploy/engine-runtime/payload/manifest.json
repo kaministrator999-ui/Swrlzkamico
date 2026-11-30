@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "a1f13682cd32c8dd55959889a43a1912b378d873d74f648f3a4a3ad50502e55a",
-      "bytes": 12794630
+      "sha256": "355da88ca50077440887bdb2deac08f936f36f4c7700459a0175deb1e5053589",
+      "bytes": 12782520
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -67,7 +67,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -493,37 +493,37 @@
       "clips": [
         {
           "id": "idle",
-          "minArea": 0.38500276350401724,
-          "maxArea": 1.4783395689160297,
+          "minArea": 0.26607490393900124,
+          "maxArea": 1.4996871724360787,
           "seamError": 0,
           "movement": 0.04713475350422611,
           "loopError": 0,
           "minFloor": 0.03920099884271622,
-          "playMotion": 0.025138319743889012,
+          "playMotion": 0.03351642149918856,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "walk",
-          "minArea": 0.448235317460852,
+          "minArea": 0.2570548332532748,
           "maxArea": 1.6640605038555472,
           "seamError": 0,
           "movement": 1.0394606870451963,
           "loopError": 0,
           "minFloor": 0.02654966506529076,
-          "playMotion": 0.36199083476676897,
+          "playMotion": 1.037695871983098,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "run",
-          "minArea": 0.40665930752553753,
+          "minArea": 0.29328480898751635,
           "maxArea": 2.2259418712438097,
           "seamError": 0,
           "movement": 1.6712144347785995,
           "loopError": 0,
           "minFloor": 0.04369725009249301,
-          "playMotion": 0.7989418162211767,
+          "playMotion": 0.8501116498916461,
           "playback": true,
           "pauseHoldsPose": true
         },
@@ -535,7 +535,7 @@
           "movement": 0.09125022604583681,
           "loopError": 0,
           "minFloor": 0.04142899288839408,
-          "playMotion": 0.009281918449956086,
+          "playMotion": 0.011268429578353518,
           "playback": true,
           "pauseHoldsPose": true
         },
@@ -547,7 +547,7 @@
           "movement": 0.8319348246688492,
           "loopError": null,
           "minFloor": 0.04142899288839408,
-          "playMotion": 0.02577547035350432,
+          "playMotion": 0.020528145220444483,
           "playback": true,
           "pauseHoldsPose": true
         }
@@ -556,7 +556,16 @@
       "armorFollowers": 4,
       "nativeControls": true,
       "restReset": true,
-      "frames": 10
+      "ik": {
+        "preview": true,
+        "calibratedGripAdapter": true,
+        "lowerBodyUnchanged": true,
+        "trackingLossRestores": true,
+        "sourceUnchanged": true,
+        "maxReachableError": 4.577566798522237e-16,
+        "headsetTested": false
+      },
+      "frames": 12
     },
     "mobile": {
       "ok": true,
@@ -566,37 +575,37 @@
       "clips": [
         {
           "id": "idle",
-          "minArea": 0.38500276350401724,
-          "maxArea": 1.4783395689160297,
+          "minArea": 0.26607490393900124,
+          "maxArea": 1.4996871724360787,
           "seamError": 0,
           "movement": 0.04713475350422611,
           "loopError": 0,
           "minFloor": 0.03920099884271622,
-          "playMotion": 0.007951603267630619,
+          "playMotion": 0.007044101767182534,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "walk",
-          "minArea": 0.448235317460852,
+          "minArea": 0.2570548332532748,
           "maxArea": 1.6640605038555472,
           "seamError": 0,
           "movement": 1.0394606870451963,
           "loopError": 0,
           "minFloor": 0.02654966506529076,
-          "playMotion": 0.5273442365684357,
+          "playMotion": 0.5284214204507565,
           "playback": true,
           "pauseHoldsPose": true
         },
         {
           "id": "run",
-          "minArea": 0.40665930752553753,
+          "minArea": 0.29328480898751635,
           "maxArea": 2.2259418712438097,
           "seamError": 0,
           "movement": 1.6712144347785995,
           "loopError": 0,
           "minFloor": 0.04369725009249301,
-          "playMotion": 1.2100849531892823,
+          "playMotion": 1.1914152069044393,
           "playback": true,
           "pauseHoldsPose": true
         },
@@ -608,7 +617,7 @@
           "movement": 0.09125022604583681,
           "loopError": 0,
           "minFloor": 0.04142899288839408,
-          "playMotion": 0.023872039559140242,
+          "playMotion": 0.025760989254969405,
           "playback": true,
           "pauseHoldsPose": true
         },
@@ -620,7 +629,7 @@
           "movement": 0.8319348246688492,
           "loopError": null,
           "minFloor": 0.04142899288839408,
-          "playMotion": 0.11277689204028182,
+          "playMotion": 0.0759576357422788,
           "playback": true,
           "pauseHoldsPose": true
         }
@@ -629,7 +638,16 @@
       "armorFollowers": 4,
       "nativeControls": true,
       "restReset": true,
-      "frames": 10
+      "ik": {
+        "preview": true,
+        "calibratedGripAdapter": true,
+        "lowerBodyUnchanged": true,
+        "trackingLossRestores": true,
+        "sourceUnchanged": true,
+        "maxReachableError": 4.577566798522237e-16,
+        "headsetTested": false
+      },
+      "frames": 12
     }
   },
   "ui22Review": {
@@ -642,9 +660,5 @@
       "all other studios"
     ]
   },
-  "characterAnimationRun": 46325387331,
-  "cleanGeometryRuntime": {
-    "sha256": "355da88ca50077440887bdb2deac08f936f36f4c7700459a0175deb1e5053589",
-    "bytes": 12782520
-  }
+  "characterAnimationRun": 46326635680
 }
