@@ -13,6 +13,7 @@ function se605CreateAuthority(requestCamera){
  return Object.freeze({
   enter:()=>mode==="standard"&&transition("embodied"),
   exit:()=>mode!=="death"&&transition("standard"),
+  dispose:()=>transition("standard"),
   emote:c=>mode==="embodied"&&c&&Number.isFinite(c.duration)&&c.duration>0&&transition("emote",c),
   death:c=>mode!=="standard"&&mode!=="death"&&c&&Number.isFinite(c.duration)&&c.duration>0&&transition("death",c),
   cancel:()=>mode==="emote"&&transition("embodied"),
@@ -34,7 +35,7 @@ function se605Start(requestCamera,preview=false){
 function se605ResolvePose(pose){
  if(!se605Active())return pose;
  const s=se605Session,v=s.authority.inspect();s.base=pose;
- if(v.mode==="emote"||v.mode==="death")return se220RigInterpolate(v.clip,v.elapsed);
+ if(v.mode==="emote"||v.mode==="death")return se220RigInterpolate({...v.clip,bones:s.rig.bones,pose:{}},v.elapsed);
  // No baked head, shoulder, elbow, wrist or finger motion in embodied mode.
  const r={...pose};for(const b of s.rig.bones){
   if(/^(head|neck|clavicle_(pos|neg)|upper_arm_(pos|neg)|forearm_(pos|neg)|hand_(pos|neg)|shoulder_shell_(pos|neg)|(?:thumb|index|middle|ring|pinky)_(?:prox|dist)_(?:pos|neg))$/.test(b.id))r[b.id]=[0,0,0];
@@ -87,6 +88,7 @@ function se605Action(action,id){
  if(result){se220RigPose(s.base);atelierHDDirty=true;se605RefreshControl()}
  return result;
 }
+function se605Close(){if(se605Session){se605Session.authority.dispose();se605Session=null}}
 function se605Tick(){
  if(!se605Active())return;
  const s=se605Session,now=performance.now()/1000,old=s.authority.inspect().mode;
