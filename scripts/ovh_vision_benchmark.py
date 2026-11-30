@@ -124,4 +124,60 @@ def main():
     receipt("WINNER",best)
     # The receipt contains only synthetic benchmark numbers. No service modifications.
     receipt("BENCH_OK",{"tested":len(results),"safe":len(valid)})
-if __name__=="__main__":main()
+
+def resident_resolution():
+    """Compare the same synthetic scene at each size using the actual resident.
+    Never read conversation data or overwrite user generation telemetry."""
+    import sys
+    sys.path.insert(0,str(ROOT))
+    import swrlz_vision_runtime as rt
+    assert os.geteuid()!=0 and rt.resident_pid() is not None
+    def scene(height):
+        width=round(height*9/16)
+        def chunk(tag,b):return struct.pack(">I",len(b))+tag+b+struct.pack(">I",zlib.crc32(tag+b)&0xffffffff)
+        half=width//2
+        top=b"\0"+bytes((230,20,20))*half+bytes((20,180,20))*(width-half)
+        bottom=b"\0"+bytes((250,220,20))*half+bytes((20,20,230))*(width-half)
+        raw=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",width,height,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(top*(height//2)+bottom*(height-height//2)))+chunk(b"IEND",b"")
+        return {"type":"image_url","image_url":{"url":"data:image/png;base64,"+base64.b64encode(raw).decode()}}
+    results=[]
+    for height in (768,1600):
+        fd=rt.cpu_take("vision-benchmark")
+        if fd is None:raise RuntimeError("Shared inference slot busy; benchmark deferred")
+        lease_fd=None;safe=False
+        try:
+            lease_fd=rt.lease()
+            assert lease_fd is not None and rt.resident_pid() is not None
+            assert memory()>=4*GIB
+            rt.erase(rt.PORT)
+            body={"model":rt.MODEL_ID,"messages":[{"role":"user","content":[{"type":"text","text":"Name the top-left and bottom-right colors, in that order. Reply only with the two color names."},scene(height)]}],"temperature":0,"max_tokens":24,"stream":True,"stream_options":{"include_usage":True},"cache_prompt":False}
+            request=urllib.request.Request(f"http://127.0.0.1:{rt.PORT}/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers())
+            start=time.monotonic();first=None;answer="";timings={};usage={};sw=swap()
+            with urllib.request.urlopen(request,timeout=175) as response:
+                for line in response:
+                    if memory()<3*GIB:raise RuntimeError("Memory guard")
+                    if not line.startswith(b"data:"):continue
+                    raw=line[5:].strip()
+                    if raw==b"[DONE]":break
+                    obj=json.loads(raw)
+                    if isinstance(obj.get("timings"),dict):timings=obj["timings"]
+                    if isinstance(obj.get("usage"),dict):usage=obj["usage"]
+                    part=(obj.get("choices") or [{}])[0].get("delta",{}).get("content")
+                    if part:
+                        if first is None:first=time.monotonic()-start
+                        answer+=part
+            assert first is not None and colors(answer),"Synthetic visual accuracy failed"
+            stats={"height":height,"width":round(height*9/16),"firstTokenS":round(first,3),"totalS":round(time.monotonic()-start,3),"prefillMs":timings.get("prompt_ms"),"decodeMs":timings.get("predicted_ms"),"completionTokens":usage.get("completion_tokens",timings.get("predicted_n")),"tokensPerSecond":timings.get("predicted_per_second"),"swapOutMiB":round((swap()[1]-sw[1])/1024**2,3),"correct":True}
+            assert stats["swapOutMiB"]<64 and rt.resident_pid() is not None
+            results.append(stats);receipt("PROFILE",stats);safe=True
+        finally:
+            try:
+                if lease_fd is not None:
+                    try:rt.erase(rt.PORT)
+                    except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True);raise
+            finally:rt.release(lease_fd);rt.cpu_release(fd)
+        assert safe
+    receipt("WINNER",min(results,key=lambda v:v["firstTokenS"]))
+    receipt("BENCH_OK",{"tested":len(results),"mode":"resident_resolution","speedupFirstToken":round(results[1]["firstTokenS"]/max(.001,results[0]["firstTokenS"]),2)})
+if __name__=="__main__":resident_resolution()
+
