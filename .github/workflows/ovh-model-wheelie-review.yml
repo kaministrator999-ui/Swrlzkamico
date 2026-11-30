@@ -102,13 +102,14 @@ jobs:
             git merge-base --is-ancestor "$STAGED_SHA" "$actual"
             git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           fi
-          status=0
+          failed=0
           for profile in mobile desktop; do
+            status=0
             cmd=swrlz-engine-browser-candidate
             if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
             remote "$cmd" > "$d/evidence" || status=$?
             mkdir -p "engine-asset-lab/$profile"
-            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY' || status=1
           import base64,hashlib,io,json,os,sys,zipfile
           from pathlib import Path
           profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
@@ -132,8 +133,9 @@ jobs:
           assert 'native-starter.png' in r['screenshots']
           print('WHEELIE_CAPTURED_NOT_VISUALLY_APPROVED',profile)
           PY
-            test "$status" = 0
+            if test "$status" != 0; then failed=1; fi
           done
+          test "$failed" = 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
