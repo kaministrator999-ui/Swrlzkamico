@@ -74,7 +74,24 @@ async function se607BuildAvatar(doc){
  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
  const body=new THREE.MeshStandardMaterial({color:0xffffff,map:texture,roughness:.72,metalness:.05,side:THREE.FrontSide}),headMat=body.clone(),root=new THREE.Group();root.name="Synthia · native gameplay avatar";
  for(const spec of rig.bones){const b=new THREE.Bone(),parent=spec.parent?rig.bones.find(x=>x.id===spec.parent):null;const origin=parent?.rest||[0,0,0];b.name=spec.id;b.position.set(...spec.rest.map((v,i)=>v-origin[i]));bones[spec.id]=b;(parent?bones[parent.id]:root).add(b)}
- const skeleton=new THREE.Skeleton(rig.bones.map(x=>bones[x.id])),mesh=new THREE.SkinnedMesh(geometry,[body,headMat]);root.add(mesh);root.updateMatrixWorld(true);mesh.bind(skeleton,mesh.matrixWorld.clone());mesh.normalizeSkinWeights();mesh.frustumCulled=false;
+ // Populate bind-pose world matrices before Skeleton computes inverse binds.
+ root.updateMatrixWorld(true);
+ const skeleton=new THREE.Skeleton(rig.bones.map(x=>bones[x.id])),mesh=new THREE.SkinnedMesh(geometry,[body,headMat]);
+ root.add(mesh);root.updateMatrixWorld(true);mesh.bind(skeleton);mesh.normalizeSkinWeights();mesh.frustumCulled=false;
+ // Identity/rest must reproduce every authored vertex before any scale or pose.
+ // This catches incorrect inverse binds even when individual joint tests pass.
+ skeleton.update();
+ const restVertex=new THREE.Vector3(),boundVertex=new THREE.Vector3();
+ let maxRestError=0;
+ for(let i=0;i<count;i++){
+  restVertex.fromBufferAttribute(pos,i);
+  boundVertex.copy(restVertex);mesh.applyBoneTransform(i,boundVertex);
+  maxRestError=Math.max(maxRestError,restVertex.distanceTo(boundVertex));
+ }
+ if(!Number.isFinite(maxRestError)||maxRestError>1e-5){
+  skeleton.dispose();geometry.dispose();body.dispose();headMat.dispose();texture.dispose();
+  throw Error("Avatar inverse bind rest error "+maxRestError);
+ }
  const headBasis=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
  const gripBasis={pos:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2),neg:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),-Math.PI/2)};
  const eyeLocal=new THREE.Vector3(0,4.49,.16);root.scale.setScalar(1.65/eyeLocal.y);root.updateMatrixWorld(true);
@@ -122,7 +139,7 @@ async function se607BuildAvatar(doc){
  function action(id){if(!authority)return false;return id==="dance"?authority.emote(rig.clips.dance):id==="cancel"?authority.cancel():id==="death"?authority.death(rig.clips.death):id==="respawn"?authority.respawn():false}
  function exit(){if(authority){authority.dispose();authority=null}calibrated=false;setHeadVisible(true)}
  function dispose(){exit();root.removeFromParent();skeleton.dispose();geometry.dispose();body.dispose();headMat.dispose();texture.dispose()}
- return Object.freeze({root,mesh,bones,skeleton,rig,enter,sample,tick,action,exit,dispose,setHeadVisible,gripBasis,inspect:()=>({mode:authority?.inspect().mode||"standard",camera:authority?.inspect().camera||"standard",calibrated,headVisible,trackedHead:!!authority?.inspect().tracking?.head,trackedArms:Object.keys(authority?.inspect().tracking?.arms||{}),locomotion:lastClip,bones:rig.bones.length,vertices:count}),forward:()=>lastHead?new THREE.Vector3(0,0,-1).applyQuaternion(lastHead):new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion)});
+ return Object.freeze({root,mesh,bones,skeleton,rig,enter,sample,tick,action,exit,dispose,setHeadVisible,gripBasis,inspect:()=>({mode:authority?.inspect().mode||"standard",camera:authority?.inspect().camera||"standard",calibrated,headVisible,trackedHead:!!authority?.inspect().tracking?.head,trackedArms:Object.keys(authority?.inspect().tracking?.arms||{}),locomotion:lastClip,bones:rig.bones.length,vertices:count,maxRestError}),forward:()=>lastHead?new THREE.Vector3(0,0,-1).applyQuaternion(lastHead):new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion)});
 }
 var se607Game;
 function se607State(){return se607Game||(se607Game={avatar:null,loading:null,generation:0,session:null,camera:null,held:new Set,error:""})}
