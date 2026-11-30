@@ -1,0 +1,196 @@
+name: OVH UI33 Materials & Textures compact navigation and preset review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui33-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage exact clean baseline and preflighted UI candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Capture the latest shared candidate under the existing browser lock.
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          BASE=$(git rev-parse HEAD)
+          # Temporarily review only the exact live SE607 baseline under the browser lock.
+          # Restore the newer character candidate afterward, byte-for-byte.
+          git restore --source=9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json'; m=json.loads(p.read_text())
+          scene='scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json'
+          assert not m['qaOnly'] and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          assert m['requiredStarterAssets'][scene]['sha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
+          raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
+          assert rec(raw)['sha256']=='570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for path,meta in u['assets'].items():
+              assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          import importlib.util
+          spec=importlib.util.spec_from_file_location('particle',Path('projects/swrlz-forge-moba/patches/ovh_ui30_particle_chrome.py'))
+          mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+          css=Path('projects/swrlz-forge-moba/runtime/material_chrome_forward_ui33.css').read_text()
+          style='<style id="swrlzMaterialChromeUI33">'+css+'</style>'
+          for page in ('index.html','modeler.html'):
+              path=R/'overlay'/page;data=path.read_bytes();assert rec(data)==m['assets'][page]
+              html=mod.apply(data.decode());assert rec(html.encode())['sha256']=='25999143f2fb6144a71a11f84f0166db3fff81cd3dbf74c80e8f97ca608460e7'
+              assert html.count('</head>')==1 and 'swrlzMaterialChromeUI33' not in html
+              path.write_bytes(html.replace('</head>',style+'</head>',1).encode())
+              m['assets'][page]=rec(path.read_bytes())
+          source=raw.decode()
+          anchor='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze('
+          assert source.count(anchor)==1
+          fixture="\n/* UI33 MATERIAL QA ONLY */\nif(new URLSearchParams(location.search).get(\"serverqa\")===\"1\"){\n const api=window.SWYRL_ENGINE_UV_NUMBERING,original=api.inspect.bind(api);\n let armed=false,started=false,ready=false,uvReceipt=null;\n document.addEventListener(\"click\",e=>{if(e.target?.closest?.(\"[data-se556-view]\"))armed=true},true);\n function navigate(){\n  if(window.SWYRL_ENGINE_STUDIOS?.change?.(\"materials\")!==true)throw Error(\"UI33 materials navigation unavailable\");\n  const start=performance.now();let created=false,selectedScene=false,frames=null,stable=0;\n  function observe(){\n   const ui=window.SWYRL_ENGINE_MATERIAL_LAYOUT_330?.inspect?.();\n   const mat=window.SWYRL_ENGINE_MATERIALS?.inspect?.();\n   const panel=document.getElementById(\"se225MaterialsPanel\");\n   const active=mat?.active&&ui?.installed&&panel?.getBoundingClientRect().width>100;\n   if(active&&!created){\n    const create=document.getElementById(\"se225MCreate\"),preset=document.getElementById(\"se225MPreset\");\n    if(!create||create.disabled||!preset)throw Error(\"UI33 native preset creation unavailable\");\n    const key=Array.from(preset.options).find(o=>o.value===\"metal\")?.value||preset.options[0]?.value;\n    if(!key)throw Error(\"UI33 no material presets\");preset.value=key;create.click();created=true;\n   }\n   if(active&&created&&!ui.empty&&!selectedScene){\n    const canvas=document.getElementById(\"se225MCanvas\"),mode=document.querySelector('#se330PreviewModes [data-se330-preview=\"scene\"]');\n    if(!canvas||canvas.width!==256||canvas.height!==256||!mode)throw Error(\"UI33 native preview unavailable\");\n    const rect=canvas.getBoundingClientRect();\n    if(rect.width<30||rect.height<30)throw Error(\"UI33 texture canvas hidden after native create\");\n    mode.click();selectedScene=true;\n   }\n   const valid=active&&selectedScene&&!ui.empty&&mat.materials>0&&ui.preview===\"scene\"&&ui.sampleVisible&&ui.sampleInsideStage&&!ui.renderPaused;\n   if(valid&&frames===null)frames=ui.renderFrame;\n   stable=valid&&Number.isFinite(frames)&&ui.renderFrame>=frames+3?stable+1:0;\n   const state={ui,mat,created,selectedScene,renderedFrames:frames===null?0:ui.renderFrame-frames,stable};\n   if(stable>=3){\n    const nav=document.querySelector('#se225Shell[data-se330-ui]>.se225-workspace-header .se225-studio-tabs');\n    const tabs=Array.from(nav?.querySelectorAll('button')||[]).filter(b=>b.getBoundingClientRect().width>0);\n    const failed=tabs.filter(b=>{const r=b.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||!b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))});\n    if(tabs.length<4||failed.length||nav.scrollWidth>nav.clientWidth+1)throw Error(\"UI33 unreachable material navigation \"+failed.map(b=>b.textContent).join(\", \"));\n    state.navigation={visible:tabs.length,overflow:nav.scrollWidth-nav.clientWidth};\n    const report=document.createElement(\"pre\");report.textContent=\"UI33 MATERIAL READY \"+JSON.stringify(state);\n    Object.assign(report.style,{position:\"fixed\",bottom:\"0\",left:\"0\",maxWidth:\"calc(100vw - 4px)\",whiteSpace:\"pre-wrap\",background:\"#101828\",color:\"#d9f4ff\",font:\"10px monospace\",padding:\"3px\",margin:\"0\",zIndex:\"2147483646\",pointerEvents:\"none\"});\n    document.body.append(report);ready=true;return;\n   }\n   if(performance.now()-start>17000)throw Error(\"UI33 material readiness timeout \"+JSON.stringify(state));\n   requestAnimationFrame(observe);\n  }\n  requestAnimationFrame(observe);\n }\n window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){\n  const actual=original(...args);\n  if(!armed)return actual;\n  if(!started&&!document.getElementById(\"se552UVHost\")&&actual.labels>=1){uvReceipt=actual;started=true;setTimeout(navigate,0)}\n  return started?(ready?uvReceipt:{...actual,labels:0}):actual;\n }});\n}\n/* UI33 MATERIAL QA END */\n"
+          target.write_bytes(source.replace(anchor,fixture+'\n'+anchor,1).encode())
+          m['assets'][rel]=rec(target.read_bytes())
+          m['ui33MaterialReview']={'qaOnly':True,'baseline':rec(raw),'studio':'materials','screenshot':'native-numbered-model.png is the populated material scene preview'}
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting UI33 screenshot review']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui33.mjs"
+          node --check "$RUNNER_TEMP/ui33.mjs"
+          git diff --exit-code 9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-uv/payload/overlay
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --exit-code 9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-uv/payload/overlay
+          git commit -m 'Stage isolated UI33 Materials & Textures inspection on exact live SE607'
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git merge-base --is-ancestor "$BASE" origin/main
+            git diff --quiet "$BASE" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            git rebase origin/main
+            BASE=$(git rev-parse HEAD^)
+            if git push origin HEAD:main; then pushed=true; break; fi
+          done
+          test "$pushed" = true
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          status=0
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots']
+          print('UI33_CAPTURED_NOT_VISUALLY_APPROVED',profile)
+          PY
+            test "$status" = 0
+          done
+      - name: Require final loaded material studio screenshots and preserve explicit evidence names
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,hashlib,shutil
+          from pathlib import Path
+          for profile in ('mobile','desktop'):
+              folder=Path('engine-asset-lab')/profile
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and not r['errors'] and not r['missing']
+              shot=folder/'native-numbered-model.png'
+              assert hashlib.sha256(shot.read_bytes()).hexdigest()==r['screenshots'][shot.name]
+              shutil.copyfile(shot,folder/'material-loaded.png')
+              print('UI33 loaded material studio gate completed; final layout requires visual review',profile)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui33-ovh-review-evidence
+          path: engine-asset-lab/
+          if-no-files-found: warn
+      - name: Restore prior shared candidate after isolated UI review
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact prior character candidate after isolated UI screenshot review'
+          git push origin HEAD:main
