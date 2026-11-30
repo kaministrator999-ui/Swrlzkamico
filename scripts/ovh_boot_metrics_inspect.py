@@ -92,5 +92,7 @@ def main():
         dashboard={"available":True,"coderNativeMetrics":"active_requests" in d.get("coder",{}),"visionReady":d.get("vision_ready") is True}
     except (OSError,ValueError,TypeError,AttributeError):dashboard={"available":False}
     emit("EFFECTIVE",{"chatPersistent":chat.get("FragmentPath")=="/etc/systemd/system/swrlz-chat-preview.service" and chat.get("UnitFileState")=="enabled","chatCrashRecovery":chat.get("Restart")=="on-failure" and chat.get("RestartUSec")=="10s","chatActive":chat.get("ActiveState")=="active","dependenciesConfigured":all(u in chat.get("After","").split() and u in chat.get("Wants","").split() for u in ("swrlz-inference.service","postgresql@15-swrlzaccounts.service")),"coderEnabled":coder.get("UnitFileState")=="enabled","coderActive":coder.get("ActiveState")=="active","coderMetricsHttp":status(16947,"metrics"),"dashboard":dashboard})
+    # Phase-one recovery confirmation; retain actual status codes, never bodies.
+    emit("CHAT_PHASE_ONE",{"chatGuestStatus":status(8766,"api/account/me"),"coderHealth":status(16947,"health"),"visionHealth":status(16948,"health"),"coderPid":int(show("swrlz-inference.service","MainPID").get("MainPID") or 0),"chatPid":int(show("swrlz-chat-preview.service","MainPID").get("MainPID") or 0)})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
