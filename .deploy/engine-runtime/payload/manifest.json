@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-      "bytes": 705261
+      "sha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
+      "bytes": 709368
     },
     "modeler.html": {
-      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-      "bytes": 705261
+      "sha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
+      "bytes": 709368
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "728a057df5b9190af611365818787804a467f7e3a062bc79b4c6ebef7e364296",
-      "bytes": 12829865
+      "sha256": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
+      "bytes": 12816878
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "28bb003bf8c15c667237650ea1474e84d24cbd5b",
-  "browserRun": 46378017542,
+  "sourceCommit": "abb236cbbb61e1b1e49a4b4c0bc94238dc5e0c03",
+  "browserRun": 46381718650,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -55,123 +55,10 @@
     ]
   },
   "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-          "swrlz-engine-v11.552.js": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 32924,
-        "screenshots": {
-          "starter-library.png": "4ddea81c22a645bf5d8a6d8922143957b8efc8ecd1f7625f974d82c7002b54ae",
-          "native-starter.png": "91bb5cf6d943df6076a7285f3d4c9a041e8531fbb15fcd842b9d8714826ac22c",
-          "expanded-uv-default.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-uv-numbered.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-numbered-model.png": "2f49f5612fa0525992f9bd18c638e705cd6ed0f53ae9a55271aa6d5fc6635f87"
-        }
-      },
-      "desktop": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "desktop",
-        "viewport": {
-          "width": 2560,
-          "height": 1440
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": false,
-        "hasTouch": false,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 2560,
-          "height": 1440,
-          "dpr": 1,
-          "screenWidth": 2560,
-          "screenHeight": 1440,
-          "touch": 0,
-          "coarse": false,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-          "swrlz-engine-v11.552.js": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 51856,
-        "screenshots": {
-          "starter-library.png": "bf7b388d0e746c1e76295ff3ec1479b245c737e158dc6221b5389869666880f9",
-          "native-starter.png": "3c4919e77f6bee36dbcd043fd3b37aa29469bfe585793ecf28622d4dd8770a4a",
-          "expanded-uv-default.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-uv-numbered.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-numbered-model.png": "99f6994c4daaf880e70e50200d1a68aa386cb71271d4e10997509c65a01f059c"
-        }
-      }
-    }
+    "realStarterCard": false,
+    "errors": [
+      "Awaiting native SE608 game test"
+    ]
   },
   "previousCandidateBrowserReceipt": {
     "realStarterCard": false,
@@ -282,7 +169,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting native SE608 game test"
+      "Awaiting SE608_CLEAN screenshot review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -926,5 +813,44 @@
   "cleanGeometryRuntime": {
     "sha256": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
     "bytes": 12816878
+  },
+  "ui34Integration": {
+    "particleReviewRun": 46372275428,
+    "particleReviewArtifact": 15354459431,
+    "materialReviewRun": 46376932043,
+    "materialReviewArtifact": 15357101334,
+    "materialReviewedCommit": "11b4a59ad1bf2190e8aafa17815c8d7418be3ef8",
+    "approvedHtmlSha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
+    "runtimeSha256": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
+    "fixtureFree": true
+  },
+  "ui34Review": {
+    "testedCommit": "3e843a005cd4c5273bb2f3cd1b0d651cd29d1a57",
+    "sourceCommit": "288af4e4ce9b7e093772cfec19f7ec3ba657a5f4",
+    "artifactId": 15357496750,
+    "gameReviewRun": 46330220201,
+    "particleReviewRun": 46372275428,
+    "materialReviewRun": 46376932043,
+    "scope": "Exact cumulative approved studio CSS; released renderer and starter assets unchanged",
+    "remaining": [
+      "Deeper editing tool and menu interactions",
+      "Physical VR headset"
+    ]
+  },
+  "se608CleanReview": {
+    "buildRun": 46372484566,
+    "gameRun": 46378017542,
+    "gameFixture": {
+      "sha256": "728a057df5b9190af611365818787804a467f7e3a062bc79b4c6ebef7e364296",
+      "bytes": 12829865
+    },
+    "approvedEntrySha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
+    "gameEntrySha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
+    "ui34ReleaseCommit": "cf1534943450117f68d5174ec6ab8c0779d05182",
+    "cleanRuntime": {
+      "sha256": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
+      "bytes": 12816878
+    },
+    "fixtureFree": true
   }
 }
