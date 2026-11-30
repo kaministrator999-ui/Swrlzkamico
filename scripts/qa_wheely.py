@@ -94,7 +94,9 @@ with sync_playwright() as p:
             page.locator(".sw-utility-tab[data-mode=tools]").click()
             with page.expect_file_chooser() as chooser:
                 page.get_by_role("button",name="Upload image",exact=True).click()
-            png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR6sAAAAASUVORK5CYII=")
+            import struct,zlib
+            def png_chunk(tag,data):return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+            png=bytes.fromhex("89504e470d0a1a0a")+png_chunk(b"IHDR",struct.pack(">IIBBBBB",96,96,8,2,0,0,0))+png_chunk(b"IDAT",zlib.compress((b"\x00"+b"\x80\x60\xe0"*96)*96))+png_chunk(b"IEND",b"")
             assert page.locator("#swWheelyPickimage").get_attribute("multiple") is not None
             chooser.value.set_files([{"name":name,"mimeType":"image/png","buffer":png} for name in ("demo.png","second.png","third.png","fourth.png")])
             page.locator(".sw-attachment-thumb").nth(3).wait_for()

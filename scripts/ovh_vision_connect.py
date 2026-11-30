@@ -18,8 +18,11 @@ def once(s,old,new):
 def patch(s):
     if "SW_VISION_INGRESS_V1" in s:raise RuntimeError("Vision integration already installed; use explicit update path")
     # Scope anchors to the existing Station send handler, not unrelated endpoints.
-    start=s.index("async def send(request:Request):")
-    end=s.index("\n@app.",start)
+    nodes=[n for n in ast.parse(s).body if isinstance(n,ast.AsyncFunctionDef) and n.name=="send" and any(isinstance(x,ast.Constant) and x.value=="/api/lalm_station/send" for d in n.decorator_list for x in ast.walk(d))]
+    assert len(nodes)==1 and nodes[0].col_offset==0
+    lines=s.splitlines(keepends=True)
+    start=sum(map(len,lines[:nodes[0].lineno-1]))
+    end=sum(map(len,lines[:nodes[0].end_lineno]))
     send=s[start:end]
     send=once(send,'    body=await request.json()', '''    # SW_VISION_INGRESS_V1: bounded body, then existing Station validation.
     from swrlz_vision_runtime import MAX_BODY
@@ -99,7 +102,7 @@ items=validate([{"name":"one.png","data":image((255,0,0))["image_url"]["url"]},{
 result=list(events("Name the dominant color in image 1 then image 2. Reply only with the two color names.",items))
 assert any(x["type"]=="COMPLETE" for x in result),result
 text="".join(x.get("text","") for x in result)
-assert re.findall(r"\\\\b(?:red|blue)\\\\b",text.lower())==["red","blue"],"Vision result wrong"
+assert [x for x in re.findall("[a-z]+",text.lower()) if x in ("red","blue")]==["red","blue"],"Vision result wrong"
 print("SWRLZ_VISION_RUNTIME_INFERENCE_OK",flush=True)'''],check=True,timeout=120,cwd=ROOT)
         wheel.atomic(STATION,candidate)
         subprocess.run([PYTHON,"-m","py_compile",str(STATION),str(RUNTIME)],check=True,timeout=15)
