@@ -47,7 +47,7 @@ jobs:
           from pathlib import Path
           for name,path in [('clean','ovh-engine-synthia-se608-clean-review.yml'),('game','ovh-engine-synthia-se608-visual-review.yml')]:
               r=json.loads((Path(os.environ['RUNNER_TEMP'])/(name+'-run.json')).read_text())
-              assert r['conclusion']=='success and r['status']=='completed' and r['head_branch']=='main'
+              assert r['conclusion']=='success' and r['status']=='completed' and r['head_branch']=='main'
               assert r['path'].split('@')[0]=='.github/workflows/'+path
           PY
       - uses: actions/download-artifact@v4
