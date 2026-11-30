@@ -87,4 +87,33 @@ def main():
     assert request(16947,"/health").get("status")=="ok"
     print("SWRLZ_VISION_CODER_PRESERVED",flush=True)
     print("SWRLZ_VISION_STAGE_OK",flush=True)
-if __name__=="__main__":main()
+def inspect_station_contract():
+    # Inspect source structure only, never account records or process environment.
+    import ast
+    root=CACHE.parent
+    for name in ("station.py","ovh_chat.py"):
+        p=root/name
+        if not p.is_file():continue
+        source=p.read_text()
+        mod=ast.parse(source)
+        print("SWRLZ_VISION_ROUTE_SOURCE",name,hashlib.sha256(source.encode()).hexdigest(),flush=True)
+        for node in ast.walk(mod):
+            if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+            routes=[x.value for d in node.decorator_list for x in ast.walk(d) if isinstance(x,ast.Constant) and isinstance(x.value,str) and x.value.startswith("/api/")]
+            if any(r in ("/api/lalm_station/send","/api/account/me","/api/lalm_station/sync") for r in routes):
+                print("SWRLZ_VISION_ROUTE_CONTRACT",name,node.name,json.dumps(routes),flush=True)
+                if "/api/lalm_station/send" in routes:
+                    print("SWRLZ_VISION_SEND_SOURCE_BEGIN",flush=True)
+                    print(ast.get_source_segment(source,node)[:16000],flush=True)
+                    print("SWRLZ_VISION_SEND_SOURCE_END",flush=True)
+                else:
+                    calls=sorted({ast.unparse(x.func) for x in ast.walk(node) if isinstance(x,ast.Call)})
+                    print("SWRLZ_VISION_AUTH_CALLS",node.name,json.dumps(calls)[:2500],flush=True)
+            if node.name in ("_require_vision_account","_require_account","_account_user","_require_user"):
+                print("SWRLZ_VISION_AUTH_HELPER",name,node.name,ast.unparse(node.args),flush=True)
+    user=subprocess.check_output(["systemctl","show","swrlz-chat-preview.service","-p","User","--value"],text=True,timeout=10).strip()
+    print("SWRLZ_VISION_RUNTIME_USER",user,"cache_mode",oct(CACHE.stat().st_mode&0o777),"cache_uid",CACHE.stat().st_uid,"deploy_uid",os.geteuid(),flush=True)
+if __name__=="__main__":
+    inspect_station_contract()
+    main()
+
