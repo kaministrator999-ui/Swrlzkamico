@@ -75,13 +75,48 @@ with sync_playwright() as p:
             page.set_viewport_size({"width":393,"height":740})
             print("SWRLZ_SPECTRAL_CHASSIS_OK",flush=True)
             page.locator("#swWheelyLaunch").click()
-            page.locator(".sw-wheel-manage").click()
+            page.locator(".sw-utility-tab[data-mode=tools]").click()
+            page.wait_for_timeout(350)
+            assert page.locator(".sw-wheel-controls .sw-wheel-shortcut:visible").count()==4
+            print("SWRLZ_WHEELY_TOOLS_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
+            with page.expect_file_chooser() as chooser:
+                page.get_by_role("button",name="Upload file",exact=True).click()
+            chooser.value.set_files({"name":"demo.txt","mimeType":"text/plain","buffer":b"demo attachment test"})
+            page.locator(".sw-attachment-row").wait_for()
+            assert "demo.txt" in page.locator(".sw-attachment-tray").inner_text()
+            print("SWRLZ_WHEELY_ATTACHMENT_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
+            page.get_by_role("button",name="Remove demo.txt").click()
+            assert not page.locator(".sw-attachment-tray").is_visible()
+            page.locator("#swWheely").wait_for(state="hidden")
+            page.locator("#swWheelyLaunch").click()
+            page.locator(".sw-utility-tab[data-mode=tools]").click()
+            with page.expect_file_chooser() as chooser:
+                page.get_by_role("button",name="Upload image",exact=True).click()
+            chooser.value.set_files({"name":"demo.png","mimeType":"image/png","buffer":base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR6sAAAAASUVORK5CYII=")})
+            page.locator(".sw-attachment-thumb").wait_for()
+            assert "vision not connected" in page.locator(".sw-attachment-tray").inner_text()
+            page.get_by_role("button",name="Remove demo.png").click()
+            page.locator("#swWheely").wait_for(state="hidden")
+            assert page.locator("#swWheelyPickcamera").get_attribute("capture")=="environment"
+            print("SWRLZ_WHEELY_ATTACHMENT_PICKERS_OK",flush=True)
+            # Source-only inventory, no account data or credentials.
+            import ast
+            root=Path("/srv/swrlz/staging/chat-ovh-preview")
+            for path in [root/"station.py",root/"chat_vision.py"]:
+                if path.is_file():
+                    module=ast.parse(path.read_text())
+                    routes=sorted({n.value for n in ast.walk(module) if isinstance(n,ast.Constant) and isinstance(n.value,str) and n.value.startswith("/api/") and any(k in n.value.lower() for k in ("vision","upload","file")) and len(n.value)<150})
+                    print("SWRLZ_WHEELY_ATTACHMENT_ROUTE_INVENTORY",path.name,routes,flush=True)
+            page.locator("#swWheelyLaunch").click()
+            page.locator(".sw-utility-tab[data-mode=tools]").click()
+            page.locator(".sw-wheel-manage-action").click()
             assert page.locator("body.menu-open").count()==1
             page.keyboard.press("Escape")
             page.locator("body.menu-open").wait_for(state="detached")
             page.locator("#swWheely").wait_for(state="hidden")
             page.locator("#swWheelyLaunch").click()
-            page.locator(".sw-wheel-manage").click()
+            page.locator(".sw-utility-tab[data-mode=tools]").click()
+            page.locator(".sw-wheel-manage-action").click()
             page.locator("#swManageDismiss").click()
             page.locator("body.menu-open").wait_for(state="detached")
             print("SWRLZ_SPECTRAL_HEADER_MANAGE_OK",flush=True)

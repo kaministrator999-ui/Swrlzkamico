@@ -15,17 +15,36 @@ def patch(s):
     if "/* §wheely v1 — account-scoped" in s: raise RuntimeError("Unexpected legacy §wheely block")
     assert s.count(ANCHOR)==1 and s.count("</head>")==1
     assert all(x in s for x in ("let chatThreads =","const setCurrentThreadMetadata","const startDraft","const setMenu","const settingsGear","const threadList","const renderConversation"))
+    hooks=(
+        ('      // SW_ATTACH_PREP_BEGIN\n','      // SW_ATTACH_PREP_END\n','        const text=prompt.value.trim(); if(!text||sending)return false;\n'),
+        ('      // SW_ATTACH_ACK_BEGIN\n','      // SW_ATTACH_ACK_END\n',''),
+        ('      // SW_ATTACH_FAIL_BEGIN\n','      // SW_ATTACH_FAIL_END\n',''),
+    )
+    for begin,end,original in hooks:
+        if begin in s:
+            assert s.count(begin)==1 and s.count(end)==1
+            s=s[:s.index(begin)]+original+s[s.index(end)+len(end):]
+    old='        const text=prompt.value.trim(); if(!text||sending)return false;\n'
+    assert s.count(old)==1
+    s=s.replace(old,'      // SW_ATTACH_PREP_BEGIN\n        if(sending)return false;\n        const swDraft=swWheel.attachment.prepare(prompt.value);if(!swDraft.ok)return false;\n        const text=swDraft.text;\n      // SW_ATTACH_PREP_END\n',1)
+    ack='          if(accepted.requestId!==requestId)throw new Error("SEND_ACK_REQUEST_MISMATCH");\n'
+    assert s.count(ack)==1
+    s=s.replace(ack,ack+'      // SW_ATTACH_ACK_BEGIN\n          swWheel.attachment.accepted(swDraft);\n      // SW_ATTACH_ACK_END\n',1)
+    fail='          setCompanionState("error","client-transport");\n'
+    assert s.count(fail)==1
+    s=s.replace(fail,fail+'      // SW_ATTACH_FAIL_BEGIN\n          if(swDraft.snapshot.length&&!prompt.value)prompt.value=swDraft.original;\n          swWheel.attachment.failed(swDraft);\n      // SW_ATTACH_FAIL_END\n',1)
     css=(SOURCE/"wheely.css").read_text()
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
-      installWheely({
+      const swWheel = installWheely({
+        attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending},
         theme:true, manage:()=>{setMenu(true);document.getElementById("swManageDismiss")?.focus({preventScroll:true})}, closeManage:()=>setMenu(false),
         threads:()=>chatThreads, active:()=>activeThreadId, historyNode:threadList,
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},
-        newChat:()=>startDraft(),
+        newChat:()=>{swWheel.attachment.clear();startDraft()},
         settings:()=>settingsGear.click(),
         profile:()=>{settingsGear.click();document.querySelector('[data-settings-section="you"]')?.click()},
-        select:async id=>{const t=chatThreads.find(x=>x.id===id);if(!t)return;draftThread=false;activeThreadId=t.id;renderThreads();renderConversation(t);setMenu(false);await setCurrentThreadMetadata(t.id)}
+        select:async id=>{const t=chatThreads.find(x=>x.id===id);if(!t)return;swWheel.attachment.clear();draftThread=false;activeThreadId=t.id;renderThreads();renderConversation(t);setMenu(false);await setCurrentThreadMetadata(t.id)}
       });
 """
     return s.replace("</head>","<!-- SW_WHEELY_STYLE_BEGIN -->\n<style>\n"+css+"\n</style>\n<!-- SW_WHEELY_STYLE_END -->\n</head>",1).replace(ANCHOR,ANCHOR+"\n// SW_WHEELY_JS_BEGIN\n"+js+"\n"+adapter+"\n// SW_WHEELY_JS_END\n",1)
