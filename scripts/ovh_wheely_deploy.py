@@ -32,12 +32,12 @@ def patch(s):
     s=s.replace(ack,ack+'      // SW_ATTACH_ACK_BEGIN\n          swWheel.attachment.accepted(swDraft);\n      // SW_ATTACH_ACK_END\n',1)
     fail='          setCompanionState("error","client-transport");\n'
     assert s.count(fail)==1
-    s=s.replace(fail,fail+'      // SW_ATTACH_FAIL_BEGIN\n          if(swDraft.snapshot.length&&!prompt.value)prompt.value=swDraft.original;\n          swWheel.attachment.failed(swDraft);\n      // SW_ATTACH_FAIL_END\n',1)
+    s=s.replace(fail,fail+'      // SW_ATTACH_FAIL_BEGIN\n          if(swWheel.attachment.failed(swDraft)&&!prompt.value){prompt.value=swDraft.original;prompt.dispatchEvent(new Event("input"));}\n      // SW_ATTACH_FAIL_END\n',1)
     css=(SOURCE/"wheely.css").read_text()
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
       const swWheel = installWheely({
-        attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending},
+        attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending,account:()=>String(chatAccountUser?.id||"guest")},
         theme:true, manage:()=>{setMenu(true);document.getElementById("swManageDismiss")?.focus({preventScroll:true})}, closeManage:()=>setMenu(false),
         threads:()=>chatThreads, active:()=>activeThreadId, historyNode:threadList,
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},

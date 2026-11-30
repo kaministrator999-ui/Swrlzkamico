@@ -124,10 +124,10 @@ with sync_playwright() as p:
         else:
             for w,h in [(393,740),(360,640),(868,393),(1280,800)]:
                 page=browser.new_page(viewport={"width":w,"height":h},device_scale_factor=1)
-                page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0e0c16"><button id="menuButton">Menu</button><div id="history"></div></body>')
+                page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0e0c16"><button id="menuButton">Menu</button><div id="history"></div><form id="composer"><textarea id="prompt"></textarea></form></body>')
                 page.add_style_tag(content=(D/"wheely.css").read_text())
                 page.add_script_tag(content=(D/"wheely.js").read_text())
-                page.evaluate("""()=>{window.calls=[];const threads=Array.from({length:24},(_,i)=>({id:'t'+i,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:'Question'},{role:'assistant',text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]}));installWheely({threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
+                page.evaluate("""()=>{window.calls=[];const threads=Array.from({length:24},(_,i)=>({id:'t'+i,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:'Question'},{role:'assistant',text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]}));window.testWheel=installWheely({attachments:{scope:()=>window.testScope||'account:t0',account:()=>window.testOwner||'account'},threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
                 page.locator("#swWheelyLaunch").click();page.wait_for_timeout(450)
                 assert page.locator(".sw-wheel-card:visible").count()>=3
                 assert page.locator(".sw-wheel-preview:visible").count()==page.locator(".sw-wheel-card:visible").count()
@@ -158,6 +158,11 @@ with sync_playwright() as p:
                         for b in boxes[i+1:]:
                             assert min(a[2],b[2])-max(a[0],b[0])<=1 or min(a[3],b[3])-max(a[1],b[1])<=1,(w,h,a,b)
                 print("SWRLZ_WHEELY_ROTATION_OK",w,h,flush=True)
+                page.locator(".sw-utility-tab[data-mode=tools]").click()
+                page.wait_for_timeout(150)
+                assert page.locator(".sw-wheel-shortcut:visible").count()==4
+                print("SWRLZ_WHEELY_TOOLS_SYNTHETIC_JPEG",w,h,base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
+                page.locator(".sw-utility-tab[data-mode=navigation]").click()
                 page.keyboard.press("ArrowRight");page.wait_for_timeout(150)
                 assert page.locator(".sw-wheel-card.sw-focused:visible").count()==1
                 assert page.locator(".sw-wheel-preview.sw-focused:visible").count()==1
