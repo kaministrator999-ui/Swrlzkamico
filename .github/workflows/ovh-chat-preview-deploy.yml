@@ -11,6 +11,7 @@ on:
       - 'scripts/ovh_vision_runtime.py'
       - 'scripts/qa_vision_isolated.py'
       - 'scripts/ovh_vision_benchmark.py'
+      - 'scripts/ovh_vision_warm_deploy.py'
       - 'scripts/wheely.js'
       - 'scripts/wheely.css'
       - 'scripts/qa_wheely.py'
@@ -41,7 +42,7 @@ jobs:
           python3 -m py_compile hosting/slot-8445/telemetry.py hosting/slot-8445/browser_qa.py scripts/ovh_static_hosting.py
           node --check hosting/slot-8445/dashboard.js
           node --check scripts/wheely.js
-          python3 -m py_compile scripts/ovh_wheely_deploy.py scripts/qa_wheely.py scripts/ovh_vision_stage.py scripts/ovh_vision_connect.py scripts/ovh_vision_runtime.py scripts/qa_vision_isolated.py scripts/ovh_vision_benchmark.py
+          python3 -m py_compile scripts/ovh_wheely_deploy.py scripts/qa_wheely.py scripts/ovh_vision_stage.py scripts/ovh_vision_connect.py scripts/ovh_vision_runtime.py scripts/qa_vision_isolated.py scripts/ovh_vision_benchmark.py scripts/ovh_vision_warm_deploy.py
           python3 -m py_compile scripts/ovh_chat_preview_deploy.py infra/account-storage/postgres/inspect_account_semantics.py infra/account-storage/postgres/stage_ovh_station.py infra/account-storage/postgres/cutover_ovh_station.py infra/account-storage/postgres/inspect_ovh_connected_tools.py infra/account-storage/postgres/activate_github_oauth.py
       - name: Synchronize and deploy private chat preview
         shell: bash
@@ -83,10 +84,18 @@ jobs:
             grep -E '^SWRLZ_WHEELY_(VIEWPORT_OK|BROWSER_OK|LIVE_BEFORE|LIVE_AFTER|LIVE_COMPONENT_BYTES_OK|LIVE_BROWSER_OK|ROLLBACK)( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_VISION_(WEIGHT_VERIFIED|CANDIDATE_MODALITY_OK|TWO_IMAGE_INFERENCE_OK|CODER_PRESERVED|STAGE_OK|RUNTIME_INFERENCE_OK|GUEST_STATUS|GUEST_REJECTION_OK|CONNECT_ROLLBACK|UI_SEND_SHAPE|UI_SEND_CANDIDATES)( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_PERF_(CODER_CONFIG|PROFILE|TRIAL_FAILED|WINNER|BENCH_OK) ' "$d/build-result" || true
+            grep -E '^SWRLZ_WARM_(CODER_BASELINE|RESIDENT_READY|CODER_WITH_VISION_IDLE|CONCURRENT|GUEST_REJECTION_OK|RESIDENT_STILL_READY|ROLLBACK|DEPLOY_OK)( |$)' "$d/build-result" || true
             echo 'Chat preview deployment failed.' >&2
             exit 1
           fi
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_vision_warm_deploy.py; then
+            grep -Fxq SWRLZ_WARM_DEPLOY_OK "$d/build-result"
+            grep -Fxq SWRLZ_VISION_ISOLATED_BROWSER_STATION_OK "$d/build-result"
+            grep '^SWRLZ_WARM_' "$d/build-result"
+            grep '^SWRLZ_VISION_ISOLATED_' "$d/build-result"
+            exit 0
+          fi
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_vision_benchmark.py; then
             grep -q '^SWRLZ_PERF_BENCH_OK ' "$d/build-result"
             grep '^SWRLZ_PERF_' "$d/build-result"

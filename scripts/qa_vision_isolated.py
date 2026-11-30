@@ -77,6 +77,10 @@ def isolated_station():
             if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load) and n.id.startswith("_") and n.id not in ns and n.id not in {"_"}:
                 print("Worker dependency",n.id,"line",n.lineno,file=sys.stderr)
     assert g.get("terminalType")=="COMPLETE" and g.get("terminal"), {k:g.get(k) for k in ("phase","terminalType","status")}
+    if "SW_VISION_RESIDENT_V1" in (ROOT/"ovh_chat.py").read_text():
+        assert g.get("generationTelemetry",{}).get("resident") is True
+        assert any(s.get("phase")=="VISION_TIMING" for s in g.get("status",[]))
+        assert any(s.get("phase")=="RESPONSE_FIRST_TEXT" for s in g.get("status",[]))
     thread=state["threads"][0];msgs=thread["messages"]
     assert len(msgs)==2 and msgs[0]["role"]=="user" and msgs[1]["role"]=="assistant"
     assert msgs[0]["meta"]["imageAttachments"]==["red.png","blue.png"]
