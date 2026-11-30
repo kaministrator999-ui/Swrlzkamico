@@ -1,5 +1,8 @@
 name: OVH SE607 clean runtime and inherited entry-page review
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-synthia-se607-clean-review.yml']
   workflow_dispatch:
     inputs:
       build_run:
@@ -33,13 +36,13 @@ jobs:
         with:
           name: se607-native-game-source-build
           path: game-source
-          run-id: ${{ inputs.build_run }}
+          run-id: ${{ inputs.build_run || '46358364240' }}
           github-token: ${{ github.token }}
       - name: Stage exact clean baseline and preflighted UI candidate
         id: stage
         env:
-          BUILD_RUN: ${{ inputs.build_run }}
-          GAME_RUN: ${{ inputs.game_run }}
+          BUILD_RUN: ${{ inputs.build_run || '46358364240' }}
+          GAME_RUN: ${{ inputs.game_run || '46358601715' }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
