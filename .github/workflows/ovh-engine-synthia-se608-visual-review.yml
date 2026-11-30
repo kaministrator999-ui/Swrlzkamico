@@ -32,7 +32,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           # Permit replacing only our exact previous arena candidate, never a concurrent UI candidate.
-          if git diff --quiet 5af6d67824273cd3bc73ee0903096165e71754a7 HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload; then
+          if git diff --quiet 9f23319c360fd7ee94ac93af5f6e851aaedfb35b HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload; then
             git restore --source=9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           fi
           python3 - <<'PY'
