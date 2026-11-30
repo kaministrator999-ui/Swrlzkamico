@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """SE608: separate arena starter, exact SE607 baseline, no deployment."""
-import hashlib,json
+import hashlib,json,subprocess
 from pathlib import Path
 T=Path('.deploy/engine-runtime/payload')
 def sha(b):return hashlib.sha256(b).hexdigest()
-m=json.loads((T/'manifest.json').read_text());p=T/'overlay/swrlz-engine-v11.552.js';data=p.read_bytes()
+base='9c348797d1c6fdd7924e2d28635bcddb0c20b0c9'
+def released(path):return subprocess.check_output(['git','show',base+':'+str(path)])
+m=json.loads(released(T/'manifest.json'));p=T/'overlay/swrlz-engine-v11.552.js';data=released(p)
 assert not m['qaOnly'] and sha(data)==m['assets'][p.name]['sha256']=='570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'
 assert m['assets']['modeler.html']['sha256']=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
 s=data.decode()
