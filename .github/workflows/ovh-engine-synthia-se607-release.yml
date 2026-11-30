@@ -1,5 +1,8 @@
 name: OVH release reviewed SE607 game runtime with inherited UI28 entry pages
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-synthia-se607-release.yml']
   workflow_dispatch:
     inputs:
       clean_run:
@@ -32,8 +35,8 @@ jobs:
       - name: Require successful exact clean and game workflow runs
         env:
           GH_TOKEN: ${{ github.token }}
-          CLEAN_RUN: ${{ inputs.clean_run }}
-          GAME_RUN: ${{ inputs.game_run }}
+          CLEAN_RUN: ${{ inputs.clean_run || '46363830179' }}
+          GAME_RUN: ${{ inputs.game_run || '46358601715' }}
         run: |
           set -euo pipefail
           [[ "$CLEAN_RUN" =~ ^[0-9]+$ && "$GAME_RUN" =~ ^[0-9]+$ ]]
@@ -51,13 +54,13 @@ jobs:
         with:
           name: se607-clean-ovh-review-evidence
           path: reviewed
-          run-id: ${{ inputs.clean_run }}
+          run-id: ${{ inputs.clean_run || '46363830179' }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
           pattern: ovh-se607-game-*-evidence
           path: game-reviewed
-          run-id: ${{ inputs.game_run }}
+          run-id: ${{ inputs.game_run || '46358601715' }}
           github-token: ${{ github.token }}
       - name: Verify unchanged live baseline before staging the exact reviewed runtime
         env:
@@ -97,8 +100,8 @@ jobs:
       - name: Seal byte-identical reviewed runtime without altering character payload
         id: stage
         env:
-          CLEAN_RUN: ${{ inputs.clean_run }}
-          GAME_RUN: ${{ inputs.game_run }}
+          CLEAN_RUN: ${{ inputs.clean_run || '46363830179' }}
+          GAME_RUN: ${{ inputs.game_run || '46358601715' }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
