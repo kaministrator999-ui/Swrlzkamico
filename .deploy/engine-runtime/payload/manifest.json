@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-      "bytes": 705261
+      "sha256": "25999143f2fb6144a71a11f84f0166db3fff81cd3dbf74c80e8f97ca608460e7",
+      "bytes": 707875
     },
     "modeler.html": {
-      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-      "bytes": 705261
+      "sha256": "25999143f2fb6144a71a11f84f0166db3fff81cd3dbf74c80e8f97ca608460e7",
+      "bytes": 707875
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "1cadfc38b6ce0f3da4a749d3894418fb02611376b545418642f2a9adb25940f2",
-      "bytes": 12828458
+      "sha256": "76cea9e6abf1c952430109e1f70bf6a20795d13a33aba36189e73630d6497577",
+      "bytes": 12814800
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "cfcacbcbd5881c6716f4b1e0a89548ede4c08caa",
-  "browserRun": 46371032300,
+  "sourceCommit": "e4c1a1a8fc59b985f9b25f26a38e532e65087c57",
+  "browserRun": 46372275428,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -282,7 +282,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting native SE608 game test"
+      "Awaiting UI30 screenshot review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -923,8 +923,13 @@
     },
     "physicalHeadsetVerified": false
   },
-  "cleanGeometryRuntime": {
-    "sha256": "c0305b86a2950c35e389a21735fee6d2a26d96547ce319d8fe1f2c1d41bb1689",
-    "bytes": 12816848
+  "ui30ParticleReview": {
+    "qaOnly": true,
+    "baseline": {
+      "sha256": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
+      "bytes": 12811305
+    },
+    "studio": "particles",
+    "screenshot": "native-numbered-model.png is the final native Particle Studio view"
   }
 }
