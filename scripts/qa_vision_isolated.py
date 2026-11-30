@@ -44,7 +44,7 @@ def isolated_station():
         github_connection=SimpleNamespace(normalize_thread_context=lambda v:None),
         project_thread_memory=SimpleNamespace(relevant=forbidden,normalize=forbidden),
         _history_projection=lambda t:[],_temporal_context=lambda *a:{},
-        progress_timeline_v238=SimpleNamespace(mark_new=noop),CONTRACT="isolated-station-test",
+        progress_timeline_v238=SimpleNamespace(mark_new=noop,project=lambda *a,**kw:[]),CONTRACT="isolated-station-test",
         persist_runtime_diagnostic=forbidden)
     # Use the real Station worker and its normal event/persistence code. No other
     # Station module code or production storage credentials are imported.
@@ -57,7 +57,12 @@ def isolated_station():
         def submit(self,fn,*a):
             fn(*a)
     ns["_pool"]=Pool()
-    response=asyncio.run(ns["send"](req))
+    try:response=asyncio.run(ns["send"](req))
+    except Exception as exc:
+        import traceback
+        for frame in traceback.extract_tb(exc.__traceback__):
+            if frame.filename=="<live-station-functions>":print("Isolated source line",frame.lineno,source.splitlines()[frame.lineno-1][:300],file=sys.stderr)
+        raise
     assert response.status_code==202
     ack=json.loads(response.body)
     assert ack["modelId"]=="qwen3-vl-4b" and ack["requestId"]==body["requestId"]
