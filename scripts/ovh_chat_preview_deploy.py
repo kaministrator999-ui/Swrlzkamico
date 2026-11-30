@@ -603,6 +603,10 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "scripts/qa_vision_isolated.py" in changed_paths:
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python","-I",str(SOURCE/"scripts/qa_vision_isolated.py")],check=True,timeout=250)
+        print(rev)
+        return
     if set(changed_paths)&{"scripts/ovh_vision_connect.py","scripts/ovh_vision_runtime.py"}:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_vision_connect.py")],check=True,timeout=390)
         print(rev)
