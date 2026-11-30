@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
-      "bytes": 709368
+      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
+      "bytes": 705261
     },
     "modeler.html": {
-      "sha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
-      "bytes": 709368
+      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
+      "bytes": 705261
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
-      "bytes": 12811305
+      "sha256": "728a057df5b9190af611365818787804a467f7e3a062bc79b4c6ebef7e364296",
+      "bytes": 12829865
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "288af4e4ce9b7e093772cfec19f7ec3ba657a5f4",
-  "browserRun": 46378202582,
+  "sourceCommit": "28bb003bf8c15c667237650ea1474e84d24cbd5b",
+  "browserRun": 46378017542,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -282,7 +282,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting UI34 screenshot review"
+      "Awaiting native SE608 game test"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -923,14 +923,8 @@
     },
     "physicalHeadsetVerified": false
   },
-  "ui34Integration": {
-    "particleReviewRun": 46372275428,
-    "particleReviewArtifact": 15354459431,
-    "materialReviewRun": 46376932043,
-    "materialReviewArtifact": 15357101334,
-    "materialReviewedCommit": "11b4a59ad1bf2190e8aafa17815c8d7418be3ef8",
-    "approvedHtmlSha256": "83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c",
-    "runtimeSha256": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
-    "fixtureFree": true
+  "cleanGeometryRuntime": {
+    "sha256": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
+    "bytes": 12816878
   }
 }
