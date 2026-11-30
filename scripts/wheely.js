@@ -212,25 +212,25 @@ function installWheelyAttachments(config){
   const exts=".txt,.md,.markdown,.csv,.tsv,.json,.jsonl,.xml,.yaml,.yml,.html,.htm,.css,.js,.mjs,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.hpp,.rs,.go,.sh,.sql,.log,.toml,.ini,.obj,.mtl,.svg";
   const allowed=new Set(exts.split(","));
   function render(){
-    rows.replaceChildren();
+    rows.replaceChildren();tray.dataset.count=String(items.length);
     for(const item of items){
       const row=doc.createElement("div");row.className="sw-attachment-row";
       if(item.url){const img=doc.createElement("img");img.className="sw-attachment-thumb";img.src=item.url;img.alt="Image preview";row.append(img)}
       else {const glyph=doc.createElement("span");glyph.className="sw-attachment-glyph";glyph.textContent="▤";row.append(glyph)}
       const info=doc.createElement("div");info.className="sw-attachment-info";
       const name=doc.createElement("strong");name.textContent=item.name;
-      const meta=doc.createElement("small");meta.textContent=item.kind==="image"?"Local preview · vision not connected":item.text.length.toLocaleString()+" characters · ready to send";
+      const meta=doc.createElement("small");meta.textContent=item.kind==="image"?"Local preview · vision unavailable":item.text.length.toLocaleString()+" characters · ready to send";
       info.append(name,meta);row.append(info);
       const remove=doc.createElement("button");remove.type="button";remove.className="sw-attachment-remove";remove.textContent="×";remove.setAttribute("aria-label","Remove "+item.name);
       remove.onclick=()=>{items=items.filter(x=>x!==item);if(item.url)URL.revokeObjectURL(item.url);notice="";render()};row.append(remove);rows.append(row);
     }
-    status.textContent=notice||(reading?"Reading selected file…":items.some(x=>x.kind==="image")?"Image analysis is not connected to this Station yet. Remove the image to send text.":"");
+    status.textContent=notice||(reading?"Reading selected files…":items.some(x=>x.kind==="image")?"Vision unavailable on this server. Images are kept locally and cannot be sent yet.":"");
     status.hidden=!status.textContent;tray.hidden=!items.length&&!status.textContent;
   }
   function clear(){epoch++;reading=false;for(const item of items)if(item.url)URL.revokeObjectURL(item.url);items=[];notice="";scope=currentScope();account=currentAccount();render()}
   function reconcile(){if(account!==currentAccount()||(!config.busy?.()&&scope!==currentScope()))clear()}
   for(const [kind,accept] of [["image","image/png,image/jpeg,image/webp"],["file",exts],["camera","image/*"]]){
-    const input=doc.createElement("input");input.type="file";input.hidden=true;input.id="swWheelyPick"+kind;input.accept=accept;if(kind==="file")input.multiple=true;if(kind==="camera")input.setAttribute("capture","environment");doc.body.append(input);inputs[kind]=input;
+    const input=doc.createElement("input");input.type="file";input.hidden=true;input.id="swWheelyPick"+kind;input.accept=accept;if(kind!=="camera")input.multiple=true;if(kind==="camera")input.setAttribute("capture","environment");doc.body.append(input);inputs[kind]=input;
     input.addEventListener("change",async()=>{
       reconcile();const selected=Array.from(input.files||[]);if(!selected.length)return;
       const token=++epoch,owner=scope;reading=true;notice="";render();const next=[];
@@ -269,7 +269,7 @@ function installWheelyAttachments(config){
     if(text.length>16000){notice="The message and attachments exceed the 16,000-character Station limit. Remove a file or shorten the message.";render();return {ok:false}}
     return {ok:true,text,original,snapshot,owner:scope,account};
   }
-  function accepted(draft){if(draft.account!==currentAccount()){clear();return}items=items.filter(x=>!(draft.snapshot||[]).includes(x));scope=currentScope();notice="";render()}
+  function accepted(draft){if(draft.account!==currentAccount()){clear();return}for(const item of draft.snapshot||[])if(item.url)URL.revokeObjectURL(item.url);items=items.filter(x=>!(draft.snapshot||[]).includes(x));scope=currentScope();notice="";render()}
   function failed(draft){if(draft.account!==currentAccount()){clear();return false}const retained=draft.snapshot.length>0&&draft.snapshot.every(x=>items.includes(x));if(!retained)return false;scope=currentScope();notice="Send failed. Attached text is still staged.";render();return true}
   scope=currentScope();account=currentAccount();render();
   window.setInterval(()=>{if(items.length||reading||notice)reconcile()},350);

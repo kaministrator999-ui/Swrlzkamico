@@ -94,13 +94,20 @@ with sync_playwright() as p:
             page.locator(".sw-utility-tab[data-mode=tools]").click()
             with page.expect_file_chooser() as chooser:
                 page.get_by_role("button",name="Upload image",exact=True).click()
-            chooser.value.set_files({"name":"demo.png","mimeType":"image/png","buffer":base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR6sAAAAASUVORK5CYII=")})
-            page.locator(".sw-attachment-thumb").wait_for()
-            assert "vision not connected" in page.locator(".sw-attachment-tray").inner_text()
+            png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR6sAAAAASUVORK5CYII=")
+            assert page.locator("#swWheelyPickimage").get_attribute("multiple") is not None
+            chooser.value.set_files([{"name":"demo.png","mimeType":"image/png","buffer":png},{"name":"second.png","mimeType":"image/png","buffer":png}])
+            page.locator(".sw-attachment-thumb").nth(1).wait_for()
+            assert page.locator(".sw-attachment-thumb").count()==2
+            assert "vision unavailable" in page.locator(".sw-attachment-tray").inner_text()
             page.locator("#swWheely").wait_for(state="hidden")
             page.wait_for_timeout(120)
             print("SWRLZ_WHEELY_IMAGE_PREVIEW_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
             page.get_by_role("button",name="Remove demo.png").click()
+            assert page.locator(".sw-attachment-thumb").count()==1
+            page.get_by_role("button",name="Remove second.png").click()
+            assert not page.locator(".sw-attachment-tray").is_visible()
+            print("SWRLZ_WHEELY_MULTI_IMAGE_OK",flush=True)
             page.locator("#swWheely").wait_for(state="hidden")
             assert page.locator("#swWheelyPickcamera").get_attribute("capture")=="environment"
             print("SWRLZ_WHEELY_ATTACHMENT_PICKERS_OK",flush=True)
@@ -124,6 +131,24 @@ with sync_playwright() as p:
             page.locator(".sw-wheel-manage-action").click()
             page.locator("#swManageDismiss").click()
             page.locator("body.menu-open").wait_for(state="detached")
+            # Inspect only capability metadata from the existing loopback inference service.
+            import urllib.request,json
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:16947/props",timeout=3) as response:
+                    props=json.load(response)
+                print("SWRLZ_VISION_RUNTIME_PROPS",json.dumps({k:props[k] for k in ("modalities","is_multimodal","vision","supports_vision") if k in props}),flush=True)
+                with urllib.request.urlopen("http://127.0.0.1:16947/v1/models",timeout=3) as response:
+                    modeldata=json.load(response)
+                print("SWRLZ_VISION_RUNTIME_MODELS",json.dumps([{k:m[k] for k in ("id","modalities","capabilities") if k in m} for m in modeldata.get("data",[])][:4]),flush=True)
+            except Exception as exc:
+                print("SWRLZ_VISION_RUNTIME_UNAVAILABLE",type(exc).__name__,flush=True)
+            # No environment variables, credentials, private history or file contents.
+            for base in (Path("/srv/swrlz/models"),Path("/srv/swrlz/runtime/models"),root):
+                if base.is_dir():
+                    files=[]
+                    for pattern in ("*mmproj*.gguf","*/*mmproj*.gguf","*.gguf","*/*.gguf"):
+                        files.extend((p.name,p.stat().st_size) for p in base.glob(pattern) if p.is_file() and not p.is_symlink())
+                    print("SWRLZ_VISION_MODEL_INVENTORY",base.name,json.dumps(sorted(set(files))[:30]),flush=True)
             print("SWRLZ_SPECTRAL_HEADER_MANAGE_OK",flush=True)
             print("SWRLZ_WHEELY_LIVE_BROWSER_OK",flush=True)
         else:

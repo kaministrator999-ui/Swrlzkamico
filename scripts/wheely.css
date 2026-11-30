@@ -313,3 +313,6 @@ body.sw-spectral .chat-viewport{transition:none!important;box-sizing:border-box}
 
 /* Keep utility tab focus legible without extra controls. */
 .sw-utility-tab:focus-visible{outline-offset:2px}
+
+/* R7.2: compact attachment cards keep multiple selections visible on phones. */
+.sw-attachment-row:has(.sw-attachment-thumb){flex:0 0 auto;width:132px;max-width:100%;box-sizing:border-box;gap:5px}.sw-attachment-row:has(.sw-attachment-thumb) .sw-attachment-info{flex:1}.sw-attachment-row:has(.sw-attachment-thumb) .sw-attachment-info small{font-size:9px}.sw-attachment-row:has(.sw-attachment-thumb) .sw-attachment-remove{width:24px;height:24px;font-size:17px}.sw-attachment-rows{scrollbar-width:thin;scrollbar-color:#9877c4 transparent}.sw-attachment-tray[data-count="2"] .sw-attachment-row:has(.sw-attachment-thumb){flex:1 1 0;min-width:0}
