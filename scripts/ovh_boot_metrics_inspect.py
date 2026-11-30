@@ -51,5 +51,22 @@ def main():
             for p in root.glob("swrlz*"):
                 if re.fullmatch(r"swrlz[-\w.]+",p.name):
                     emit("HELPER",{"name":p.name,"path":str(p),"owner":p.stat().st_uid,"writable":os.access(p,os.W_OK)})
+    for unit in ("swrlz-chat-preview.service","swrlz-inference.service"):
+        info=show(unit,"FragmentPath","DropInPaths")
+        p=Path(info["FragmentPath"])
+        result={"unit":unit,"readable":os.access(p,os.R_OK),"mode":oct(p.stat().st_mode&0o777)}
+        if result["readable"]:
+            s=p.read_text()
+            result["directives"]=[x.split("=",1)[0] for x in s.splitlines() if re.fullmatch(r"[A-Za-z][A-Za-z0-9]*",x.split("=",1)[0]) and "=" in x]
+            result["sections"]=re.findall(r"^\[([A-Za-z]+)\]$",s,re.M)
+            result["execStartLines"]=len(re.findall(r"^ExecStart=",s,re.M))
+            result["continuedExecStart"]=bool(re.search(r"^ExecStart=.*\\$",s,re.M))
+            result["hasMetricsFlag"]=bool(re.search(r"^ExecStart=.*(?:^|\s)--metrics(?:\s|$)",s,re.M))
+            result["hasLoopbackFlag"]=bool(re.search(r"^ExecStart=.*--host\s+127\.0\.0\.1(?:\s|$)",s,re.M))
+        emit("FRAGMENT_SHAPE",result)
+    p=Path("/etc/postgresql/15/swrlzaccounts/start.conf")
+    if p.is_file() and os.access(p,os.R_OK):
+        mode=next((x.strip() for x in p.read_text().splitlines() if x.strip() and not x.lstrip().startswith("#")),"")
+        emit("PG_BOOT",{"mode":mode if mode in ("auto","manual","disabled") else "unknown"})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
