@@ -4,12 +4,12 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
-      "bytes": 697704
+      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
+      "bytes": 705261
     },
     "modeler.html": {
-      "sha256": "a43ff209b9ec34eb60a7f7c109d1d876d60fbf6e70de7ed122fdae177677ab76",
-      "bytes": 697704
+      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
+      "bytes": 705261
     },
     "swrlz-engine-v11.552.js": {
       "sha256": "355da88ca50077440887bdb2deac08f936f36f4c7700459a0175deb1e5053589",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "2cae8d0e4da8816bb869570041e54448c734135e",
-  "browserRun": 46326635680,
+  "sourceCommit": "408b0cf17937b359ec69171420a62f9fbfce78a1",
+  "browserRun": 46333946662,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -55,118 +55,6 @@
     ]
   },
   "priorBrowserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Awaiting native animation review"
-    ]
-  },
-  "previousCandidateBrowserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "QA fixture must never be promoted"
-    ]
-  },
-  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
-  "functionalVerification": {
-    "run": 46114660276,
-    "job": 140886104995,
-    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
-    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
-    "paintSamples": 8499,
-    "maxPaintChannelError": 0,
-    "centerErrorPx": 0,
-    "cancel": true,
-    "apply": true,
-    "undo": true,
-    "redo": true,
-    "geometryPreserved": true,
-    "renderTexture": true,
-    "optimizeAllOnePart": true
-  },
-  "anatomicalVerification": {
-    "run": 46165284553,
-    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
-    "profiles": {
-      "desktop": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 41.430809220763365,
-        "visibleLabels": 10,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 1027.8125,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      },
-      "mobile": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 12.820718132115275,
-        "visibleLabels": 9,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 390,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      }
-    }
-  },
-  "browserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "bacfd269bb83f38cc47505c19b4ef70dd21dc9c6294c86c0006dbbe6c60327e1",
@@ -284,6 +172,118 @@
         }
       }
     }
+  },
+  "previousCandidateBrowserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "QA fixture must never be promoted"
+    ]
+  },
+  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
+  "qaOnly": true,
+  "functionalVerification": {
+    "run": 46114660276,
+    "job": 140886104995,
+    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
+    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
+    "paintSamples": 8499,
+    "maxPaintChannelError": 0,
+    "centerErrorPx": 0,
+    "cancel": true,
+    "apply": true,
+    "undo": true,
+    "redo": true,
+    "geometryPreserved": true,
+    "renderTexture": true,
+    "optimizeAllOnePart": true
+  },
+  "anatomicalVerification": {
+    "run": 46165284553,
+    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
+    "profiles": {
+      "desktop": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 41.430809220763365,
+        "visibleLabels": 10,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 1027.8125,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      },
+      "mobile": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 12.820718132115275,
+        "visibleLabels": 9,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 390,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      }
+    }
+  },
+  "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Awaiting UI27 screenshot review"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -773,5 +773,13 @@
       "all other studios"
     ]
   },
-  "characterAnimationRun": 46326635680
+  "characterAnimationRun": 46326635680,
+  "ui27Integration": {
+    "gameReviewRun": 46330220201,
+    "gameReviewArtifact": 15337054020,
+    "gameReviewedCommit": "63fe866eab3c3375c82ad6d07331a0539dbab357",
+    "gameHtmlSha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
+    "runtimeSha256": "355da88ca50077440887bdb2deac08f936f36f4c7700459a0175deb1e5053589",
+    "fixtureFree": true
+  }
 }
