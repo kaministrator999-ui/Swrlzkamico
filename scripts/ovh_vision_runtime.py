@@ -1,5 +1,5 @@
 """Private prewarmed Qwen vision inference; bounded fallback and cache isolation."""
-import atexit, base64, binascii, fcntl, json, os, re, socket, struct, subprocess, threading, time, urllib.request, zlib
+import atexit, base64, binascii, fcntl, json, os, re, socket, struct, subprocess, tempfile, threading, time, urllib.request, zlib
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent
@@ -12,6 +12,7 @@ PORT=16948
 READY_FILE=CACHE/".resident-ready.json"
 BAD_FILE=CACHE/".resident-unhealthy"
 LEASE_FILE=CACHE/".inference.lock"
+DIAG_FILE=CACHE/".resident-status.json"
 STOP=threading.Event()
 RESIDENT=None
 MANAGER=None
@@ -114,19 +115,38 @@ def stop_resident():
         READY_FILE.unlink(missing_ok=True)
         stop(p)
         RESIDENT=None
+def diagnostic(stage,error=None):
+    # Only fixed stage names, exception classes, and numeric host measurements.
+    try:
+        data={"stage":stage,"error":error,"availableGiB":round(available()/GIB,3),"at":time.time()}
+        fd,tmp=tempfile.mkstemp(prefix=".resident-status-",dir=CACHE)
+        try:
+            os.fchmod(fd,0o600)
+            with os.fdopen(fd,"w") as f:json.dump(data,f)
+            os.replace(tmp,DIAG_FILE)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+    except OSError:pass
 def new_model(port):
     if not ready() or available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
     cmd=[str(BIN),"-m",str(MODEL),"--mmproj",str(PROJECTOR),"--host","127.0.0.1","--port",str(port),"--ctx-size","8192","--parallel","1","--threads","8","--threads-batch","8","--batch-size","512","--ubatch-size","256","--n-gpu-layers","0","--no-mmproj-offload","--metrics","--slots","--alias",MODEL_ID]
-    p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    # Capture only a bounded, allowlisted diagnostic category, not raw logs.
+    err=tempfile.TemporaryFile()
+    p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=err)
     try:
         deadline=time.monotonic()+50
         while time.monotonic()<deadline:
-            if p.poll() is not None or available()<3*GIB:raise RuntimeError("VISION_START_FAILED")
+            if p.poll() is not None:
+                err.seek(0);log=err.read(65536).decode(errors="replace").lower()
+                reason="unsupported_flag" if ("unknown argument" in log or "invalid argument" in log or "unrecognized option" in log) else "bind_failed" if ("bind" in log or "address already in use" in log) else "model_load_failed" if ("model" in log and ("failed" in log or "error" in log)) else "process_exit"
+                raise RuntimeError("VISION_START_"+reason)
+            if available()<3*GIB:raise RuntimeError("VISION_START_MEMORY_GUARD")
             if model_ok(port):return p
             time.sleep(.5)
         raise RuntimeError("VISION_START_TIMEOUT")
     except BaseException:
         stop(p);raise
+    finally:err.close()
 def erase(port):
     # No slot-save path is configured; requests explicitly disable prompt reuse.
     result=request(port,"/slots/0?action=erase",timeout=12,body={})
@@ -152,17 +172,26 @@ def monitor():
             if fd is not None:
                 if RESIDENT is not None and (RESIDENT.poll() is not None or BAD_FILE.exists() or available()<int(3.5*GIB)):
                     stop_resident();BAD_FILE.unlink(missing_ok=True)
-                if RESIDENT is None and available()>=int(7.5*GIB) and ready():
-                    READY_FILE.unlink(missing_ok=True);BAD_FILE.unlink(missing_ok=True)
+                if RESIDENT is None and resident_pid() is None and available()>=int(7.5*GIB) and ready():
+                    diagnostic("binding")
                     with socket.socket() as s:s.bind(("127.0.0.1",PORT))
+                    READY_FILE.unlink(missing_ok=True);BAD_FILE.unlink(missing_ok=True)
+                    diagnostic("loading")
                     RESIDENT=new_model(PORT)
+                    diagnostic("prewarming")
                     prewarm(PORT)
                     if available()<int(3.5*GIB):raise RuntimeError("VISION_MEMORY_PRESSURE")
                     tmp=CACHE/f".resident-ready-{os.getpid()}.tmp"
                     fd_out=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
                     with os.fdopen(fd_out,"w") as f:json.dump({"pid":RESIDENT.pid,"prewarmed":True,"at":time.time()},f)
                     os.replace(tmp,READY_FILE)
-        except Exception:
+                    diagnostic("ready")
+                elif RESIDENT is None and resident_pid() is None:
+                    diagnostic("waiting_for_capacity")
+        except Exception as exc:
+            # Never expose user text or raw backend error payloads.
+            code=str(exc) if isinstance(exc,RuntimeError) and re.fullmatch(r"VISION_[A-Za-z0-9_]+",str(exc)) else type(exc).__name__
+            diagnostic("failed",code)
             stop_resident()
         finally:release(fd)
         STOP.wait(5 if RESIDENT is not None else 20)
@@ -170,6 +199,7 @@ def monitor():
 def start_resident():
     global MANAGER
     if MANAGER is not None and MANAGER.is_alive():return
+    diagnostic("manager_started")
     STOP.clear();MANAGER=threading.Thread(target=monitor,name="swrlz-vision-resident",daemon=True);MANAGER.start()
     atexit.register(stop_resident)
 def shutdown_resident():
@@ -192,7 +222,7 @@ def events(prompt,images,history=()):
             warm=True;port=PORT
             yield {"type":"STATUS","phase":"VISION_WARM","reason":"Using the prewarmed resident vision model"}
         else:
-            if pid is not None or BAD_FILE.exists():raise RuntimeError("VISION_MEMORY_PRESSURE")
+            if pid is not None or BAD_FILE.exists() or READY_FILE.exists():raise RuntimeError("VISION_MEMORY_PRESSURE")
             if available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
             yield {"type":"STATUS","phase":"VISION_LOADING","reason":"Loading the local vision model"}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]

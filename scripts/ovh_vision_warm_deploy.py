@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deploy benchmark-selected resident vision; preserve coder, auth and rollback."""
-import ast, concurrent.futures, json, os, re, subprocess, sys, threading, time
+import ast, concurrent.futures, importlib.util, json, os, re, socket, subprocess, sys, threading, time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import ovh_vision_connect as conn
@@ -41,6 +41,16 @@ app.router.lifespan_context=_sw_resident_lifespan
     assert worker.count(anchor)==1
     worker=worker.replace(anchor,'        from swrlz_vision_runtime import measured_events\n        event_source=measured_events(event_source)\n'+anchor,1)
     station=station[:a]+worker+station[b:]
+    # Station is the canonical request module. Start the manager on actual
+    # service import as well as the parent lifespan; never during deploy/QA imports.
+    service_hook="""
+# SW_VISION_SERVICE_START_V1
+from pathlib import Path as _sw_service_path
+from swrlz_vision_runtime import start_resident as _sw_service_vision_start
+if "swrlz-chat-preview.service" in _sw_service_path("/proc/self/cgroup").read_text():
+    _sw_service_vision_start()
+"""
+    station+=service_hook
     candidate={RUNTIME:runtime,APP:app,STATION:station}
     for s in candidate.values():ast.parse(s)
     assert bench.req(16947,"/health").get("status")=="ok"
@@ -49,6 +59,25 @@ app.router.lifespan_context=_sw_resident_lifespan
     answer,baseline=bench.stream(16947,coder,question,max_tokens=12)
     assert re.search(r"\bok\b",answer,re.I)
     receipt("CODER_BASELINE",baseline)
+    mainpid=int(subprocess.check_output(["systemctl","show",wheel.UNIT,"-p","MainPID","--value"],text=True,timeout=5).strip())
+    cmd=Path(f"/proc/{mainpid}/cmdline").read_bytes().decode().split("\0")
+    receipt("SERVICE_ENTRY",{"entrypoint":next((x for x in cmd if x in ("station:app","ovh_chat:app")), "other"),"stationServiceCgroup":"swrlz-chat-preview.service" in Path(f"/proc/{mainpid}/cgroup").read_text(),"bootEnabled":subprocess.run(["systemctl","is-enabled",wheel.UNIT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0})
+    # Prove the exact new process flags and cache-erasure API before restarting.
+    spec=importlib.util.spec_from_file_location("vision_preflight",wheel.SOURCE/"ovh_vision_runtime.py")
+    rt0=importlib.util.module_from_spec(spec);spec.loader.exec_module(rt0)
+    rt0.CACHE=bench.CACHE;rt0.MODEL=bench.MODEL;rt0.PROJECTOR=bench.PROJECTOR;rt0.BIN=bench.BIN
+    with socket.socket() as sock:sock.bind(("127.0.0.1",0));candidate_port=sock.getsockname()[1]
+    candidate_proc=None
+    try:
+        candidate_proc=rt0.new_model(candidate_port)
+        receipt("PREFLIGHT_MODEL",{"ready":True,"vision":True})
+        rt0.prewarm(candidate_port)
+        receipt("PREFLIGHT_CACHE_ERASE",{"passed":True})
+    except Exception as exc:
+        code=str(exc) if isinstance(exc,RuntimeError) and re.fullmatch(r"VISION_[A-Za-z0-9_]+",str(exc)) else type(exc).__name__
+        receipt("PREFLIGHT_FAILED",{"error":code})
+        raise
+    finally:rt0.stop(candidate_proc)
     for p,data in original.items():
         backup=p.with_name(p.name+".before-resident-"+str(time.time_ns())+".bak")
         with backup.open("xb") as f:f.write(data)
@@ -63,7 +92,10 @@ app.router.lifespan_context=_sw_resident_lifespan
         for _ in range(75):
             if rt.resident_pid() is not None:break
             time.sleep(1)
-        else:raise RuntimeError("live prewarm did not become ready")
+        else:
+            diag=rt.DIAG_FILE
+            receipt("PREWARM_DIAGNOSTIC",json.loads(diag.read_text()) if diag.is_file() else {"stage":"manager_not_started"})
+            raise RuntimeError("live prewarm did not become ready")
         pid=rt.resident_pid();receipt("RESIDENT_READY",{"rssGiB":round(rt.proc_info(pid)[1]/bench.GIB,3),"availableGiB":round(bench.memory()/bench.GIB,3),"prewarmed":True})
         answer,idle=bench.stream(16947,coder,question,max_tokens=12)
         assert re.search(r"\bok\b",answer,re.I)
