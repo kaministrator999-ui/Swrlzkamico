@@ -1,0 +1,26 @@
+name: OVH SE608 Fractured Reality arena integration build
+on:
+  push:
+    paths:
+      - '.github/workflows/ovh-engine-synthia-se608-build.yml'
+      - 'scripts/ovh_build_arena_se608.py'
+      - 'scripts/ovh_synthia_arena_se608.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exact native arena integration
+        run: |
+          python3 -m py_compile scripts/ovh_build_arena_se608.py
+          python3 scripts/ovh_build_arena_se608.py
+          cp arena-evidence/clean-runtime.js "$RUNNER_TEMP/arena.mjs"
+          node --check "$RUNNER_TEMP/arena.mjs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se608-native-arena-source-build
+          path: arena-evidence/
