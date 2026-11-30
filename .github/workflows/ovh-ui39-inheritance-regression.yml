@@ -1,0 +1,35 @@
+name: UI39 released studio chrome inheritance regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/swrlz-forge-moba/patches/ovh_approved_studio_chrome*.py'
+      - 'projects/swrlz-forge-moba/runtime/model_tools_forward_ui37.css'
+      - '.github/workflows/ovh-ui39-inheritance-regression.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require exact production entry pages from every approved generation
+        run: |
+          python3 - <<'PY'
+          import subprocess,sys
+          sys.path.insert(0,'projects/swrlz-forge-moba/patches')
+          import ovh_approved_studio_chrome_ui39 as chrome
+          refs=['9c348797d1c6fdd7924e2d28635bcddb0c20b0c9','b1df0ae59d4bed97db4e55011aebd1d8312c49f2','cf1534943450117f68d5174ec6ab8c0779d05182','e9a2e88bbb7db7436869ecada703e0be9d1b1d24']
+          for page in ('index.html','modeler.html'):
+              path='.deploy/engine-runtime/payload/overlay/'+page
+              sources=[subprocess.check_output(['git','show',r+':'+path]).decode() for r in refs]
+              assert chrome.previous.digest(sources[-1])==chrome.APPROVED
+              assert all(chrome.apply(s)==sources[-1] for s in sources)
+              try:chrome.apply(sources[0]+'\n')
+              except ValueError:pass
+              else:raise AssertionError('Unknown source accepted')
+              print(page,chrome.APPROVED)
+          PY
