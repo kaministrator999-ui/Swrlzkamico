@@ -1,0 +1,38 @@
+name: Cumulative approved studio chrome inheritance regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/swrlz-forge-moba/patches/ovh_approved_studio_chrome.py'
+      - 'projects/swrlz-forge-moba/patches/ovh_ui30_particle_chrome.py'
+      - 'projects/swrlz-forge-moba/patches/ovh_ui33_material_chrome.py'
+      - 'projects/swrlz-forge-moba/runtime/particle_chrome_forward_ui30.css'
+      - 'projects/swrlz-forge-moba/runtime/material_chrome_forward_ui33.css'
+      - '.github/workflows/ovh-approved-studio-chrome-regression.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify all reviewed entry-page generations converge exactly
+        run: |
+          python3 - <<'PY'
+          import subprocess,sys
+          sys.path.insert(0,'projects/swrlz-forge-moba/patches')
+          import ovh_approved_studio_chrome as chrome
+          refs=['9c348797d1c6fdd7924e2d28635bcddb0c20b0c9','b1df0ae59d4bed97db4e55011aebd1d8312c49f2','3e843a005cd4c5273bb2f3cd1b0d651cd29d1a57']
+          for page in ('index.html','modeler.html'):
+              path='.deploy/engine-runtime/payload/overlay/'+page
+              sources=[subprocess.check_output(['git','show',r+':'+path]).decode() for r in refs]
+              assert [chrome.digest(s) for s in sources]==[chrome.BASE,chrome.PARTICLE,chrome.APPROVED]
+              assert all(chrome.apply(s)==sources[-1] for s in sources)
+              try:chrome.apply(sources[0]+'\n')
+              except ValueError:pass
+              else:raise AssertionError('Unknown source accepted')
+              print(page,chrome.APPROVED)
+          PY
