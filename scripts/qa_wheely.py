@@ -96,16 +96,27 @@ with sync_playwright() as p:
                 page.get_by_role("button",name="Upload image",exact=True).click()
             png=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR6sAAAAASUVORK5CYII=")
             assert page.locator("#swWheelyPickimage").get_attribute("multiple") is not None
-            chooser.value.set_files([{"name":"demo.png","mimeType":"image/png","buffer":png},{"name":"second.png","mimeType":"image/png","buffer":png}])
-            page.locator(".sw-attachment-thumb").nth(1).wait_for()
-            assert page.locator(".sw-attachment-thumb").count()==2
+            chooser.value.set_files([{"name":name,"mimeType":"image/png","buffer":png} for name in ("demo.png","second.png","third.png","fourth.png")])
+            page.locator(".sw-attachment-thumb").nth(3).wait_for()
+            assert page.locator(".sw-attachment-thumb").count()==4
+            for width,height in [(360,640),(393,740),(868,393),(1280,800)]:
+                page.set_viewport_size({"width":width,"height":height})
+                page.wait_for_timeout(120)
+                box=page.locator(".sw-attachment-rows").bounding_box()
+                for el in page.locator(".sw-attachment-row").all():
+                    b=el.bounding_box()
+                    assert b["x"]>=box["x"]-1 and b["x"]+b["width"]<=box["x"]+box["width"]+1,(width,b,box)
+                    assert b["y"]>=0 and b["y"]+b["height"]<=height,(width,b)
+                assert page.locator("#sendButton").is_visible()
+            page.set_viewport_size({"width":393,"height":740})
             assert "vision unavailable" in page.locator(".sw-attachment-tray").inner_text()
             page.locator("#swWheely").wait_for(state="hidden")
             page.wait_for_timeout(120)
             print("SWRLZ_WHEELY_IMAGE_PREVIEW_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
             page.get_by_role("button",name="Remove demo.png").click()
-            assert page.locator(".sw-attachment-thumb").count()==1
-            page.get_by_role("button",name="Remove second.png").click()
+            assert page.locator(".sw-attachment-thumb").count()==3
+            for name in ("second.png","third.png","fourth.png"):
+                page.get_by_role("button",name="Remove "+name).click()
             assert not page.locator(".sw-attachment-tray").is_visible()
             print("SWRLZ_WHEELY_MULTI_IMAGE_OK",flush=True)
             page.locator("#swWheely").wait_for(state="hidden")
@@ -142,6 +153,13 @@ with sync_playwright() as p:
                 print("SWRLZ_VISION_RUNTIME_MODELS",json.dumps([{k:m[k] for k in ("id","modalities","capabilities") if k in m} for m in modeldata.get("data",[])][:4]),flush=True)
             except Exception as exc:
                 print("SWRLZ_VISION_RUNTIME_UNAVAILABLE",type(exc).__name__,flush=True)
+            # Resource headroom only; no credentials or private data.
+            import shutil
+            mem={}
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                key,_,value=line.partition(":")
+                if key in ("MemTotal","MemAvailable","SwapTotal","SwapFree"):mem[key]=int(value.strip().split()[0])*1024
+            print("SWRLZ_VISION_CAPACITY",json.dumps({"memory_bytes":mem,"free_disk_bytes":shutil.disk_usage("/srv/swrlz").free}),flush=True)
             # No environment variables, credentials, private history or file contents.
             for base in (Path("/srv/swrlz/models"),Path("/srv/swrlz/runtime/models"),root):
                 if base.is_dir():
