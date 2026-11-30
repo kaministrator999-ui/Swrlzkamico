@@ -1,0 +1,51 @@
+name: OVH §C response quality Chromium QA
+on:
+  push:
+    branches: ['qa/sc-response-quality-ovh']
+    paths: ['scripts/eval_ovh_response_browser.py', '.github/workflows/ovh-chat-response-browser.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [smoke, live]
+        default: smoke
+permissions:
+  contents: read
+concurrency:
+  group: ovh-chat-response-browser
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and install Chromium
+        run: |
+          python -m py_compile scripts/eval_ovh_response_browser.py scripts/eval_chat_guest_suite.py
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Verify harness
+        env:
+          SC_QA_MODE: smoke
+        run: python -u -m scripts.eval_ovh_response_browser
+      - name: Live browser quality evaluation (synthetic guests only)
+        if: ${{ github.event_name == 'push' || inputs.mode == 'live' }}
+        env:
+          SC_QA_MODE: live
+          SWRLZ_EVAL_BASE: https://swrlz-chat.duckdns.org:8443
+          SC_QA_HTTP_USER: ${{ secrets.SC_QA_HTTP_USER }}
+          SC_QA_HTTP_PASSWORD: ${{ secrets.SC_QA_HTTP_PASSWORD }}
+        run: python -u -m scripts.eval_ovh_response_browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ovh-chat-response-quality-${{ github.run_id }}
+          path: reports/ovh-response-quality/
+          if-no-files-found: ignore
+          retention-days: 7
