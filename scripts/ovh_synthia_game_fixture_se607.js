@@ -11,6 +11,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   req(a.rig.bones.length===44&&a.mesh.geometry.getAttribute("position").count===8880,"wrong released rig");
   req(a.mesh.material[0].map?.image?.width===4096,"game texture not loaded");
   req(a.mesh.geometry.getAttribute("skinWeight").count===8880,"missing explicit weights");
+  req(Number.isFinite(a.inspect().maxRestError)&&a.inspect().maxRestError<=1e-5,"invalid inverse bind rest deformation");
  }
  async function run(){
   const game=window.SWYRL_ENGINE_SYNTHIA_GAME;
@@ -74,9 +75,27 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   req(projectData().project.avatar.source===SE607_SCENE_PATH,"avatar project metadata lost");
   orbit.target.set(0,.88,0);camera.position.set(2.3,1.65,3.2);orbit.update();
   const p=()=>window.SWYRL_ENGINE_PERFORMANCE_V11190?.snapshot?.();
-  const before=p()?.totalRendered;await until(()=>p()?.totalRendered>=before+3&&p()?.draws>0&&p()?.triangles>0,"native rendered frames");
+  let actualAvatarDraws=0;const originalDraw=restored.mesh.onAfterRender;
+  restored.mesh.onAfterRender=function(...args){originalDraw?.apply(this,args);actualAvatarDraws++};
+  const before=p()?.totalRendered;await until(()=>p()?.totalRendered>=before+3&&p()?.draws>0&&p()?.triangles>0&&actualAvatarDraws>=3,"native rendered avatar frames");
   const canvas=renderer.domElement,r=canvas.getBoundingClientRect();req(r.width>100&&r.height>100&&getComputedStyle(canvas).visibility!=="hidden","native canvas invisible");
-  result={ok:true,starterCard:true,nativeScene:true,vertices:8880,bones:44,walk:true,run:true,syntheticGrip:true,maxHandError:Math.max(...handErrors),cameraOffset:true,cancel:true,autoComplete:true,deathHold:true,respawn:true,sourceUnchanged:true,projectRoundTrip:true,oldAvatarDisposed:true,headsetTested:false,draws:p().draws,triangles:p().triangles};
+  result={ok:true,starterCard:true,nativeScene:true,vertices:8880,bones:44,walk:true,run:true,syntheticGrip:true,maxHandError:Math.max(...handErrors),cameraOffset:true,cancel:true,autoComplete:true,deathHold:true,respawn:true,sourceUnchanged:true,projectRoundTrip:true,oldAvatarDisposed:true,headsetTested:false,draws:p().draws,triangles:p().triangles,actualAvatarDraws,maxRestError:restored.inspect().maxRestError};
+  // The fixed OVH harness saves its UV receipt BEFORE the game test. Transfer
+  // the actual completed game result in a visible, lossless screenshot strip,
+  // never invent it from the earlier UV receipt. This is QA-only.
+  const payload=new TextEncoder().encode(JSON.stringify(result));
+  const width=192,height=16,bytes=new Uint8Array(width*height*3);
+  bytes.set(new TextEncoder().encode("S607QA1!"));new DataView(bytes.buffer).setUint32(8,payload.length,false);
+  req(payload.length<=bytes.length-12,"game receipt too large");bytes.set(payload,12);
+  const strip=document.createElement("canvas");strip.width=width;strip.height=height;
+  Object.assign(strip.style,{position:"fixed",left:"0px",bottom:"0px",width:width+"px",height:height+"px",padding:"0",margin:"0",border:"0",zIndex:"2147483646",pointerEvents:"none",imageRendering:"pixelated"});
+  const ctx=strip.getContext("2d",{alpha:false}),image=ctx.createImageData(width,height);
+  for(let i=0;i<width*height;i++){image.data[i*4]=bytes[i*3];image.data[i*4+1]=bytes[i*3+1];image.data[i*4+2]=bytes[i*3+2];image.data[i*4+3]=255}
+  ctx.putImageData(image,0,0);document.body.append(strip);
+  const report=document.createElement("div");report.textContent="SE607 QA · native avatar draws "+actualAvatarDraws+" · rest error "+result.maxRestError.toExponential(2)+" · synthetic XR passed";
+  Object.assign(report.style,{position:"fixed",left:"0",bottom:"16px",maxWidth:"calc(100vw - 4px)",background:"#101828",color:"#d9f4ff",padding:"3px",font:"10px monospace",zIndex:"2147483646",pointerEvents:"none"});
+  document.body.append(report);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   ready=true;
  }
  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){
