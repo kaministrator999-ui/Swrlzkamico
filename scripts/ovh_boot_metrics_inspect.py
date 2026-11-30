@@ -119,5 +119,18 @@ def main():
         age=round(max(0,time.time()-stamp),1) if isinstance(stamp,(int,float)) and math.isfinite(stamp) else None
         emit("DEPLOYMENT_FEED",{"state":d.get("state") if d.get("state") in ("live","stale","loading","unavailable") else "unknown","ageSeconds":age,"count":len(runs),"chatRuns":sum(r.get("component")=="§C" for r in runs),"engineRuns":sum(r.get("component")=="§E" for r in runs),"infrastructureRuns":sum(r.get("component")=="Infrastructure" for r in runs),"active":sum(r["status"]=="in_progress" for r in runs),"queued":sum(r["status"] in ("queued","waiting","requested","pending") for r in runs),"jobDetails":sum(isinstance(r.get("jobs"),list) for r in runs)})
     except (OSError,ValueError,TypeError,KeyError,AttributeError):emit("DEPLOYMENT_FEED",{"state":"unavailable"})
+    # Observe recovery without restarting services or invoking a repair.
+    uptime=float(Path("/proc/uptime").read_text().split()[0])
+    services={}
+    for unit in ("nginx.service","postgresql@15-swrlzaccounts.service","swrlz-inference.service","swrlz-chat-preview.service"):
+        info=show(unit,"ActiveState","UnitFileState","ActiveEnterTimestampMonotonic")
+        services[unit]={"active":info.get("ActiveState")=="active","enabled":info.get("UnitFileState"),"activeSinceBootSeconds":int(info.get("ActiveEnterTimestampMonotonic") or 0)/1e6}
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8768/api/metrics",timeout=5) as response:
+            m=json.load(response)
+        gateway=next((x.get("state") for x in m.get("services",[]) if x.get("name")=="§E protected gateway"),None)
+        dashboardUp=True
+    except (OSError,ValueError,TypeError,AttributeError):gateway=None;dashboardUp=False
+    emit("REBOOT_RECOVERY",{"uptimeSeconds":round(uptime,1),"bootEpoch":int(time.time()-uptime),"services":services,"dashboardUp":dashboardUp,"engineGateway":gateway,"coderHealth":status(16947,"health"),"coderMetrics":status(16947,"metrics"),"visionHealth":status(16948,"health"),"guestStatus":status(8766,"api/account/me")})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
