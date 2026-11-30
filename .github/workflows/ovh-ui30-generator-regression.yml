@@ -1,0 +1,39 @@
+name: UI30 forward Particle Studio generator regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/swrlz-forge-moba/patches/ovh_ui30_particle_chrome.py'
+      - 'projects/swrlz-forge-moba/runtime/particle_chrome_forward_ui30.css'
+      - '.github/workflows/ovh-ui30-generator-regression.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reproduce exact visually approved HTML and reject incompatible source
+        run: |
+          python3 - <<'PY'
+          import hashlib,importlib.util,subprocess
+          from pathlib import Path
+          p=Path('projects/swrlz-forge-moba/patches/ovh_ui30_particle_chrome.py')
+          spec=importlib.util.spec_from_file_location('particle',p)
+          mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+          for page in ('index.html','modeler.html'):
+              path='.deploy/engine-runtime/payload/overlay/'+page
+              base=subprocess.check_output(['git','show','9c348797d1c6fdd7924e2d28635bcddb0c20b0c9:'+path])
+              approved=subprocess.check_output(['git','show','b1df0ae59d4bed97db4e55011aebd1d8312c49f2:'+path])
+              actual=mod.apply(base.decode()).encode()
+              assert actual==approved and hashlib.sha256(actual).hexdigest()=='25999143f2fb6144a71a11f84f0166db3fff81cd3dbf74c80e8f97ca608460e7'
+              assert mod.apply(actual.decode()).encode()==actual
+              for invalid in (base.decode().replace('id="swrlzGameChromeUI26"',''),actual.decode().replace('</head>','<style id="swrlzParticleChromeUI30"></style></head>')):
+                  try:mod.apply(invalid)
+                  except ValueError:pass
+                  else:raise AssertionError('Unexpected source accepted')
+              print(page,'byte-identical to reviewed Particle Studio UI30')
+          PY
