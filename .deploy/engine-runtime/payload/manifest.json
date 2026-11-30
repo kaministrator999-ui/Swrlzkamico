@@ -12,8 +12,8 @@
       "bytes": 697704
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "69db6278d42e78f5b39248115f2032c27fb4c3871f89d8060d86a73688beb01a",
-      "bytes": 12811326
+      "sha256": "a77a65cc569cc5785517d18e3acaed4c0cb656733247d2ada391d974556d0cff",
+      "bytes": 12811991
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "d49b17cca34eb9bf4a78b95321b5f96cbed8c822",
-  "browserRun": 46353557257,
+  "sourceCommit": "fc40cafdc21c5d36720bd673ba1e9627579b7d8f",
+  "browserRun": 46354093519,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -169,7 +169,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting native thumb, thigh and authority review"
+      "Awaiting bounded framebuffer native pose QA"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",

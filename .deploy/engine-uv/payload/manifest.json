@@ -1,8 +1,8 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "d49b17cca34eb9bf4a78b95321b5f96cbed8c822",
-  "browserRun": 46353557257,
+  "candidateCommit": "fc40cafdc21c5d36720bd673ba1e9627579b7d8f",
+  "browserRun": 46354093519,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
   "candidate": "se606-synthia-thumb-thigh-authority",

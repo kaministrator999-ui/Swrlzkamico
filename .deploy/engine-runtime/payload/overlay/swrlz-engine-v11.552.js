@@ -754,7 +754,7 @@ window.SWYRL_ENGINE_AVATAR_AUTHORITY=Object.freeze({
 /* SWRLZ_SE606_ANIMATION_QA_ONLY */
 if(new URLSearchParams(location.search).get("serverqa")==="1"){
  const wait=ms=>new Promise(r=>setTimeout(r,ms)),req=(v,m)=>{if(!v)throw Error("SE606 animation: "+m)};
- async function run(){
+ async function runNative(){
   const api=window.SWYRL_ENGINE_MODEL_RIG_ACCESS_518,rig=api?.rig(),part=api?.part("clean-topology-humanoid-base");
   req(api?.available()&&rig?.bones.length===44&&api.validate(rig),"native rig unavailable");
   const mesh=api.root.children.find(o=>o.isSkinnedMesh&&o.userData?.atelierId===part.id),p=mesh?.geometry.getAttribute("position");
@@ -915,6 +915,19 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   document.querySelector('#se496ModeTabs [data-studio="model"]').click();
   req(JSON.stringify(part.topologyMesh)===original&&JSON.stringify(part.skinning)===skin&&part.uvPaintPNG===originalPaint&&JSON.stringify(rig.clips)===clips,"source or clip data mutated");
   return {receipt:{ok:true,bones:44,vertices:p.count,seamGroups:duplicates.length,clips:metrics,sourceUnchanged:true,armorFollowers:4,nativeControls:true,restReset:true,ik:ikReceipt,authority:authorityReceipt,repairs:{thighPlateVertices:80,maxPlateThighError,maxPlateRigidityError,thumbOpposition:true,boneCountLabel:44},frames:shots.length},shots};
+ }
+ async function run(){
+  // Candidate-only cap for software WebGL. Same native scene, mesh, materials,
+  // camera aspect, poses and assertions. Restore full-resolution editor before UV QA.
+  const size=renderer2.getSize(new THREE.Vector2()),ratio=renderer2.getPixelRatio();
+  const capped=Math.min(ratio,960/Math.max(size.x,size.y));
+  renderer2.setPixelRatio(capped);
+  const start=performance.now();
+  try{
+   const r=await runNative();
+   r.receipt.capture={pixelRatio:capped,originalPixelRatio:ratio,maxDimension:960,elapsedMs:Math.round(performance.now()-start)};
+   return r;
+  }finally{renderer2.setPixelRatio(ratio);resize2();atelierHDDirty=true}
  }
  window.SWYRL_ENGINE_SYNTHIA_ANIMATION_QA=Object.freeze({run});
 }
