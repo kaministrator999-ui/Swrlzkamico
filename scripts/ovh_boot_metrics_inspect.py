@@ -68,5 +68,20 @@ def main():
     if p.is_file() and os.access(p,os.R_OK):
         mode=next((x.strip() for x in p.read_text().splitlines() if x.strip() and not x.lstrip().startswith("#")),"")
         emit("PG_BOOT",{"mode":mode if mode in ("auto","manual","disabled") else "unknown"})
+    # Post-activation latency audit: export only bounded numeric receipts.
+    import math, time
+    cache=Path("/srv/swrlz/staging/chat-ovh-preview/vision-models")
+    for filename,label,keys in (
+        (".last-vision-perf.json","VISION_PERF",("at","resident","cpuQueueWaitMs","modelAcquireMs","firstTokenLatencyMs","inferenceMs","totalMs","completionTokens","prefillMs","decodeMs","tokensPerSecond","minAvailableGiB","rssGiB","cpuCoreEquivalents")),
+        (".resident-status.json","VISION_RESIDENT",("at","availableGiB")),
+    ):
+        p=cache/filename
+        try:
+            if p.is_symlink() or not p.is_file() or p.stat().st_size>8192:raise ValueError("receipt unavailable")
+            data=json.loads(p.read_text())
+            result={k:data[k] for k in keys if k in data and (data[k] is None or isinstance(data[k],bool) or (isinstance(data[k],(int,float)) and math.isfinite(data[k])))}
+            if isinstance(result.get("at"),(int,float)):result["ageSeconds"]=round(max(0,time.time()-result["at"]),1)
+            emit(label,result)
+        except (OSError,ValueError,TypeError):emit(label,{"available":False})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
