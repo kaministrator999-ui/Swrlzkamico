@@ -177,7 +177,7 @@ with sync_playwright() as p:
                 page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0e0c16"><button id="menuButton">Menu</button><div id="history"></div><form id="composer"><textarea id="prompt"></textarea></form></body>')
                 page.add_style_tag(content=(D/"wheely.css").read_text())
                 page.add_script_tag(content=(D/"wheely.js").read_text())
-                page.evaluate("""()=>{window.calls=[];const threads=Array.from({length:24},(_,i)=>({id:'t'+i,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:'Question'},{role:'assistant',text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]}));window.testWheel=installWheely({attachments:{scope:()=>window.testScope||'account:t0',account:()=>window.testOwner||'account'},threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
+                page.evaluate("""()=>{window.calls=[];const threads=Array.from({length:24},(_,i)=>({id:'t'+i,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:'Question'},{role:'assistant',text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]}));window.testWheel=installWheely({attachments:{scope:()=>window.testScope||'account:t0',account:()=>window.testOwner||'account',canVision:()=>true},threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
                 page.locator("#swWheelyLaunch").click();page.wait_for_timeout(450)
                 assert page.locator(".sw-wheel-card:visible").count()>=3
                 assert page.locator(".sw-wheel-preview:visible").count()==page.locator(".sw-wheel-card:visible").count()
@@ -252,6 +252,17 @@ with sync_playwright() as p:
                     assert not page.locator(".sw-attachment-tray").is_visible()
                     assert "synthetic account isolation test" not in page.evaluate("()=>testWheel.attachment.prepare('safe').text")
                     print("SWRLZ_WHEELY_ATTACHMENT_TEXT_SCOPE_OK",flush=True)
+                    # Real Chromium attachment preparation: keep aspect ratio and full-detail opt-in.
+                    import struct,zlib
+                    def pc(tag,data):return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+                    w0,h0=1536,1024
+                    raw=bytes.fromhex("89504e470d0a1a0a")+pc(b"IHDR",struct.pack(">IIBBBBB",w0,h0,8,2,0,0,0))+pc(b"IDAT",zlib.compress((b"\x00"+b"\x80\x60\xe0"*w0)*h0))+pc(b"IEND",b"")
+                    page.locator("#swWheelyPickimage").set_input_files({"name":"large.png","mimeType":"image/png","buffer":raw})
+                    page.locator(".sw-attachment-thumb").wait_for()
+                    sizes=page.evaluate("""async()=>{const result=[];for(const prompt of ['What do you think of this?','Read all the small text in full detail']){const d=testWheel.attachment.prepare(prompt);if(!d.ok)throw Error('draft not ready');const im=await createImageBitmap(await (await fetch(d.images[0].data)).blob());result.push([im.width,im.height]);im.close()}return result}""")
+                    assert sizes==[[768,512],[1536,1024]],sizes
+                    page.evaluate("()=>testWheel.attachment.clear()")
+                    print("SWRLZ_WHEELY_ADAPTIVE_VISION_OK",flush=True)
                 page.close()
                 print("SWRLZ_WHEELY_VIEWPORT_OK",w,h,flush=True)
             print("SWRLZ_WHEELY_BROWSER_OK",flush=True)
