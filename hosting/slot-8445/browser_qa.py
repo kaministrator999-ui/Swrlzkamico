@@ -38,6 +38,21 @@ def main():
                     page.locator(selector).first.wait_for(state='visible',timeout=10000)
                     for other in expected:
                         if other!=target: assert not page.locator('#view-'+other).is_visible()
+                    if target=="release":
+                        # Real endpoint contract, even if GitHub is rate-limiting.
+                        resp=ctx.request.get(ORIGIN+"/api/deployments",timeout=8000)
+                        assert resp.ok and resp.json()["state"] in ("loading","live","stale","unavailable")
+                        assert isinstance(resp.json()["runs"],list)
+                        # Synthetic feed verifies actual browser rendering without exposing live records.
+                        page.locator("#deploymentCounts dd").first.wait_for(state="visible",timeout=15000)
+                        page.route("**/api/deployments",lambda route:route.fulfill(json={"state":"live","fetched_at":__import__("time").time(),"runs":[{"id":123,"name":"Synthetic workflow","component":"§C","status":"in_progress","sha":"123456789abc","jobs":[{"name":"QA","steps":[{"name":"Compile","status":"completed"},{"name":"Browser","status":"in_progress"}]}]}]}))
+                        page.locator('[data-nav="release"]').first.click()
+                        page.locator('#deploymentRuns .deploymentTitle',has_text="Synthetic workflow").wait_for(state="visible",timeout=15000)
+                        assert page.locator('#deploymentRuns progress').get_attribute('value')=="1"
+                        assert page.locator('#deploymentRuns .deploymentTitle').get_attribute('href').endswith('/123')
+                        page.unroute("**/api/deployments")
+                        assert not errors
+                        print("SWRLZ_DEPLOYMENT_MONITOR_BROWSER_OK "+label,flush=True)
                     if target=="workload":
                         assert "30B Coder" in page.locator("#workloads").inner_text()
                         assert "4B Vision" in page.locator("#workloads").inner_text()

@@ -603,6 +603,11 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if any(p.startswith("hosting/slot-8445/") for p in changed_paths) and all(p.startswith("hosting/slot-8445/") or p in ("scripts/ovh_chat_preview_deploy.py",".github/workflows/ovh-chat-preview-deploy.yml") for p in changed_paths):
+        subprocess.run(["/usr/bin/python3","-I","-c","import sys;sys.path.insert(0,"+repr(str(SOURCE/"scripts"))+");from ovh_static_hosting import publish;publish(8445,"+repr(rev)+")"],check=True,timeout=150)
+        print("SWRLZ_DASHBOARD_ONLY_OK",flush=True)
+        print(rev)
+        return
     if "scripts/ovh_boot_metrics_admin.py" in changed_paths:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/test_ovh_boot_metrics_admin.py")],check=True,timeout=20)
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_boot_metrics_admin.py"),"--check-live-sources"],check=True,timeout=25)

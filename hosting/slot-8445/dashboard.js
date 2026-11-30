@@ -7,3 +7,42 @@ const links=[...document.querySelectorAll('nav a[data-nav]')],views=[...document
 function selectNav(resetScroll=false){const requested=location.hash.slice(1),active=views.some(v=>v.dataset.view===requested)?requested:'overview';views.forEach(v=>{v.hidden=v.dataset.view!==active});links.forEach(a=>{if(a.dataset.nav===active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});if(resetScroll)window.scrollTo(0,0)}
 document.querySelectorAll('[data-nav]').forEach(a=>a.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();const hash='#'+a.dataset.nav;if(location.hash!==hash)window.history.pushState(null,'',hash);selectNav(true)}));
 window.addEventListener('popstate',()=>selectNav(true));window.addEventListener('hashchange',()=>selectNav(true));selectNav();
+
+let deploymentsBusy=false,deploymentsFetched=0;
+function actionNode(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n}
+function renderDeployments(d){
+ const state=el('deploymentStatus'),runs=Array.isArray(d.runs)?d.runs:[];
+ const age=d.fetched_at?Math.max(0,Math.round(Date.now()/1000-d.fetched_at)):null;
+ state.textContent=d.state==='live'&&age!==null&&age<400?'● Live feed':d.state==='loading'?'Connecting…':d.fetched_at?'● Stale feed':'● Feed unavailable';
+ state.className='status '+(state.textContent==='● Live feed'?'good':'bad');
+ rows('deploymentCounts',[['Running · recent window',runs.filter(r=>r.status==='in_progress').length],['Queued / waiting · recent window',runs.filter(r=>['queued','waiting','requested','pending'].includes(r.status)).length],['Failed · recent window',runs.filter(r=>r.status==='completed'&&['failure','timed_out','startup_failure'].includes(r.conclusion)).length],['Last source refresh',d.fetched_at?new Date(d.fetched_at*1000).toLocaleTimeString():'Not received']]);
+ const host=el('deploymentRuns');host.replaceChildren();
+ const ordered=[...runs].sort((a,b)=>Number(a.status==='completed')-Number(b.status==='completed'));
+ for(const r of ordered.slice(0,20)){
+  if(!Number.isSafeInteger(r.id)||r.id<=0)continue;
+  const card=actionNode('div','deploymentRun'),head=actionNode('div','deploymentHead'),title=actionNode('a','deploymentTitle',r.name||'Workflow'),status=actionNode('span','deploymentState',r.status==='completed'?(r.conclusion||'completed'):r.status.replaceAll('_',' '));
+  title.href='https://github.com/kaministrator999-ui/Swrlzkamico/actions/runs/'+r.id;title.target='_blank';title.rel='noopener noreferrer';
+  status.classList.add(r.conclusion==='success'?'done':r.status==='completed'?'ended':'active');
+  head.append(title,status);card.append(head,actionNode('div','muted',r.component+' · '+(r.sha||'unknown revision')+' · #'+r.id));
+  if(Array.isArray(r.jobs))for(const j of r.jobs){
+   const steps=Array.isArray(j.steps)?j.steps:[],completed=steps.filter(s=>s.status==='completed').length;
+   const line=actionNode('div','jobProgress'),current=steps.find(s=>s.status==='in_progress');
+   line.append(actionNode('span','',j.name+' · '+completed+'/'+steps.length+' steps'+(current?' · '+current.name:'')));
+   if(steps.length){const track=actionNode('progress');track.max=steps.length;track.value=completed;line.append(track)}
+   card.append(line);
+  }
+  host.append(card);
+ }
+ if(!host.children.length)host.append(actionNode('p','muted',d.state==='live'?'No OVH workflows in the recent window.':'No workflow snapshot available.'));
+}
+async function loadDeployments(force=false){
+ if(deploymentsBusy||(!force&&Date.now()-deploymentsFetched<10000))return;
+ deploymentsBusy=true;
+ try{const r=await fetch('/api/deployments',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error('Feed unavailable');renderDeployments(await r.json());deploymentsFetched=Date.now()}
+ catch(e){el('deploymentStatus').textContent='● Feed unavailable';el('deploymentStatus').className='status bad'}
+ finally{deploymentsBusy=false}
+}
+document.querySelectorAll('[data-nav="release"]').forEach(a=>a.addEventListener('click',()=>loadDeployments(true)));
+el('refresh').addEventListener('click',()=>{if(!el('view-release').hidden)loadDeployments(true)});
+setInterval(()=>{if(!document.hidden&&!el('view-release').hidden)loadDeployments()},10000);
+if(!el('view-release').hidden)loadDeployments(true);

@@ -196,11 +196,69 @@ def collect_forever():
         try: record(sample())
         except Exception as e: print('Telemetry history sample failed:',type(e).__name__,file=sys.stderr,flush=True)
         time.sleep(15)
+# Public, credential-free Actions feed. Independent cache avoids blocking telemetry.
+ACTIONS_URL="https://api.github.com/repos/kaministrator999-ui/Swrlzkamico/actions/runs"
+ACTIONS_LOCK=threading.Lock()
+ACTIONS={"state":"loading","fetched_at":None,"runs":[],"window":50}
+ACTION_STATES={"queued","in_progress","completed","waiting","requested","pending"}
+ACTION_RESULTS={"success","failure","cancelled","skipped","timed_out","action_required","neutral","stale","startup_failure"}
+def action_json(url):
+    req=urllib.request.Request(url,headers={"Accept":"application/vnd.github+json","User-Agent":"SWRLZ-Cyber-Ops/1","X-GitHub-Api-Version":"2022-11-28"})
+    with urllib.request.urlopen(req,timeout=7) as response:
+        raw=response.read(2097153)
+        if len(raw)>2097152:raise ValueError("Response too large")
+        return json.loads(raw),int(response.headers.get("X-RateLimit-Remaining","0"))
+def action_text(value,limit=140):
+    return "".join(c for c in str(value or "") if c.isprintable())[:limit]
+def action_runs(payload):
+    result=[]
+    for r in payload.get("workflow_runs",[])[:50]:
+        path=r.get("path","")
+        if not isinstance(path,str) or not path.startswith(".github/workflows/ovh-"):continue
+        run_id=r.get("id")
+        if type(run_id)!=int or run_id<=0:continue
+        state=r.get("status");conclusion=r.get("conclusion")
+        if state not in ACTION_STATES:continue
+        sha=r.get("head_sha","")
+        result.append({"id":run_id,"name":action_text(r.get("name")),"component":"§E" if "ovh-engine-" in path else "§C" if "ovh-chat-" in path else "Infrastructure","status":state,"conclusion":conclusion if conclusion in ACTION_RESULTS else None,"sha":sha[:12] if re.fullmatch(r"[0-9a-f]{40}",sha or "") else None,"created_at":action_text(r.get("created_at"),30),"updated_at":action_text(r.get("updated_at"),30)})
+    return result
+def action_job_progress(payload):
+    jobs=[]
+    for j in payload.get("jobs",[])[:10]:
+        steps=[]
+        for s in (j.get("steps") or [])[:40]:
+            if s.get("status") in ACTION_STATES:
+                steps.append({"name":action_text(s.get("name")),"status":s["status"],"conclusion":s.get("conclusion") if s.get("conclusion") in ACTION_RESULTS else None})
+        jobs.append({"name":action_text(j.get("name")),"status":j.get("status") if j.get("status") in ACTION_STATES else "unknown","steps":steps})
+    return jobs
+def refresh_actions():
+    global ACTIONS
+    try:
+        payload,remaining=action_json(ACTIONS_URL+"?per_page=50")
+        runs=action_runs(payload)
+        # One detail request per cycle at most; rotate between active runs.
+        active=[r for r in runs if r["status"]=="in_progress"]
+        if active and remaining>10:
+            chosen=active[int(time.time()/180)%len(active)]
+            try:
+                detail,_=action_json(ACTIONS_URL+"/"+str(chosen["id"])+"/jobs?per_page=10")
+                chosen["jobs"]=action_job_progress(detail)
+            except (OSError,ValueError,TypeError,KeyError):pass
+        with ACTIONS_LOCK:ACTIONS={"state":"live","fetched_at":time.time(),"runs":runs,"window":50}
+    except (OSError,ValueError,TypeError,KeyError):
+        with ACTIONS_LOCK:ACTIONS={**ACTIONS,"state":"stale" if ACTIONS["fetched_at"] else "unavailable"}
+def actions_snapshot():
+    with ACTIONS_LOCK:return ACTIONS
+def actions_forever():
+    while True:
+        refresh_actions()
+        time.sleep(180)
 ASSETS={'/':('index.html','text/html; charset=utf-8'),'/index.html':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/dashboard.js':('dashboard.js','text/javascript; charset=utf-8')}
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
+            elif self.path=='/api/deployments': data=json.dumps(actions_snapshot(),allow_nan=False).encode(); mime='application/json'
             elif self.path in ('/api/history?seconds=300','/api/history?seconds=86400','/api/history?seconds=604800'):
                 data=json.dumps(history(int(self.path.split('=')[1])),allow_nan=False).encode(); mime='application/json'
             elif self.path in ASSETS:
@@ -222,4 +280,5 @@ if __name__=='__main__':
         d=sample(); assert d['memory']['total']>0 and d['disk']['total']>0; print('TELEMETRY_CHECK_OK')
     else:
         threading.Thread(target=collect_forever,daemon=True).start()
+        threading.Thread(target=actions_forever,daemon=True).start()
         ThreadingHTTPServer(('127.0.0.1',8768),Handler).serve_forever()

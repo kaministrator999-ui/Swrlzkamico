@@ -94,6 +94,14 @@ jobs:
           grep -Eq '^SWRLZ_PINNED_RESTORE_OK [0-9a-f]{40}$' "$d/build-result"
           grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/build-result"
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -q '^hosting/slot-8445/' && ! git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Ev '^(hosting/slot-8445/|scripts/ovh_chat_preview_deploy\.py$|\.github/workflows/ovh-chat-preview-deploy\.yml$)'; then
+            grep -Fxq SWRLZ_DASHBOARD_ONLY_OK "$d/build-result"
+            grep -Fxq SWRLZ_TELEMETRY_API_OK "$d/build-result"
+            grep -Fxq 'SWRLZ_DEPLOYMENT_MONITOR_BROWSER_OK desktop' "$d/build-result"
+            grep -Fxq 'SWRLZ_DEPLOYMENT_MONITOR_BROWSER_OK mobile' "$d/build-result"
+            grep -E '^SWRLZ_(DASHBOARD_ONLY_OK|TELEMETRY_API_OK|DEPLOYMENT_MONITOR_BROWSER_OK|DASHBOARD_BROWSER_OK|HOSTING_SLOT_OK)( |$)' "$d/build-result"
+            exit 0
+          fi
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_boot_metrics_admin.py; then
             grep -Fxq SWRLZ_BOOT_ADMIN_STAGED "$d/build-result"
             grep -Fxq SWRLZ_BOOT_ADMIN_FIXTURES_OK "$d/build-result"
