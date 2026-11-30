@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Operator-only OVH boot persistence + loopback metrics migration (live-source verified).
+"""Operator-only OVH chat boot persistence, isolated from the later metrics phase.
 Run as root from the reviewed, hash-pinned bytes. No sudo policy changes.
 Never log unit contents, credentials, or response bodies.
 """
@@ -154,107 +154,69 @@ def current_chat_source():
     read_unit(source)
     return source
 def main():
+    """Phase one only. Never modify or restart the 30B service."""
     require(os.geteuid()==0,"Must be run by the server administrator")
     source=current_chat_source()
-    report("SOURCE_RUNTIME_RECOVERY" if source==RUNTIME_FALLBACK else "SOURCE_TRANSIENT")
-    require(prop(CODER,"FragmentPath")==str(CODER_FILE) and prop(CODER,"UnitFileState")=="enabled","Coder service drift; no changes made")
-    require(not prop(CODER,"DropInPaths"),"Existing inference overrides require review")
-    require(prop(CHAT,"ActiveState")=="active" and prop(CODER,"ActiveState")=="active","Existing services are not both active")
+    report("CHAT_ONLY_SOURCE_RUNTIME_RECOVERY" if source==RUNTIME_FALLBACK else "CHAT_ONLY_SOURCE_TRANSIENT")
+    require(prop(CODER,"FragmentPath")==str(CODER_FILE) and prop(CODER,"UnitFileState")=="enabled","Coder service drift")
     require(prop(CHAT,"User") not in ("","root","0") and prop(CODER,"User") not in ("","root","0"),"Unexpected privileged workload")
     require(healthy(16947) and healthy(16948) and guest_rejected(),"Existing services did not pass baseline")
+    coder_pid=prop(CODER,"MainPID")
+    require(coder_pid.isdigit() and int(coder_pid)>0,"No resident coder")
     pg=Path("/etc/postgresql/15/swrlzaccounts/start.conf").read_text()
     require(next((x.strip() for x in pg.splitlines() if x.strip() and not x.lstrip().startswith("#")),"")=="auto","Account database boot mode changed")
-    original=read_unit(source);coder_original=read_unit(CODER_FILE)
-    chat=candidate_chat(original);metrics=candidate_metrics(coder_original)
-    # Verify both exact candidate service definitions before disrupting anything.
+    original=read_unit(source);chat=candidate_chat(original)
     with tempfile.TemporaryDirectory(prefix="swrlz-unit-preflight-",dir="/root") as tmp:
-        p=Path(tmp)
-        (p/CHAT).write_text(chat)
-        # Add the effective override to a temporary copy for the systemd parser.
-        (p/CODER).write_text(coder_original+"\n"+metrics)
-        result=subprocess.run(["/usr/bin/systemd-analyze","verify",str(p/CHAT),str(p/CODER)],capture_output=True,timeout=30)
-        require(result.returncode==0,"systemd-analyze rejected the candidate; no changes made")
-    report("PREFLIGHT_OK")
-    backup=Path(tempfile.mkdtemp(prefix="swrlz-boot-backup-",dir="/root"))
-    os.chmod(backup,0o700)
-    atomic(backup/"chat.original",original,0o600)
-    atomic(backup/"coder.original",coder_original,0o600)
-    fd=lock_cpu();touched=False;coder_touched=False
+        p=Path(tmp)/CHAT;p.write_text(chat)
+        result=subprocess.run(["/usr/bin/systemd-analyze","verify",str(p)],capture_output=True,timeout=30)
+        require(result.returncode==0,"systemd-analyze rejected chat candidate")
+    backup=Path(tempfile.mkdtemp(prefix="swrlz-chat-boot-backup-",dir="/root"))
+    os.chmod(backup,0o700);atomic(backup/"chat.original",original,0o600)
+    print("Root-only backup:",backup,flush=True)
+    report("CHAT_ONLY_PREFLIGHT_OK")
+    fd=lock_cpu();touched=False;stage="stop_chat"
     try:
-        # Quiesce chat first; preserve account/OAuth drop-ins in place.
         touched=True
         ctl("stop",CHAT)
-        # The audited runtime-only recovery fragment is retained until the
-        # replacement passes every gate; /etc has precedence over /run/systemd/system.
+        stage="install_chat_fragment"
         atomic(CHAT_FILE,chat)
-        DROP.parent.mkdir(mode=0o755,exist_ok=True)
-        require(not DROP.parent.is_symlink() and DROP.parent.stat().st_uid==0 and not DROP.parent.stat().st_mode&0o022,"Unexpected metrics drop-in directory")
-        atomic(DROP,metrics)
         ctl("daemon-reload")
         wait_for(lambda:prop(CHAT,"FragmentPath")==str(CHAT_FILE) and prop(CHAT,"Transient")=="no",45,"Persistent service recognition")
-        report("PERSISTENT_FRAGMENT_OK")
         ctl("enable",CHAT)
         require(prop(CHAT,"UnitFileState")=="enabled" and BOOT_LINK.is_symlink() and BOOT_LINK.resolve()==CHAT_FILE,"Boot activation not verified")
-        coder_touched=True
-        ctl("restart",CODER,timeout=180)
-        wait_for(lambda:healthy(16947) and metrics_ready(),160,"Coder health and metrics")
-        report("CODER_METRICS_OK")
-        # Releasing the CPU lease permits vision prewarming on chat startup.
+        report("CHAT_ONLY_PERSISTENT_FRAGMENT_OK")
         unlock(fd);fd=None
-        ctl("start",CHAT,timeout=180)
-        wait_for(guest_rejected,40,"Chat authentication baseline")
-        wait_for(vision_ready,120,"Resident vision prewarm")
-        require(prop(CHAT,"Restart")=="on-failure" and prop(CHAT,"UnitFileState")=="enabled","Chat boot/crash policy missing")
-        require(prop(CODER,"UnitFileState")=="enabled","Coder boot policy changed")
-        report("CHAT_PERSISTENT_AND_PREWARM_OK")
-        # Validate a real synthetic text response under the same shared CPU lease.
-        fd=lock_cpu()
-        model=json.loads(request(16947,"/v1/models")[1])["data"][0]["id"]
-        _,data=request(16947,"/v1/chat/completions",{"model":model,"messages":[{"role":"user","content":"Reply only with the word OK."}],"temperature":0,"max_tokens":12,"stream":False},timeout=60)
-        answer=json.loads(data)["choices"][0]["message"]["content"]
-        require(re.search(r"\bok\b",answer,re.I) is not None,"Synthetic coder response incorrect")
-        require(metrics_ready(),"Coder metrics stopped responding")
-        unlock(fd);fd=None
-        # Existing private dashboard should now observe the native endpoint.
-        def dashboard():
-            d=json.loads(request(8768,"/api/metrics")[1])
-            return "active_requests" in d.get("inference",{}).get("coder",{}) and d.get("inference",{}).get("vision_ready") is True
-        wait_for(dashboard,20,"Dashboard model telemetry")
-        report("DASHBOARD_NATIVE_METRICS_OK")
-        # Keep the old root-owned /run fragment as a recovery copy until reboot.
-        # The persistent fragment must remain the loaded, enabled authority.
-        require(prop(CHAT,"FragmentPath")==str(CHAT_FILE),"Persistent fragment no longer authoritative")
-        require(prop(CHAT,"RestartUSec")=="10s" and prop(CHAT,"ActiveState")=="active","Final chat policy verification failed")
-        report("COMPLETE; no host reboot performed")
-        print("Root-only backup:",backup,flush=True)
+        stage="start_chat"
+        ctl("start",CHAT,timeout=210)
+        wait_for(guest_rejected,60,"Chat authentication baseline")
+        stage="vision_prewarm"
+        wait_for(vision_ready,180,"Resident vision prewarm")
+        stage="final_policy"
+        require(prop(CHAT,"FragmentPath")==str(CHAT_FILE) and prop(CHAT,"UnitFileState")=="enabled" and prop(CHAT,"ActiveState")=="active","Persistent active chat not verified")
+        require(prop(CHAT,"Restart")=="on-failure" and prop(CHAT,"RestartUSec")=="10s","Chat crash policy missing")
+        require(prop(CODER,"MainPID")==coder_pid and healthy(16947),"Coder changed unexpectedly")
+        report("CHAT_ONLY_CODER_PRESERVED")
+        report("CHAT_ONLY_COMPLETE")
     except BaseException as exc:
         unlock(fd);fd=None
-        report("ACTIVATION_FAILED; attempting rollback ("+type(exc).__name__+")")
+        report("CHAT_ONLY_FAILED stage="+stage+" type="+type(exc).__name__)
         if touched:
             errors=[]
-            def attempt(fn):
+            def attempt(label,fn):
                 try:fn()
-                except Exception as e:errors.append(type(e).__name__)
-            attempt(lambda:ctl("stop",CHAT))
-            attempt(lambda:ctl("disable",CHAT,check=False))
-            attempt(lambda:BOOT_LINK.unlink(missing_ok=True))
-            attempt(lambda:DROP.unlink(missing_ok=True))
-            attempt(lambda:CHAT_FILE.unlink(missing_ok=True))
-            # A stopped transient definition may be garbage-collected. Restore its
-            # exact original directives as a runtime-only unit if necessary.
-            attempt(lambda:ctl("daemon-reload"))
+                except Exception as e:errors.append(label+":"+type(e).__name__)
+            attempt("stop",lambda:ctl("stop",CHAT))
+            attempt("disable",lambda:ctl("disable",CHAT,check=False))
+            attempt("boot_link",lambda:BOOT_LINK.unlink(missing_ok=True))
+            attempt("persistent_fragment",lambda:CHAT_FILE.unlink(missing_ok=True))
             if source==RUNTIME_FALLBACK or prop(CHAT,"Transient")!="yes":
-                attempt(lambda:atomic(RUNTIME_FALLBACK,original))
-                attempt(lambda:ctl("daemon-reload"))
-            if coder_touched:
-                attempt(lambda:ctl("restart",CODER,timeout=180))
-                attempt(lambda:wait_for(lambda:healthy(16947),160,"Original coder recovery"))
-            attempt(lambda:ctl("start",CHAT,timeout=180))
-            attempt(lambda:wait_for(guest_rejected,40,"Original chat recovery"))
-            attempt(lambda:wait_for(vision_ready,120,"Original vision recovery"))
-            report("ROLLBACK_OK" if not errors else "ROLLBACK_INCOMPLETE; administrator inspection required")
-        print("Root-only backup:",backup,flush=True)
-        raise RuntimeError("Activation failed: "+str(exc)) from None
+                attempt("runtime_fragment",lambda:atomic(RUNTIME_FALLBACK,original))
+            attempt("daemon_reload",lambda:ctl("daemon-reload"))
+            attempt("start",lambda:ctl("start",CHAT,timeout=210))
+            attempt("auth",lambda:wait_for(guest_rejected,60,"Original chat recovery"))
+            attempt("vision",lambda:wait_for(vision_ready,180,"Original vision recovery"))
+            report("CHAT_ONLY_ROLLBACK_OK" if not errors else "CHAT_ONLY_ROLLBACK_INCOMPLETE "+",".join(errors))
+        raise RuntimeError("Chat-only activation failed at "+stage+": "+str(exc)) from None
     finally:unlock(fd)
 def check_live_sources():
     require(os.geteuid()!=0,"Read-only check must use deploy account")

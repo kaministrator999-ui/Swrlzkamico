@@ -40,4 +40,13 @@ for state,fragment in (("no",str(m.CHAT_FILE)),("yes",str(m.RUNTIME_FALLBACK)),(
     try:m.source_kind(state,fragment)
     except RuntimeError:pass
     else:raise AssertionError("Unexpected source accepted")
+# Phase one cannot directly write a coder override or invoke a coder restart.
+import ast,inspect
+tree=ast.parse(inspect.getsource(m.main))
+for node in ast.walk(tree):
+    if isinstance(node,ast.Call) and isinstance(node.func,ast.Name):
+        if node.func.id=="ctl" and node.args:
+            assert not (isinstance(node.args[0],ast.Constant) and node.args[0].value=="restart"),"Unexpected service restart"
+        if node.func.id=="atomic" and node.args:
+            assert not (isinstance(node.args[0],ast.Name) and node.args[0].id in ("DROP","CODER_FILE")),"Unexpected coder modification"
 print("SWRLZ_BOOT_ADMIN_FIXTURES_OK")
