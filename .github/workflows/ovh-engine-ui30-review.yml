@@ -126,7 +126,37 @@ jobs:
           for profile in mobile desktop; do
             cmd=swrlz-engine-browser-candidate
             if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
-            remote "$cmd" > "$d/evidence" || status=$?
+            status=0
+            for attempt in 1 2; do
+              status=0
+              remote "$cmd" > "$d/evidence" || status=$?
+              if test "$status" = 0; then break; fi
+              if test "$attempt" = 2; then break; fi
+              # Retry only an actual screenshot timeout, not an assertion or render error.
+              if ! python3 - "$d/evidence" <<'PY'
+          import base64,io,json,sys,zipfile
+          from pathlib import Path
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:sys.exit(1)
+          with zipfile.ZipFile(io.BytesIO(base64.b64decode(rows[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
+          sys.exit(0 if not r.get('ok') and not r.get('errors') and not r.get('missing') and r.get('error','').startswith('Page.screenshot: Timeout') else 1)
+          PY
+              then break; fi
+              mkdir -p "engine-asset-lab/$profile/capture-timeout"
+              python3 - "$d/evidence" "engine-asset-lab/$profile/capture-timeout" <<'PY'
+          import base64,hashlib,io,json,sys,zipfile
+          from pathlib import Path
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          with zipfile.ZipFile(io.BytesIO(base64.b64decode(rows[0],validate=True))) as z:
+              r=json.loads(z.read('receipt.json'));out=Path(sys.argv[2])
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+          PY
+              echo "Retrying $profile after screenshot-only timeout; evidence retained"
+            done
             mkdir -p "engine-asset-lab/$profile"
             PROFILE="$profile" python3 - "$d/evidence" <<'PY'
           import base64,hashlib,io,json,os,sys,zipfile
