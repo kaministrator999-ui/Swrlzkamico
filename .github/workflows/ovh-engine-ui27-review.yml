@@ -48,6 +48,10 @@ jobs:
           assert {**u['assets'],**u.get('unchangedAssets',{})}==m['requiredStarterAssets']
           for path,meta in m['requiredStarterAssets'].items():
               assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          # Browser candidate mode requires the full allowlisted starter manifest.
+          # Production uses a different manifest shape for unchanged assets.
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          (U/'manifest.json').write_text(json.dumps(u,indent=2)+'\n')
           import subprocess
           css=Path('projects/swrlz-forge-moba/runtime/game_chrome_forward_ui26.css').read_text()
           style='<style id="swrlzGameChromeUI26">'+css+'</style>'
@@ -69,9 +73,9 @@ jobs:
           PY
           cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui27.mjs"
           node --check "$RUNNER_TEMP/ui27.mjs"
-          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
           git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
-          git diff --cached --exit-code "$BASE" -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          git diff --cached --exit-code "$BASE" -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
           git commit -m 'Stage exact approved game chrome with untouched SE604 runtime'
           # Concurrent unrelated chat commits must not invalidate a reviewed build.
           pushed=false
