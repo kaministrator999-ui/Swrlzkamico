@@ -104,7 +104,15 @@ def inspect_station_contract():
                 print("SWRLZ_VISION_ROUTE_CONTRACT",name,node.name,json.dumps(routes),flush=True)
                 if "/api/lalm_station/send" in routes:
                     print("SWRLZ_VISION_SEND_SOURCE_BEGIN",flush=True)
-                    print(ast.get_source_segment(source,node)[:16000],flush=True)
+                    print(ast.get_source_segment(source,node)[15000:],flush=True)
+                    # Identify exact background-generation dispatch and lifecycle helpers.
+                    names={n.id for n in ast.walk(node) if isinstance(n,ast.Name)}
+                    for fn in mod.body:
+                        if not isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)) or fn.name==node.name:continue
+                        if fn.name in names and any(k in fn.name.lower() for k in ("generat","worker","run","queue","start","event","commit")):
+                            print("SWRLZ_VISION_WORKER_SOURCE_BEGIN",fn.name,flush=True)
+                            print(ast.get_source_segment(source,fn)[:24000],flush=True)
+                            print("SWRLZ_VISION_WORKER_SOURCE_END",fn.name,flush=True)
                     print("SWRLZ_VISION_SEND_SOURCE_END",flush=True)
                 else:
                     calls=sorted({ast.unparse(x.func) for x in ast.walk(node) if isinstance(x,ast.Call)})
@@ -112,7 +120,9 @@ def inspect_station_contract():
             if node.name in ("_require_vision_account","_require_account","_account_user","_require_user"):
                 print("SWRLZ_VISION_AUTH_HELPER",name,node.name,ast.unparse(node.args),flush=True)
     user=subprocess.check_output(["systemctl","show","swrlz-chat-preview.service","-p","User","--value"],text=True,timeout=10).strip()
-    print("SWRLZ_VISION_RUNTIME_USER",user,"cache_mode",oct(CACHE.stat().st_mode&0o777),"cache_uid",CACHE.stat().st_uid,"deploy_uid",os.geteuid(),flush=True)
+    import pwd,importlib.util
+    uid=pwd.getpwnam(user).pw_uid if user else 0
+    print("SWRLZ_VISION_RUNTIME_CACHE_ACCESS",uid==CACHE.stat().st_uid,"runtime_uid",uid,"cache_uid",CACHE.stat().st_uid,"pillow",bool(importlib.util.find_spec("PIL")),flush=True)
 if __name__=="__main__":
     inspect_station_contract()
     main()
