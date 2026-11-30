@@ -1,0 +1,65 @@
+/* QA-only companion to the existing fixed OVH screenshot sequence.
+ * Never changes the UV receipt or the engine's test results.
+ * After the genuine UV close click, verify live DOM targets and native actions,
+ * then leave the wheel open for the existing final screenshot.
+ * This file must never be included in production pages.
+ */
+(function(){
+'use strict';
+if(new URLSearchParams(location.search).get('serverqa')!=='1')return;
+const q=s=>document.querySelector(s);
+const api=()=>window.SWYRL_ENGINE_PROGRESSIVE_TOOLS_474;
+const wheel=()=>q('#seModelWheel');
+const require=(v,m)=>{if(!v)throw Error('WHEELIE QA: '+m)};
+const next=()=>new Promise(r=>requestAnimationFrame(r));
+const hit=e=>{if(!e||e.disabled)return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
+function click(e,label){require(hit(e),label+' is not reachable');e.click()}
+function finishOpening(){for(const a of q('#seModelWheel .se-wheel-stage')?.getAnimations()||[])a.finish()}
+function open(){click(q('#seModelWheelLaunch'),'launcher');require(!wheel()?.hidden,'wheel did not open');finishOpening()}
+function category(name){const before=JSON.stringify(api().inspect());click(q('#seModelWheel [data-family="'+name+'"]'),name);require(JSON.stringify(api().inspect())===before,'browsing altered active model tool');require(wheel().querySelectorAll('.se-wheel-tool').length>0,name+' empty')}
+function tool(name){return [...wheel().querySelectorAll('.se-wheel-tool')].find(b=>b.textContent.trim()===name)}
+async function run(){
+ require(api()?.inspect()&&window.SWYRL_ENGINE_MODEL_WHEELIE,'native controls or wheel missing');
+ open();
+ for(const name of ['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Motion','References']){
+  category(name);
+  const controls=[...wheel().querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length);
+  require(controls.every(hit),name+' contains obscured or clipped wheel controls');
+  for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
+   const a=controls[i].getBoundingClientRect(),b=controls[j].getBoundingClientRect();
+   require(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,name+' overlapping '+controls[i].textContent+' and '+controls[j].textContent);
+  }
+ }
+ category('Sculpt');click(q('#seModelWheel .se-wheel-page'),'next tool page');require(!!tool('Repair normals'),'second Sculpt page missing');
+ category('Topology');click(tool('Extrude'),'native Extrude');require(wheel().hidden&&api().inspect().tool==='Extrude','native Extrude not selected');
+ require(!window.SWYRL_ENGINE_MODEL_WORKSHOP?.inspect?.()?.preview?.active,'unexpected geometry preview');
+ open();category('Transform');
+ const transforms=[];
+ for(const name of ['Move','Rotate','Scale']){
+  const b=tool(name);require(b,'missing '+name);
+  if(b.disabled)continue;
+  click(b,name);await next();await next();
+  require(wheel().hidden&&q('#se320ModelTransform [data-se320-transform="'+name.toLowerCase()+'"]')?.getAttribute('aria-pressed')==='true',name+' native mode mismatch');
+  transforms.push(name);open();category('Transform');
+ }
+ category('Sculpt');
+ await next();
+ require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
+ // Explicitly identify limited results; do not claim disabled controls were tested.
+ const note=document.createElement('div');note.textContent='OVH WHEELIE QA · 9 categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
+ document.body.append(note);
+}
+let started=false;
+document.addEventListener('click',e=>{
+ if(started||!e.target?.closest?.('[data-se556-view]'))return;
+ started=true;
+ const trigger=()=>{
+  if(q('#se552UVHost'))return false;
+  run().catch(e=>setTimeout(()=>{throw e},0));return true;
+ };
+ // The fixed runner captures its final native screenshot after the UV panel closes.
+ // This hook never intercepts or changes the UV check.
+ setTimeout(()=>{if(trigger())return;const ob=new MutationObserver(()=>{if(trigger())ob.disconnect()});ob.observe(document.body,{childList:true,subtree:true});setTimeout(()=>ob.disconnect(),10000)},0);
+},true);
+})();
