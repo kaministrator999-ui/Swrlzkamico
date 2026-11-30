@@ -173,11 +173,30 @@ with sync_playwright() as p:
                 page.locator(".sw-wheel-card:visible").click()
                 assert page.evaluate("calls.at(-1)")=="t23"
                 page.locator("#swWheely").wait_for(state="hidden")
-                page.locator("#swWheelyLaunch").click();page.locator(".sw-up").click()
+                page.locator("#swWheelyLaunch").click();page.get_by_role("button",name="New chat",exact=True).click()
                 assert page.evaluate("calls.at(-1)")=="new"
                 page.locator("#swWheely").wait_for(state="hidden")
-                page.locator("#swWheelyLaunch").click();page.locator(".sw-left").click()
+                page.locator("#swWheelyLaunch").click();page.get_by_role("button",name="Settings",exact=True).click()
                 assert page.evaluate("calls.at(-1)")=="settings"
+                if w==393:
+                    page.locator("#swWheely").wait_for(state="hidden")
+                    page.locator("#swWheelyLaunch").click()
+                    page.locator(".sw-utility-tab[data-mode=tools]").click()
+                    with page.expect_file_chooser() as chooser:
+                        page.get_by_role("button",name="Upload file",exact=True).click()
+                    chooser.value.set_files([{"name":"demo.txt","mimeType":"text/plain","buffer":b"test source data"},{"name":"sample.json","mimeType":"application/json","buffer":b'{"demo":true}'}])
+                    page.locator(".sw-attachment-row").nth(1).wait_for()
+                    draft=page.evaluate("()=>testWheel.attachment.prepare('Please review')")
+                    assert draft["ok"] and "test source data" in draft["text"] and "sample.json" in draft["text"]
+                    assert page.evaluate("()=>!testWheel.attachment.prepare('x'.repeat(16000)).ok")
+                    page.evaluate("()=>{window.testScope='account:t1';testWheel.attachment.reconcile()}")
+                    assert not page.locator(".sw-attachment-tray").is_visible()
+                    page.locator("#swWheelyPickfile").set_input_files({"name":"private.txt","mimeType":"text/plain","buffer":b"synthetic account isolation test"})
+                    page.locator(".sw-attachment-row").wait_for()
+                    page.evaluate("()=>{window.testOwner='other';testWheel.attachment.reconcile()}")
+                    assert not page.locator(".sw-attachment-tray").is_visible()
+                    assert "synthetic account isolation test" not in page.evaluate("()=>testWheel.attachment.prepare('safe').text")
+                    print("SWRLZ_WHEELY_ATTACHMENT_TEXT_SCOPE_OK",flush=True)
                 page.close()
                 print("SWRLZ_WHEELY_VIEWPORT_OK",w,h,flush=True)
             print("SWRLZ_WHEELY_BROWSER_OK",flush=True)
