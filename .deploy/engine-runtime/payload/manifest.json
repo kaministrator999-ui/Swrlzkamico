@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-      "bytes": 705261
+      "sha256": "25999143f2fb6144a71a11f84f0166db3fff81cd3dbf74c80e8f97ca608460e7",
+      "bytes": 707875
     },
     "modeler.html": {
-      "sha256": "f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6",
-      "bytes": 705261
+      "sha256": "25999143f2fb6144a71a11f84f0166db3fff81cd3dbf74c80e8f97ca608460e7",
+      "bytes": 707875
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
-      "bytes": 12811305
+      "sha256": "76cea9e6abf1c952430109e1f70bf6a20795d13a33aba36189e73630d6497577",
+      "bytes": 12814800
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "db8444c626412448f87191ba308c2f39b7680bf9",
-  "browserRun": 46363830179,
+  "sourceCommit": "48ca99eb583a34ee4c12a6a5a978490de73b4b15",
+  "browserRun": 46370403204,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -55,118 +55,6 @@
     ]
   },
   "priorBrowserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Awaiting native SE607 game test"
-    ]
-  },
-  "previousCandidateBrowserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "QA fixture must never be promoted"
-    ]
-  },
-  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
-  "functionalVerification": {
-    "run": 46114660276,
-    "job": 140886104995,
-    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
-    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
-    "paintSamples": 8499,
-    "maxPaintChannelError": 0,
-    "centerErrorPx": 0,
-    "cancel": true,
-    "apply": true,
-    "undo": true,
-    "redo": true,
-    "geometryPreserved": true,
-    "renderTexture": true,
-    "optimizeAllOnePart": true
-  },
-  "anatomicalVerification": {
-    "run": 46165284553,
-    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
-    "profiles": {
-      "desktop": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 41.430809220763365,
-        "visibleLabels": 10,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 1027.8125,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      },
-      "mobile": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 12.820718132115275,
-        "visibleLabels": 9,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 390,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      }
-    }
-  },
-  "browserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -284,6 +172,118 @@
         }
       }
     }
+  },
+  "previousCandidateBrowserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "QA fixture must never be promoted"
+    ]
+  },
+  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
+  "qaOnly": true,
+  "functionalVerification": {
+    "run": 46114660276,
+    "job": 140886104995,
+    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
+    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
+    "paintSamples": 8499,
+    "maxPaintChannelError": 0,
+    "centerErrorPx": 0,
+    "cancel": true,
+    "apply": true,
+    "undo": true,
+    "redo": true,
+    "geometryPreserved": true,
+    "renderTexture": true,
+    "optimizeAllOnePart": true
+  },
+  "anatomicalVerification": {
+    "run": 46165284553,
+    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
+    "profiles": {
+      "desktop": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 41.430809220763365,
+        "visibleLabels": 10,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 1027.8125,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      },
+      "mobile": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 12.820718132115275,
+        "visibleLabels": 9,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 390,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      }
+    }
+  },
+  "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Awaiting UI30 screenshot review"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -922,5 +922,14 @@
       }
     },
     "physicalHeadsetVerified": false
+  },
+  "ui30ParticleReview": {
+    "qaOnly": true,
+    "baseline": {
+      "sha256": "570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e",
+      "bytes": 12811305
+    },
+    "studio": "particles",
+    "screenshot": "native-numbered-model.png is the final native Particle Studio view"
   }
 }
