@@ -106,5 +106,18 @@ def main():
                 if math.isfinite(value) and value>=0:counters[name]=value
         emit("NATIVE_COUNTERS",{"available":True,"counters":counters})
     except (OSError,ValueError,UnicodeError):emit("NATIVE_COUNTERS",{"available":False})
+    # Validate the actual cached public Actions feed without logging workflow names or payloads.
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8768/api/deployments",timeout=5) as response:
+            raw=response.read(262145)
+        if len(raw)>262144:raise ValueError("Deployment feed too large")
+        d=json.loads(raw);runs=d.get("runs")
+        if not isinstance(runs,list) or len(runs)>50:raise ValueError("Unexpected deployment feed shape")
+        states=("queued","in_progress","completed","waiting","requested","pending")
+        if any(not isinstance(r,dict) or type(r.get("id"))!=int or r.get("status") not in states for r in runs):raise ValueError("Unexpected workflow record")
+        stamp=d.get("fetched_at")
+        age=round(max(0,time.time()-stamp),1) if isinstance(stamp,(int,float)) and math.isfinite(stamp) else None
+        emit("DEPLOYMENT_FEED",{"state":d.get("state") if d.get("state") in ("live","stale","loading","unavailable") else "unknown","ageSeconds":age,"count":len(runs),"chatRuns":sum(r.get("component")=="§C" for r in runs),"engineRuns":sum(r.get("component")=="§E" for r in runs),"infrastructureRuns":sum(r.get("component")=="Infrastructure" for r in runs),"active":sum(r["status"]=="in_progress" for r in runs),"queued":sum(r["status"] in ("queued","waiting","requested","pending") for r in runs),"jobDetails":sum(isinstance(r.get("jobs"),list) for r in runs)})
+    except (OSError,ValueError,TypeError,KeyError,AttributeError):emit("DEPLOYMENT_FEED",{"state":"unavailable"})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
