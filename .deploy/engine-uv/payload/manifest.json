@@ -1,26 +1,16 @@
 {
   "schema": "swrlz-engine-uv-overlay-v1",
   "baselineCommit": "22d0bec4092dbde21c1acfd90060968689c9519b",
-  "candidateCommit": "85351b0bee9acb6774bf1ce065d2eec048681553",
-  "browserRun": 46325387331,
+  "candidateCommit": "2cae8d0e4da8816bb869570041e54448c734135e",
+  "browserRun": 46326635680,
   "artifactId": null,
   "target": "/var/www/swrlz-engine",
-  "candidate": "se603-synthia-articulated-armor",
+  "candidate": "se604-synthia-locomotion-and-arm-ik",
   "assets": {
     "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
-      "baselineGitBlobSha1": "caf52393b782f804a026ac89ac2244985f4b53c3",
-      "sha256": "3d0b201d4719e6f9a33d00be6e5765c363ff3d614419dc1bba06ebd741abffa7",
-      "bytes": 7592148
-    },
-    "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
-      "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
-      "sha256": "10e49f0ed67b3df6201f9998d0f6d9a37b477372e094c087dec30c36fc5bd8f8",
-      "bytes": 4854841
-    },
-    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
-      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
-      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
-      "bytes": 50293
+      "baselineGitBlobSha1": "fc714130b43b4ee27d3ffc01e8dd3b19282a3d93",
+      "sha256": "bacfd269bb83f38cc47505c19b4ef70dd21dc9c6294c86c0006dbbe6c60327e1",
+      "bytes": 7592096
     }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -202,6 +192,18 @@
         "w": 0.28385931101129697,
         "h": 0.4286566261189807
       }
+    }
+  },
+  "unchangedAssets": {
+    "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
+      "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
+      "sha256": "10e49f0ed67b3df6201f9998d0f6d9a37b477372e094c087dec30c36fc5bd8f8",
+      "bytes": 4854841
+    },
+    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
+      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
+      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
+      "bytes": 50293
     }
   }
 }
