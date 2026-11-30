@@ -31,7 +31,6 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           BASE=$(git rev-parse HEAD)
           python3 - <<'PY'
           import hashlib,json,os
@@ -74,7 +73,18 @@ jobs:
           git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
           git diff --cached --exit-code "$BASE" -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
           git commit -m 'Stage exact approved game chrome with untouched SE604 runtime'
-          git push origin HEAD:main
+          # Concurrent unrelated chat commits must not invalidate a reviewed build.
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git merge-base --is-ancestor "$BASE" origin/main
+            git diff --quiet "$BASE" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload projects/swrlz-forge-moba/runtime/game_chrome_forward_ui26.css
+            git rebase origin/main
+            BASE=$(git rev-parse HEAD^)
+            if git push origin HEAD:main; then pushed=true; break; fi
+          done
+          test "$pushed" = true
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Capture native desktop and mobile screenshots on OVH Chromium
         id: browser
