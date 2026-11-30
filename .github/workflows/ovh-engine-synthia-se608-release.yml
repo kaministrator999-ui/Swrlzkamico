@@ -1,5 +1,8 @@
 name: OVH release reviewed SE608 Fractured Reality with inherited UI34 entry pages
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-synthia-se608-release.yml']
   workflow_dispatch:
     inputs:
       clean_run:
@@ -188,7 +191,7 @@ jobs:
           PY
           # Preserve the exact released starter manifest: SE608 has no asset changes.
           git diff --exit-code 9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-uv/payload/overlay
-          git restore --source=bad91b6377e18e2a13daa6ebe5817beb2ecd7c7d -- .deploy/engine-uv/payload/manifest.json
+          git restore --source=cf1534943450117f68d5174ec6ab8c0779d05182 -- .deploy/engine-uv/payload/manifest.json
           git add .deploy/engine-runtime/payload .deploy/engine-uv/payload/manifest.json
           git commit -m 'Seal reviewed SE608 Fractured Reality arena runtime with unchanged character assets'
           pushed=false
