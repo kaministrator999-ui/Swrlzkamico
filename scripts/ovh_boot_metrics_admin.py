@@ -267,6 +267,7 @@ def check_live_sources():
     require("Restart=on-failure" in chat and "RestartSec=10s" in chat and "WantedBy=multi-user.target" in chat,"Missing intended boot policy")
     require("Wants=network-online.target swrlz-inference.service postgresql@15-swrlzaccounts.service" in chat and "After=network-online.target swrlz-inference.service postgresql@15-swrlzaccounts.service" in chat,"Missing startup dependency policy")
     require("ExecStartPre=" in chat and "127.0.0.1:16947/health" in chat,"Missing inference readiness gate")
+    require(prop(CODER,"UnitFileState")=="enabled","Coder boot policy changed")
     print("SWRLZ_BOOT_ADMIN_POLICY_CANDIDATE_OK",flush=True)
     require(exec_start(coder+"\n"+metrics)==exec_start(coder)+" --metrics","Coder launch changed")
     require(all(Path(x).is_file() for x in ("/usr/bin/timeout","/usr/bin/curl","/usr/bin/sleep","/usr/bin/systemd-analyze")),"Required startup executable missing")
