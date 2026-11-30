@@ -11,7 +11,6 @@ const q=s=>document.querySelector(s);
 const api=()=>window.SWYRL_ENGINE_PROGRESSIVE_TOOLS_474;
 const wheel=()=>q('#seModelWheel');
 const require=(v,m)=>{if(!v)throw Error('WHEELIE QA: '+m)};
-const next=()=>new Promise(r=>requestAnimationFrame(r));
 const hit=e=>{if(!e||e.disabled)return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
 function click(e,label){require(hit(e),label+' is not reachable');e.click()}
 function finishOpening(){for(const a of q('#seModelWheel .se-wheel-stage')?.getAnimations()||[])a.finish()}
@@ -40,15 +39,17 @@ async function run(){
  const transforms=[];
  for(const name of ['Move','Rotate','Scale']){
   const b=tool(name);require(b,'missing '+name);
-  if(b.disabled)continue;
-  click(b,name);await next();await next();
+  require(!b.disabled,name+' disabled on selected starter mesh');
+  click(b,name);
   require(wheel().hidden&&q('#se320ModelTransform [data-se320-transform="'+name.toLowerCase()+'"]')?.getAttribute('aria-pressed')==='true',name+' native mode mismatch');
   transforms.push(name);open();category('Transform');
  }
- category('Sculpt');
- await next();
+ require(transforms.length===3,'incomplete native transform review');
+ q('#seModelWheel .se-wheel-hub').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ require(wheel().hidden,'Escape failed');
+ open();category('Sculpt');
  require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
- // Explicitly identify limited results; do not claim disabled controls were tested.
+ // Report only after every required native control has passed.
  const note=document.createElement('div');note.textContent='OVH WHEELIE QA · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
  document.body.append(note);
