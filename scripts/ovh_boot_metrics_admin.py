@@ -235,4 +235,18 @@ def main():
         print("Root-only backup:",backup,flush=True)
         raise RuntimeError("Activation failed: "+str(exc)) from None
     finally:unlock(fd)
-if __name__=="__main__":main()
+def check_live_sources():
+    require(os.geteuid()!=0,"Read-only check must use deploy account")
+    require(prop(CHAT,"Transient")=="yes" and prop(CHAT,"FragmentPath")==str(TRANSIENT),"Unexpected chat source")
+    require(prop(CODER,"FragmentPath")==str(CODER_FILE) and not prop(CODER,"DropInPaths"),"Unexpected coder source")
+    original=read_unit(TRANSIENT);coder=read_unit(CODER_FILE)
+    chat=candidate_chat(original);metrics=candidate_metrics(coder)
+    require(exec_start(chat)==exec_start(original),"Chat launch changed")
+    require(exec_start(coder+"\n"+metrics)==exec_start(coder)+" --metrics","Coder launch changed")
+    require(all(Path(x).is_file() for x in ("/usr/bin/timeout","/usr/bin/curl","/usr/bin/sleep","/usr/bin/systemd-analyze")),"Required startup executable missing")
+    print("SWRLZ_BOOT_ADMIN_LIVE_SOURCE_OK",flush=True)
+if __name__=="__main__":
+    import sys
+    if sys.argv[1:]==["--check-live-sources"]:check_live_sources()
+    elif not sys.argv[1:]:main()
+    else:raise SystemExit("Unsupported arguments")

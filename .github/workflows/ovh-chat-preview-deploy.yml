@@ -98,6 +98,7 @@ jobs:
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_boot_metrics_admin.py; then
             grep -Fxq SWRLZ_BOOT_ADMIN_STAGED "$d/build-result"
             grep -Fxq SWRLZ_BOOT_ADMIN_FIXTURES_OK "$d/build-result"
+            grep -Fxq SWRLZ_BOOT_ADMIN_LIVE_SOURCE_OK "$d/build-result"
             grep '^SWRLZ_BOOT_ADMIN_' "$d/build-result"
             exit 0
           fi
