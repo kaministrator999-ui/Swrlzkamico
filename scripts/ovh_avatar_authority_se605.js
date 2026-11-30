@@ -90,6 +90,7 @@ function se605Action(action,id){
 function se605Tick(){
  if(!se605Active())return;
  const s=se605Session,now=performance.now()/1000,old=s.authority.inspect().mode;
+ if(s.preview&&s.demo&&old==="embodied")s.authority.track(s.demo,now);
  s.authority.tick(now-s.last,now);s.last=now;
  se220RigPose(s.base);atelierHDDirty=true;
  if(old!==s.authority.inspect().mode)se605RefreshControl();
@@ -102,7 +103,7 @@ function se605DemoTrack(){
   arms[side]={position:p.localToWorld(b.position.clone().add(new THREE.Vector3(sign*.28,-.75,1.02))).toArray(),grip:.45};
  }
  const head=se220Bones.head,orientation=head.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0,.28,0)));
- return se605Track({head:orientation.toArray(),arms});
+ const sample={head:orientation.toArray(),arms};se605Session.demo=sample;return se605Track(sample);
 }
 function se605RefreshControl(){
  const body=se220R("Studio")?.querySelector(".atelier-rig-body");if(!body)return;
@@ -126,7 +127,7 @@ function se605RefreshControl(){
  panel.querySelector("[data-se605-status]").textContent=mode==="standard"?"Standard animation":mode==="embodied"?"Player controls head and arms · locomotion controls legs":"Spectator · "+mode+" owns full body";
  const enabled={enter:mode==="standard",track:mode==="embodied",emote:mode==="embodied",cancel:mode==="emote",death:mode==="embodied"||mode==="emote",respawn:mode==="death",exit:mode==="embodied"||mode==="emote"};
  for(const b of panel.querySelectorAll("[data-se605]"))b.hidden=!enabled[b.dataset.se605];
- const arm=document.getElementById("se604VRArmPreview");if(arm&&mode!=="standard")arm.hidden=true;
+ const arm=document.getElementById("se604VRArmPreview");if(arm)arm.hidden=!se604Eligible()||mode!=="standard";
 }
 window.SWYRL_ENGINE_AVATAR_AUTHORITY=Object.freeze({
  create:se605CreateAuthority,enter:requestCamera=>se605Start(requestCamera,false),track:se605Track,applyXRFrame:se605XRFrame,
