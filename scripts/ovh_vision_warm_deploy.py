@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Deploy benchmark-selected resident vision; preserve coder, auth and rollback."""
-import ast, concurrent.futures, importlib.util, json, os, re, socket, subprocess, sys, threading, time
+import ast, concurrent.futures, importlib.util, json, os, re, socket, subprocess, sys, threading, time, urllib.request, urllib.error
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import ovh_vision_connect as conn
@@ -61,7 +61,7 @@ if "swrlz-chat-preview.service" in _sw_service_path("/proc/self/cgroup").read_te
     receipt("CODER_BASELINE",baseline)
     mainpid=int(subprocess.check_output(["systemctl","show",wheel.UNIT,"-p","MainPID","--value"],text=True,timeout=5).strip())
     cmd=Path(f"/proc/{mainpid}/cmdline").read_bytes().decode().split("\0")
-    receipt("SERVICE_ENTRY",{"entrypoint":next((x for x in cmd if x in ("station:app","ovh_chat:app")), "other"),"stationServiceCgroup":"swrlz-chat-preview.service" in Path(f"/proc/{mainpid}/cgroup").read_text(),"bootEnabled":subprocess.run(["systemctl","is-enabled",wheel.UNIT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0})
+    receipt("SERVICE_ENTRY",{"entrypoint":next((x for x in cmd if x in ("station:app","ovh_chat:app")), "other"),"stationServiceCgroup":"swrlz-chat-preview.service" in Path(f"/proc/{mainpid}/cgroup").read_text(),"bootState":subprocess.run(["systemctl","is-enabled",wheel.UNIT],capture_output=True,text=True,timeout=5).stdout.strip()[:40]})
     # Prove the exact new process flags and cache-erasure API before restarting.
     spec=importlib.util.spec_from_file_location("vision_preflight",wheel.SOURCE/"ovh_vision_runtime.py")
     rt0=importlib.util.module_from_spec(spec);spec.loader.exec_module(rt0)
@@ -72,10 +72,21 @@ if "swrlz-chat-preview.service" in _sw_service_path("/proc/self/cgroup").read_te
         candidate_proc=rt0.new_model(candidate_port)
         receipt("PREFLIGHT_MODEL",{"ready":True,"vision":True})
         rt0.prewarm(candidate_port)
-        receipt("PREFLIGHT_CACHE_ERASE",{"passed":True})
+        # A local caller without the key must not access the inference API.
+        probe=urllib.request.Request(f"http://127.0.0.1:{candidate_port}/v1/chat/completions",data=b"{}",headers={"Content-Type":"application/json"})
+        try:
+            with urllib.request.urlopen(probe,timeout=5):raise RuntimeError("VISION_UNAUTHENTICATED_ACCESS")
+        except urllib.error.HTTPError as e:assert e.code in (401,403)
+        # A valid caller cannot persist even synthetic slot data in the erase-only directory.
+        try:
+            result=rt0.request(candidate_port,"/slots/0?action=save",timeout=8,body={"filename":"synthetic-denied.bin"})
+            assert isinstance(result,dict) and "error" in result
+        except urllib.error.HTTPError as e:assert e.code>=400
+        assert not (bench.CACHE/".erase-only"/"synthetic-denied.bin").exists()
+        receipt("PREFLIGHT_CACHE_ERASE",{"passed":True,"unauthenticatedRejected":True,"slotSaveBlocked":True})
     except Exception as exc:
         code=str(exc) if isinstance(exc,RuntimeError) and re.fullmatch(r"VISION_[A-Za-z0-9_]+",str(exc)) else type(exc).__name__
-        receipt("PREFLIGHT_FAILED",{"error":code})
+        receipt("PREFLIGHT_FAILED",{"error":code,"httpStatus":getattr(exc,"code",None)})
         raise
     finally:rt0.stop(candidate_proc)
     for p,data in original.items():
