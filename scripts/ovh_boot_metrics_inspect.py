@@ -94,5 +94,17 @@ def main():
     emit("EFFECTIVE",{"chatPersistent":chat.get("FragmentPath")=="/etc/systemd/system/swrlz-chat-preview.service" and chat.get("UnitFileState")=="enabled","chatCrashRecovery":chat.get("Restart")=="on-failure" and chat.get("RestartUSec")=="10s","chatActive":chat.get("ActiveState")=="active","dependenciesConfigured":all(u in chat.get("After","").split() and u in chat.get("Wants","").split() for u in ("swrlz-inference.service","postgresql@15-swrlzaccounts.service")),"coderEnabled":coder.get("UnitFileState")=="enabled","coderActive":coder.get("ActiveState")=="active","coderMetricsHttp":status(16947,"metrics"),"dashboard":dashboard})
     # Phase-one recovery confirmation; retain actual status codes, never bodies.
     emit("CHAT_PHASE_ONE",{"chatGuestStatus":status(8766,"api/account/me"),"coderHealth":status(16947,"health"),"visionHealth":status(16948,"health"),"coderPid":int(show("swrlz-inference.service","MainPID").get("MainPID") or 0),"chatPid":int(show("swrlz-chat-preview.service","MainPID").get("MainPID") or 0)})
+    # Report only the numeric native counters; never print raw metric responses.
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:16947/metrics",timeout=4) as response:
+            raw=response.read(131072).decode()
+        counters={}
+        for name in ("requests_processing","requests_deferred","predicted_tokens_seconds","prompt_tokens_seconds"):
+            match=re.search(r"^llamacpp:"+name+r"\s+([0-9.eE+-]+)\s*$",raw,re.M)
+            if match:
+                value=float(match.group(1))
+                if math.isfinite(value) and value>=0:counters[name]=value
+        emit("NATIVE_COUNTERS",{"available":True,"counters":counters})
+    except (OSError,ValueError,UnicodeError):emit("NATIVE_COUNTERS",{"available":False})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
