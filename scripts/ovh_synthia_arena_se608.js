@@ -46,7 +46,7 @@ function se608Activate(position){
  s.active.add(chosen.userData.id);
  const gem=chosen.children[1];gem.material.color.set("#e7ffed");gem.material.emissive.set("#72ffae");
  const n=se608Relays().length;s.completed=n>0&&s.active.size===n;
- toast(s.completed?"All energy relays synchronized. Fracture gate online.":"Energy relay synchronized · "+s.active.size+" / "+n);
+ toast(s.completed?"All three energy relays synchronized. Objective complete.":"Energy relay synchronized · "+s.active.size+" / "+n);
  return true;
 }
 function se608Input(inputs,sample,avatar){
