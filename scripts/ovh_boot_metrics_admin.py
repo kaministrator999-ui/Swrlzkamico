@@ -264,6 +264,8 @@ def check_live_sources():
     original=read_unit(source);coder=read_unit(CODER_FILE)
     chat=candidate_chat(original);metrics=candidate_metrics(coder)
     require(exec_start(chat)==exec_start(original),"Chat launch changed")
+    require("Restart=on-failure" in chat and "RestartSec=10s" in chat and "WantedBy=multi-user.target" in chat,"Missing intended boot policy")
+    print("SWRLZ_BOOT_ADMIN_POLICY_CANDIDATE_OK",flush=True)
     require(exec_start(coder+"\n"+metrics)==exec_start(coder)+" --metrics","Coder launch changed")
     require(all(Path(x).is_file() for x in ("/usr/bin/timeout","/usr/bin/curl","/usr/bin/sleep","/usr/bin/systemd-analyze")),"Required startup executable missing")
     print("SWRLZ_BOOT_ADMIN_LIVE_SOURCE_OK",flush=True)
