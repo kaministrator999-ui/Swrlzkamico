@@ -34,16 +34,19 @@ def patch(s):
     except (ValueError,UnicodeError):raise HTTPException(400,"Invalid JSON")
     if not isinstance(body,dict):raise HTTPException(400,"Invalid request")
     del raw''')
-    send=once(send,'    recovered_project=None', '''    vision_images=None
+    send=once(send,'    model_id=body.get("modelId","auto")', '''    vision_images=None
     if "visionImages" in body:
         from swrlz_vision_runtime import validate,ready
-        if not google_owner.startswith("google:"):raise HTTPException(401,"Sign in to analyze images")
+        _,vision_user=_account_session(request)
+        if not str((vision_user or {}).get("id") or "").startswith("google:"):raise HTTPException(401,"Sign in to analyze images")
         if request.headers.get("origin")!="https://swrlz-chat.duckdns.org:8443":raise HTTPException(403,"Invalid vision request origin")
         if not ready():raise HTTPException(503,"Local vision unavailable")
+        if not isinstance(body.get("prompt"),str) or len(body["prompt"])>8000:raise HTTPException(400,"Image question is invalid or too long")
         try:vision_images=validate(body.pop("visionImages"))
         except ValueError as exc:raise HTTPException(400,str(exc))
-        if len(prompt)>8000:raise HTTPException(400,"Image question is too long")
-    recovered_project=None''')
+    model_id="qwen3-vl-4b" if vision_images else body.get("modelId","auto")''')
+    send=once(send,'    if route is None or (not route.available','    if not vision_images and (route is None or (not route.available')
+    send=once(send,'github_report_explain_v236.is_report_request(prompt))):','github_report_explain_v236.is_report_request(prompt)))):')
     send=once(send,'if google_owner.startswith("google:") and project_thread_memory.relevant(prompt)','if not vision_images and google_owner.startswith("google:") and project_thread_memory.relevant(prompt)')
     send=once(send,'**({"contentTag":content_tag} if content_tag else {})}})', '**({"contentTag":content_tag} if content_tag else {}),**({"imageAttachments":[x["name"] for x in vision_images],"visionModel":"qwen3-vl-4b"} if vision_images else {})}})')
     marker='    # Use only the Google session independently verified by Station; never'
@@ -108,7 +111,9 @@ print("SWRLZ_VISION_RUNTIME_INFERENCE_OK",flush=True)'''],check=True,timeout=120
         subprocess.run([PYTHON,"-m","py_compile",str(STATION),str(RUNTIME)],check=True,timeout=15)
         restart();ready()
         # Real guest request cannot access vision or mutate the authenticated store.
-        assert api("/api/lalm_station/send",{"requestId":"vision-guest-negative","threadId":"vision-guest-negative","prompt":"test","visionImages":[]})==401
+        guest_status=api("/api/lalm_station/send",{"requestId":"vision-guest-negative","threadId":"vision-guest-negative","prompt":"test","visionImages":[]})
+        print("SWRLZ_VISION_GUEST_STATUS",guest_status,flush=True)
+        assert guest_status==401
         print("SWRLZ_VISION_GUEST_REJECTION_OK",flush=True)
         wheel.main()
         print("SWRLZ_VISION_CONNECT_OK",flush=True)

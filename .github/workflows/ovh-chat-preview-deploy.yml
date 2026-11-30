@@ -79,7 +79,7 @@ jobs:
             "$LOGIN@$HOST" swrlz-chat-deploy > "$d/build-result"; then
             # On failure expose only bounded, non-sensitive component QA receipts.
             grep -E '^SWRLZ_WHEELY_(VIEWPORT_OK|BROWSER_OK|LIVE_BEFORE|LIVE_AFTER|LIVE_COMPONENT_BYTES_OK|LIVE_BROWSER_OK|ROLLBACK)( |$)' "$d/build-result" || true
-            grep -E '^SWRLZ_VISION_(WEIGHT_VERIFIED|CANDIDATE_MODALITY_OK|TWO_IMAGE_INFERENCE_OK|CODER_PRESERVED|STAGE_OK)( |$)' "$d/build-result" || true
+            grep -E '^SWRLZ_VISION_(WEIGHT_VERIFIED|CANDIDATE_MODALITY_OK|TWO_IMAGE_INFERENCE_OK|CODER_PRESERVED|STAGE_OK|RUNTIME_INFERENCE_OK|GUEST_STATUS|GUEST_REJECTION_OK|CONNECT_ROLLBACK)( |$)' "$d/build-result" || true
             echo 'Chat preview deployment failed.' >&2
             exit 1
           fi
