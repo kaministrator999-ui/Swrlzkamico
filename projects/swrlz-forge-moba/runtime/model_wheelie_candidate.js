@@ -24,10 +24,10 @@ const css=`
 #seModelWheel .sw-dragon-spine{stroke:#c7b1fc;stroke-width:1.1;opacity:.8}
 #seModelWheel .sw-dragon-scales path{fill:#baa0f2;stroke:#dfd2ff;stroke-width:.5;opacity:.8}
 #seModelWheel button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:grid;place-content:center;text-align:center;padding:4px;border:1px solid #76669b;border-radius:10px;color:#f0e9ff;background:linear-gradient(145deg,#35294d,#19283c);font-size:clamp(10px,2.5vw,13px);line-height:1.12;white-space:normal;overflow-wrap:anywhere;min-height:40px}
-#seModelWheel .se-wheel-category{width:20%;height:13%;gap:2px;font-size:clamp(10px,2.7vw,13px);overflow-wrap:normal;white-space:nowrap}
+#seModelWheel .se-wheel-category{width:19%;height:13%;gap:2px;font-size:clamp(10px,2.7vw,13px);overflow-wrap:normal;white-space:nowrap}
 #seModelWheel .se-wheel-category span{font-size:16px;color:#d1b6ff}
 #seModelWheel .se-wheel-category[aria-pressed=true]{border-color:#e0c4ff;box-shadow:0 0 15px #ad79e98c;background:#573b79}
-#seModelWheel .se-wheel-tool{width:19%;min-height:42px;max-height:19%;background:#243a50;border-color:#7fb7d2;color:#d3f5ff}
+#seModelWheel .se-wheel-tool{width:18%;min-height:44px;max-height:19%;background:#243a50;border-color:#7fb7d2;color:#d3f5ff}
 #seModelWheel .se-wheel-tool[aria-pressed=true]{border-color:#fff;box-shadow:0 0 13px #a1dbf8}
 #seModelWheel button:focus-visible,#seModelWheelLaunch:focus-visible{outline:2px solid #f4eaff;outline-offset:2px}
 #seModelWheel button:disabled{opacity:.42;cursor:not-allowed}
@@ -58,7 +58,7 @@ const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide']
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
 function nativeItems(family=chosen){const p=panel();if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
 function availableFamilies(){return families.filter(family=>nativeItems(family).length>0)}
-function renderCats(){categoryRing.replaceChildren();const available=availableFamilies();available.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[families.indexOf(family)];b.prepend(icon);b.dataset.family=family;b.setAttribute('aria-pressed',String(family===chosen));place(b,i,available.length,40);})}
+function renderCats(){categoryRing.replaceChildren();const available=availableFamilies();available.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[families.indexOf(family)];b.prepend(icon);b.dataset.family=family;b.setAttribute('aria-pressed',String(family===chosen));place(b,i,available.length,42);})}
 function selectFamily(family){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
  if(!api()?.inspect()){status('Native modeling tools are not ready.');return}
@@ -79,7 +79,7 @@ function selectTool(item){
  const target=panel()?.querySelector('#se474SpecificModes button:not([disabled])');if(target&&target.getClientRects().length)target.focus({preventScroll:true});else launch?.focus({preventScroll:true});
 }
 function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems():[];const size=4,pages=Math.max(1,Math.ceil(items.length/size));page=Math.min(page,pages-1);const active=api()?.inspect()?.tool;
- items.slice(page*size,(page+1)*size).forEach((item,i)=>{const b=btn(toolRing,'se-wheel-tool',item.name,()=>selectTool(item));b.disabled=item.disabled;b.setAttribute('aria-pressed',String(item.pressed===true||(item.kind!=='transform'&&active===item.name)));place(b,i,4,20,0)});
+ items.slice(page*size,(page+1)*size).forEach((item,i)=>{const b=btn(toolRing,'se-wheel-tool',item.name,()=>selectTool(item));b.disabled=item.disabled;b.setAttribute('aria-pressed',String(item.pressed===true||(item.kind!=='transform'&&active===item.name)));place(b,i,4,19,0)});
  if(pages>1){const b=btn(toolRing,'se-wheel-page',(page+1)+' / '+pages+' · Next',()=>{page=(page+1)%pages;renderTools();toolRing.querySelector('.se-wheel-page')?.focus({preventScroll:true})});b.setAttribute('aria-label','Next tool page')}
 }
   function dragon(t){
@@ -114,5 +114,5 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-4',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-5',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
 })();
