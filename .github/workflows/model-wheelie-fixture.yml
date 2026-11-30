@@ -1,0 +1,34 @@
+name: Modeling wheelie candidate fixture
+on:
+  push:
+    branches: [feature/se-model-wheelie]
+    paths:
+      - 'projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'
+      - 'scripts/test_model_wheelie_fixture.py'
+      - 'scripts/stage_model_wheelie_candidate.py'
+      - '.github/workflows/model-wheelie-fixture.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript and stage isolated payload
+        run: |
+          node --check projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js
+          python3 scripts/stage_model_wheelie_candidate.py --out "$RUNNER_TEMP/wheelie-candidate"
+      - name: Install Chromium fixture test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa-venv"
+          "$RUNNER_TEMP/qa-venv/bin/pip" install playwright==1.55.0
+          "$RUNNER_TEMP/qa-venv/bin/python" -m playwright install --with-deps chromium
+      - name: Test wheel UI in Chromium (fixture only)
+        run: "$RUNNER_TEMP/qa-venv/bin/python" scripts/test_model_wheelie_fixture.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wheelie-fixture-evidence
+          path: wheelie-fixture-evidence
+          if-no-files-found: ignore
