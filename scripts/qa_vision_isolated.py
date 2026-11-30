@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Isolated browser -> exact live Station send/worker -> real vision -> browser.
 No live login, account records, external network, or production writes.
-Only the authentication/storage boundary is simulated in a disposable subprocess.
+Authentication, storage, and unrelated artifact/timeline helpers are simulated in a disposable subprocess.
 """
 import ast,base64,copy,json,os,re,struct,subprocess,sys,threading,time,uuid,zlib
 from pathlib import Path
@@ -45,7 +45,10 @@ def isolated_station():
         project_thread_memory=SimpleNamespace(relevant=forbidden,normalize=forbidden),
         _history_projection=lambda t:[],_temporal_context=lambda *a:{},
         progress_timeline_v238=SimpleNamespace(mark_new=noop,project=lambda *a,**kw:[]),CONTRACT="isolated-station-test",
-        persist_runtime_diagnostic=forbidden,_container_content_tag=lambda *a,**kw:"")
+        persist_runtime_diagnostic=forbidden,_container_content_tag=lambda *a,**kw:"",
+        _create_code_artifact=noop,_find_artifact=forbidden,_commit_code_artifact_revision=forbidden,
+        _bounded_knowledge_snapshot=noop,_generate=forbidden,_stock_generate=forbidden,_large_generate=forbidden,_coder_generate=forbidden,
+        _response_prose=lambda text,*a,**kw:text)
     # Use the real Station worker and its normal event/persistence code. No other
     # Station module code or production storage credentials are imported.
     exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),"<live-station-functions>","exec"),ns)
