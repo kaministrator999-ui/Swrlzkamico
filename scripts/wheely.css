@@ -302,3 +302,11 @@ body.sw-spectral .chat-viewport{transition:none!important;box-sizing:border-box}
 .sw-attachment-info small{font-size:10px;color:#c2b2d9}
 .sw-attachment-remove{flex-shrink:0;border:1px solid #9e84c5;border-radius:50%;width:27px;height:27px;color:#f2e6ff;background:#21182f;font:20px/1 system-ui;cursor:pointer}
 .sw-attachment-status{color:#e1d2f4;font:11px/1.4 system-ui;padding:4px 2px}
+
+/* R7.1 — keep mode selection visually attached to the wheel and improve tool icon recognition. */
+.sw-utility-tabs{top:var(--sw-tab-y,auto);bottom:auto;box-shadow:0 0 12px #ab83f85a,inset 0 0 8px #a17cf21a}
+.sw-utility-tab{min-height:32px}
+.sw-wheel-controls[data-utility-mode="tools"] .sw-wheel-icon svg{width:17px;height:17px;display:block;filter:drop-shadow(0 0 3px #91eaff75)}
+.sw-wheel-controls[data-utility-mode="tools"] .sw-wheel-shortcut{gap:1px}
+.sw-wheel-controls[data-utility-mode="tools"] .sw-wheel-shortcut:active{box-shadow:0 0 15px #a7eaff,inset 0 0 8px #b7eaff50}
+@media(max-height:440px) and (orientation:landscape){.sw-utility-tabs{top:auto;bottom:10px}}

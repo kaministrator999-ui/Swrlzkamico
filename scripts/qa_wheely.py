@@ -84,6 +84,8 @@ with sync_playwright() as p:
             chooser.value.set_files({"name":"demo.txt","mimeType":"text/plain","buffer":b"demo attachment test"})
             page.locator(".sw-attachment-row").wait_for()
             assert "demo.txt" in page.locator(".sw-attachment-tray").inner_text()
+            page.locator("#swWheely").wait_for(state="hidden")
+            page.wait_for_timeout(120)
             print("SWRLZ_WHEELY_ATTACHMENT_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
             page.get_by_role("button",name="Remove demo.txt").click()
             assert not page.locator(".sw-attachment-tray").is_visible()
@@ -95,6 +97,9 @@ with sync_playwright() as p:
             chooser.value.set_files({"name":"demo.png","mimeType":"image/png","buffer":base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR6sAAAAASUVORK5CYII=")})
             page.locator(".sw-attachment-thumb").wait_for()
             assert "vision not connected" in page.locator(".sw-attachment-tray").inner_text()
+            page.locator("#swWheely").wait_for(state="hidden")
+            page.wait_for_timeout(120)
+            print("SWRLZ_WHEELY_IMAGE_PREVIEW_JPEG",base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
             page.get_by_role("button",name="Remove demo.png").click()
             page.locator("#swWheely").wait_for(state="hidden")
             assert page.locator("#swWheelyPickcamera").get_attribute("capture")=="environment"
@@ -161,6 +166,11 @@ with sync_playwright() as p:
                 page.locator(".sw-utility-tab[data-mode=tools]").click()
                 page.wait_for_timeout(150)
                 assert page.locator(".sw-wheel-shortcut:visible").count()==4
+                tab=page.locator(".sw-utility-tabs").bounding_box()
+                assert tab["x"]>=0 and tab["y"]>=0 and tab["x"]+tab["width"]<=w and tab["y"]+tab["height"]<=h+1,tab
+                for item in page.locator(".sw-wheel-card:visible,.sw-wheel-preview:visible").all():
+                    b=item.bounding_box()
+                    assert min(tab["x"]+tab["width"],b["x"]+b["width"])-max(tab["x"],b["x"])<=1 or min(tab["y"]+tab["height"],b["y"]+b["height"])-max(tab["y"],b["y"])<=1,(tab,b)
                 print("SWRLZ_WHEELY_TOOLS_SYNTHETIC_JPEG",w,h,base64.b64encode(page.screenshot(type="jpeg",quality=78)).decode(),flush=True)
                 page.locator(".sw-utility-tab[data-mode=navigation]").click()
                 page.keyboard.press("ArrowRight");page.wait_for_timeout(150)

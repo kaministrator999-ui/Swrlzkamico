@@ -33,6 +33,11 @@ function installWheely(adapter) {
     for(const [mode,label] of [["navigation","Chats"],["tools","Tools"]]){
       const b=btn(tabs,"sw-utility-tab",label,label,()=>setUtilityMode(mode));b.dataset.mode=mode;
     }
+    const glyphs={Image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 6-5 4 3 3-4 5 6"/>',File:'<path d="M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6"/>',Camera:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',Manage:'<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'};
+    for(const b of controls.querySelectorAll('[data-utility-page="tools"]')){
+      const icon=b.querySelector(".sw-wheel-icon"),label=b.querySelector(".sw-wheel-label").textContent;
+      icon.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+glyphs[label]+'</svg>';
+    }
     setUtilityMode("navigation");
   }else if(adapter.manage)btn(overlay,"sw-wheel-manage","Manage conversations and account","Manage chats",()=>{close(false);adapter.manage()});
   const halo=make("div","sw-wheel-summon",stage);halo.setAttribute("aria-hidden","true");
@@ -75,6 +80,7 @@ function installWheely(adapter) {
     const count=short||small?5:7, step=count===5?66:46;
     const hub=Math.min(130,Math.max(102,2*Math.min(rx1-cw/2-5,ry1-ch/2-5))+(short&&!small?14:0));
     geometry={w,h,cx:w/2,cy:h/2,rx1,ry1,rx2,ry2,cw,pw,ch,ph,count,step,hub};
+    if(tabs){const y=Math.min(window.innerHeight-48,window.innerHeight/2+ry2*.89+ph/2+16);tabs.style.setProperty("--sw-tab-y",y+"px")}
     stage.style.setProperty("--sw-card-w",cw+"px");stage.style.setProperty("--sw-preview-w",pw+"px");stage.style.setProperty("--sw-card-h",ch+"px");stage.style.setProperty("--sw-preview-h",ph+"px");stage.style.setProperty("--sw-hub",hub+"px");
     svg.setAttribute("viewBox","0 0 "+w+" "+h);
     const {cx,cy}=geometry, aura=svg.querySelector(".sw-aura");for(const [k,v] of Object.entries({cx,cy,rx:w/2,ry:h/2}))aura.setAttribute(k,v);
@@ -96,7 +102,7 @@ function installWheely(adapter) {
   const place=(el,x,y)=>{el.style.left=x+"px";el.style.top=y+"px"};
   function paint(){
     if(!visible||!geometry)return;const g=geometry, n=list.length;
-    empty.hidden=!!n;empty.textContent=searchInput.value?"No matching chats":"No conversations yet";
+    empty.hidden=!!n||controls.dataset.utilityMode==="tools";empty.textContent=searchInput.value?"No matching chats":"No conversations yet";
     const focus=Math.round(phase), frac=phase-focus, half=Math.floor(g.count/2), seen=new Set();
     for(const offset of [0,-1,1,-2,2,-3,3,-4,4]){
       const v=nodes[offset+4], index=n?mod(focus+offset,n):0, angle=(offset-frac)*g.step;
