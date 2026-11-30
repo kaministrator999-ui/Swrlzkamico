@@ -83,5 +83,14 @@ def main():
             if isinstance(result.get("at"),(int,float)):result["ageSeconds"]=round(max(0,time.time()-result["at"]),1)
             emit(label,result)
         except (OSError,ValueError,TypeError):emit(label,{"available":False})
+    # Verify effective policy and dashboard integration, not just fragment text.
+    chat=show("swrlz-chat-preview.service","FragmentPath","UnitFileState","Restart","RestartUSec","ActiveState","After","Wants")
+    coder=show("swrlz-inference.service","UnitFileState","ActiveState")
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8768/api/metrics",timeout=4) as response:
+            d=json.load(response).get("inference",{})
+        dashboard={"available":True,"coderNativeMetrics":"active_requests" in d.get("coder",{}),"visionReady":d.get("vision_ready") is True}
+    except (OSError,ValueError,TypeError,AttributeError):dashboard={"available":False}
+    emit("EFFECTIVE",{"chatPersistent":chat.get("FragmentPath")=="/etc/systemd/system/swrlz-chat-preview.service" and chat.get("UnitFileState")=="enabled","chatCrashRecovery":chat.get("Restart")=="on-failure" and chat.get("RestartUSec")=="10s","chatActive":chat.get("ActiveState")=="active","dependenciesConfigured":all(u in chat.get("After","").split() and u in chat.get("Wants","").split() for u in ("swrlz-inference.service","postgresql@15-swrlzaccounts.service")),"coderEnabled":coder.get("UnitFileState")=="enabled","coderActive":coder.get("ActiveState")=="active","coderMetricsHttp":status(16947,"metrics"),"dashboard":dashboard})
     print("SWRLZ_BOOT_INSPECT_OK",flush=True)
 if __name__=="__main__":main()
