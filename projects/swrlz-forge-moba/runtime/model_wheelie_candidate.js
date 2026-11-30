@@ -36,26 +36,42 @@ const css=`
 #seModelWheel .se-wheel-page{width:30%;height:36px;min-height:36px;top:calc(100% + 20px);left:50%;font-size:11px}
 @keyframes se-wheel-in{from{opacity:0;transform:scale(.6) rotate(-9deg)}to{opacity:1;transform:scale(1) rotate(0)}}
 @media(prefers-reduced-motion:reduce){#seModelWheel .se-wheel-stage{animation:none}}
-@media(max-height:420px) and (orientation:landscape){#seModelWheel .se-wheel-stage{width:min(68dvh,80vw)}#seModelWheel .se-wheel-feedback{font-size:10px}}
+@media(max-height:460px),(max-width:335px){
+#seModelWheel .se-wheel-stage{width:min(94vw,650px);max-height:92dvh;aspect-ratio:auto;border-radius:18px;display:grid;grid-template-columns:1.2fr 1fr;gap:10px;padding:10px;overflow:auto;align-items:start}
+#seModelWheel .se-wheel-art{opacity:.25;height:100%}
+#seModelWheel .se-wheel-categories,#seModelWheel .se-wheel-tools{position:relative;inset:auto;display:grid;gap:5px;height:auto;pointer-events:auto}
+#seModelWheel .se-wheel-categories{grid-template-columns:repeat(3,minmax(0,1fr))}
+#seModelWheel .se-wheel-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+#seModelWheel .se-wheel-category,#seModelWheel .se-wheel-tool,#seModelWheel .se-wheel-page,#seModelWheel .se-wheel-hub{position:relative;left:auto!important;top:auto!important;transform:none;width:100%;height:auto;min-height:42px;max-height:none}
+#seModelWheel .se-wheel-page{grid-column:1/-1;min-height:36px}
+#seModelWheel .se-wheel-hub{grid-column:1/-1;justify-self:center;width:42px;height:42px;font-size:26px}
+#seModelWheel .se-wheel-feedback{position:relative;top:auto;grid-column:1/-1;min-height:0}
+}
+@media(max-width:335px){#seModelWheel .se-wheel-stage{grid-template-columns:1fr}#seModelWheel .se-wheel-category span{font-size:14px}}
+
 `;
 const style=make('style','',doc.head);style.id='seModelWheelStyles';style.textContent=css;
 function status(s){if(info)info.textContent=s}
 function activeModel(p=panel()){if(!p||p.hidden||p.dataset.se496Studio!=='model')return false;const s=getComputedStyle(p);return s.display!=='none'&&s.visibility!=='hidden'&&p.getClientRects().length>0}
 function place(el,i,n,r,offset=-90){const a=(offset+i*360/n)*Math.PI/180;el.style.left=(50+Math.cos(a)*r)+'%';el.style.top=(50+Math.sin(a)*r)+'%'}
-function nativeItems(){const p=panel();if(chosen==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));return [...(p?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
-function renderCats(){categoryRing.replaceChildren();families.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[i];b.prepend(icon);b.setAttribute('aria-pressed',String(family===chosen));place(b,i,families.length,40);})}
+const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide'],['splitEdge','Split edge'],['solidify','Solidify'],['deleteFaces','Delete faces'],['fillHole','Fill hole'],['repairNormals','Repair normals']];
+function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
+function nativeItems(){const p=panel();if(chosen==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===chosen&&flyoutItems().length)return flyoutItems();if(chosen==='Sculpt'||chosen==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[chosen]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
+function renderCats(){categoryRing.replaceChildren();families.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[i];b.prepend(icon);b.dataset.family=family;b.setAttribute('aria-pressed',String(family===chosen));place(b,i,families.length,40);})}
 function selectFamily(family){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
- if(family==='Transform'){chosen=family;page=0;renderCats();renderTools();status('Transform · choose a native gizmo');return}const a=api();if(!a?.chooseFamily){status('Native modeling tools are not ready.');return}
- a.chooseFamily(family);const state=a.inspect();
- if(state?.family!==family){status('Native tool category did not change.');return}
- chosen=family;page=0;renderCats();renderTools();status(family+' · choose a tool');
+ if(!api()?.inspect()){status('Native modeling tools are not ready.');return}
+ chosen=family;page=0;renderCats();renderTools();categoryRing.querySelector('[data-family="'+family+'"]')?.focus({preventScroll:true});status(nativeItems().length?family+' · choose a tool':'No tools currently available in '+family);
 }
 function selectTool(item){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
  const a=api();const native=nativeItems().find(x=>x.name===item.name&&x.kind===item.kind);
- if(!native||native.disabled||(chosen!=='Transform'&&a?.inspect()?.family!==chosen)){status('Tool is no longer available. Reopen its category.');return}
- if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}a.chooseTool(item.name,item.kind);
+ if(!native||native.disabled||!a?.inspect()){status('Tool is no longer available. Reopen its category.');return}
+ if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}
+ if(a.inspect().family!==chosen)a.chooseFamily(chosen);
+ const actual=flyoutItems().find(x=>x.name===item.name&&x.kind===item.kind);
+ if(a.inspect()?.family!==chosen||!actual||actual.disabled){status('Native tool unavailable. Check its prerequisites.');renderTools();return}
+ a.chooseTool(actual.name,actual.kind);
  if(a.inspect()?.tool!==item.name){status('Native tool did not activate. Check its prerequisites.');return}
  close(false);
  // Focus the native operation settings when present, otherwise restore the launcher.
@@ -63,7 +79,7 @@ function selectTool(item){
 }
 function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems():[];const size=4,pages=Math.max(1,Math.ceil(items.length/size));page=Math.min(page,pages-1);const active=api()?.inspect()?.tool;
  items.slice(page*size,(page+1)*size).forEach((item,i)=>{const b=btn(toolRing,'se-wheel-tool',item.name,()=>selectTool(item));b.disabled=item.disabled;b.setAttribute('aria-pressed',String(item.pressed===true||(item.kind!=='transform'&&active===item.name)));place(b,i,4,20,0)});
- if(pages>1){const b=btn(toolRing,'se-wheel-page',(page+1)+' / '+pages+' · Next',()=>{page=(page+1)%pages;renderTools()});b.setAttribute('aria-label','Next tool page')}
+ if(pages>1){const b=btn(toolRing,'se-wheel-page',(page+1)+' / '+pages+' · Next',()=>{page=(page+1)%pages;renderTools();toolRing.querySelector('.se-wheel-page')?.focus({preventScroll:true})});b.setAttribute('aria-label','Next tool page')}
 }
   function dragon(t){
     if(!geometry)return;
@@ -78,9 +94,9 @@ function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems
     [...scales.children].forEach((s,k)=>{const i=4+k*3,p=points[i],a=points[i+1],angle=Math.atan2(a[1]-p[1],a[0]-p[0])*180/Math.PI;s.setAttribute("transform","translate("+p.join(" ")+") rotate("+angle+") scale("+(.35+.65*i/100)+")")});
   }
 
-function layout(){const s=stage.getBoundingClientRect(),w=s.width;if(!w)return;geometry={cx:w/2,cy:w/2,rx1:w*.32,ry1:w*.32};svg.setAttribute('viewBox','0 0 '+w+' '+w);const aura=svg.querySelector('.sw-aura');for(const [k,v] of Object.entries({cx:w/2,cy:w/2,rx:w/2,ry:w/2}))aura.setAttribute(k,v);for(const [cl,r] of [['.sw-guide',w*.32],['.sw-outer-guide',w*.42]])svg.querySelector(cl).setAttribute('d','M'+w/2+' '+(w/2-r)+'a'+r+' '+r+' 0 1 1 0 '+(r*2)+'a'+r+' '+r+' 0 1 1 0 '+(-r*2));dragon(0)}
+function layout(){const w=stage.clientWidth;if(!w)return;geometry={cx:w/2,cy:w/2,rx1:w*.32,ry1:w*.32};svg.setAttribute('viewBox','0 0 '+w+' '+w);const aura=svg.querySelector('.sw-aura');for(const [k,v] of Object.entries({cx:w/2,cy:w/2,rx:w/2,ry:w/2}))aura.setAttribute(k,v);for(const [cl,r] of [['.sw-guide',w*.32],['.sw-outer-guide',w*.42]])svg.querySelector(cl).setAttribute('d','M'+w/2+' '+(w/2-r)+'a'+r+' '+r+' 0 1 1 0 '+(r*2)+'a'+r+' '+r+' 0 1 1 0 '+(-r*2));dragon(0)}
 function tick(t){if(!open)return;if(t-last>33){last=t;dragon(t*.0016)}frame=requestAnimationFrame(tick)}
-function show(){if(!activeModel()||!api()?.inspect())return;open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();chosen=chosen==='Transform'?'Transform':families.includes(s.family)?s.family:'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');requestAnimationFrame(()=>{if(!open)return;layout();hub.focus({preventScroll:true});if(!reduce())frame=requestAnimationFrame(tick)})}
+function show(){if(open||!activeModel()||!api()?.inspect())return;open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();chosen=chosen==='Transform'?'Transform':families.includes(s.family)?s.family:'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');requestAnimationFrame(()=>{if(!open)return;layout();hub.focus({preventScroll:true});if(!reduce())frame=requestAnimationFrame(tick)})}
 function close(focus=true){if(!open)return;open=false;cancelAnimationFrame(frame);frame=0;overlay.hidden=true;overlay.inert=true;launch?.setAttribute('aria-expanded','false');if(focus&&activeModel())launch?.focus({preventScroll:true})}
 function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head||!api()?.inspect())return;if(owner===p&&launch?.isConnected){const hidden=!activeModel(p);if(launch.hidden!==hidden)launch.hidden=hidden;if(hidden)close(false);return}
  close(false);launch?.remove();owner=p;launch=btn(head,'','§',show);launch.id='seModelWheelLaunch';launch.setAttribute('aria-label','Open Modeling §wheelie');launch.setAttribute('aria-expanded','false');launch.setAttribute('aria-controls','seModelWheel');launch.hidden=!activeModel(p);
@@ -90,12 +106,12 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
  svg=doc.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('se-wheel-art');svg.setAttribute('aria-hidden','true');stage.append(svg);
    svg.innerHTML='<defs><linearGradient id="seWheelWyrm"><stop stop-color="#7255c8" stop-opacity=".12"/><stop offset=".35" stop-color="#9c69ed" stop-opacity=".52"/><stop offset=".8" stop-color="#d1acff" stop-opacity=".4"/><stop offset="1" stop-color="#76dbef" stop-opacity=".65"/></linearGradient><linearGradient id="seWheelHorn"><stop stop-color="#9b77ec" stop-opacity=".25"/><stop offset="1" stop-color="#a7efff" stop-opacity=".8"/></linearGradient><radialGradient id="seWheelCoreGlow"><stop stop-color="#9958ed" stop-opacity=".18"/><stop offset="1" stop-color="#9958ed" stop-opacity="0"/></radialGradient></defs><ellipse class="sw-aura" fill="url(#seWheelCoreGlow)"/><path class="sw-guide" fill="none"/><path class="sw-outer-guide" fill="none"/><path class="sw-dragon-glow" fill="none"/><path class="sw-dragon-body" fill="none"/><path class="sw-dragon-spine" fill="none"/><g class="sw-dragon-scales"></g><g class="sw-dragon-head"><path d="M-28 1 Q-20 -5 -19 -12 L-13 -9 -14 -18 -6 -12 Q0 -15 7 -10 L13 -8 22 -8 28 -4 32 1 28 5 18 6 15 9 7 8 -1 15 -8 9 -18 12 -13 4Z" fill="url(#seWheelHorn)" stroke="#cfb5ff" stroke-width="1.2" stroke-opacity=".92"/><path d="M-9 -10 Q-24 -18 -22 -30 Q-16 -23 -10 -20 L-4 -12 M3 -10 Q7 -25 19 -28 L13 -20 12 -12" fill="none" stroke="#cbb4ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-6 -10 -11 -20 -1 -12 M-15 1 -22 5 -15 8 M-3 8 -9 19 0 13" fill="#b8a1f9" fill-opacity=".55" stroke="#d7c0ff" stroke-width=".7"/><path d="M7 -4 15 -5 12 0 7 -1Z" fill="#bdf7ff"/><path d="M11 -4 11 -1" stroke="#18223b" stroke-width="1.2"/><path d="M18 2 28 1 M22 -3 24 -3 M12 6 18 5" stroke="#e4d5ff" stroke-opacity=".8" stroke-width=".9" stroke-linecap="round"/><path d="M24 4 Q41 14 46 5 M20 7 Q33 24 48 17 M-2 11 Q-1 22 -10 26" fill="none" stroke="#a6dff4" stroke-opacity=".75" stroke-width="1.2"/></g>';
  categoryRing=make('div','se-wheel-categories',stage);toolRing=make('div','se-wheel-tools',stage);hub=btn(stage,'se-wheel-hub','§',()=>close());hub.setAttribute('aria-label','Close Modeling §wheelie');info=make('div','se-wheel-feedback',stage);info.id='seModelWheelFeedback';info.setAttribute('role','status');overlay.setAttribute('aria-describedby',info.id);
- overlay.addEventListener('pointerdown',e=>{e.stopPropagation();if(e.target===overlay)close()});overlay.addEventListener('click',e=>e.stopPropagation());
+ overlay.addEventListener('pointerdown',e=>e.stopPropagation());overlay.addEventListener('click',e=>{e.stopPropagation();if(e.target===overlay)close()});
  overlay.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}if(e.key==='Tab'){const b=[...overlay.querySelectorAll('button:not(:disabled)')];if(!b.length)return;if(e.shiftKey&&doc.activeElement===b[0]){e.preventDefault();b.at(-1).focus()}else if(!e.shiftKey&&doc.activeElement===b.at(-1)){e.preventDefault();b[0].focus()}}});
  window.addEventListener('resize',()=>{if(open)layout()});
 }
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-1',inspect:()=>({open,category:chosen,page,native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-2',inspect:()=>({open,category:chosen,page,native:api()?.inspect()||null})});
 })();
