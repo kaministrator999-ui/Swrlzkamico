@@ -34,4 +34,10 @@ for invalid in (coder.replace("127.0.0.1","0.0.0.0"),coder.replace("-t 8","--met
     try:m.candidate_metrics(invalid)
     except RuntimeError:pass
     else:raise AssertionError("unsafe or duplicate config accepted")
+assert m.source_kind("yes",str(m.TRANSIENT))==m.TRANSIENT
+assert m.source_kind("no",str(m.RUNTIME_FALLBACK))==m.RUNTIME_FALLBACK
+for state,fragment in (("no",str(m.CHAT_FILE)),("yes",str(m.RUNTIME_FALLBACK)),("no","/tmp/untrusted.service")):
+    try:m.source_kind(state,fragment)
+    except RuntimeError:pass
+    else:raise AssertionError("Unexpected source accepted")
 print("SWRLZ_BOOT_ADMIN_FIXTURES_OK")

@@ -138,18 +138,33 @@ def metrics_ready():
         status,data=request(16947,"/metrics")
         return status==200 and b"llamacpp:requests_processing" in data
     except OSError:return False
+def source_kind(transient,fragment):
+    if transient=="yes" and fragment==str(TRANSIENT):return TRANSIENT
+    if transient=="no" and fragment==str(RUNTIME_FALLBACK):return RUNTIME_FALLBACK
+    raise RuntimeError("Chat source is neither audited transient nor runtime-only recovery unit")
+def current_chat_source():
+    source=source_kind(prop(CHAT,"Transient"),prop(CHAT,"FragmentPath"))
+    require(not any(p.exists() or p.is_symlink() for p in (CHAT_FILE,DROP,BOOT_LINK)),"Persistent unit or override already exists; no changes made")
+    if source==TRANSIENT:
+        require(not RUNTIME_FALLBACK.exists() and not RUNTIME_FALLBACK.is_symlink(),"Unexpected runtime fallback")
+    else:
+        require(not TRANSIENT.exists() and not TRANSIENT.is_symlink(),"Unexpected transient fragment")
+        require(prop(CHAT,"UnitFileState")=="static" and prop(CHAT,"Restart")=="no","Runtime fallback policy changed")
+    require(prop(CHAT,"ActiveState")=="active","Chat not active")
+    read_unit(source)
+    return source
 def main():
     require(os.geteuid()==0,"Must be run by the server administrator")
-    require(prop(CHAT,"Transient")=="yes" and prop(CHAT,"FragmentPath")==str(TRANSIENT),"Chat no longer matches audited transient service; no changes made")
+    source=current_chat_source()
+    report("SOURCE_RUNTIME_RECOVERY" if source==RUNTIME_FALLBACK else "SOURCE_TRANSIENT")
     require(prop(CODER,"FragmentPath")==str(CODER_FILE) and prop(CODER,"UnitFileState")=="enabled","Coder service drift; no changes made")
     require(not prop(CODER,"DropInPaths"),"Existing inference overrides require review")
-    require(not any(p.exists() or p.is_symlink() for p in (CHAT_FILE,DROP,BOOT_LINK,RUNTIME_FALLBACK)),"Persistent unit or override already exists; no changes made")
     require(prop(CHAT,"ActiveState")=="active" and prop(CODER,"ActiveState")=="active","Existing services are not both active")
     require(prop(CHAT,"User") not in ("","root","0") and prop(CODER,"User") not in ("","root","0"),"Unexpected privileged workload")
     require(healthy(16947) and healthy(16948) and guest_rejected(),"Existing services did not pass baseline")
     pg=Path("/etc/postgresql/15/swrlzaccounts/start.conf").read_text()
     require(next((x.strip() for x in pg.splitlines() if x.strip() and not x.lstrip().startswith("#")),"")=="auto","Account database boot mode changed")
-    original=read_unit(TRANSIENT);coder_original=read_unit(CODER_FILE)
+    original=read_unit(source);coder_original=read_unit(CODER_FILE)
     chat=candidate_chat(original);metrics=candidate_metrics(coder_original)
     # Verify both exact candidate service definitions before disrupting anything.
     with tempfile.TemporaryDirectory(prefix="swrlz-unit-preflight-",dir="/root") as tmp:
@@ -169,13 +184,15 @@ def main():
         # Quiesce chat first; preserve account/OAuth drop-ins in place.
         touched=True
         ctl("stop",CHAT)
-        # Stop removes a transient unit once systemd garbage collects it.
+        # The audited runtime-only recovery fragment is retained until the
+        # replacement passes every gate; /etc has precedence over /run/systemd/system.
         atomic(CHAT_FILE,chat)
         DROP.parent.mkdir(mode=0o755,exist_ok=True)
         require(not DROP.parent.is_symlink() and DROP.parent.stat().st_uid==0 and not DROP.parent.stat().st_mode&0o022,"Unexpected metrics drop-in directory")
         atomic(DROP,metrics)
         ctl("daemon-reload")
-        wait_for(lambda:prop(CHAT,"FragmentPath")==str(CHAT_FILE) and prop(CHAT,"Transient")=="no",20,"Persistent service recognition")
+        wait_for(lambda:prop(CHAT,"FragmentPath")==str(CHAT_FILE) and prop(CHAT,"Transient")=="no",45,"Persistent service recognition")
+        report("PERSISTENT_FRAGMENT_OK")
         ctl("enable",CHAT)
         require(prop(CHAT,"UnitFileState")=="enabled" and BOOT_LINK.is_symlink() and BOOT_LINK.resolve()==CHAT_FILE,"Boot activation not verified")
         coder_touched=True
@@ -204,6 +221,10 @@ def main():
             return "active_requests" in d.get("inference",{}).get("coder",{}) and d.get("inference",{}).get("vision_ready") is True
         wait_for(dashboard,20,"Dashboard model telemetry")
         report("DASHBOARD_NATIVE_METRICS_OK")
+        # Keep the old root-owned /run fragment as a recovery copy until reboot.
+        # The persistent fragment must remain the loaded, enabled authority.
+        require(prop(CHAT,"FragmentPath")==str(CHAT_FILE),"Persistent fragment no longer authoritative")
+        require(prop(CHAT,"RestartUSec")=="10s" and prop(CHAT,"ActiveState")=="active","Final chat policy verification failed")
         report("COMPLETE; no host reboot performed")
         print("Root-only backup:",backup,flush=True)
     except BaseException as exc:
@@ -222,7 +243,7 @@ def main():
             # A stopped transient definition may be garbage-collected. Restore its
             # exact original directives as a runtime-only unit if necessary.
             attempt(lambda:ctl("daemon-reload"))
-            if prop(CHAT,"Transient")!="yes":
+            if source==RUNTIME_FALLBACK or prop(CHAT,"Transient")!="yes":
                 attempt(lambda:atomic(RUNTIME_FALLBACK,original))
                 attempt(lambda:ctl("daemon-reload"))
             if coder_touched:
@@ -237,9 +258,10 @@ def main():
     finally:unlock(fd)
 def check_live_sources():
     require(os.geteuid()!=0,"Read-only check must use deploy account")
-    require(prop(CHAT,"Transient")=="yes" and prop(CHAT,"FragmentPath")==str(TRANSIENT),"Unexpected chat source")
+    source=current_chat_source()
+    print("SWRLZ_BOOT_ADMIN_SOURCE_"+("RUNTIME_RECOVERY" if source==RUNTIME_FALLBACK else "TRANSIENT"),flush=True)
     require(prop(CODER,"FragmentPath")==str(CODER_FILE) and not prop(CODER,"DropInPaths"),"Unexpected coder source")
-    original=read_unit(TRANSIENT);coder=read_unit(CODER_FILE)
+    original=read_unit(source);coder=read_unit(CODER_FILE)
     chat=candidate_chat(original);metrics=candidate_metrics(coder)
     require(exec_start(chat)==exec_start(original),"Chat launch changed")
     require(exec_start(coder+"\n"+metrics)==exec_start(coder)+" --metrics","Coder launch changed")
