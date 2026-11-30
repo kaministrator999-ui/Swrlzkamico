@@ -106,7 +106,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   // No tracking: locomotion may animate legs but must not drive head, hands or shoulder swing.
   const headLocal=()=>api.bones.head.rotation.toArray().slice(0,3);
   req(headLocal().every(v=>Math.abs(v)<1e-6),"authored head rotation leaked into VR");
-  req(legIndices.every(i=>legBefore[i].distanceTo(positions()[i])<1e-5),"VR authority altered leg motion");
+  const legAfter=positions();req(legIndices.every(i=>legBefore[i].distanceTo(legAfter[i])<1e-5),"VR authority altered leg motion");
   const firstArm=api.bones.upper_arm_pos.quaternion.clone();scrub(.9);
   req(api.bones.upper_arm_pos.quaternion.angleTo(firstArm)<1e-5&&headLocal().every(v=>Math.abs(v)<1e-6),"locomotion drives VR arms or head");
   btn("track").click();await wait(80);
