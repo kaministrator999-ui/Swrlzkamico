@@ -1,0 +1,27 @@
+name: OVH Synthia SE607 native game integration build
+on:
+  push:
+    paths:
+      - '.github/workflows/ovh-engine-synthia-se607-build.yml'
+      - 'scripts/ovh_build_game_avatar_se607.py'
+      - 'scripts/ovh_synthia_game_avatar_se607.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build against exact released SE606
+        run: python3 scripts/ovh_build_game_avatar_se607.py
+      - name: Check JavaScript syntax
+        run: |
+          cp game-evidence/clean-runtime.js game-evidence/syntax-check.mjs
+          node --check game-evidence/syntax-check.mjs
+          rm game-evidence/syntax-check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se607-native-game-source-build
+          path: game-evidence/
