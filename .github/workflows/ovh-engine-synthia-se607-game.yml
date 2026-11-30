@@ -23,7 +23,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: se607-native-game-source-build
-          run-id: 46356213047
+          run-id: 46358364240
           github-token: ${{ github.token }}
           path: game-source
       - name: Stage exact verified model and game runtime with isolated QA
@@ -31,6 +31,11 @@ jobs:
           set -euo pipefail
           git fetch origin main
           git checkout --detach origin/main
+          # Only replace the exact prior SE607 QA candidate or released UI28 baseline.
+          if ! git diff --quiet f3ead67e3fd68675fabde98ae57479d3fe10c1f8 HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload; then
+            git diff --quiet bad91b6377e18e2a13daa6ebe5817beb2ecd7c7d HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          git restore --source=bad91b6377e18e2a13daa6ebe5817beb2ecd7c7d -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
@@ -47,7 +52,7 @@ jobs:
           build=json.loads((A/'build.json').read_text())
           assert build['assetChanged'] is False and build['scene']['sha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
           clean=(A/'clean-runtime.js').read_bytes()
-          assert rec(clean)==build['clean'] and rec(clean)['sha256']=='56e7e151bf22fdd58fd7ccc913c4968b2d007f9ced091537f05ab08da165804b'
+          assert rec(clean)==build['clean'] and rec(clean)['sha256']=='570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'
           for page in ('index.html','modeler.html'):
               data=(A/page).read_bytes();assert rec(data)==build['requiredEntryPages'][page] and rec(data)['sha256']=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
               (R/'overlay'/page).write_bytes(data);m['assets'][page]=rec(data)
@@ -91,7 +96,9 @@ jobs:
         with:
           ref: ${{ needs.stage.outputs.sha }}
           fetch-depth: 0
-          sparse-checkout: .deploy/engine-runtime/payload/manifest.json
+          sparse-checkout: |
+            .deploy/engine-runtime/payload/manifest.json
+            scripts/ovh_se607_game_receipt.py
           sparse-checkout-cone-mode: false
       - name: Invoke existing OVH Chromium (no runner browser installation)
         env:
@@ -164,18 +171,15 @@ jobs:
           assert receipt['profile']==profile and receipt['viewport']==dims
           assert receipt['labels']['labels']>=22 and receipt['errors']==[] and receipt['missing']==[]
           assert 'functionalQA' not in receipt['labels'] and 'textureQA' not in receipt['labels']
-          q=receipt['labels']['gameQA']
-          assert q['ok'] and q['vertices']==8880 and q['bones']==44 and q['maxHandError']<.001
-          for key in ('starterCard','nativeScene','walk','run','syntheticGrip','cameraOffset','cancel','autoComplete','deathHold','respawn','sourceUnchanged','projectRoundTrip','oldAvatarDisposed'):
-              assert q[key],key
-          assert q['headsetTested'] is False and q['draws']>0 and q['triangles']>0
-          print('SE607_NATIVE_GAME_PASS',json.dumps(q))
           for name in receipt['screenshots']:
               data=(out/name).read_bytes()
               assert int.from_bytes(data[16:20],'big')==dims['width'] and int.from_bytes(data[20:24],'big')==dims['height']
           print('SWRLZ_OVH_CLEAN_UV_BROWSER_PASS',profile)
           PY
           test "$status" = 0
+          python3 -m venv "$RUNNER_TEMP/se607-receipt"
+          "$RUNNER_TEMP/se607-receipt/bin/pip" install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/se607-receipt/bin/python" scripts/ovh_se607_game_receipt.py engine-server-qa
       - name: Return screenshots from OVH
         if: always()
         uses: actions/upload-artifact@v4
