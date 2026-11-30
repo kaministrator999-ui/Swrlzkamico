@@ -91,6 +91,7 @@ jobs:
             grep -E '^SWRLZ_PERF_(CODER_CONFIG|PROFILE|TRIAL_FAILED|WINNER|BENCH_OK) ' "$d/build-result" || true
             grep -E '^SWRLZ_WARM_(CODER_BASELINE|RESIDENT_READY|CODER_WITH_VISION_IDLE|CONCURRENT|GUEST_REJECTION_OK|RESIDENT_STILL_READY|SERVICE_ENTRY|PREFLIGHT_MODEL|PREFLIGHT_CACHE_ERASE|PREFLIGHT_FAILED|PREWARM_DIAGNOSTIC|ROLLBACK|DEPLOY_OK)( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_SCHED_(SERIALIZED|CANCEL_RELEASE_OK|DEPLOY_OK|DASHBOARD_OK|ROLLBACK)( |$)' "$d/build-result" || true
+            grep -E '^SWRLZ_BOOT_ADMIN_[A-Z_]+( |$)' "$d/build-result" || true
             echo 'Chat preview deployment failed.' >&2
             exit 1
           fi

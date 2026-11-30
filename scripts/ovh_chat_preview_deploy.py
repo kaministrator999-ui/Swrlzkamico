@@ -605,6 +605,7 @@ def main():
         text=True).splitlines()
     if "scripts/ovh_boot_metrics_admin.py" in changed_paths:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/test_ovh_boot_metrics_admin.py")],check=True,timeout=20)
+        subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_boot_metrics_admin.py"),"--check-live-sources"],check=True,timeout=25)
         import hashlib
         print("SWRLZ_BOOT_ADMIN_SHA256 "+hashlib.sha256((SOURCE/"scripts/ovh_boot_metrics_admin.py").read_bytes()).hexdigest(),flush=True)
         print("SWRLZ_BOOT_ADMIN_STAGED",flush=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Operator-only OVH boot persistence + loopback metrics migration.
+"""Operator-only OVH boot persistence + loopback metrics migration (live-source verified).
 Run as root from the reviewed, hash-pinned bytes. No sudo policy changes.
 Never log unit contents, credentials, or response bodies.
 """
