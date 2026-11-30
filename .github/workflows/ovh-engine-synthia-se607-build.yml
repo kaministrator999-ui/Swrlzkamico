@@ -14,6 +14,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read exact released UI28 + SE606 baseline locally
+        run: |
+          git restore --source=bad91b6377e18e2a13daa6ebe5817beb2ecd7c7d -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
       - name: Build against exact released SE606
         run: python3 scripts/ovh_build_game_avatar_se607.py
       - name: Check JavaScript syntax
