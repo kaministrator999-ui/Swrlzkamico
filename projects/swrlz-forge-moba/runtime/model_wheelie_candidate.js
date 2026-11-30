@@ -3,8 +3,8 @@
  */
 (function(){
 'use strict';
-const doc=document, families=['Meshes','Sculpt','Lasso','Topology','Face','Appearance','Motion','References'];
-const icons=['◇','◒','⌁','⌬','△','✧','↻','▧'];
+const doc=document, families=['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Motion','References'];
+const icons=['◇','✥','◒','⌁','⌬','△','✧','↻','▧'];
 const make=(tag,cls,parent)=>{const el=doc.createElement(tag);el.className=cls;if(parent)parent.append(el);return el};
 const btn=(parent,cls,label,fn)=>{const el=make('button',cls,parent);el.type='button';el.textContent=label;el.addEventListener('click',fn);return el};
 const api=()=>window.SWYRL_ENGINE_PROGRESSIVE_TOOLS_474;
@@ -42,11 +42,11 @@ const style=make('style','',doc.head);style.id='seModelWheelStyles';style.textCo
 function status(s){if(info)info.textContent=s}
 function activeModel(p=panel()){if(!p||p.hidden||p.dataset.se496Studio!=='model')return false;const s=getComputedStyle(p);return s.display!=='none'&&s.visibility!=='hidden'&&p.getClientRects().length>0}
 function place(el,i,n,r,offset=-90){const a=(offset+i*360/n)*Math.PI/180;el.style.left=(50+Math.cos(a)*r)+'%';el.style.top=(50+Math.sin(a)*r)+'%'}
-function nativeItems(){const p=panel();return [...(p?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
-function renderCats(){categoryRing.replaceChildren();families.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[i];b.prepend(icon);b.setAttribute('aria-pressed',String(family===chosen));place(b,i,8,40);})}
+function nativeItems(){const p=panel();if(chosen==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));return [...(p?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
+function renderCats(){categoryRing.replaceChildren();families.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[i];b.prepend(icon);b.setAttribute('aria-pressed',String(family===chosen));place(b,i,families.length,40);})}
 function selectFamily(family){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
- const a=api();if(!a?.chooseFamily){status('Native modeling tools are not ready.');return}
+ if(family==='Transform'){chosen=family;page=0;renderCats();renderTools();status('Transform · choose a native gizmo');return}const a=api();if(!a?.chooseFamily){status('Native modeling tools are not ready.');return}
  a.chooseFamily(family);const state=a.inspect();
  if(state?.family!==family){status('Native tool category did not change.');return}
  chosen=family;page=0;renderCats();renderTools();status(family+' · choose a tool');
@@ -54,15 +54,15 @@ function selectFamily(family){
 function selectTool(item){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
  const a=api();const native=nativeItems().find(x=>x.name===item.name&&x.kind===item.kind);
- if(!native||native.disabled||a?.inspect()?.family!==chosen){status('Tool is no longer available. Reopen its category.');return}
- a.chooseTool(item.name,item.kind);
+ if(!native||native.disabled||(chosen!=='Transform'&&a?.inspect()?.family!==chosen)){status('Tool is no longer available. Reopen its category.');return}
+ if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}a.chooseTool(item.name,item.kind);
  if(a.inspect()?.tool!==item.name){status('Native tool did not activate. Check its prerequisites.');return}
  close(false);
  // Focus the native operation settings when present, otherwise restore the launcher.
  const target=panel()?.querySelector('#se474SpecificModes button:not([disabled])');if(target&&target.getClientRects().length)target.focus({preventScroll:true});else launch?.focus({preventScroll:true});
 }
 function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems():[];const size=4,pages=Math.max(1,Math.ceil(items.length/size));page=Math.min(page,pages-1);const active=api()?.inspect()?.tool;
- items.slice(page*size,(page+1)*size).forEach((item,i)=>{const b=btn(toolRing,'se-wheel-tool',item.name,()=>selectTool(item));b.disabled=item.disabled;b.setAttribute('aria-pressed',String(active===item.name));place(b,i,4,20,0)});
+ items.slice(page*size,(page+1)*size).forEach((item,i)=>{const b=btn(toolRing,'se-wheel-tool',item.name,()=>selectTool(item));b.disabled=item.disabled;b.setAttribute('aria-pressed',String(item.pressed===true||(item.kind!=='transform'&&active===item.name)));place(b,i,4,20,0)});
  if(pages>1){const b=btn(toolRing,'se-wheel-page',(page+1)+' / '+pages+' · Next',()=>{page=(page+1)%pages;renderTools()});b.setAttribute('aria-label','Next tool page')}
 }
   function dragon(t){
@@ -80,7 +80,7 @@ function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems
 
 function layout(){const s=stage.getBoundingClientRect(),w=s.width;if(!w)return;geometry={cx:w/2,cy:w/2,rx1:w*.32,ry1:w*.32};svg.setAttribute('viewBox','0 0 '+w+' '+w);const aura=svg.querySelector('.sw-aura');for(const [k,v] of Object.entries({cx:w/2,cy:w/2,rx:w/2,ry:w/2}))aura.setAttribute(k,v);for(const [cl,r] of [['.sw-guide',w*.32],['.sw-outer-guide',w*.42]])svg.querySelector(cl).setAttribute('d','M'+w/2+' '+(w/2-r)+'a'+r+' '+r+' 0 1 1 0 '+(r*2)+'a'+r+' '+r+' 0 1 1 0 '+(-r*2));dragon(0)}
 function tick(t){if(!open)return;if(t-last>33){last=t;dragon(t*.0016)}frame=requestAnimationFrame(tick)}
-function show(){if(!activeModel()||!api()?.inspect())return;open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();chosen=families.includes(s.family)?s.family:'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');requestAnimationFrame(()=>{if(!open)return;layout();hub.focus({preventScroll:true});if(!reduce())frame=requestAnimationFrame(tick)})}
+function show(){if(!activeModel()||!api()?.inspect())return;open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();chosen=chosen==='Transform'?'Transform':families.includes(s.family)?s.family:'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');requestAnimationFrame(()=>{if(!open)return;layout();hub.focus({preventScroll:true});if(!reduce())frame=requestAnimationFrame(tick)})}
 function close(focus=true){if(!open)return;open=false;cancelAnimationFrame(frame);frame=0;overlay.hidden=true;overlay.inert=true;launch?.setAttribute('aria-expanded','false');if(focus&&activeModel())launch?.focus({preventScroll:true})}
 function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head||!api()?.inspect())return;if(owner===p&&launch?.isConnected){const hidden=!activeModel(p);if(launch.hidden!==hidden)launch.hidden=hidden;if(hidden)close(false);return}
  close(false);launch?.remove();owner=p;launch=btn(head,'','§',show);launch.id='seModelWheelLaunch';launch.setAttribute('aria-label','Open Modeling §wheelie');launch.setAttribute('aria-expanded','false');launch.setAttribute('aria-controls','seModelWheel');launch.hidden=!activeModel(p);
