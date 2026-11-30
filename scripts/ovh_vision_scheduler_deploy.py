@@ -15,9 +15,9 @@ def main():
     runtime=(wheel.SOURCE/"ovh_vision_runtime.py").read_text()
     station=original[STATION].decode()
     anchor="        event_source=measured_events(event_source)\n"
-    assert station.count(anchor)==1
-    # Explicitly deterministic responses do not need the shared inference slot.
-    station=station.replace(anchor,'        event_source=measured_events(event_source,coordinate=(model_id!="qwen3-vl-4b" and not any(payload.get(k) for k in ("verifiedWorkAnswer","verifiedPrivateAnswer","suppliedGitHubReportExplanation","githubDirectTestTxt","githubChatFileAction"))))\n',1)
+    replacement='        event_source=measured_events(event_source,coordinate=(model_id!="qwen3-vl-4b" and not any(payload.get(k) for k in ("verifiedWorkAnswer","verifiedPrivateAnswer","suppliedGitHubReportExplanation","githubDirectTestTxt","githubChatFileAction"))))\n'
+    if station.count(anchor)==1:station=station.replace(anchor,replacement,1)
+    else:assert station.count(replacement)==1
     for source in (runtime,station):ast.parse(source)
     for p,data in original.items():
         backup=p.with_name(p.name+".before-scheduler-"+str(time.time_ns())+".bak")
@@ -33,6 +33,22 @@ def main():
             time.sleep(1)
         else:raise RuntimeError("resident prewarm unavailable")
         pid=rt.resident_pid()
+        # Cancel after the admission event, before the source is consumed.
+        for kind in ("text","vision"):
+            held=rt.cpu_take("text");assert held is not None
+            if kind=="text":
+                def untouched():
+                    raise AssertionError("cancelled source was consumed")
+                    yield {}
+                gen=rt.measured_events(untouched())
+            else:gen=rt.events("synthetic cancellation",[])
+            try:assert next(gen).get("phase")=="INFERENCE_QUEUED"
+            finally:rt.cpu_release(held)
+            assert next(gen).get("phase")=="INFERENCE_ADMITTED"
+            gen.close()
+            fd=rt.cpu_take("text");assert fd is not None
+            rt.cpu_release(fd)
+        receipt("CANCEL_RELEASE_OK")
         coder=bench.req(16947,"/v1/models")["data"][0]["id"]
         question=[{"role":"user","content":"Reply with exactly the word OK."}]
         started=threading.Event();begin=time.monotonic();sw=bench.swap()

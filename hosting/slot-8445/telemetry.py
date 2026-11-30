@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fixed, read-only Linux telemetry API and allowlisted static assets."""
-import json, os, platform, shutil, ssl, sys, threading, time, urllib.request, urllib.error, sqlite3, re
+import fcntl, json, math, os, platform, shutil, ssl, stat, sys, threading, time, urllib.request, urllib.error, sqlite3, re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT=Path(__file__).resolve().parent
@@ -17,42 +17,106 @@ def cpu_times():
 def cpu_percent(new,old):
     delta=new[0]-old[0]
     return round(100*max(0,min(delta,delta-(new[1]-old[1])))/delta,1) if delta>0 else None
+MODEL_CACHE=Path("/srv/swrlz/staging/chat-ovh-preview/vision-models")
+PROC_LAST={}
+PROC_AT=None
 def processes():
-    groups={k:{'name':k,'count':0,'rss':0} for k in ('§C chat','§E engine','AI inference','Chromium','Dashboard')}
-    observed=0
-    for p in Path('/proc').iterdir():
-        if not p.name.isdigit(): continue
+    global PROC_LAST,PROC_AT
+    groups={k:{"name":k,"count":0,"rss":0,"cpu_cores":None} for k in ("§C chat","§E engine","30B Coder","4B Vision","Other inference","Chromium","Dashboard")}
+    now=time.monotonic();current={};cpu={}
+    for p in Path("/proc").iterdir():
+        if not p.name.isdigit():continue
         try:
-            status=(p/'status').read_text()
-            name=next(x.split(':',1)[1].strip() for x in status.splitlines() if x.startswith('Name:')).lower()
-            cg=(p/'cgroup').read_text().lower()
-            # Match executable names and known service units, not arbitrary command arguments.
-            if 'chrom' in name: key='Chromium'
-            elif name.startswith('llama') or 'llama' in cg or 'inference' in cg: key='AI inference'
-            elif 'swrlz-chat' in cg: key='§C chat'
-            elif 'swrlz-engine' in cg: key='§E engine'
-            elif 'swrlz-hosting-8445' in cg: key='Dashboard'
-            else: continue
-            m=re.search(r'^VmRSS:\s+(\d+)\s+kB',status,re.M)
-            if not m: continue
-            groups[key]['count']+=1; groups[key]['rss']+=int(m[1])*1024
-            observed+=1
-        except (OSError,StopIteration,ValueError): continue
+            status=(p/"status").read_text()
+            name=next(x.split(":",1)[1].strip() for x in status.splitlines() if x.startswith("Name:")).lower()
+            cg=(p/"cgroup").read_text().lower()
+            if "chrom" in name:key="Chromium"
+            elif name.startswith("llama") or "llama" in cg or "inference" in cg:
+                key="Other inference"
+                try:
+                    a=(p/"cmdline").read_bytes().decode().split("\0")
+                    if "16947" in a or "--port=16947" in a:key="30B Coder"
+                    elif "qwen3-vl-4b" in a or "16948" in a or "--port=16948" in a:key="4B Vision"
+                except (OSError,UnicodeError):pass
+            elif "swrlz-chat" in cg:key="§C chat"
+            elif "swrlz-engine" in cg:key="§E engine"
+            elif "swrlz-hosting-8445" in cg:key="Dashboard"
+            else:continue
+            m=re.search(r"^VmRSS:\s+(\d+)\s+kB",status,re.M)
+            if not m:continue
+            groups[key]["count"]+=1;groups[key]["rss"]+=int(m[1])*1024
+            try:
+                vals=(p/"stat").read_text().rsplit(")",1)[1].split()
+                ident=(p.name,vals[19]);ticks=int(vals[11])+int(vals[12]);current[ident]=ticks
+                if PROC_AT is not None and ident in PROC_LAST and now>PROC_AT:
+                    value=max(0,ticks-PROC_LAST[ident])/os.sysconf("SC_CLK_TCK")/(now-PROC_AT)
+                    cpu[key]=cpu.get(key,0)+value
+            except (OSError,ValueError,IndexError):pass
+        except (OSError,StopIteration,ValueError):continue
+    PROC_LAST=current;PROC_AT=now
+    for k,v in cpu.items():groups[k]["cpu_cores"]=round(v,2)
     return list(groups.values())
-def inference_metrics():
+def private_json(name):
     try:
-        with urllib.request.urlopen('http://127.0.0.1:16947/metrics',timeout=1) as r:
-            body=r.read(131072).decode()
+        fd=os.open(MODEL_CACHE/name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        with os.fdopen(fd,"r") as f:
+            s=os.fstat(f.fileno())
+            if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or s.st_mode&0o077:return {}
+            value=json.loads(f.read(8192))
+        return value if isinstance(value,dict) else {}
+    except (OSError,ValueError):return {}
+def vision_headers():
+    fd=os.open(MODEL_CACHE/".vision-api-key",os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+    with os.fdopen(fd,"r") as f:
+        s=os.fstat(f.fileno())
+        if not stat.S_ISREG(s.st_mode) or s.st_uid!=os.geteuid() or s.st_mode&0o077:raise ValueError("Invalid key permissions")
+        key=f.read(128).strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{40,80}",key):raise ValueError("Invalid key")
+    return {"Authorization":"Bearer "+key}
+def inference_metrics(port=16947):
+    try:
+        req=urllib.request.Request(f"http://127.0.0.1:{port}/metrics",headers=vision_headers() if port==16948 else {})
+        with urllib.request.urlopen(req,timeout=.6) as r:body=r.read(131072).decode()
         out={}
-        for key,metric in [('tokens_per_second','tokens_per_second'),('active_requests','requests_processing'),('queued_requests','requests_deferred')]:
-            m=re.search(r'^llamacpp:'+metric+r'\s+([0-9.eE+-]+)\s*$',body,re.M)
-            if m:
-                import math
-                v=float(m[1])
-                if math.isfinite(v) and v>=0: out[key]=v
+        for key,names in [("tokens_per_second",("predicted_tokens_seconds","tokens_per_second")),("active_requests",("requests_processing",)),("queued_requests",("requests_deferred",))]:
+            for metric in names:
+                m=re.search(r"^llamacpp:"+metric+r"\s+([0-9.eE+-]+)\s*$",body,re.M)
+                if m:
+                    v=float(m[1])
+                    if math.isfinite(v) and v>=0:out[key]=v
+                    break
         return out
-    except (OSError,ValueError): return {}
-
+    except (OSError,ValueError):return {}
+def safe_numbers(value,keys):
+    return {k:v for k in keys if isinstance((v:=value.get(k)),(int,float)) and not isinstance(v,bool) and math.isfinite(v) and v>=0}
+def inference_details():
+    c=inference_metrics(16947);v=inference_metrics(16948)
+    ready=private_json(".resident-ready.json")
+    vision_ready=False
+    if ready.get("prewarmed") is True:
+        try:
+            with urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:16948/health",headers=vision_headers()),timeout=.6) as response:vision_ready=json.load(response).get("status")=="ok"
+        except (OSError,ValueError):pass
+    active=None
+    try:
+        fd=os.open(MODEL_CACHE/".cpu-inference.lock",os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
+        try:
+            try:fcntl.flock(fd,fcntl.LOCK_SH|fcntl.LOCK_NB);fcntl.flock(fd,fcntl.LOCK_UN)
+            except BlockingIOError:
+                s=private_json(".cpu-inference-state.json").get("active")
+                active=s if s in ("text","vision","vision-prewarm") else "unknown"
+        finally:os.close(fd)
+    except OSError:pass
+    raw=private_json(".last-vision-perf.json")
+    last_vision=safe_numbers(raw,("at","cpuQueueWaitMs","modelAcquireMs","firstTokenLatencyMs","inferenceMs","totalMs","completionTokens","prefillMs","decodeMs","tokensPerSecond","minAvailableGiB","rssGiB","cpuCoreEquivalents"))
+    last_vision["resident"]=raw.get("resident") is True
+    raw=private_json(".last-text-perf.json")
+    last_text=safe_numbers(raw,("at","queueMs","firstTextMs","responseMs","admittedMs"))
+    last_text["modelReported"]=safe_numbers(raw.get("modelReported") if isinstance(raw.get("modelReported"),dict) else {},("completionTokens","firstTokenLatencyMs","tokensPerSecond","prefillMs","decodeMs","inferenceMs","totalMs"))
+    return {**c,"coder":c,"vision":v,"vision_ready":vision_ready,"active_model":active,"last_vision":last_vision,"last_text":last_text}
+def swap_counters():
+    v=dict(x.split() for x in fields("/proc/vmstat"))
+    return tuple(int(v[k])*os.sysconf("SC_PAGE_SIZE") for k in ("pswpin","pswpout"))
 def net_times():
     rx=tx=0
     for row in fields('/proc/net/dev')[2:]:
@@ -85,19 +149,20 @@ def sample():
     with LOCK:
         now=time.monotonic()
         if CACHE and now-CACHE[0]<2: return CACHE[1]
-        ct=cpu_times(); nt=net_times()
-        cpu=rx=tx=None
+        ct=cpu_times(); nt=net_times(); sw=swap_counters()
+        cpu=rx=tx=swap_in=swap_out=None
         cores={k:None for k in ct if k!="cpu"}
         if LAST:
-            then,oldc,oldn=LAST
+            then,oldc,oldn,oldsw=LAST
             cpu=cpu_percent(ct["cpu"],oldc["cpu"])
             cores={k:cpu_percent(v,oldc[k]) if k in oldc else None for k,v in ct.items() if k!="cpu"}
             rx=max(0,nt[0]-oldn[0])/(now-then); tx=max(0,nt[1]-oldn[1])/(now-then)
-        LAST=(now,ct,nt)
+            swap_in=max(0,sw[0]-oldsw[0])/(now-then);swap_out=max(0,sw[1]-oldsw[1])/(now-then)
+        LAST=(now,ct,nt,sw)
         m=mem(); disk=shutil.disk_usage('/')
         info=next((r.split(':',1)[1].strip() for r in fields('/proc/cpuinfo') if r.startswith('model name')),platform.machine())
         services=[check('§E protected gateway','https://127.0.0.1/',True),check('§C chat','http://127.0.0.1:8766/'),check('AI inference','http://127.0.0.1:16947/health')]
-        d={'revision':ROOT.name if re.fullmatch(r'[0-9a-f]{40}',ROOT.name) else None,'timestamp':time.time(),'cpu':cpu,'cores':cores,'workloads':processes(),'inference':inference_metrics(),'memory':usage(m['MemTotal'],m['MemAvailable']),'swap':usage(m['SwapTotal'],m['SwapFree']),'disk':usage(disk.total,disk.free),'uptime':float(fields('/proc/uptime')[0].split()[0]),'load':os.getloadavg(),'network':{'rx':rx,'tx':tx},'spec':{'cpu':info,'cores':os.cpu_count(),'os':platform.freedesktop_os_release().get('PRETTY_NAME','Linux'),'arch':platform.machine()},'services':services}
+        d={'revision':ROOT.name if re.fullmatch(r'[0-9a-f]{40}',ROOT.name) else None,'timestamp':time.time(),'cpu':cpu,'cores':cores,'workloads':processes(),'inference':inference_details(),'memory':usage(m['MemTotal'],m['MemAvailable']),'swap':{**usage(m['SwapTotal'],m['SwapFree']),'in_per_second':swap_in,'out_per_second':swap_out},'disk':usage(disk.total,disk.free),'uptime':float(fields('/proc/uptime')[0].split()[0]),'load':os.getloadavg(),'network':{'rx':rx,'tx':tx},'spec':{'cpu':info,'cores':os.cpu_count(),'os':platform.freedesktop_os_release().get('PRETTY_NAME','Linux'),'arch':platform.machine()},'services':services}
         CACHE=(now,d)
         return d
 DB=Path.home()/'.local/share/swrlz-hosting/8445/telemetry-history.sqlite3'

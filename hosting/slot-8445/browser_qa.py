@@ -38,6 +38,14 @@ def main():
                     page.locator(selector).first.wait_for(state='visible',timeout=10000)
                     for other in expected:
                         if other!=target: assert not page.locator('#view-'+other).is_visible()
+                    if target=="workload":
+                        assert "30B Coder" in page.locator("#workloads").inner_text()
+                        assert "4B Vision" in page.locator("#workloads").inner_text()
+                        assert "Shared inference slot" in page.locator("#runtime").inner_text()
+                        assert "Last vision · first token" in page.locator("#runtime").inner_text()
+                        shot=page.screenshot(type="jpeg",quality=55,full_page=True,mask=[page.locator("#workloads b,#runtime dd,#updated,#connection")],mask_color="#35435c",timeout=20000)
+                        assert len(shot)<300000
+                        print("SWRLZ_WORKLOAD_MASKED_"+label.upper()+" "+base64.b64encode(shot).decode(),flush=True)
                     dimensions=page.locator('html').evaluate("(n)=>({width:n.clientWidth,scroll:n.scrollWidth,y:window.scrollY})")
                     assert dimensions['scroll']<=dimensions['width']+1 and dimensions['y']<=1
                 page.go_back()

@@ -605,6 +605,9 @@ def main():
         text=True).splitlines()
     if "scripts/ovh_vision_scheduler_deploy.py" in changed_paths:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_vision_scheduler_deploy.py")],check=True,timeout=460)
+        if any(p.startswith("hosting/slot-8445/") for p in changed_paths):
+            subprocess.run(["/usr/bin/python3","-I","-c","import sys;sys.path.insert(0,"+repr(str(SOURCE/"scripts"))+");from ovh_static_hosting import publish;publish(8445,"+repr(rev)+")"],check=True,timeout=150)
+            print("SWRLZ_SCHED_DASHBOARD_OK",flush=True)
         print(rev)
         return
     if "scripts/ovh_vision_warm_deploy.py" in changed_paths:

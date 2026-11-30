@@ -132,7 +132,6 @@ def cpu_wait(kind):
         fd=cpu_take(kind)
         if fd is not None:
             waited=time.monotonic()-started
-            if waited>=.2:yield {"type":"STATUS","phase":"INFERENCE_ADMITTED","reason":f"CPU inference slot acquired after {waited:.2f}s"}
             return fd,waited
         if time.monotonic()-started>=240:
             return None,time.monotonic()-started
@@ -280,6 +279,7 @@ def events(prompt,images,history=()):
         cpu_fd,queue_wait=yield from cpu_wait("vision")
         if cpu_fd is None:
             yield {"type":"FAILED","reason":"Inference queue timed out. Please retry."};return
+        if queue_wait>=.2:yield {"type":"STATUS","phase":"INFERENCE_ADMITTED","reason":f"CPU inference slot acquired after {queue_wait:.2f}s"}
         model_start=time.monotonic()
         fd=lease()
         if fd is None:
@@ -370,6 +370,7 @@ def measured_events(source,coordinate=True):
             fd,queued=yield from cpu_wait("text")
             if fd is None:
                 yield {"type":"FAILED","reason":"Inference queue timed out. Please retry."};return
+        if coordinate and queued>=.2:yield {"type":"STATUS","phase":"INFERENCE_ADMITTED","reason":f"CPU inference slot acquired after {queued:.2f}s"}
         admitted=time.monotonic()
         for event in source:
             kind=event.get("type") if isinstance(event,dict) else None
