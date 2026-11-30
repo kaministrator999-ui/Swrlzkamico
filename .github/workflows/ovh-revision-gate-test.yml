@@ -1,0 +1,25 @@
+name: OVH revision transaction fixtures
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/ovh_revision_gate.py'
+      - 'scripts/ovh_install_revision_gate.sh'
+      - 'scripts/test_ovh_revision_gate.py'
+      - '.github/workflows/ovh-revision-gate-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m py_compile scripts/ovh_revision_gate.py scripts/test_ovh_revision_gate.py
+          bash -n scripts/ovh_install_revision_gate.sh
+          python3 -I scripts/test_ovh_revision_gate.py
+          sha256sum scripts/ovh_revision_gate.py scripts/ovh_install_revision_gate.sh
