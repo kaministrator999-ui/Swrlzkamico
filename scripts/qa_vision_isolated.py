@@ -45,7 +45,7 @@ def isolated_station():
         project_thread_memory=SimpleNamespace(relevant=forbidden,normalize=forbidden),
         _history_projection=lambda t:[],_temporal_context=lambda *a:{},
         progress_timeline_v238=SimpleNamespace(mark_new=noop,project=lambda *a,**kw:[]),CONTRACT="isolated-station-test",
-        persist_runtime_diagnostic=forbidden)
+        persist_runtime_diagnostic=forbidden,_container_content_tag=lambda *a,**kw:"")
     # Use the real Station worker and its normal event/persistence code. No other
     # Station module code or production storage credentials are imported.
     exec(compile(ast.fix_missing_locations(ast.Module(body=nodes,type_ignores=[])),"<live-station-functions>","exec"),ns)
@@ -67,6 +67,12 @@ def isolated_station():
     ack=json.loads(response.body)
     assert ack["modelId"]=="qwen3-vl-4b" and ack["requestId"]==body["requestId"]
     g=state["activeGeneration"]
+    if g.get("terminalType")!="COMPLETE" or not g.get("terminal"):
+        worker=next(n for n in nodes if n.name=="_run")
+        # Source-only diagnostics for the isolated synthetic response finalization.
+        for n in ast.walk(worker):
+            if isinstance(n,ast.Name) and isinstance(n.ctx,ast.Load) and n.id.startswith("_") and n.id not in ns and n.id not in {"_"}:
+                print("Worker dependency",n.id,"line",n.lineno,file=sys.stderr)
     assert g.get("terminalType")=="COMPLETE" and g.get("terminal"), {k:g.get(k) for k in ("phase","terminalType","status")}
     thread=state["threads"][0];msgs=thread["messages"]
     assert len(msgs)==2 and msgs[0]["role"]=="user" and msgs[1]["role"]=="assistant"
