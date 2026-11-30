@@ -117,8 +117,12 @@ jobs:
           git restore --source="$SHA" -- .deploy/engine-runtime/payload
           # No scene, texture, UV guide or other starter file changes.
           git diff --exit-code "$BASE" -- .deploy/engine-uv/payload
-          python3 - <<'PY'
-          import hashlib,json,os
+          python3 -m venv "$RUNNER_TEMP/se607-receipt"
+          "$RUNNER_TEMP/se607-receipt/bin/pip" install --disable-pip-version-check Pillow==11.3.0
+          "$RUNNER_TEMP/se607-receipt/bin/python" - <<'PY'
+          import hashlib,json,os,sys
+          sys.path.insert(0,'scripts')
+          from ovh_se607_game_receipt import read_game_result
           from pathlib import Path
           R=Path('.deploy/engine-runtime/payload');U=Path('.deploy/engine-uv/payload')
           p=R/'manifest.json';m=json.loads(p.read_text())
@@ -164,7 +168,8 @@ jobs:
               g=json.loads((folder/'receipt.json').read_text());screenshot_receipt(folder,g)
               assert g['profile']==profile and g['mode']=='candidate' and g['sceneSha256']==scene
               assert g['served']['modeler.html']==approved and g['served'][rel]==lineage['gameFixture']['sha256']
-              q=g['labels']['gameQA']
+              q=read_game_result(folder)
+              assert q==json.loads((folder/'game-qa.json').read_text())
               assert q['ok'] and q['vertices']==8880 and q['bones']==44 and q['maxHandError']<.001
               for key in ('starterCard','nativeScene','walk','run','syntheticGrip','cameraOffset','cancel','autoComplete','deathHold','respawn','sourceUnchanged','projectRoundTrip','oldAvatarDisposed'):
                   assert q[key],key
