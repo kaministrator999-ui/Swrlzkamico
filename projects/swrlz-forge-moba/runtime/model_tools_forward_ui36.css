@@ -1,0 +1,41 @@
+/* UI36: compact native tool categories, not proxy controls.
+   Limit changes to Model mode; Rigging and Animation retain their own chrome. */
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] .atelier-body{
+ grid-template-rows:minmax(140px,1fr) 96px 0px!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false][data-se474-settings-open=true] .atelier-body{
+ grid-template-rows:minmax(140px,1fr) 96px minmax(0,30dvh)!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] #modelAtelierToolRail{
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+ grid-template-rows:repeat(2,minmax(0,1fr));gap:4px!important;padding:4px!important;
+ overflow:visible!important;align-items:stretch!important;z-index:92!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] #modelAtelierToolRail>button{
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ min-height:0!important;height:100%!important;margin:0!important;padding:3px 2px!important;
+ font-size:10px!important;line-height:1.1!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] #modelAtelierToolRail>#se473RailFold{
+ position:static!important;inset:auto!important;min-height:0!important;width:100%!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=true] .atelier-body{
+ grid-template-rows:minmax(140px,1fr) 54px 0px!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=true] #modelAtelierToolRail>#se473RailFold{
+ position:static!important;inset:auto!important;width:100%!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact] #se474ToolFlyout:not([hidden]){
+ right:4px!important;left:auto!important;top:auto!important;bottom:calc(100% + 4px)!important;
+ width:min(260px,calc(100vw - 16px))!important;max-height:min(37dvh,300px)!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact] #se474ToolFlyout button{
+ flex:0 0 auto!important;width:100%!important;min-height:40px!important;
+}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact] #se474ToolFlyout .se474-flyout-title button{
+ width:35px!important;min-height:35px!important;
+}
+/* Keep the actual desktop flyout outside its narrow category column. */
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=desktop]:has(#se474ToolFlyout:not([hidden])) #modelAtelierToolRail{
+ overflow:visible!important;z-index:92!important;
+}
