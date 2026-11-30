@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Read-only inspection of boot and metrics authority; never print credentials."""
+import json,os,re,subprocess,urllib.request,urllib.error
+from pathlib import Path
+def run(*args):
+    p=subprocess.run(args,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,timeout=10)
+    return p.returncode,p.stdout.strip()
+def emit(label,value):print("SWRLZ_BOOT_"+label+" "+json.dumps(value,separators=(",",":")),flush=True)
+def show(unit,*props):
+    rc,out=run("/usr/bin/systemctl","show",unit,*["-p"+x for x in props])
+    return dict(x.split("=",1) for x in out.splitlines() if "=" in x)
+def status(port,route):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/{route}",timeout=3) as r:return r.status
+    except urllib.error.HTTPError as e:return e.code
+    except OSError:return None
+def main():
+    assert os.geteuid()!=0
+    rc,out=run("/usr/bin/systemctl","list-units","--type=service","--all","--no-legend","--plain")
+    units=[x.split()[0] for x in out.splitlines() if x and re.match(r"^[\w.@-]+\.service$",x.split()[0]) and re.search(r"swrlz|llama|postgres|nginx|redis",x.split()[0],re.I)]
+    props=("Id","LoadState","ActiveState","SubState","UnitFileState","FragmentPath","DropInPaths","Transient","MainPID","User","Group","Type","Restart","RestartUSec","WorkingDirectory","EnvironmentFiles","After","Requires","Wants","WantedBy","PartOf")
+    for unit in units:
+        info=show(unit,*props)
+        # EnvironmentFiles is only a file path, never its contents. Filter any unrecognized data.
+        info.pop("EnvironmentFiles",None)
+        emit("UNIT",info)
+        pid=int(info.get("MainPID") or 0)
+        if pid and re.search(r"chat|llama|infer|coder",unit,re.I):
+            try:
+                args=Path(f"/proc/{pid}/cmdline").read_bytes().decode().split("\0")
+                flags={}
+                for i,a in enumerate(args):
+                    if a in ("--metrics","--slots","--no-mmap","--mlock"):flags[a]=True
+                    elif a in ("--host","--port","-t","--threads","-tb","--threads-batch","-c","--ctx-size","--parallel","-ngl","--n-gpu-layers","-b","--batch-size","-ub","--ubatch-size"):
+                        if i+1<len(args) and re.fullmatch(r"[\d.:,-]+",args[i+1]):flags[a]=args[i+1]
+                emit("PROCESS",{"unit":unit,"exe":Path(args[0]).name,"flags":flags})
+            except (OSError,ValueError,UnicodeError):pass
+        if re.search(r"chat|llama|infer|coder",unit,re.I):
+            for args in [("restart",unit),("enable",unit),("daemon-reload",),("edit",unit)]:
+                rc,_=run("/usr/bin/sudo","-n","-l","/usr/bin/systemctl",*args)
+                emit("AUTH",{"command":"systemctl "+" ".join(args),"allowed":rc==0})
+    rc,out=run("/usr/bin/loginctl","show-user",str(os.getuid()),"-p","Linger","--value")
+    emit("USER_MANAGER",{"linger":out if out in ("yes","no") else "unknown"})
+    for port in (16947,16948):
+        emit("HTTP",{"port":port,"health":status(port,"health"),"metrics":status(port,"metrics")})
+    for p in [Path("/etc/systemd/system"),Path("/run/systemd/transient"),Path("/srv/swrlz"),Path("/usr/local/sbin")]:
+        emit("PATH",{"path":str(p),"writable":os.access(p,os.W_OK)})
+    # Only enumerate names of existing SWRLZ service helpers, not unrelated executables or content.
+    for root in (Path("/usr/local/sbin"),Path("/usr/local/bin")):
+        if root.is_dir():
+            for p in root.glob("swrlz*"):
+                if re.fullmatch(r"swrlz[-\w.]+",p.name):
+                    emit("HELPER",{"name":p.name,"path":str(p),"owner":p.stat().st_uid,"writable":os.access(p,os.W_OK)})
+    print("SWRLZ_BOOT_INSPECT_OK",flush=True)
+if __name__=="__main__":main()

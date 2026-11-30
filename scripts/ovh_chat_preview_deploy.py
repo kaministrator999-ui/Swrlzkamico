@@ -603,6 +603,10 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "scripts/ovh_boot_metrics_inspect.py" in changed_paths:
+        subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_boot_metrics_inspect.py")],check=True,timeout=120)
+        print(rev)
+        return
     if "scripts/ovh_vision_scheduler_deploy.py" in changed_paths:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_vision_scheduler_deploy.py")],check=True,timeout=460)
         if any(p.startswith("hosting/slot-8445/") for p in changed_paths):
