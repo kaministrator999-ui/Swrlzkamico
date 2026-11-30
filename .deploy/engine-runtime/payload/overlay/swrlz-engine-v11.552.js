@@ -878,6 +878,18 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   await until(()=>game.inspect().active&&!game.inspect().loading&&game.inspect().avatar&&window.SWYRL_ENGINE_PROJECT_LOAD.read().lastOutcome==="success","starter load");
   const a=se607State().avatar;checkAvatar(a);
   req(se608IsArena()&&se608Relays().length===3&&actors.length>=25,"native editable arena actors missing");
+  scene.updateMatrixWorld(true);
+  const byName=n=>actors.find(o=>o.userData.name===n||o.name===n);
+  const foundation=byName("Obsidian foundation"),gate=byName("Fracture Gate"),sign=byName("Arena instructions");
+  req(foundation&&gate&&sign,"native architecture names missing");
+  const floorTop=new THREE.Box3().setFromObject(foundation).max.y;
+  const strips=actors.filter(o=>/^(Long perimeter circuit|End perimeter circuit|Guide circuit)/.test(o.userData.name||o.name));
+  req(strips.length===6,"circuit actors missing");
+  const clearance=Math.min(...strips.map(o=>new THREE.Box3().setFromObject(o.children[1]).min.y-floorTop));
+  req(clearance>.01,"circuit inset intersects floor "+clearance);
+  const gateBounds=new THREE.Box3().setFromObject(gate),signBounds=new THREE.Box3().setFromObject(sign);
+  req(signBounds.max.x<gateBounds.min.x-.1,"instruction sign obstructs gate");
+
   req(!document.getElementById("projectHub").classList.contains("show"),"project menu did not close");
   const clips=JSON.stringify(a.rig.clips),weights=Array.from(a.mesh.geometry.getAttribute("skinWeight").array);
   const rest=a.mesh.geometry.getAttribute("position");
@@ -949,7 +961,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   restored.mesh.onAfterRender=function(...args){originalDraw?.apply(this,args);actualAvatarDraws++};
   const before=p()?.totalRendered;await until(()=>p()?.totalRendered>=before+3&&p()?.draws>0&&p()?.triangles>0&&actualAvatarDraws>=3,"native rendered avatar frames");
   const canvas=renderer.domElement,r=canvas.getBoundingClientRect();req(r.width>100&&r.height>100&&getComputedStyle(canvas).visibility!=="hidden","native canvas invisible");
-  result={ok:true,arenaActors,relayCount,relayObjective:true,editRoundTrip:true,labPreserved:true,starterCard:true,nativeScene:true,vertices:8880,bones:44,walk:true,run:true,syntheticGrip:true,maxHandError:Math.max(...handErrors),cameraOffset:true,cancel:true,autoComplete:true,deathHold:true,respawn:true,sourceUnchanged:true,projectRoundTrip:true,oldAvatarDisposed:true,headsetTested:false,draws:p().draws,triangles:p().triangles,actualAvatarDraws,maxRestError:restored.inspect().maxRestError};
+  result={ok:true,circuitClearance:clearance,gateClear:true,arenaActors,relayCount,relayObjective:true,editRoundTrip:true,labPreserved:true,starterCard:true,nativeScene:true,vertices:8880,bones:44,walk:true,run:true,syntheticGrip:true,maxHandError:Math.max(...handErrors),cameraOffset:true,cancel:true,autoComplete:true,deathHold:true,respawn:true,sourceUnchanged:true,projectRoundTrip:true,oldAvatarDisposed:true,headsetTested:false,draws:p().draws,triangles:p().triangles,actualAvatarDraws,maxRestError:restored.inspect().maxRestError};
   // The fixed OVH harness saves its UV receipt BEFORE the game test. Transfer
   // the actual completed game result in a visible, lossless screenshot strip,
   // never invent it from the earlier UV receipt. This is QA-only.
@@ -1249,12 +1261,12 @@ function se608BuildArena(){
  const structure=(kind,name,pos,scale,color,ry=0)=>{
   const a=makeDenStructure(kind,pos,true,name,color);a.position.fromArray(pos);a.scale.fromArray(scale);a.rotation.y=ry;a.userData.folder=folder+"Architecture";a.userData.tags=["fractured-reality",kind];a.userData.spawnPos=a.position.toArray();return a;
  };
- // Solid continuous flat floor; illuminated seams are flush with its upper surface.
+ // Solid continuous flat floor; illuminated insets sit above the foundation with deliberate depth clearance.
  structure("slab","Obsidian foundation",[0,-.3,0],[20,.3,20],violet);
  for(const sign of [-1,1]){
-  structure("floorPlate","Long perimeter circuit "+sign,[sign*9.65,-.046,0],[.28,.22,19.5],cyan);
-  structure("floorPlate","End perimeter circuit "+sign,[0,-.046,sign*9.65],[19.5,.22,.28],violet);
-  structure("floorPlate","Guide circuit "+sign,[sign*1.6,-.046,0],[.13,.22,12],gold);
+  structure("floorPlate","Long perimeter circuit "+sign,[sign*9.65,-.022,0],[.28,.22,19.5],cyan);
+  structure("floorPlate","End perimeter circuit "+sign,[0,-.022,sign*9.65],[19.0,.22,.28],violet);
+  structure("floorPlate","Guide circuit "+sign,[sign*1.6,-.022,0],[.13,.22,12],gold);
   for(const z of [-8,-3,3,8]){
    structure("pillar","Obsidian pylon "+sign+" / "+z,[sign*8.5,0,z],[.85,4.0,.85],violet);
    structure("floorPlate","Pylon cap "+sign+" / "+z,[sign*8.5,3.99,z],[1.4,.8,1.4],z<0?cyan:violet);
@@ -1265,8 +1277,8 @@ function se608BuildArena(){
   const relay=makeCrystal([x,0,z],color,true,"Energy Relay "+id.toUpperCase(),.8);
   relay.userData.folder=folder+"Objectives";relay.userData.tags=["fractured-reality","energy-relay","relay-"+id];
  }
- const sign=makeWorkspaceSign("Arena instructions","FRACTURED REALITY\nReach a relay and press trigger · activate all three",{accent:cyan,width:5,height:1.15,folder:folder+"Signs"},true);
- sign.position.set(0,2.7,-6.8);sign.userData.spawnPos=sign.position.toArray();
+ const sign=makeWorkspaceSign("Arena instructions","FRACTURED REALITY\nReach a relay and press trigger · activate all three",{accent:cyan,width:4.2,height:1.15,folder:folder+"Signs"},true);
+ sign.position.set(-4.6,2.7,-7.6);sign.userData.spawnPos=sign.position.toArray();
 }
 function se608NewState(){return {project:currentProject,active:new Set(),held:new Set(),completed:false}}
 function se608State(){if(!se608Session||se608Session.project!==currentProject)se608Session=se608NewState();return se608Session}
