@@ -68,7 +68,7 @@ function selectTool(item){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
  const a=api();const native=nativeItems().find(x=>x.name===item.name&&x.kind===item.kind);
  if(!native||native.disabled||!a?.inspect()){status('Tool is no longer available. Reopen its category.');return}
- if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}
+ if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();if(b.getAttribute('aria-pressed')==='true'){close();return}requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}
  if(a.inspect().family!==chosen)a.chooseFamily(chosen);
  const actual=flyoutItems().find(x=>x.name===item.name&&x.kind===item.kind);
  if(a.inspect()?.family!==chosen||!actual||actual.disabled){status('Native tool unavailable. Check its prerequisites.');renderTools();return}
@@ -114,5 +114,5 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-5',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-6',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
 })();
