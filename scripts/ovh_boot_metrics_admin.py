@@ -218,8 +218,89 @@ def main():
             report("CHAT_ONLY_ROLLBACK_OK" if not errors else "CHAT_ONLY_ROLLBACK_INCOMPLETE "+",".join(errors))
         raise RuntimeError("Chat-only activation failed at "+stage+": "+str(exc)) from None
     finally:unlock(fd)
+def metrics_baseline():
+    require(prop(CHAT,"FragmentPath")==str(CHAT_FILE) and prop(CHAT,"UnitFileState")=="enabled","Persistent chat baseline missing")
+    require(prop(CHAT,"Restart")=="on-failure" and prop(CHAT,"RestartUSec")=="10s","Chat crash recovery baseline missing")
+    require(prop(CHAT,"ActiveState")=="active" and prop(CODER,"ActiveState")=="active","Services not both active")
+    require(prop(CODER,"FragmentPath")==str(CODER_FILE) and prop(CODER,"UnitFileState")=="enabled","Coder service drift")
+    require(not prop(CODER,"DropInPaths") and not DROP.exists() and not DROP.is_symlink(),"Existing metrics override requires review")
+    require(prop(CHAT,"User") not in ("","root","0") and prop(CODER,"User") not in ("","root","0"),"Unexpected privileged workload")
+    require(healthy(16947) and vision_ready() and guest_rejected(),"Existing services did not pass baseline")
+    original=read_unit(CODER_FILE);chat=read_unit(CHAT_FILE)
+    override=candidate_metrics(original)
+    require(exec_start(original+"\n"+override)==exec_start(original)+" --metrics","Coder command changed beyond metrics")
+    return original,chat,override
+
+def metrics_only():
+    """Phase two: change only coder metrics; never roll back chat persistence."""
+    require(os.geteuid()==0,"Must be run by the server administrator")
+    original,chat,override=metrics_baseline()
+    with tempfile.TemporaryDirectory(prefix="swrlz-metrics-preflight-",dir="/root") as tmp:
+        p=Path(tmp)/CODER;p.write_text(original+"\n"+override)
+        result=subprocess.run(["/usr/bin/systemd-analyze","verify",str(p)],capture_output=True,timeout=30)
+        require(result.returncode==0,"systemd-analyze rejected metrics candidate")
+    backup=Path(tempfile.mkdtemp(prefix="swrlz-metrics-backup-",dir="/root"))
+    os.chmod(backup,0o700);atomic(backup/"coder.original",original,0o600)
+    print("Root-only backup:",backup,flush=True)
+    report("METRICS_ONLY_PREFLIGHT_OK")
+    fd=lock_cpu();stage="stop_chat";touched=False
+    try:
+        ctl("stop",CHAT)
+        stage="install_metrics_override"
+        DROP.parent.mkdir(mode=0o755,exist_ok=True)
+        require(not DROP.parent.is_symlink() and DROP.parent.stat().st_uid==0 and not DROP.parent.stat().st_mode&0o022,"Unexpected metrics drop-in directory")
+        touched=True
+        atomic(DROP,override)
+        ctl("daemon-reload")
+        stage="coder_restart"
+        ctl("restart",CODER,timeout=210)
+        stage="coder_health"
+        wait_for(lambda:healthy(16947),300,"Coder health")
+        report("METRICS_ONLY_CODER_HEALTH_OK")
+        stage="native_metrics"
+        wait_for(metrics_ready,30,"Native metrics")
+        report("METRICS_ONLY_NATIVE_OK")
+        unlock(fd);fd=None
+        stage="chat_recovery"
+        ctl("start",CHAT,timeout=210)
+        wait_for(guest_rejected,60,"Chat authentication")
+        wait_for(vision_ready,180,"Resident vision prewarm")
+        stage="dashboard"
+        def dashboard_ready():
+            d=json.loads(request(8768,"/api/metrics")[1]).get("inference",{})
+            return "active_requests" in d.get("coder",{}) and d.get("vision_ready") is True
+        wait_for(dashboard_ready,45,"Dashboard metrics")
+        require(read_unit(CHAT_FILE)==chat and prop(CHAT,"UnitFileState")=="enabled" and prop(CHAT,"Restart")=="on-failure" and prop(CHAT,"RestartUSec")=="10s" and prop(CHAT,"ActiveState")=="active","Persistent chat policy not preserved")
+        report("METRICS_ONLY_CHAT_PERSISTENCE_PRESERVED")
+        report("METRICS_ONLY_COMPLETE")
+    except BaseException as exc:
+        unlock(fd);fd=None
+        report("METRICS_ONLY_FAILED stage="+stage+" type="+type(exc).__name__)
+        errors=[]
+        def attempt(label,fn):
+            try:fn()
+            except Exception as e:errors.append(label+":"+type(e).__name__)
+        if touched:
+            attempt("stop_chat",lambda:ctl("stop",CHAT))
+            attempt("remove_metrics",lambda:DROP.unlink(missing_ok=True))
+            attempt("daemon_reload",lambda:ctl("daemon-reload"))
+            attempt("restart_coder",lambda:ctl("restart",CODER,timeout=210))
+            attempt("coder_health",lambda:wait_for(lambda:healthy(16947),300,"Original coder health"))
+        attempt("start_chat",lambda:ctl("start",CHAT,timeout=210))
+        attempt("auth",lambda:wait_for(guest_rejected,60,"Original chat authentication"))
+        attempt("vision",lambda:wait_for(vision_ready,180,"Original vision recovery"))
+        attempt("chat_policy",lambda:require(read_unit(CHAT_FILE)==chat and prop(CHAT,"UnitFileState")=="enabled" and prop(CHAT,"Restart")=="on-failure","Chat policy changed"))
+        report("METRICS_ONLY_ROLLBACK_OK" if not errors else "METRICS_ONLY_ROLLBACK_INCOMPLETE "+",".join(errors))
+        raise RuntimeError("Metrics activation failed at "+stage+": "+str(exc)) from None
+    finally:unlock(fd)
+
 def check_live_sources():
     require(os.geteuid()!=0,"Read-only check must use deploy account")
+    if prop(CHAT,"FragmentPath")==str(CHAT_FILE):
+        metrics_baseline()
+        print("SWRLZ_BOOT_ADMIN_METRICS_ONLY_PREFLIGHT_OK",flush=True)
+        print("SWRLZ_BOOT_ADMIN_LIVE_SOURCE_OK",flush=True)
+        return
     source=current_chat_source()
     print("SWRLZ_BOOT_ADMIN_SOURCE_"+("RUNTIME_RECOVERY" if source==RUNTIME_FALLBACK else "TRANSIENT"),flush=True)
     require(prop(CODER,"FragmentPath")==str(CODER_FILE) and not prop(CODER,"DropInPaths"),"Unexpected coder source")
@@ -237,5 +318,6 @@ def check_live_sources():
 if __name__=="__main__":
     import sys
     if sys.argv[1:]==["--check-live-sources"]:check_live_sources()
+    elif sys.argv[1:]==["--metrics-only"]:metrics_only()
     elif not sys.argv[1:]:main()
     else:raise SystemExit("Unsupported arguments")

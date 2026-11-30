@@ -49,4 +49,14 @@ for node in ast.walk(tree):
             assert not (isinstance(node.args[0],ast.Constant) and node.args[0].value=="restart"),"Unexpected service restart"
         if node.func.id=="atomic" and node.args:
             assert not (isinstance(node.args[0],ast.Name) and node.args[0].id in ("DROP","CODER_FILE")),"Unexpected coder modification"
+# Phase two must not alter the persistent chat fragment or its boot link.
+tree=ast.parse(inspect.getsource(m.metrics_only))
+for node in ast.walk(tree):
+    if isinstance(node,ast.Call):
+        if isinstance(node.func,ast.Name) and node.func.id=="ctl" and node.args:
+            assert not (isinstance(node.args[0],ast.Constant) and node.args[0].value in ("enable","disable"))
+        if isinstance(node.func,ast.Name) and node.func.id=="atomic" and node.args:
+            assert not (isinstance(node.args[0],ast.Name) and node.args[0].id in ("CHAT_FILE","RUNTIME_FALLBACK","BOOT_LINK"))
+        if isinstance(node.func,ast.Attribute) and node.func.attr=="unlink":
+            assert isinstance(node.func.value,ast.Name) and node.func.value.id=="DROP"
 print("SWRLZ_BOOT_ADMIN_FIXTURES_OK")
