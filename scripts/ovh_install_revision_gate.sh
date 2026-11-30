@@ -10,12 +10,13 @@ LOCKDIR=/var/lib/swrlz-revision-gate
 test -f "$SRC" && test ! -L "$SRC"
 test -f "$GATE" && test ! -L "$GATE"
 test "$(stat -c %u "$GATE")" = 0
+mode=$(stat -c %a "$GATE")
+(( (8#$mode & 022) == 0 ))
 test ! -e "$BACKUP" && test ! -L "$BACKUP"
 id swrlz-deploy >/dev/null
 group=$(id -gn swrlz-deploy)
+test ! -e "$LOCKDIR" && test ! -L "$LOCKDIR"
 install -d -o root -g "$group" -m 0750 "$LOCKDIR"
-test ! -L "$LOCKDIR" && test "$(stat -c %u "$LOCKDIR")" = 0
-test ! -e "$LOCKDIR/checkout.lock"
 install -o root -g "$group" -m 0660 /dev/null "$LOCKDIR/checkout.lock"
 install -o root -g root -m 0755 "$GATE" "$BACKUP"
 tmp=$(mktemp /usr/local/bin/.swrlz-revision.XXXXXX)

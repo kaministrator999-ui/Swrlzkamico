@@ -22,6 +22,21 @@ PINNED = {
     "engine-runtime": "swrlz-engine-runtime-deploy",
 }
 SHA = re.compile(r"[0-9a-f]{40}\Z")
+# Explicit deployed inputs, rather than the entire shared repository. Reject a
+# pinned release if a newer commit changed its own component's source.
+CHAT_SCOPE = (
+    "scripts/ovh_chat_preview_deploy.py", "scripts/ovh_wheely_deploy.py",
+    "scripts/ovh_vision_stage.py", "scripts/ovh_vision_connect.py",
+    "scripts/ovh_vision_runtime.py", "scripts/qa_vision_isolated.py",
+    "scripts/ovh_vision_benchmark.py", "scripts/ovh_vision_warm_deploy.py",
+    "scripts/ovh_vision_scheduler_deploy.py", "scripts/ovh_boot_metrics_inspect.py",
+    "scripts/ovh_boot_metrics_admin.py", "scripts/test_ovh_boot_metrics_admin.py",
+    "scripts/wheely.js", "scripts/wheely.css", "scripts/qa_wheely.py",
+    "scripts/ovh_static_hosting.py", "infra/account-storage", ".deploy/account-storage",
+    "hosting", "hf_space", "chat", "api", "swyrlz", "requirements.txt", "pyproject.toml",
+)
+ENGINE_SCOPE = (".deploy/engine-runtime/payload", ".deploy/engine-uv/payload")
+ACTIVE_LOCK_FD = None
 
 def git(*args):
     return subprocess.check_output([GIT, "-C", str(SOURCE), *args], text=True).strip()
@@ -29,6 +44,7 @@ def git(*args):
 def legacy(command, capture=False):
     env = dict(os.environ, SSH_ORIGINAL_COMMAND=command)
     p = subprocess.run([str(LEGACY)], env=env, stdout=subprocess.PIPE if capture else None,
+                       pass_fds=(() if ACTIVE_LOCK_FD is None else (ACTIVE_LOCK_FD,)),
                        text=True, check=True)
     return p.stdout if capture else None
 
@@ -50,6 +66,9 @@ def transaction(action, sha):
     if git("rev-parse", "--verify", sha + "^{commit}") != sha:
         raise RuntimeError("Requested revision is not an exact commit")
     git("merge-base", "--is-ancestor", sha, tip)
+    scope = CHAT_SCOPE if action == "chat" else ENGINE_SCOPE
+    # An unrelated commit is permitted; a newer same-component input is not.
+    git("diff", "--quiet", sha, tip, "--", *scope)
     clean()
     ref = git("rev-parse", "--abbrev-ref", "HEAD")
     if ref not in ("main", "HEAD"):
@@ -85,13 +104,16 @@ def dispatch(command):
         legacy(command)
 
 def main():
+    global ACTIVE_LOCK_FD
     if os.geteuid() == 0:
         raise RuntimeError("Gate must run unprivileged")
     fd = os.open(LOCK, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
+        ACTIVE_LOCK_FD = fd
         dispatch(os.environ.get("SSH_ORIGINAL_COMMAND", ""))
     finally:
+        ACTIVE_LOCK_FD = None
         os.close(fd)
 
 if __name__ == "__main__":
