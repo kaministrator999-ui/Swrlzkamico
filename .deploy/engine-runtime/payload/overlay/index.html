@@ -9829,43 +9829,6 @@ body[data-se225-workspace=materials] #se225MaterialsPanel[data-se330-ui] .se330-
 body[data-se225-workspace=materials] #se225MaterialsPanel[data-se330-ui] .se330-preset-card #se225MCreate{
  flex:1 1 100%!important;
 }
-</style><style id="swrlzModelToolsUI38">/* UI37: compact native tool categories, not proxy controls.
-   Limit changes to Model mode; Rigging and Animation retain their own chrome. */
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] .atelier-body{
- grid-template-rows:minmax(140px,1fr) 96px 0px!important;
-}
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false][data-se474-settings-open=true] .atelier-body{
- grid-template-rows:minmax(140px,1fr) 96px minmax(0,30dvh)!important;
-}
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] #modelAtelierToolRail{
- display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
- grid-template-rows:repeat(2,minmax(0,1fr));gap:4px!important;padding:4px!important;
- overflow:visible!important;align-items:stretch!important;z-index:92!important;
-}
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] #modelAtelierToolRail>button{
- width:100%!important;min-width:0!important;max-width:100%!important;
- min-height:0!important;height:100%!important;margin:0!important;padding:3px 2px!important;
- font-size:10px!important;line-height:1.1!important;
-}
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=false] #modelAtelierToolRail>#se473RailFold{
- position:static!important;inset:auto!important;min-height:0!important;width:100%!important;
-}
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=true] .atelier-body{
- grid-template-rows:minmax(140px,1fr) 54px 0px!important;
-}
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed=true] #modelAtelierToolRail>#se473RailFold{
- position:static!important;inset:auto!important;width:100%!important;
-}
-/* SE475 relocates the native flyout to .atelier-body. Keep its measured
-   placement and scrollable contents; do not position relative to the rail. */
-html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=model][data-se251-layout=compact][data-se475-mounted=true] .atelier-body>#se474ToolFlyout:not([hidden]){
- left:var(--se475-flyout-x,5px)!important;top:var(--se475-flyout-y,5px)!important;
- right:auto!important;bottom:auto!important;
- width:var(--se475-flyout-width,212px)!important;
- max-height:min(300px,calc(100% - 10px))!important;
- overflow-y:auto!important;pointer-events:auto!important;
-}
-/* Desktop portal already escapes the scroll column through SE475. */
 </style></head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
