@@ -13,6 +13,8 @@ READY_FILE=CACHE/".resident-ready.json"
 BAD_FILE=CACHE/".resident-unhealthy"
 LEASE_FILE=CACHE/".inference.lock"
 DIAG_FILE=CACHE/".resident-status.json"
+CPU_LEASE_FILE=CACHE/".cpu-inference.lock"
+CPU_STATE=CACHE/".cpu-inference-state.json"
 STOP=threading.Event()
 RESIDENT=None
 MANAGER=None
@@ -102,6 +104,40 @@ def lease(wait=0):
 def release(fd):
     if fd is not None:
         fcntl.flock(fd,fcntl.LOCK_UN);os.close(fd)
+def write_metric(name,data):
+    # Private, bounded numeric operational telemetry only, no prompts or user IDs.
+    path=CACHE/name
+    fd,tmp=tempfile.mkstemp(prefix=".perf-",dir=CACHE)
+    try:
+        os.fchmod(fd,0o600)
+        with os.fdopen(fd,"w") as f:json.dump(data,f,allow_nan=False)
+        os.replace(tmp,path)
+    finally:
+        if os.path.exists(tmp):os.unlink(tmp)
+def cpu_take(kind):
+    fd=os.open(CPU_LEASE_FILE,os.O_CREAT|os.O_RDWR|os.O_CLOEXEC|os.O_NOFOLLOW,0o600)
+    try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:os.close(fd);return None
+    try:write_metric(CPU_STATE.name,{"active":kind,"at":time.time()})
+    except OSError:pass
+    return fd
+def cpu_release(fd):
+    if fd is not None:
+        try:write_metric(CPU_STATE.name,{"active":None,"at":time.time()})
+        except OSError:pass
+        release(fd)
+def cpu_wait(kind):
+    started=time.monotonic()
+    while True:
+        fd=cpu_take(kind)
+        if fd is not None:
+            waited=time.monotonic()-started
+            if waited>=.2:yield {"type":"STATUS","phase":"INFERENCE_ADMITTED","reason":f"CPU inference slot acquired after {waited:.2f}s"}
+            return fd,waited
+        if time.monotonic()-started>=240:
+            return None,time.monotonic()-started
+        yield {"type":"STATUS","phase":"INFERENCE_QUEUED","reason":"Waiting for the shared CPU inference slot"}
+        time.sleep(1)
 def proc_info(pid):
     try:
         p=Path(f"/proc/{pid}")
@@ -189,7 +225,7 @@ def prewarm(port):
 def monitor():
     global RESIDENT
     while not STOP.is_set():
-        fd=None
+        fd=None;cpu_fd=None
         try:
             # Emergency protection even when another worker holds the lease.
             if RESIDENT is not None and available()<2*GIB:stop_resident()
@@ -198,6 +234,12 @@ def monitor():
                 if RESIDENT is not None and (RESIDENT.poll() is not None or BAD_FILE.exists() or available()<int(3.5*GIB)):
                     stop_resident();BAD_FILE.unlink(missing_ok=True)
                 if RESIDENT is None and resident_pid() is None and available()>=int(7.5*GIB) and ready():
+                    cpu_fd=cpu_take("vision-prewarm")
+                    if cpu_fd is None:
+                        diagnostic("waiting_for_cpu")
+                        release(fd);fd=None
+                        STOP.wait(2)
+                        continue
                     diagnostic("binding")
                     with socket.socket() as s:s.bind(("127.0.0.1",PORT))
                     READY_FILE.unlink(missing_ok=True);BAD_FILE.unlink(missing_ok=True)
@@ -218,7 +260,7 @@ def monitor():
             code=str(exc) if isinstance(exc,RuntimeError) and re.fullmatch(r"VISION_[A-Za-z0-9_]+",str(exc)) else type(exc).__name__
             diagnostic("failed",code)
             stop_resident()
-        finally:release(fd)
+        finally:release(fd);cpu_release(cpu_fd)
         STOP.wait(5 if RESIDENT is not None else 20)
     stop_resident()
 def start_resident():
@@ -232,9 +274,13 @@ def shutdown_resident():
     if MANAGER is not None:MANAGER.join(timeout=2)
     stop_resident()
 def events(prompt,images,history=()):
-    started=time.monotonic();fd=None;process=None;port=None;warm=False;bad=True
+    started=time.monotonic();fd=None;cpu_fd=None;process=None;port=None;warm=False;bad=True
     first=None;usage={};timings={};watch_stop=threading.Event();watcher=None
     try:
+        cpu_fd,queue_wait=yield from cpu_wait("vision")
+        if cpu_fd is None:
+            yield {"type":"FAILED","reason":"Inference queue timed out. Please retry."};return
+        model_start=time.monotonic()
         fd=lease()
         if fd is None:
             yield {"type":"STATUS","phase":"VISION_WAIT","reason":"Waiting for the local vision slot"}
@@ -252,7 +298,7 @@ def events(prompt,images,history=()):
             yield {"type":"STATUS","phase":"VISION_LOADING","reason":"Loading the local vision model"}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
             process=new_model(port);pid=process.pid
-        load_s=time.monotonic()-started
+        load_s=time.monotonic()-model_start
         mem_min=[available()];cpu_start,_=proc_info(pid)
         def watch():
             while not watch_stop.wait(.3):
@@ -293,10 +339,12 @@ def events(prompt,images,history=()):
         if first is None:raise RuntimeError("VISION_EMPTY_RESPONSE")
         duration=time.monotonic()-inference_start
         cpu_end,rss=proc_info(pid)
-        stats={"modelId":MODEL_ID,"resident":warm,"modelAcquireMs":round(load_s*1000),"firstTokenLatencyMs":round(first*1000),"inferenceMs":round(duration*1000),"totalMs":round((time.monotonic()-started)*1000),"completionTokens":usage.get("completion_tokens",timings.get("predicted_n")),"prefillMs":timings.get("prompt_ms"),"decodeMs":timings.get("predicted_ms"),"tokensPerSecond":timings.get("predicted_per_second"),"minAvailableGiB":round(min(mem_min[0],available())/GIB,2),"rssGiB":round(rss/GIB,2) if rss is not None else None,"cpuCoreEquivalents":round((cpu_end-cpu_start)/duration,2) if cpu_end is not None and cpu_start is not None and duration>0 else None}
+        stats={"modelId":MODEL_ID,"resident":warm,"cpuQueueWaitMs":round(queue_wait*1000),"modelAcquireMs":round(load_s*1000),"firstTokenLatencyMs":round(first*1000),"inferenceMs":round(duration*1000),"totalMs":round((time.monotonic()-started)*1000),"completionTokens":usage.get("completion_tokens",timings.get("predicted_n")),"prefillMs":timings.get("prompt_ms"),"decodeMs":timings.get("predicted_ms"),"tokensPerSecond":timings.get("predicted_per_second"),"minAvailableGiB":round(min(mem_min[0],available())/GIB,2),"rssGiB":round(rss/GIB,2) if rss is not None else None,"cpuCoreEquivalents":round((cpu_end-cpu_start)/duration,2) if cpu_end is not None and cpu_start is not None and duration>0 else None}
         if warm:erase(port)
         bad=False
         if not warm:stop(process);process=None
+        try:write_metric(".last-vision-perf.json",{"at":time.time(),**stats})
+        except (OSError,ValueError):pass
         yield {"type":"GENERATION_TELEMETRY","telemetry":stats}
         speed=stats["tokensPerSecond"]
         speed_label=f"{speed:.2f} tok/s" if isinstance(speed,(float,int)) else "rate unavailable"
@@ -313,19 +361,33 @@ def events(prompt,images,history=()):
             # A cancelled or failed turn cannot leave its slot reusable.
             try:erase(PORT)
             except Exception:BAD_FILE.touch(mode=0o600,exist_ok=True)
-        release(fd)
-def measured_events(source):
-    """Station response timing, independent of any model's internal token counters."""
-    started=time.monotonic();first=False
+        release(fd);cpu_release(cpu_fd)
+def measured_events(source,coordinate=True):
+    """Serialize model-bearing Station streams and record actual response events."""
+    started=time.monotonic();first=None;fd=None;queued=0;telemetry={}
     try:
+        if coordinate:
+            fd,queued=yield from cpu_wait("text")
+            if fd is None:
+                yield {"type":"FAILED","reason":"Inference queue timed out. Please retry."};return
+        admitted=time.monotonic()
         for event in source:
             kind=event.get("type") if isinstance(event,dict) else None
-            if kind=="DELTA" and event.get("text") and not first:
-                first=True
-                yield {"type":"STATUS","phase":"RESPONSE_FIRST_TEXT","reason":f"First response text after {time.monotonic()-started:.2f}s (worker event stream)"}
+            if kind=="GENERATION_TELEMETRY" and isinstance(event.get("telemetry"),dict):
+                telemetry={k:v for k,v in event["telemetry"].items() if k in ("completionTokens","firstTokenLatencyMs","tokensPerSecond","prefillMs","decodeMs","inferenceMs","totalMs") and isinstance(v,(int,float)) and not isinstance(v,bool)}
+            if kind=="DELTA" and event.get("text") and first is None:
+                first=time.monotonic()-started
+                yield {"type":"STATUS","phase":"RESPONSE_FIRST_TEXT","reason":f"First response text after {first:.2f}s (worker event stream)"}
             if kind in ("COMPLETE","COMPLETED","FAILED"):
-                yield {"type":"STATUS","phase":"RESPONSE_TIMING","reason":f"Response event stream completed in {time.monotonic()-started:.2f}s"}
+                total=time.monotonic()-started
+                if coordinate:
+                    stats={"at":time.time(),"queueMs":round(queued*1000),"firstTextMs":round(first*1000) if first is not None else None,"responseMs":round(total*1000),"admittedMs":round((time.monotonic()-admitted)*1000),"completed":kind!="FAILED","modelReported":telemetry}
+                    try:write_metric(".last-text-perf.json",stats)
+                    except (OSError,ValueError):pass
+                yield {"type":"STATUS","phase":"RESPONSE_TIMING","reason":f"Response event stream finished in {total:.2f}s"+(f" · CPU queue {queued:.2f}s" if coordinate else "")}
             yield event
     finally:
-        close=getattr(source,"close",None)
-        if close:close()
+        try:
+            close=getattr(source,"close",None)
+            if close:close()
+        finally:cpu_release(fd)
