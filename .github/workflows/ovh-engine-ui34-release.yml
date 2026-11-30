@@ -1,0 +1,244 @@
+name: OVH publish visually reviewed UI34 cumulative studio chrome with exact SE607 runtime
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui34-release.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui34-ovh-review-evidence
+          path: reviewed
+          run-id: 46378202582
+          github-token: ${{ github.token }}
+      - name: Verify unchanged live baseline before staging the exact reviewed runtime
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-engine-check | grep -Fx SWRLZ_ENGINE_GATE_OK
+          remote swrlz-engine-browser-live > "$d/live"
+          python3 - "$d/live" <<'PY'
+          import base64,io,json,sys,zipfile
+          from pathlib import Path
+          lines=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(lines)==1
+          with zipfile.ZipFile(io.BytesIO(base64.b64decode(lines[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing']
+          assert r['served']['swrlz-engine-v11.552.js']=='570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'
+          assert r['served']['modeler.html']=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          assert r['sceneSha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          print('LIVE_BASELINE_MATCH_NO_CHARACTER_CHANGE')
+          PY
+      - name: Seal byte-identical reviewed runtime without altering character payload
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          BASE=$(git rev-parse HEAD)
+          # Preserve the in-progress SE608 candidate exactly; refuse other engine revisions.
+          git diff --quiet 01c95617d458273a518d55352152ba7afe677493 HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git restore --source=3e843a005cd4c5273bb2f3cd1b0d651cd29d1a57 -- .deploy/engine-runtime/payload
+          git diff --exit-code "$BASE" -- .deploy/engine-uv/payload
+          git diff --exit-code 9c348797d1c6fdd7924e2d28635bcddb0c20b0c9 -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('.deploy/engine-runtime/payload');p=root/'manifest.json';m=json.loads(p.read_text())
+          assert m['qaOnly'] is True
+          expected={'modeler.html':'83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c','swrlz-engine-v11.552.js':'570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'}
+          gate=json.loads(Path('reviewed/ui34-visual-gate.json').read_text())
+          assert set(gate)=={'mobile','desktop'} and all(v['pass'] and v['fraction']>=.03 for v in gate.values())
+          for rel,rec in m['assets'].items():
+              data=(root/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==rec['sha256'] and len(data)==rec['bytes']
+          profiles={}
+          for profile in ('mobile','desktop'):
+              folder=Path('reviewed')/profile
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and r['sandbox'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+              assert r['profile']==profile and r['mode']=='candidate'
+              assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+              assert all(r['served'][k]==v==m['assets'][k]['sha256'] for k,v in expected.items())
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png'}
+                  assert hashlib.sha256((folder/name).read_bytes()).hexdigest()==digest
+              profiles[profile]=r
+          m['qaOnly']=False
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':profiles['desktop']['sceneSha256'],'profiles':profiles}
+          m['browserRun']=46378202582
+          assert m['ui34Integration']['fixtureFree'] is True
+          assert m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          m['ui34Review']={'testedCommit':'3e843a005cd4c5273bb2f3cd1b0d651cd29d1a57','sourceCommit':'288af4e4ce9b7e093772cfec19f7ec3ba657a5f4','artifactId':15357496750,'gameReviewRun':46330220201,'particleReviewRun':46372275428,'materialReviewRun':46376932043,'scope':'Exact cumulative approved studio CSS; released renderer and starter assets unchanged','remaining':['Deeper editing tool and menu interactions','Physical VR headset']}
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add .deploy/engine-runtime/payload
+          git commit -m 'Seal exact visually reviewed UI34 studio chrome on live SE607; preserve staged SE608'
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git merge-base --is-ancestor "$BASE" origin/main
+            git diff --quiet "$BASE" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            git rebase origin/main
+            BASE=$(git rev-parse HEAD^)
+            if git push origin HEAD:main; then pushed=true; break; fi
+          done
+          test "$pushed" = true
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git push origin HEAD:refs/heads/release/ui34-reviewed
+      - name: Deploy with restricted runtime-only gate and verify both live browser profiles
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          CLEAN: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$CLEAN"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$CLEAN" "$actual"
+            git diff --quiet "$CLEAN" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          remote swrlz-engine-runtime-deploy | tee "$d/deploy"
+          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
+          code=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
+          test "$code" = 401
+          grep -qi '^www-authenticate: Basic' "$d/headers"
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-live
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            status=0
+            remote "$cmd" > "$d/live" || status=$?
+            PROFILE="$profile" python3 - "$d/live" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('live-evidence')/profile;out.mkdir(parents=True,exist_ok=True)
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert r['sceneSha256']==m['browserReceipt']['hash']
+          approved=json.loads((Path('reviewed')/profile/'receipt.json').read_text())
+          assert r['served']==approved['served'] and r['sceneSha256']==approved['sceneSha256']
+          assert set(r['screenshots'])==set(approved['screenshots'])
+          differences=[k for k,v in r['screenshots'].items() if v!=approved['screenshots'][k]]
+          (out/'comparison.json').write_text(json.dumps({'differentScreenshots':differences,'sameFiles':True,'visualApproval':False},indent=2))
+          print('UI34_LIVE_CAPTURED',profile,json.dumps(differences))
+          PY
+            test "$status" = 0
+          done
+      - name: Reject live blank viewport using actual screenshot pixels
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/ui34-live"
+          "$RUNNER_TEMP/ui34-live/bin/pip" install --disable-pip-version-check 'Pillow==11.3.0'
+          "$RUNNER_TEMP/ui34-live/bin/python" - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          import json
+          results={}
+          for profile in ('mobile','desktop'):
+              p=Path('live-evidence')/profile/'native-numbered-model.png'
+              im=Image.open(p).convert('RGB');w,h=im.size
+              roi=im.crop((int(w*.25),int(h*.43),int(w*.75),int(h*.73)))
+              pixels=list(roi.getdata())
+              colored=sum(max(p)>145 and max(p)-min(p)>35 for p in pixels)
+              ratio=colored/len(pixels)
+              results[profile]={'coloredPixels':colored,'fraction':ratio,'pass':ratio>=.03}
+          Path('live-evidence/ui34-live-visual-gate.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          assert all(r['pass'] for r in results.values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui34-live-evidence
+          path: live-evidence/
+          if-no-files-found: warn
+      - name: Restore exact prior SE608 candidate after independent runtime promotion
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact SE608 candidate after independent UI34 production deployment'
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED" origin/main
+            git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            git rebase origin/main
+            git diff --quiet "$BASE" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            if git push origin HEAD:main; then pushed=true; break; fi
+          done
+          test "$pushed" = true
