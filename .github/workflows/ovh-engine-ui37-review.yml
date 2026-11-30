@@ -1,0 +1,192 @@
+name: OVH UI37 Model Studio compact rail and native Vertex Ring review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-ui37-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Stage exact clean baseline and preflighted UI candidate
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # Capture the latest shared candidate under the existing browser lock.
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          BASE=$(git rev-parse HEAD)
+          # Temporarily review only the exact live SE608 baseline under the browser lock.
+          # Restore the newer character candidate afterward, byte-for-byte.
+          git restore --source=23adf19154676ca829dfb2ca6849d5527ac78c4b -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json'; m=json.loads(p.read_text())
+          scene='scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json'
+          assert not m['qaOnly'] and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c'
+          assert m['requiredStarterAssets'][scene]['sha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          rel='swrlz-engine-v11.552.js';target=R/'overlay'/rel
+          raw=target.read_bytes();assert rec(raw)==m['assets'][rel]
+          assert rec(raw)['sha256']=='f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b'
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for path,meta in u['assets'].items():
+              assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          css=Path('projects/swrlz-forge-moba/runtime/model_tools_forward_ui37.css').read_text()
+          style='<style id="swrlzModelToolsUI37">'+css+'</style>'
+          for page in ('index.html','modeler.html'):
+              path=R/'overlay'/page;data=path.read_bytes();assert rec(data)==m['assets'][page]
+              html=data.decode();assert html.count('</head>')==1 and 'swrlzModelToolsUI37' not in html
+              path.write_bytes(html.replace('</head>',style+'</head>',1).encode())
+              m['assets'][page]=rec(path.read_bytes())
+          source=raw.decode()
+          anchor='window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze('
+          assert source.count(anchor)==1
+          fixture="\n/* UI37 MODEL TOOL QA ONLY: no edits to authored mesh. */\nif(new URLSearchParams(location.search).get(\"serverqa\")===\"1\"){\n const api=window.SWYRL_ENGINE_UV_NUMBERING,original=api.inspect.bind(api);\n let armed=false,started=false,ready=false,uvReceipt=null;\n document.addEventListener(\"click\",e=>{if(e.target?.closest?.(\"[data-se556-view]\"))armed=true},true);\n const waitFrame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));\n const require=(v,m)=>{if(!v)throw Error(\"UI37 \"+m)};\n const q=s=>document.querySelector(s);\n const bounds=e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};\n function hit(e){\n  if(!e)return false;\n  const r=bounds(e);\n  return r.width>0&&r.height>0&&r.left>=-.5&&r.right<=innerWidth+.5&&r.top>=-.5&&r.bottom<=innerHeight+.5&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));\n }\n async function inspectTools(){\n  const tools=window.SWYRL_ENGINE_PROGRESSIVE_TOOLS_474;\n  const workshop=window.SWYRL_ENGINE_MODEL_WORKSHOP;\n  require(tools&&workshop,\"native tools missing\");\n  const panel=q('#modelAtelierPanel'),rail=q('#modelAtelierToolRail');\n  require(panel&&!panel.hidden&&rail,\"model panel missing\");\n  const family=name=>Array.from(rail.querySelectorAll('button')).find(b=>!b.closest('#se474ToolFlyout')&&b.textContent.trim()===name);\n  const sculpt=family('Sculpt');\n  if(panel.dataset.se473RailCollapsed===\"true\"){const toggle=q('#se473RailFold');require(hit(toggle),\"tool rail unavailable\");toggle.click();await waitFrame()}\n  require(panel.dataset.se473RailCollapsed===\"false\",\"rail did not expand\");\n  const categories=Array.from(rail.querySelectorAll(\":scope>button\")).filter(b=>b.id!==\"se473RailFold\");\n  if(panel.dataset.se251Layout===\"compact\")require(categories.length>=8&&categories.every(hit),\"compact categories not fully reachable \"+JSON.stringify(categories.map(b=>({name:b.textContent,box:bounds(b),hit:hit(b)}))));\n  require(hit(sculpt),\"Sculpt is not reachable\");sculpt.click();await waitFrame();\n  require(tools.inspect()?.family==='Sculpt'&&tools.inspect()?.flyout,\"Sculpt flyout did not open\");\n  const vertex=q('#se474ToolFlyout [data-se474-value=\"Vertex\"]');\n  const flyout=q('#se474ToolFlyout');\n  require(flyout?.parentElement===panel.querySelector('.atelier-body'),\"native portal is not attached to editor body\");\n  if(!hit(vertex)){vertex?.scrollIntoView({block:\"nearest\",inline:\"nearest\"});await waitFrame()}\n  require(hit(vertex),\"Vertex tool is clipped or obstructed \"+JSON.stringify({flyout:bounds(flyout),vertex:vertex?bounds(vertex):null,placement:flyout.dataset.se475Placement}));\n  const flyoutProof={bounds:bounds(flyout),vertex:bounds(vertex),hit:hit(vertex)};\n  vertex.click();await waitFrame();\n  require(tools.inspect()?.tool==='Vertex',\"native Vertex activation failed\");\n  const close=flyout.querySelector(\".se474-flyout-title button\");\n  require(hit(close),\"flyout close control unavailable\");close.click();await waitFrame();\n  require(!tools.inspect()?.flyout,\"native flyout did not close\");\n  const single=q('#se474SpecificModes [data-se474-value=\"single\"]');\n  if(!hit(single)){single?.scrollIntoView({block:\"nearest\",inline:\"nearest\"});await waitFrame()}\n  require(hit(single),\"Single vertex control unavailable\");single.click();await waitFrame();\n  require(tools.inspect()?.mode==='single'&&workshop.inspect()?.selection?.mode==='vertex'&&!tools.inspect()?.settings,\"Single vertex mode did not reach native selection\");\n  const ring=q('#se474SpecificModes [data-se474-value=\"ring\"]');\n  if(!hit(ring)){ring?.scrollIntoView({block:\"nearest\",inline:\"nearest\"});await waitFrame()}\n  require(hit(ring),\"Vertex ring control unavailable\");ring.click();await waitFrame();\n  require(tools.inspect()?.mode==='ring'&&tools.inspect()?.settings,\"Ring settings did not open\");\n  const inspector=panel.querySelector('.atelier-inspector'),settings=q('#se466RingMode');\n  require(inspector&&bounds(inspector).width>0&&bounds(inspector).height>0&&settings,\"native ring inspector missing\");\n  const details=q(\"#se466RingControls\");require(details&&!details.hidden,\"native ring controls hidden\");\n  if(!details.open){const summary=details.querySelector(\"summary\");summary?.scrollIntoView({block:\"nearest\",inline:\"nearest\"});await waitFrame();require(hit(summary),\"ring settings summary unavailable\");summary.click();await waitFrame()}\n  settings.scrollIntoView({block:\"nearest\",inline:\"nearest\"});await waitFrame();require(hit(settings),\"native ring selector inaccessible \"+JSON.stringify({inspector:bounds(inspector),field:bounds(settings)}));\n  const result={flyoutProof,categories:categories.length,rail:bounds(rail),tool:tools.inspect(),selection:workshop.inspect()?.selection?.mode,inspector:bounds(inspector),ringField:bounds(settings),previewActive:!!workshop.inspect()?.preview?.active};\n  require(!result.previewActive,\"unexpected mesh mutation preview\");\n  const report=document.createElement('pre');report.textContent=\"UI37 MODEL TOOL READY \"+JSON.stringify(result);\n  Object.assign(report.style,{position:\"fixed\",bottom:\"0\",left:\"0\",maxWidth:\"calc(100vw - 4px)\",whiteSpace:\"pre-wrap\",background:\"#101828\",color:\"#d9f4ff\",font:\"10px monospace\",padding:\"3px\",margin:\"0\",zIndex:\"2147483646\",pointerEvents:\"none\"});\n  document.body.append(report);await waitFrame();ready=true;\n }\n window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){\n  const actual=original(...args);\n  if(!armed)return actual;\n  if(!started&&!document.getElementById(\"se552UVHost\")&&actual.labels>=1){\n   uvReceipt=actual;started=true;setTimeout(()=>inspectTools().catch(e=>{setTimeout(()=>{throw e},0)}),0);\n  }\n  return started?(ready?uvReceipt:{...actual,labels:0}):actual;\n }});\n}\n/* UI37 MODEL TOOL QA END */\n"
+          target.write_bytes(source.replace(anchor,fixture+'\n'+anchor,1).encode())
+          m['assets'][rel]=rec(target.read_bytes())
+          m['ui37ModelToolsReview']={'qaOnly':True,'baseline':rec(raw),'studio':'modeler','screenshot':'native-numbered-model.png is the final native Vertex Ring tool view'}
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting UI37 screenshot review']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js "$RUNNER_TEMP/ui37.mjs"
+          node --check "$RUNNER_TEMP/ui37.mjs"
+          git diff --exit-code 23adf19154676ca829dfb2ca6849d5527ac78c4b -- .deploy/engine-uv/payload/overlay
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --exit-code 23adf19154676ca829dfb2ca6849d5527ac78c4b -- .deploy/engine-uv/payload/overlay
+          git commit -m 'Stage isolated UI37 Model Studio tools inspection on exact live SE608'
+          pushed=false
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git merge-base --is-ancestor "$BASE" origin/main
+            git diff --quiet "$BASE" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            git rebase origin/main
+            BASE=$(git rev-parse HEAD^)
+            if git push origin HEAD:main; then pushed=true; break; fi
+          done
+          test "$pushed" = true
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          status=0
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots']
+          print('UI37_CAPTURED_NOT_VISUALLY_APPROVED',profile)
+          PY
+            test "$status" = 0
+          done
+      - name: Require final native Vertex Ring tools screenshots and preserve explicit evidence names
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,hashlib,shutil
+          from pathlib import Path
+          for profile in ('mobile','desktop'):
+              folder=Path('engine-asset-lab')/profile
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and not r['errors'] and not r['missing']
+              shot=folder/'native-numbered-model.png'
+              assert hashlib.sha256(shot.read_bytes()).hexdigest()==r['screenshots'][shot.name]
+              shutil.copyfile(shot,folder/'vertex-ring-tools.png')
+              print('UI37 native Vertex Ring tools gate completed; final layout requires visual review',profile)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui37-ovh-review-evidence
+          path: engine-asset-lab/
+          if-no-files-found: warn
+      - name: Restore prior shared candidate after isolated UI review
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore exact prior character candidate after isolated UI screenshot review'
+          git push origin HEAD:main
