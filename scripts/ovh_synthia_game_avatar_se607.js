@@ -126,14 +126,14 @@ async function se607BuildAvatar(doc){
 }
 var se607Game;
 function se607State(){return se607Game||(se607Game={avatar:null,loading:null,generation:0,session:null,camera:null,held:new Set,error:""})}
-function se607IsProject(){return currentProject?.kind===SE607_GAME_ID}
+function se607IsProject(){return currentProject?.kind==="synthia-vr-lab"}
 async function se607LoadDocument(){const r=await fetch(SE607_SCENE_PATH,{cache:"no-cache",credentials:"same-origin"});if(!r.ok)throw Error("Synthia asset HTTP "+r.status);return r.json()}
 function se607LeaveSession(){const s=se607State();s.camera?.dispose();s.avatar?.exit();s.session=null;s.camera=null;s.held.clear()}
 function se607Cleanup(){const s=se607State();s.generation++;se607LeaveSession();s.avatar?.dispose();s.avatar=null;s.loading=null;s.error=""}
 async function se607Create(){
  // Fetch and validate before replacing an existing project.
  const avatar=await se607BuildAvatar(await se607LoadDocument());
- try{clearAll();applyProjectMeta({name:"Synthia · VR Embodiment Lab",template:SE607_GAME_ID,kind:SE607_GAME_ID,environment:"starter",avatar:{schema:"swyrl-native-avatar-v1",source:SE607_SCENE_PATH}});setProjectBackground("#111827");rebuildTerrain();makeGroundActor();finishTemplate("hero");const s=se607State();s.avatar=avatar;scene.add(avatar.root);initializeHistory("Created Synthia VR embodiment lab");markSaved();document.getElementById("projectHub")?.classList.remove("show");toast("Synthia ready. Enter VR: A dance, B cancel, X shutdown, Y respawn.");return true}catch(e){avatar.dispose();throw e}
+ try{if(window.SWYRL_ENGINE_WORKSPACES?.active()==="modeler"&&!window.SWYRL_ENGINE_WORKSPACES.change("game"))throw Error("Game workspace unavailable");clearAll();applyProjectMeta({name:"Synthia · VR Embodiment Lab",template:SE607_GAME_ID,kind:SE607_GAME_ID,environment:"starter",avatar:{schema:"swyrl-native-avatar-v1",source:SE607_SCENE_PATH}});setProjectBackground("#111827");rebuildTerrain();makeGroundActor();finishTemplate("hero");const s=se607State();s.avatar=avatar;scene.add(avatar.root);if(!renderer.xr.isPresenting){orbit.target.set(0,.9,0);camera.position.set(2.3,1.65,3.2);orbit.update()}initializeHistory("Created Synthia VR embodiment lab");markSaved();document.getElementById("projectHub")?.classList.remove("show");toast("Synthia ready. Enter VR: A dance, B cancel, X shutdown, Y respawn.");return true}catch(e){avatar.dispose();throw e}
 }
 function se607Ensure(){
  const s=se607State();if(s.avatar||s.loading||s.error||!se607IsProject())return;
@@ -176,7 +176,7 @@ function se607InstallCard(){
  const list=document.getElementById("se236StarterGames")||document.querySelector("#se170-pane-starter .project-grid"),original=document.querySelector('button[data-project-template="blank-vr-hands"]');
  if(!list||!original||list.querySelector('[data-project-template="'+SE607_GAME_ID+'"]'))return false;
  const button=original.cloneNode(false);button.type="button";button.dataset.projectTemplate=SE607_GAME_ID;button.removeAttribute("id");button.innerHTML='<span class="template-tag">Starter game · VR</span><strong>Synthia · Embodiment Lab</strong><span>Full-body avatar, headset/controller tracking, dance and shutdown camera transitions.</span>';
- button.onclick=()=>void se183OpenStarter(SE607_GAME_ID);list.append(button);return true
+ button.onclick=()=>void se183OpenStarter(SE607_GAME_ID);list.append(button);se128StarterValues.add(SE607_GAME_ID);return true
 }
 const se607PriorTemplate=createProjectFromTemplate;createProjectFromTemplate=function(id,force=false){
  if(id!==SE607_GAME_ID)return se607PriorTemplate(id,force);
