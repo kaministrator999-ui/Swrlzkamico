@@ -1,0 +1,21 @@
+name: Public engine HTTPS incident probe
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-public-incident.yml']
+permissions:
+  contents: read
+jobs:
+  route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check public DNS and TLS without sending credentials
+        run: |
+          set -uo pipefail
+          h=swrlz-engine.duckdns.org
+          getent ahosts "$h" || true
+          for path in / /modeler.html /swrlz-engine-v11.552.js; do
+            echo "PATH $path"
+            curl --noproxy '*' --connect-timeout 10 --max-time 20 -sS -D - -o /dev/null -w 'status=%{http_code} tls=%{ssl_verify_result} remote=%{remote_ip} total=%{time_total}\n' "https://$h$path" || echo "CURL_FAILURE $?"
+          done
