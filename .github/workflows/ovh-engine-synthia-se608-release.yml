@@ -1,4 +1,4 @@
-name: OVH release reviewed SE608 Fractured Reality with inherited UI28 entry pages
+name: OVH release reviewed SE608 Fractured Reality with inherited UI34 entry pages
 on:
   workflow_dispatch:
     inputs:
@@ -32,7 +32,7 @@ jobs:
       - name: Require successful exact clean and game workflow runs
         env:
           GH_TOKEN: ${{ github.token }}
-          CLEAN_RUN: ${{ inputs.clean_run || '46381400660' }}
+          CLEAN_RUN: ${{ inputs.clean_run || '46381718650' }}
           GAME_RUN: ${{ inputs.game_run || '46378017542' }}
         run: |
           set -euo pipefail
@@ -51,7 +51,7 @@ jobs:
         with:
           name: se608-clean-ovh-review-evidence
           path: reviewed
-          run-id: ${{ inputs.clean_run || '46381400660' }}
+          run-id: ${{ inputs.clean_run || '46381718650' }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v4
         with:
@@ -90,14 +90,14 @@ jobs:
           with zipfile.ZipFile(io.BytesIO(base64.b64decode(lines[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
           assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing']
           assert r['served']['swrlz-engine-v11.552.js']=='570c76c629840bd97ac5ed3d219b89ebf3c7a16f61e3dbefb13fa60ac64d448e'
-          assert r['served']['modeler.html']=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          assert r['served']['modeler.html']=='83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c'
           assert r['sceneSha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
           print('LIVE_BASELINE_MATCH_NO_CHARACTER_CHANGE')
           PY
       - name: Seal byte-identical reviewed runtime without altering character payload
         id: stage
         env:
-          CLEAN_RUN: ${{ inputs.clean_run || '46381400660' }}
+          CLEAN_RUN: ${{ inputs.clean_run || '46381718650' }}
           GAME_RUN: ${{ inputs.game_run || '46378017542' }}
         run: |
           set -euo pipefail
@@ -128,7 +128,7 @@ jobs:
           p=R/'manifest.json';m=json.loads(p.read_text())
           current=json.loads((Path(os.environ['RUNNER_TEMP'])/'game-current.json').read_text())
           game_run=int(os.environ['GAME_RUN']);clean_run=int(os.environ['CLEAN_RUN'])
-          approved='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          approved='83eae0b74bf5fe8aa3d38e339366ce1b1c53db146bff00a31529c9e3a1875d9c'
           rel='swrlz-engine-v11.552.js'
           def rec(b):return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
           def screenshot_receipt(folder,r):
@@ -150,8 +150,10 @@ jobs:
               assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
           for name,meta in m['assets'].items():
               assert rec((R/'overlay'/name).read_bytes())==meta
+          gameEntry=lineage['gameEntrySha256'];assert gameEntry=='f8e2f488aa8c2911cdc0cbad8cb35af80b5a9b78e537117023535bca924993c6'
+          assert lineage['ui34ReleaseCommit']=='cf1534943450117f68d5174ec6ab8c0779d05182' and m['ui34Review']
           for page in ('modeler.html','index.html'):
-              assert m['assets'][page]==current['assets'][page] and m['assets'][page]['sha256']==approved
+              assert current['assets'][page]['sha256']==gameEntry and m['assets'][page]['sha256']==approved
           assert (R/'overlay/index.html').read_bytes()==(R/'overlay/modeler.html').read_bytes()
           runtime=(R/'overlay'/rel).read_bytes()
           assert b'SWRLZ_SE608_ARENA_QA_ONLY' not in runtime and b'SE607_GAME_AVATAR' in runtime and b'SE608_FRACTURED_REALITY' in runtime
@@ -168,7 +170,7 @@ jobs:
               folder=Path('game-reviewed')/('ovh-se608-visual-'+profile+'-evidence')
               g=json.loads((folder/'receipt.json').read_text());screenshot_receipt(folder,g)
               assert g['profile']==profile and g['mode']=='candidate' and g['sceneSha256']==scene
-              assert g['served']['modeler.html']==approved and g['served'][rel]==lineage['gameFixture']['sha256']
+              assert g['served']['modeler.html']==gameEntry and g['served'][rel]==lineage['gameFixture']['sha256']
               q=read_game_result(folder)
               assert q==json.loads((folder/'game-qa.json').read_text())
               assert q['ok'] and q['vertices']==8880 and q['bones']==44 and q['maxHandError']<.001
