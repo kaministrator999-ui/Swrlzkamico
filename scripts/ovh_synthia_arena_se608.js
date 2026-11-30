@@ -8,12 +8,12 @@ function se608BuildArena(){
  const structure=(kind,name,pos,scale,color,ry=0)=>{
   const a=makeDenStructure(kind,pos,true,name,color);a.position.fromArray(pos);a.scale.fromArray(scale);a.rotation.y=ry;a.userData.folder=folder+"Architecture";a.userData.tags=["fractured-reality",kind];a.userData.spawnPos=a.position.toArray();return a;
  };
- // Solid continuous flat floor; illuminated seams are flush with its upper surface.
+ // Solid continuous flat floor; illuminated insets sit above the foundation with deliberate depth clearance.
  structure("slab","Obsidian foundation",[0,-.3,0],[20,.3,20],violet);
  for(const sign of [-1,1]){
-  structure("floorPlate","Long perimeter circuit "+sign,[sign*9.65,-.046,0],[.28,.22,19.5],cyan);
-  structure("floorPlate","End perimeter circuit "+sign,[0,-.046,sign*9.65],[19.5,.22,.28],violet);
-  structure("floorPlate","Guide circuit "+sign,[sign*1.6,-.046,0],[.13,.22,12],gold);
+  structure("floorPlate","Long perimeter circuit "+sign,[sign*9.65,-.022,0],[.28,.22,19.5],cyan);
+  structure("floorPlate","End perimeter circuit "+sign,[0,-.022,sign*9.65],[19.0,.22,.28],violet);
+  structure("floorPlate","Guide circuit "+sign,[sign*1.6,-.022,0],[.13,.22,12],gold);
   for(const z of [-8,-3,3,8]){
    structure("pillar","Obsidian pylon "+sign+" / "+z,[sign*8.5,0,z],[.85,4.0,.85],violet);
    structure("floorPlate","Pylon cap "+sign+" / "+z,[sign*8.5,3.99,z],[1.4,.8,1.4],z<0?cyan:violet);
@@ -24,8 +24,8 @@ function se608BuildArena(){
   const relay=makeCrystal([x,0,z],color,true,"Energy Relay "+id.toUpperCase(),.8);
   relay.userData.folder=folder+"Objectives";relay.userData.tags=["fractured-reality","energy-relay","relay-"+id];
  }
- const sign=makeWorkspaceSign("Arena instructions","FRACTURED REALITY\nReach a relay and press trigger · activate all three",{accent:cyan,width:5,height:1.15,folder:folder+"Signs"},true);
- sign.position.set(0,2.7,-6.8);sign.userData.spawnPos=sign.position.toArray();
+ const sign=makeWorkspaceSign("Arena instructions","FRACTURED REALITY\nReach a relay and press trigger · activate all three",{accent:cyan,width:4.2,height:1.15,folder:folder+"Signs"},true);
+ sign.position.set(-4.6,2.7,-7.6);sign.userData.spawnPos=sign.position.toArray();
 }
 function se608NewState(){return {project:currentProject,active:new Set(),held:new Set(),completed:false}}
 function se608State(){if(!se608Session||se608Session.project!==currentProject)se608Session=se608NewState();return se608Session}
