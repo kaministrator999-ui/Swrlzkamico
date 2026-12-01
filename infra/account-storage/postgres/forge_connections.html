@@ -12,14 +12,17 @@
 <p>Approve separate connections for Chromium QA or Codex. Neither receives your Google login, cookies, or general account permissions.</p>
 <p id="status" role="status" aria-live="polite">Checking your Google account…</p><div id="google"></div>
 <section id="signedIn" hidden><p id="owner"></p>
-<label for="code">Code displayed by the requesting client</label><input id="code" maxlength="12" placeholder="ABCDE-FG234" autocomplete="off" spellcheck="false">
+<h2>Agent gives you a code</h2><label for="code">Code displayed by the requesting client</label><input id="code" maxlength="12" placeholder="ABCDE-FG234" autocomplete="off" spellcheck="false">
 <button id="inspect" type="button">Review request</button>
+<h2>You give the agent a code</h2><label for="inviteKind">Invitation recipient</label><select id="inviteKind"><option value="chromium">Chromium QA · view only</option><option value="codex">Codex</option></select><button id="prepareInvite" type="button" class="secondary">Set invitation permissions</button>
 <section id="details" hidden><h2>Requested connection</h2><p id="kind"></p><p id="limits"></p>
 <div id="projects"></div>
 <label id="writeLabel" class="inline" hidden><input id="write" type="checkbox">Allow saving new revisions of the selected projects</label>
 <label id="persistentLabel" class="inline" hidden><input id="persistent" type="checkbox">Keep Codex connected across restarts (renew automatically)</label>
 <p><small id="expiry"></small></p>
 <button id="approve" type="button">Approve selected access</button><button id="deny" type="button" class="secondary">Deny</button></section>
+<section id="invitationResult" hidden><h2>Private one-time invitation</h2><p>Use the receiving client’s private invitation prompt. Do not send this credential in a chat, URL, or source code. It expires in five minutes.</p><input id="invitationCode" type="password" readonly autocomplete="off" aria-label="Private invitation code"><button id="revealInvite" type="button" class="secondary">Show code</button><button id="copyInvite" type="button" class="secondary">Copy code</button><button id="hideInvite" type="button" class="secondary">Dismiss code</button></section>
+<h2>Unused invitations</h2><div id="invites"></div>
 <h2>Active connections</h2><div id="grants"></div><button id="refresh" class="secondary" type="button">Refresh connections</button>
 </section><p><a href="/forge/agent">Manage legacy temporary Codex connections</a></p><p><a href="https://swrlz-engine.duckdns.org/">Return to §E</a></p>
 </main><script>
@@ -33,7 +36,9 @@ async function request(path,data){
   if(!response.ok)throw Error(typeof result.detail==="string"?result.detail:"Request failed ("+response.status+")");
   return result;
 }
-function clearReview(){reviewed=null;$("details").hidden=true;$("write").checked=false;$("persistent").checked=false;}
+function clearReview(){reviewed=null;$("details").hidden=true;$("write").checked=false;$("persistent").checked=false;$("approve").textContent="Approve selected access";$("deny").textContent="Deny";}
+function dismissCode(){$("invitationCode").value="";$("invitationCode").type="password";$("invitationResult").hidden=true;$("revealInvite").textContent="Show code";}
+$("hideInvite").onclick=dismissCode;$("revealInvite").onclick=()=>{const hidden=$("invitationCode").type==="password";$("invitationCode").type=hidden?"text":"password";$("revealInvite").textContent=hidden?"Hide code":"Show code";};$("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("invitationCode").value);status("Invitation copied. Keep it private.");}catch(e){status("Clipboard unavailable; use Show code.",true);}};
 function selected(){return [...$("projects").querySelectorAll("input:checked")].map(x=>x.value);}
 function updateApprove(){$("approve").disabled=busy||!reviewed||(reviewed.kind==="codex"&&!selected().length);}
 async function listProjects(){
@@ -59,9 +64,30 @@ async function listGrants(){
     revoke.onclick=async()=>{revoke.disabled=true;try{await request(prefix+"/grants/revoke",{grantId:grant.id});await listGrants();status("Connection revoked.");}catch(e){status(e.message,true);revoke.disabled=false;}};card.append(revoke);root.append(card);
   }
 }
+async function listInvites(){
+  const data=await request(prefix+"/invitations"),root=$("invites");root.replaceChildren();
+  if(!Array.isArray(data.invitations)||!data.invitations.length){root.textContent="No unused invitations.";return;}
+  for(const invite of data.invitations){
+    const card=document.createElement("article"),p=document.createElement("p");
+    p.textContent=(invite.kind==="chromium"?"Chromium QA":"Codex")+" · "+invite.scopes.join(", ")+" · "+(invite.persistent?"Persistent":"Temporary")+" · expires "+new Date(invite.expiresAt*1000).toLocaleTimeString();card.append(p);
+    const projectsText=document.createElement("p");projectsText.textContent=invite.projects.map(id=>projects.find(x=>x.id===id)?.name||"Unavailable project").join(", ")||"Account connection status only";card.append(projectsText);
+    const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Cancel invitation";
+    cancel.onclick=async()=>{cancel.disabled=true;try{await request(prefix+"/invitations/cancel",{invitationId:invite.id});dismissCode();await listInvites();status("Invitation cancelled.");}catch(e){status(e.message,true);cancel.disabled=false;}};card.append(cancel);root.append(card);
+  }
+}
+$("prepareInvite").onclick=async()=>{
+  if(busy)return;clearReview();dismissCode();const kind=$("inviteKind").value;
+  reviewed={kind,invitation:true};const qa=kind==="chromium";
+  $("kind").textContent=qa?"Chromium QA invitation — view only":"Codex invitation — approved projects";
+  $("limits").textContent=qa?"Inspect connection status and selected project data. No editing or account mutations.":"Approve only the projects and editing permissions you choose.";
+  $("expiry").textContent="The invitation can be used once within five minutes. "+(qa?"The resulting QA grant lasts one hour.":"Persistent access is optional; temporary access lasts one hour.");
+  $("writeLabel").hidden=qa;$("persistentLabel").hidden=qa;
+  $("approve").textContent="Create one-time invitation";$("deny").textContent="Cancel";
+  try{await listProjects();if(!reviewed?.invitation)return;showProjects();$("details").hidden=false;updateApprove();status("Review the invitation permissions before creating a code.");}catch(e){clearReview();status(e.message,true);}
+};
 async function signed(user){
   $("owner").textContent="Signed in as "+String(user.displayName||"Google account");$("signedIn").hidden=false;$("google").hidden=true;
-  await listProjects();await listGrants();status("Enter your client's temporary approval code.");
+  await listProjects();await listGrants();await listInvites();status("Review an agent code or create a private invitation.");
 }
 async function google(){
   const config=await request("/api/account/status");if(!config.googleClientId)throw Error("Google sign-in unavailable.");
@@ -72,7 +98,7 @@ async function google(){
   status("Sign in with your own Google account to review a connection.");
 }
 $("code").addEventListener("input",clearReview);
-$("inspect").onclick=async()=>{clearReview();$("inspect").disabled=true;
+$("inspect").onclick=async()=>{clearReview();dismissCode();$("inspect").disabled=true;
   const code=$("code").value;try{
     const value=await request(prefix+"/device/inspect",{userCode:code});
     if($("code").value!==code)return;
@@ -89,12 +115,19 @@ $("approve").onclick=async()=>{
   if(!reviewed||busy)return;const current=reviewed;const scopes=current.kind==="chromium"?["qa.view"]:["project.read"];
   if(current.kind==="codex"&&!$("writeLabel").hidden&&$("write").checked)scopes.push("project.write");
   const chosen=selected();if(current.kind==="codex"&&!chosen.length)return;
-  busy=true;updateApprove();$("deny").disabled=true;$("code").disabled=true;$("inspect").disabled=true;
-  try{await request(prefix+"/device/approve",{userCode:current.code,projects:chosen,scopes,persistent:!$("persistentLabel").hidden&&$("persistent").checked});clearReview();$("code").value="";await listGrants();status("Approved. The requesting client can redeem its private device code.");}
-  catch(e){status(e.message,true);}finally{busy=false;updateApprove();$("deny").disabled=false;$("code").disabled=false;$("inspect").disabled=false;}
+  busy=true;updateApprove();$("deny").disabled=true;$("code").disabled=true;$("inspect").disabled=true;$("prepareInvite").disabled=true;
+  try{
+    const permission={projects:chosen,scopes,persistent:!$("persistentLabel").hidden&&$("persistent").checked};
+    if(current.invitation){
+      const result=await request(prefix+"/invitations",{kind:current.kind,...permission});
+      clearReview();$("invitationCode").value=result.invitationCode;$("invitationResult").hidden=false;
+      setTimeout(dismissCode,Math.max(0,Math.min(300000,result.expiresAt*1000-Date.now())));await listInvites();status("Private invitation created.");
+    }else{await request(prefix+"/device/approve",{userCode:current.code,...permission});clearReview();$("code").value="";await listGrants();status("Approved. The requesting client can redeem its private device code.");}
+  }
+  catch(e){status(e.message,true);}finally{busy=false;updateApprove();$("deny").disabled=false;$("code").disabled=false;$("inspect").disabled=false;$("prepareInvite").disabled=false;}
 };
-$("deny").onclick=async()=>{if(!reviewed||busy)return;busy=true;updateApprove();try{await request(prefix+"/device/deny",{userCode:reviewed.code});clearReview();$("code").value="";status("Request denied.");}catch(e){status(e.message,true);}finally{busy=false;updateApprove();}};
-$("refresh").onclick=async()=>{try{await listProjects();await listGrants();status("Connections refreshed.");}catch(e){status(e.message,true);}};
+$("deny").onclick=async()=>{if(!reviewed||busy)return;if(reviewed.invitation){clearReview();updateApprove();status("Invitation creation cancelled.");return;}busy=true;updateApprove();try{await request(prefix+"/device/deny",{userCode:reviewed.code});clearReview();$("code").value="";status("Request denied.");}catch(e){status(e.message,true);}finally{busy=false;updateApprove();}};
+$("refresh").onclick=async()=>{try{await listProjects();await listGrants();await listInvites();status("Connections refreshed.");}catch(e){status(e.message,true);}};
 (async()=>{let account;try{account=await request("/api/account/me");}catch(e){try{await google();}catch(reason){status(reason.message||"Google login unavailable.",true);}return;}try{await signed(account.user);}catch(e){status(e.message,true);}})();
 })();
 </script></body></html>
