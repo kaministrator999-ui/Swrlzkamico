@@ -88,6 +88,10 @@ def main():
   point="result={ok:true,nativeProjectLoaded:"
   assert prior.count(point)==1
   prior=prior.replace(point,"result={ok:true,vr609,nativeProjectLoaded:",1)
+  # The server always captures a failure screenshot. Put exact failure stage on it.
+  point='result={ok:false,error:String(e)};console.error(e);'
+  assert prior.count(point)==1
+  prior=prior.replace(point,'result={ok:false,error:String(e)};se609FailureBanner(e);console.error(e);',1)
   (out/"fixture-runtime.js").write_text(s.replace(anchor,fixture.read_text()+"\n"+prior+"\n"+anchor,1))
  (out/"build.json").write_text(json.dumps({"baseline":BASE,"candidate":sha(clean),"bytes":len(clean),"scene":m["requiredStarterAssets"][SCENE],"productionChanged":False,"physicalHeadsetVerified":False},indent=2)+"\n")
  print("SE609_VR_SOURCE_BUILD",sha(clean))
