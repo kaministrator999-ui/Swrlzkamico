@@ -64,7 +64,7 @@ jobs:
         working-directory: infra/account-storage/postgres
         run: |
           PGPASSWORD=disposable-ci-only psql -h 127.0.0.1 -U postgres -d swrlz_test -v ON_ERROR_STOP=1 -c "CREATE ROLE swrlz_fixture LOGIN PASSWORD 'fixture-only' NOSUPERUSER NOBYPASSRLS; GRANT CREATE ON DATABASE swrlz_test TO swrlz_fixture;"
-          for file in 001_account_store.sql 004_agent_grants.sql 004_agent_grants.sql; do
+          for file in 001_account_store.sql 002_station_compat.sql 003_github_oauth.sql 004_agent_grants.sql 004_agent_grants.sql; do
             psql "$SWRLZ_TEST_POSTGRES_DSN" -v ON_ERROR_STOP=1 -f "$file"
           done
       - name: Test existing storage and durable connections
