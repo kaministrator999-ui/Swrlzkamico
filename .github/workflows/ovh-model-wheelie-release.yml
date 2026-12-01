@@ -1,4 +1,4 @@
-name: OVH Modeling wheelie initial production release
+name: OVH Modeling crown candidate 10 production release
 on:
   push:
     branches: [main]
@@ -25,7 +25,7 @@ jobs:
         with:
           name: wheelie-ovh-review-evidence
           path: wheelie-reviewed
-          run-id: 46532834077
+          run-id: 46543535778
           github-token: ${{ github.token }}
       - name: Verify unchanged live baseline before staging the exact reviewed runtime
         env:
@@ -58,7 +58,7 @@ jobs:
           with zipfile.ZipFile(io.BytesIO(base64.b64decode(lines[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
           assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing']
           assert r['served']['swrlz-engine-v11.552.js']=='f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b'
-          assert r['served']['modeler.html']=='013d6909e2cffb5c54972908e68b4e836896ea13490a694bb21eb33b224f17d4'
+          assert r['served']['modeler.html']=='2becee9da67cb5c8300386df3c0e9e1526d03ba0aa943c54b3c5a8c9ab6369a0'
           assert r['sceneSha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
           print('LIVE_BASELINE_MATCH_NO_CHARACTER_CHANGE')
           PY
@@ -82,7 +82,7 @@ jobs:
           def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
           p=R/'manifest.json'; m=json.loads(p.read_text())
           assert not m['qaOnly'] and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
-          assert m['assets']['modeler.html']['sha256']=='013d6909e2cffb5c54972908e68b4e836896ea13490a694bb21eb33b224f17d4'
+          assert m['assets']['modeler.html']['sha256']=='2becee9da67cb5c8300386df3c0e9e1526d03ba0aa943c54b3c5a8c9ab6369a0'
           assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b'
           for rel,meta in m['assets'].items():
               assert rec((R/'overlay'/rel).read_bytes())==meta
@@ -98,10 +98,11 @@ jobs:
           assert b'</script' not in (wheel+review).lower()
           import subprocess
           for name,data in [('model_wheelie_candidate.js',wheel),('model_wheelie_server_review.js',review)]:
-              assert data==subprocess.check_output(['git','show','8e63d3a1d163ba04b28a6248b2fb4650b0570555:projects/swrlz-forge-moba/runtime/'+name])
+              assert data==subprocess.check_output(['git','show','11e61e66414c92b979f6e5f6e043dc88e886e273:projects/swrlz-forge-moba/runtime/'+name])
           baseline=m['assets']['modeler.html']['sha256']
           receipts={}
-          expected={'mobile':'1ad0ba41650fc03fec93d26b41a0855df800aae6da09e9438b1e253154a394f0','desktop':'3f7569806a2af7aeb9f0a83939d162af051d58c880563d9ddb411541a1acd404'}
+          expected={'mobile':'cfe1be09a3b7f0a2aef6460016efdff92023b403ad96bcff8a91dd4f608d9d59','desktop':'35157b93b017b5592c79653a5a13e56b4602f658c4bb8f4be8d0d8f5d84398b3'}
+          headerExpected={'mobile':'5678fdfd077f4397fe9c30b2fd7aa4190e63a811f1cead9726991dd97afea648','desktop':'c5de0ffb4ce39d1cd47d71539444584163dde00aa95f63a1c7bc434db986073b'}
           for profile in ('mobile','desktop'):
               folder=Path('wheelie-reviewed')/profile
               receipt=json.loads((folder/'receipt.json').read_text())
@@ -109,20 +110,23 @@ jobs:
               assert receipt['executionHost']=='swrlz-server' and receipt['profile']==profile and receipt['mode']=='candidate'
               assert receipt['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
               assert receipt['screenshots']['native-numbered-model.png']==expected[profile]
+              assert receipt['screenshots']['native-starter.png']==headerExpected[profile]
               for name,digest in receipt['screenshots'].items():
                   assert rec((folder/name).read_bytes())['sha256']==digest
               receipts[profile]=receipt
           for page in ('index.html','modeler.html'):
               f=R/'overlay'/page;raw=f.read_bytes()
-              assert raw.count(b'</body>')==1 and b'seModelWheelieCandidate' not in raw
-              reviewed=raw.replace(b'</body>',b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n<script id="seModelWheelieReview">'+review+b'</script>\n</body>',1)
+              prior=subprocess.check_output(['git','show','8e63d3a1d163ba04b28a6248b2fb4650b0570555:projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'])
+              marker=b'<script id="seModelWheelieCandidate">'+prior+b'</script>'
+              assert raw.count(marker)==1 and raw.count(b'</body>')==1
+              reviewed=raw.replace(marker,b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n<script id="seModelWheelieReview">'+review+b'</script>',1)
               assert all(r['served']['modeler.html']==rec(reviewed)['sha256'] for r in receipts.values())
-              patched=raw.replace(b'</body>',b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n</body>',1)
+              patched=raw.replace(marker,b'<script id="seModelWheelieCandidate">'+wheel+b'</script>',1)
               assert b'id="seModelWheelieReview"' not in patched
               f.write_bytes(patched);m['assets'][page]=rec(patched)
           m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
           m['browserReceipt']={'realStarterCard':False,'errors':['Wheelie server screenshot review pending']}
-          m['wheelieReview']={'source':rec(wheel),'reviewRun':46532834077,'reviewArtifact':15432388857,'reviewedScreenshots':expected,'baselineHtmlSha256':baseline,'fixtureFree':True,'scope':'Modeling navigation; seven available categories; native transforms and Extrude selection; not VR'}
+          m['wheelieReview']={'source':rec(wheel),'reviewRun':46543535778,'reviewArtifact':15436419842,'reviewedScreenshots':expected,'reviewedHeaderScreenshots':headerExpected,'baselineHtmlSha256':baseline,'fixtureFree':True,'scope':'Modeling crown top navigation; legacy rail and header concealed; eight available categories; native transforms and Extrude selection; not VR'}
           m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
           p.write_text(json.dumps(m,indent=2)+'\n')
           PY
