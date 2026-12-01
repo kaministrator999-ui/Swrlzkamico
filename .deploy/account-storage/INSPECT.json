@@ -1,6 +1,6 @@
 {
-  "purpose": "Inspect live OVH authentication contract following PostgreSQL bootstrap",
+  "purpose": "Inspect live OVH Google account and Forge pairing contract before engine sign-in migration",
   "mode": "read-only",
   "scope": "account-interface",
-  "nonce": "20261129-0206"
+  "nonce": "20261130-engine-google-login"
 }
