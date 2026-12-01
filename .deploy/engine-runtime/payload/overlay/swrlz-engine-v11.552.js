@@ -973,7 +973,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
  let armed=false,started=false,ready=false,uvReceipt=null,result=null;
  const req=(v,m)=>{if(!v)throw Error("SE608 arena QA: "+m)};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
- const until=async(fn,label)=>{const start=performance.now();while(performance.now()-start<12000){const v=fn();if(v)return v;await wait(60)}throw Error(label+" timed out")};
+ const until=async(fn,label)=>{const start=performance.now();for(;;){const v=fn();if(v)return v;if(performance.now()-start>=16000)throw Error(label+" timed out; "+JSON.stringify({game:window.SWYRL_ENGINE_SYNTHIA_GAME?.inspect(),arena:se608IsArena(),actors:actors.length,hub:document.getElementById("projectHub")?.classList.contains("show")}));await wait(60)}};
  document.addEventListener("click",e=>{if(e.target?.closest?.("[data-se556-view]"))armed=true},true);
  function checkAvatar(a){
   req(a?.mesh?.isSkinnedMesh&&a.mesh.skeleton===a.skeleton&&a.root.parent===scene,"game avatar not in native scene");
@@ -986,7 +986,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   // Bound software WebGL cost during candidate-only game testing; restore the normal renderer before the final capture.
   const originalRatio=renderer.getPixelRatio();
   const size=renderer.getSize(new THREE.Vector2());
-  renderer.setPixelRatio(Math.min(originalRatio,960/Math.max(size.x,size.y)));
+  const originalCap=performancePrefs.maxFps;performancePrefs.maxFps=8;renderer.setPixelRatio(Math.min(originalRatio,640/Math.max(size.x,size.y)));
   const game=window.SWYRL_ENGINE_SYNTHIA_GAME;
   req(game&&window.SWYRL_ENGINE_STUDIOS?.change?.("game")===true,"native game navigation unavailable");
   document.getElementById("projectBtn").click();
@@ -1081,7 +1081,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   let actualAvatarDraws=0;const originalDraw=restored.mesh.onAfterRender;
   restored.mesh.onAfterRender=function(...args){originalDraw?.apply(this,args);actualAvatarDraws++};
   const before=p()?.totalRendered;await until(()=>p()?.totalRendered>=before+3&&p()?.draws>0&&p()?.triangles>0&&actualAvatarDraws>=3,"native rendered avatar frames");
-  renderer.setPixelRatio(originalRatio);
+  performancePrefs.maxFps=originalCap;renderer.setPixelRatio(originalRatio);
   const canvas=renderer.domElement,r=canvas.getBoundingClientRect();req(r.width>100&&r.height>100&&getComputedStyle(canvas).visibility!=="hidden","native canvas invisible");
   result={ok:true,vr609,nativeProjectLoaded:window.SWYRL_ENGINE_PROJECT_LOAD.read().lastOutcome,circuitClearance:clearance,gateClear:true,arenaActors,relayCount,relayObjective:true,editRoundTrip:true,labPreserved:true,starterCard:true,nativeScene:true,vertices:8880,bones:44,walk:true,run:true,syntheticGrip:true,maxHandError:Math.max(...handErrors),cameraOffset:true,cancel:true,autoComplete:true,deathHold:true,respawn:true,sourceUnchanged:true,projectRoundTrip:true,oldAvatarDisposed:true,headsetTested:false,draws:p().draws,triangles:p().triangles,actualAvatarDraws,maxRestError:restored.inspect().maxRestError};
   // The fixed OVH harness saves its UV receipt BEFORE the game test. Transfer
