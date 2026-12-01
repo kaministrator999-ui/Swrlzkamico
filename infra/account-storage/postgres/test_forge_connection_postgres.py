@@ -58,6 +58,29 @@ class PostgresConnectionTests(unittest.TestCase):
         with self.assertRaises(Denied):
             self.g.authorize(b["accessToken"],method="GET",path=PATH,project=P)
 
+    def test_station_registration_preserves_route_boundaries(self):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+        from station_account_adapter import StationStore
+        from forge_connection_runtime import install_station
+        app = FastAPI()
+        @app.get("/existing-health")
+        def health():
+            return {"ok": True}
+        kwargs = dict(station_store=StationStore(self.store),
+                      legacy_authenticate=lambda request: (None, None),
+                      load_login=lambda sid: None)
+        install_station(app, **kwargs)
+        client = TestClient(app)
+        self.assertEqual(client.get("/existing-health").json(), {"ok": True})
+        for path in ("/forge/agent", "/forge/connections", "/forge/qa"):
+            self.assertEqual(client.get(path).status_code, 200)
+        for path in ("/api/forge/agent/grants", "/api/forge/connections/grants",
+                     "/api/forge/qa/profile"):
+            self.assertIn(client.get(path).status_code, (401, 403))
+        with self.assertRaisesRegex(RuntimeError, "already registered"):
+            install_station(app, **kwargs)
+
     def test_verified_subject_mapping_matches_station(self):
         from station_account_adapter import StationStore
         subject = "mapping-fixture-" + secrets.token_hex(12)
