@@ -34,11 +34,14 @@ def patch_module(raw):
         'ALLOWED_PARENTS=new Set(["'+ENGINE+'"])',"credentialed parent origin")
     # Replace only the known v11.177 code-first sign-in function. Preserve
     # every adjacent native save/load/scene handler and the bound popup listener.
-    starts=[m.start() for m in re.finditer(r'async function signIn\(\)\{',s)]
-    if len(starts)!=1:raise ValueError("Native signIn anchor count "+str(len(starts)))
-    a=starts[0]
-    b=s.find("async function saveCloud()",a)
-    if b<0 or b-a>5500:raise ValueError("Native signIn boundary drift")
+    spans=[]
+    for match in re.finditer(r'async function signIn\(\)\{',s):
+        a=match.start()
+        b=s.find("async function saveCloud()",a)
+        if a<b<a+5500 and all(x in s[a:b] for x in ("se177Prepared","se177ResetPrepared","account.signIn","Continue to Google")):
+            spans.append((a,b))
+    if len(spans)!=1:raise ValueError("Native Chat signIn span count "+str(len(spans)))
+    a,b=spans[0]
     old=s[a:b]
     if not all(x in old for x in ("se177Prepared","se177ResetPrepared","account.signIn","Continue to Google")):
         raise ValueError("Unexpected old sign-in function")
@@ -69,7 +72,7 @@ def patch_module(raw):
     elif n==0 and s.count("signIn:()=>signIn()")==1:pass
     else:raise ValueError("Native startup login bridge anchor drift")
     assert "OVH_SHARED_ACCOUNT" not in s
-    s=s.replace("async function signIn(){","/* OVH_SHARED_ACCOUNT */async function signIn(){",1)
+    s=s.replace(new,"/* OVH_SHARED_ACCOUNT */"+new,1)
     print("SWRLZ_ENGINE_ACCOUNT_PATCH_OK",count,"retired chat references replaced")
     return s.encode("utf-8")
 
