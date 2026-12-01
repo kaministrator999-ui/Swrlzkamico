@@ -10,7 +10,8 @@ import secrets
 import threading
 import time
 from fastapi import HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
+from pathlib import Path
 from starlette.concurrency import run_in_threadpool
 from forge_agent_runtime import origin, body, code_key, digest, response, fail, CODE_ALPHABET
 from forge_connection_policy import Denied, Conflict, PROJECT_ID, READ, WRITE, QA
@@ -59,6 +60,12 @@ def install(app, *, grants, owners, projects, legacy_authenticate, load_login, c
         key=codes.get(code_key(code));row=pending.get(key)
         if not row or row["state"]!="pending":fail(404,"CONNECTION_REQUEST_NOT_FOUND")
         return key,row
+
+    @app.get("/forge/connections")
+    def connections_page():
+        return FileResponse(Path(__file__).with_name("forge_connections.html"),media_type="text/html",
+            headers={"Cache-Control":"private, no-store","Content-Security-Policy":"frame-ancestors 'none'",
+                     "Referrer-Policy":"no-referrer"})
 
     @app.post(PREFIX+"/device/start")
     async def start(request:Request):
