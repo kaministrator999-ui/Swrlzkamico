@@ -5,6 +5,7 @@ function se609Reset(){for(const [o,v] of se609VR.visible)if(o)o.visible=v;se609V
 function se609HideObject(o){if(!o||typeof o.visible!=="boolean")return;if(!se609VR.visible.has(o))se609VR.visible.set(o,o.visible);o.visible=false}
 function se609HideEditor(){
  se609HideObject(transform?.getHelper?.());
+ se609HideObject(se198.axisGroup);se609HideObject(se198.legend);se609HideObject(se195.radial);
  if(typeof selectionBox!=="undefined")se609HideObject(selectionBox);
  se609PanelsOff();
  for(const record of se181XR.controllers){se609HideObject(record.ray);se609HideObject(record.se192?.beam);se609HideObject(record.se192?.dot)}
@@ -93,14 +94,15 @@ function se609Install(){
  for(const [v,t] of [["snap","Snap turn"],["smooth","Smooth turn"]])turn.add(new Option(t,v));
  turn.value=se609VR.turn;turn.onchange=()=>{se609VR.turn=turn.value};
  play.onclick=()=>{if(se181XR.session)void se181XRExit();else void se181XREnter("play")};
- group.append(play,posture,turn);edit.after(group);se609VR.playButton=play;
+ group.append(document.createTextNode("VR Play settings"),posture,turn);edit.after(play);const more=document.querySelector("#se320GameMore .se320-game-extras");(more||edit.parentElement).append(group);se609VR.playButton=play;
+ const style=document.createElement("style");style.id="se609VRLayout";style.textContent="#se351GameQuickBar #se609PlayVR{min-width:0;white-space:nowrap;background:#28596b;color:#eaffff} #se351GameQuickBar #se181EnterVR{min-width:0;white-space:nowrap} #se609VRModeOptions{font-size:12px;gap:6px!important} #se609VRModeOptions select{min-width:80px;max-width:100%} @media(min-width:900px){#se351GameQuickBar{grid-template-columns:repeat(7,minmax(75px,156px))!important}} @media(max-width:899px){#se351GameQuickBar{grid-template-columns:repeat(3,minmax(0,1fr))!important}}";document.head.append(style);
  se609RefreshLabel();return true;
 }
 function se609RefreshLabel(){
  const edit=document.getElementById("se181EnterVR"),play=se609VR.playButton;
- if(edit&&!se181XR.session&&!window.SWYRL_ENGINE_MODEL_VR?.read?.().active)edit.textContent="VR Edit";
+ const model=window.SWYRL_ENGINE_MODEL_VR?.read?.();if(edit&&!model?.active&&!model?.busy){edit.textContent=se181XR.session&&!se609IsPlay()?"Exit VR Edit":"VR Edit";if(se181XR.session&&se609IsPlay())edit.disabled=true;}
  if(!play)return;
- play.disabled=se181XR.busy||(!se181XR.session&&se181XR.capabilityChecked&&se181XR.supported===false);
+ play.disabled=se181XR.busy||!!model?.active||!!model?.busy||(!!se181XR.session&&!se609IsPlay())||(!se181XR.session&&se181XR.capabilityChecked&&se181XR.supported===false);
  play.textContent=se181XR.session&&se609IsPlay()?"Exit VR Play":"VR Play";
  for(const id of ["se609VRPosture","se609VRTurn"]){const n=document.getElementById(id);if(n)n.disabled=!!se181XR.session||se181XR.busy}
 }
