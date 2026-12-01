@@ -1,0 +1,189 @@
+name: OVH SE609 fixture-free production candidate review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-se609-clean-review.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      sha: ${{ steps.stage.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se609-vr-source-candidate
+          run-id: 46732680258
+          github-token: ${{ github.token }}
+          path: vr-source
+      - name: Require exact successful fixture run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46732749754" > "$RUNNER_TEMP/fixture-run.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads((Path(os.environ['RUNNER_TEMP'])/'fixture-run.json').read_text())
+          assert r['status']=='completed' and r['conclusion']=='success' and r['head_sha']=='95be938fd83e2654fb78162459401596c22fba43'
+          PY
+      - name: Stage exact source-compiled candidate for existing restricted browser gate
+        id: stage
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout --detach origin/main
+          BASE=$(git rev-parse HEAD)
+          git diff --quiet 9901ec0cd150ec2e4f33a70f09939f61f5cc4148 "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload');U=Path('.deploy/engine-uv/payload');A=Path('vr-source')
+          def rec(b):return dict(sha256=hashlib.sha256(b).hexdigest(),bytes=len(b))
+          p=R/'manifest.json';m=json.loads(p.read_text());rel='swrlz-engine-v11.552.js'
+          assert m['qaOnly'] and m['browserRun']==46732749754 and m['se609Candidate']['buildRun']==46732680258
+          fixture=(R/'overlay'/rel).read_bytes();clean=(A/'clean-runtime.js').read_bytes()
+          assert rec(fixture)==m['assets'][rel]==rec((A/'fixture-runtime.js').read_bytes())
+          assert rec(fixture)['sha256']=='975a09f7430b1dc2a32518f9aac68a74fceb0609bb28bcaa868619c927713dfd'
+          assert rec(clean)==m['cleanGeometryRuntime'] and rec(clean)['sha256']=='e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf'
+          assert b'SE609_QA_ONLY' not in clean and b'SWRLZ_SE608_ARENA_QA_ONLY' not in clean and b'SE609_VR_SESSION_MODE' in clean
+          for path,meta in m['requiredStarterAssets'].items():assert rec((U/'overlay'/path).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          for path,meta in m['assets'].items():assert rec((R/'overlay'/path).read_bytes())==meta
+          (R/'overlay'/rel).write_bytes(clean);m['assets'][rel]=rec(clean)
+          m['se609CleanReview']={'gameRun':46732749754,'gameFixture':rec(fixture),'cleanRuntime':rec(clean),'fixtureFree':True}
+          m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting clean runtime browser review']}
+          m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          cp vr-source/clean-runtime.js "$RUNNER_TEMP/se609-fixture.mjs"
+          node --check "$RUNNER_TEMP/se609-fixture.mjs"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload/manifest.json
+          git diff --cached --quiet "$BASE" -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/index.html .deploy/engine-runtime/payload/overlay/modeler.html
+          git commit -m 'Stage fixture-free SE609 runtime for existing server Chromium'
+          git fetch origin main
+          git diff --quiet "$BASE" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git rebase origin/main
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: stage
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        profile: [desktop, mobile]
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.stage.outputs.sha }}
+          fetch-depth: 0
+          sparse-checkout: |
+            .deploy/engine-runtime/payload/manifest.json
+            scripts/ovh_se607_game_receipt.py
+          sparse-checkout-cone-mode: false
+      - name: Invoke existing OVH Chromium (no runner browser installation)
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          MODE: candidate
+          PROFILE: ${{ matrix.profile }}
+          STAGED_SHA: ${{ needs.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          if test "$MODE" = candidate; then
+            remote swrlz-source-sync > "$d/sync"
+            grep -Fxq SWRLZ_SOURCE_SYNC_OK "$d/sync"
+            actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+            if test "$actual" != "$STAGED_SHA"; then
+              git fetch origin main
+              git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+              git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+            fi
+          fi
+          case "$MODE" in live|candidate) ;; *) exit 1 ;; esac
+          status=0
+          case "$PROFILE" in
+            desktop) remote "swrlz-engine-browser-$MODE-desktop" > "$d/evidence" || status=$? ;;
+            mobile) remote "swrlz-engine-browser-$MODE" > "$d/evidence" || status=$? ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p engine-server-qa
+          python3 - "$d/evidence" "$MODE" "$PROFILE" <<'PY'
+          import base64,hashlib,io,json,sys,zipfile
+          from pathlib import Path
+          lines=Path(sys.argv[1]).read_text().splitlines()
+          rows=[s.split(' ',1)[1] for s in lines if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:raise RuntimeError('Missing server browser receipt; verify bridge authorization')
+          raw=base64.b64decode(rows[0],validate=True)
+          assert len(raw)<=8*1024*1024
+          out=Path('engine-server-qa')
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              receipt=json.loads(z.read('receipt.json'))
+              assert receipt['mode']==sys.argv[2] and receipt['sandbox']
+              assert sum(i.file_size for i in z.infolist())<=16*1024*1024
+              for name,digest in receipt['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name)
+                  assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(receipt,indent=2))
+          print(json.dumps({k:v for k,v in receipt.items() if k!='served'},indent=2))
+          assert receipt['ok'] and receipt['realStarterCard']
+          manifest=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert receipt['served']['modeler.html']==manifest['assets']['modeler.html']['sha256']
+          assert receipt['served']['swrlz-engine-v11.552.js']==manifest['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert receipt['sceneSha256']==manifest['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          profile=sys.argv[3]; dims={'width':2560,'height':1440} if profile=='desktop' else {'width':412,'height':915}
+          assert receipt['profile']==profile and receipt['viewport']==dims
+          assert receipt['labels']['labels']>=22 and receipt['errors']==[] and receipt['missing']==[]
+          assert 'functionalQA' not in receipt['labels'] and 'textureQA' not in receipt['labels']
+          for name in receipt['screenshots']:
+              data=(out/name).read_bytes()
+              assert int.from_bytes(data[16:20],'big')==dims['width'] and int.from_bytes(data[20:24],'big')==dims['height']
+          print('SWRLZ_OVH_CLEAN_UV_BROWSER_PASS',profile)
+          PY
+          test "$status" = 0
+      - name: Return screenshots from OVH
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ovh-se609-clean-${{ matrix.profile }}-evidence
+          path: engine-server-qa/
+          if-no-files-found: warn
+          retention-days: 30
+
+
+# QA only. No production promotion.
