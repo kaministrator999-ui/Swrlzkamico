@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Build SE609 candidate from the exact released engine; no production writes."""
+import hashlib
+import json
+from pathlib import Path
+
+ROOT=Path(".deploy/engine-runtime/payload")
+RUNTIME="swrlz-engine-v11.552.js"
+BASE="880f898c628a60248adfc2f59834d797651abbd1396b1d415b0420526cb9d08e"
+SCENE="scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json"
+
+def sha(data):return hashlib.sha256(data).hexdigest()
+
+def integrate(s):
+ def patch(a,b):
+  count=s.count(a)
+  if count!=1:raise AssertionError(("SE609 anchor",a[:160],count))
+  return s.replace(a,b,1)
+ source=Path("scripts/ovh_vr_mode_se609.js").read_text()
+ patch("/* SE607_GAME_AVATAR: native Game Engine avatar, independent of Model Atelier state. */",source+"\n/* SE607_GAME_AVATAR: native Game Engine avatar, independent of Model Atelier state. */")
+ patch("function se181XRLabel(){","function se609BaseXRLabel(){")
+ patch("async function se181XREnter(){",'''function se181XRLabel(){se609BaseXRLabel();if(typeof se609VR!=="undefined"&&se609VR)se609RefreshLabel()}
+async function se181XREnter(intent="edit"){
+ if(!se181XR.busy&&!se181XR.session){
+  if(intent==="play"&&(!se607IsProject()||se181XRActiveModel())){se181XRNote("VR Play adapter is currently available for Synthia game starters. Other games retain their existing Play path.",true);return false}
+  se609VR.mode=intent==="play"?"play":"edit";se609VR.calibrated=false;se609VR.latched=false;
+ }
+''')
+ patch("function se181XRRelease(){","function se181XRRelease(){se609Reset();")
+ patch("function se192Select(record){","function se192Select(record){\n if(se609IsPlay()&&se607IsProject()){if(se609ExitOnly(record))void se181XRExit();return;}")
+ patch("function se181XRSelect(record){","function se181XRSelect(record){\n if(se609IsPlay()&&se607IsProject()){if(se609ExitOnly(record))void se181XRExit();return;}")
+ patch("if(!se607IsProject()||!se181XR.session||!renderer.xr.isPresenting)return false;","if(!se609IsPlay()||!se607IsProject()||!se181XR.session||!renderer.xr.isPresenting)return false;")
+ patch("const ref=renderer.xr.getReferenceSpace();if(!ref)return true;","let ref=renderer.xr.getReferenceSpace();if(!ref)return true;")
+ patch("s.session=se181XR.session;\n }","s.session=se181XR.session;se609VR.calibrated=false;se609VR.latched=false;\n }")
+ patch("const inputs=Array.from(s.session.inputSources||[]),now=performance.now()/1000;\n let sample=se607ReadFrame(frame,ref,se607WorldMatrix(),inputs,avatar.gripBasis),speed=0;",
+ '''const inputs=Array.from(s.session.inputSources||[]),now=performance.now()/1000;
+ se609Calibrate(frame,ref);ref=renderer.xr.getReferenceSpace();
+ let sample=se607ReadFrame(frame,ref,se607WorldMatrix(),inputs,avatar.gripBasis),speed=0;
+ if(avatar.inspect().mode==="embodied"&&avatar.inspect().calibrated&&sample.head){
+  const delta=se609TurnDelta(se609VR,se609Stick(inputs,"right").x,dt);
+  if(delta&&se609Turn(frame,ref,delta)){avatar.turnBody(delta);ref=renderer.xr.getReferenceSpace();sample=se607ReadFrame(frame,ref,se607WorldMatrix(),inputs,avatar.gripBasis)}
+ }''')
+ patch('const input=se192Stick(se192InputRecord("left"));const magnitude=', 'const input=se609Stick(inputs,"left");const magnitude=')
+ patch('const move=f.multiplyScalar(-input.y).addScaledVector(right,input.x).multiplyScalar(2.6*dt);se192MoveBy(move.x,0,move.z);',
+ '''const move=f.multiplyScalar(-input.y).addScaledVector(right,input.x).multiplyScalar(2.6*Math.max(0,Math.min(.055,dt)));
+   const inverse=se607WorldMatrix().invert(),zero=new THREE.Vector3().applyMatrix4(inverse);
+   move.applyMatrix4(inverse).sub(zero);se192MoveBy(move.x,move.y,move.z);''')
+ patch("se192PanelsVisible(false);return true;\n}\nfunction se607DesktopFrame", "se609HideEditor();return true;\n}\nfunction se607DesktopFrame")
+ patch("function tick(dt,now,speed=0){",'''function turnBody(delta){if(!Number.isFinite(delta)||!calibrated)return false;root.rotation.y+=delta;root.updateMatrixWorld(true);return true}
+ function tick(dt,now,speed=0){''')
+ patch("root,mesh,bones,skeleton,rig,enter,sample,tick,action,exit,dispose,setHeadVisible,gripBasis,inspect:", "root,mesh,bones,skeleton,rig,enter,sample,tick,action,exit,dispose,setHeadVisible,gripBasis,turnBody,inspect:")
+ patch("hand.quaternion.copy(lower.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired));","se609ApplyWrist(lower,hand,desired);")
+ patch("let authority=null,calibrated=false,walkTime=0,lastClip=\"idle\",lastHead=null,headVisible=true;", "let authority=null,calibrated=false,walkTime=0,lastClip=\"idle\",lastHead=null,headVisible=true;const reachDiagnostics={};")
+ patch('for(const side of ["pos","neg"])if(tracking?.arms?.[side])se607Core().solveArm(bones,side,tracking.arms[side]);',
+ '''for(const side of ["pos","neg"]){
+  if(tracking?.arms?.[side])reachDiagnostics[side]=se607Core().solveArm(bones,side,tracking.arms[side]);
+  else delete reachDiagnostics[side];
+ }''')
+ patch("calibrated,headVisible,trackedHead:", "calibrated,headVisible,bodyYaw:root.rotation.y,reach:structuredClone(reachDiagnostics),trackedHead:")
+ return s
+
+def main():
+ m=json.loads((ROOT/"manifest.json").read_text());raw=(ROOT/"overlay"/RUNTIME).read_bytes()
+ assert m["qaOnly"] is False and sha(raw)==BASE==m["assets"][RUNTIME]["sha256"]
+ assert len(raw)==m["assets"][RUNTIME]["bytes"]
+ assert m["requiredStarterAssets"][SCENE]["sha256"]=="7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
+ clean=integrate(raw.decode("utf8")).encode("utf8")
+ out=Path("vr-evidence");out.mkdir(exist_ok=True)
+ (out/"clean-runtime.js").write_bytes(clean)
+ fixture=Path("scripts/ovh_vr_mode_fixture_se609.js")
+ if fixture.is_file():
+  anchor="window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze("
+  s=clean.decode();assert s.count(anchor)==1
+  (out/"fixture-runtime.js").write_text(s.replace(anchor,fixture.read_text()+"\n"+anchor,1))
+ (out/"build.json").write_text(json.dumps({"baseline":BASE,"candidate":sha(clean),"bytes":len(clean),"scene":m["requiredStarterAssets"][SCENE],"productionChanged":False,"physicalHeadsetVerified":False},indent=2)+"\n")
+ print("SE609_VR_SOURCE_BUILD",sha(clean))
+
+if __name__=="__main__":main()
