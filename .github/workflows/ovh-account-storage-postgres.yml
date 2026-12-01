@@ -2,7 +2,7 @@ name: OVH PostgreSQL account storage candidate
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, candidate/ovh-forge-project-storage]
     paths:
       - 'infra/account-storage/postgres/**'
       - '.github/workflows/ovh-account-storage-postgres.yml'
