@@ -136,6 +136,11 @@ def main():
                 page.wait_for_function("window.SWYRL_ENGINE_STARTUP_ACCOUNT_476?.ready?.()===true",timeout=60000)
                 assert page.locator("#seChatFrame").count()==1
                 assert page.locator("#se476SignIn").is_visible()
+                shortcut_mode=bool(m["accountBridge"].get("optionalAgentShortcuts"))
+                if shortcut_mode:
+                    shortcut=page.locator("#seAgentStartupLink")
+                    assert shortcut.is_visible() and shortcut.get_attribute("href")==CHAT+"/forge/agent"
+                    assert shortcut.get_attribute("target")=="_blank"
                 with page.expect_popup(timeout=20000) as event:
                     page.locator("#se476SignIn").click()
                 pop=event.value
@@ -155,6 +160,32 @@ def main():
                 while state["authenticatedReads"]==0 and time.monotonic()<deadline:
                     page.wait_for_timeout(250)
                 assert state["authenticatedReads"]>=1,"Integrated Chat did not refresh the approved identity"
+                if shortcut_mode:
+                    assert page.locator("#seAgentStartupLink").is_visible(),"Codex link disappeared after Google login"
+                    page.locator("#se476ContinueLocal").click()
+                    page.wait_for_function("document.getElementById('se476StartupGate')?.hidden===true && document.documentElement.classList.contains('se127-editor-ready')",timeout=45000)
+                    if page.locator("#seReleaseNotesDialog[open]").count():page.locator("#seReleaseNotesClose").click()
+                    page.evaluate("()=>{document.getElementById('projectHub').classList.add('show');document.getElementById('se236StarterTab-models').click()}")
+                    card=page.locator('#se236StarterModels button[data-project-template="clean-topology-humanoid"]')
+                    card.wait_for(state="visible");card.click()
+                    page.wait_for_function("window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().active===true&&!window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().busy&&!document.getElementById('projectHub').classList.contains('show')",timeout=45000)
+                    page.locator("#seModelWheelLaunch").click()
+                    page.locator('#seModelWheel [data-family="Studio"]').click()
+                    page.locator('#seModelWheel .se-wheel-tool').filter(has_text="Account").click()
+                    dialog=page.locator("#seAgentAccountDialog")
+                    dialog.wait_for(state="visible")
+                    assert page.locator("#seAgentManage").get_attribute("href")==CHAT+"/forge/agent"
+                    assert page.locator("#seAgentGoogleStatus").inner_text()=="Google account connected to §E and §C"
+                    assert not page.locator("#seAgentGoogleSignIn").is_visible()
+                    dialog.get_by_role("button",name="Back to studio").click()
+                    assert not dialog.is_visible()
+                    page.locator("#seChatToggle").click()
+                    frame.locator("#swWheelyLaunch").click()
+                    frame.get_by_role("button",name="Profile",exact=True).click()
+                    link=frame.locator("#swrlzOptionalCodex")
+                    link.wait_for(state="visible",timeout=10000)
+                    assert link.get_attribute("href")==CHAT+"/forge/agent"
+                    print("SWRLZ_ENGINE_AGENT_SHORTCUTS_BROWSER_OK",("mobile" if mobile else "desktop"),"startup, signed-in Studio Account and Chat Profile",flush=True)
                 assert not errors,"Native engine page error"
                 print("SWRLZ_ENGINE_SHARED_ACCOUNT_BROWSER_OK",("mobile" if mobile else "desktop"),
                       "same-owner code-free popup and Chat refresh; synthetic identity",flush=True)
