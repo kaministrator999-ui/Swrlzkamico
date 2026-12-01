@@ -58,6 +58,21 @@ class PostgresConnectionTests(unittest.TestCase):
         with self.assertRaises(Denied):
             self.g.authorize(b["accessToken"],method="GET",path=PATH,project=P)
 
+    def test_verified_subject_mapping_matches_station(self):
+        from station_account_adapter import StationStore
+        subject = "mapping-fixture-" + secrets.token_hex(12)
+        expected = self.store.resolve_verified_subject(subject)
+        adapter = PostgresGrantCAS(self.store)
+        station = StationStore(self.store)
+        self.assertEqual(adapter.resolve_owner("google:" + subject), expected.hex)
+        self.assertEqual(adapter.google_owner(expected.hex), "google:" + subject)
+        self.assertEqual(station._lookup("google:" + subject), expected)
+        self.assertTrue(adapter.exists(expected.hex))
+        with self.assertRaises(Denied):
+            adapter.resolve_owner("google:missing-" + secrets.token_hex(12))
+        with self.assertRaises(Denied):
+            adapter.resolve_owner(subject)
+
     def test_real_concurrent_rotation(self):
         a = self.issue()
         def attempt(_):
