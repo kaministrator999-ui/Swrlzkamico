@@ -1,5 +1,5 @@
 {
-  "mode": "verify-shared-account-live",
+  "mode": "verify-engine-shared-account",
   "backendRun": 46574822316,
-  "scope": "read-only live guest recheck"
+  "scope": "isolated browser fixture only"
 }
