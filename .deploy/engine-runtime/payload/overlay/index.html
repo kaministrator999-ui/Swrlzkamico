@@ -9887,6 +9887,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=mode
    <strong class="se476-section-title">Account</strong>
    <span id="se476AccountLabel">Checking Google account…</span>
    <button id="se476SignIn" type="button" class="se476-primary">Sign in with Google</button>
+<a id="seAgentStartupLink" class="se-agent-link" href="https://swrlz-chat.duckdns.org:8443/forge/agent" target="_blank" rel="noopener noreferrer">Connect Codex <span>· optional</span></a>
    <div id="se536LoginProof" hidden role="group" aria-label="Google account connection code">
      <label class="se476-section-title" for="se536RecoveryCode">One-time connection code</label>
      <input id="se536RecoveryCode" type="text" readonly autocomplete="off" spellcheck="false" aria-label="One-time Google connection code">
@@ -10924,7 +10925,7 @@ function activeModel(p=panel()){if(!p||p.hidden||p.dataset.se496Studio!=='model'
 function place(el,i,n,r,offset=-90){const a=(offset+i*360/n)*Math.PI/180;el.style.left=(50+Math.cos(a)*r)+'%';el.style.top=(50+Math.sin(a)*r)+'%'}
 const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide'],['splitEdge','Split edge'],['solidify','Solidify'],['deleteFaces','Delete faces'],['fillHole','Fill hole'],['repairNormals','Repair normals']];
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
-function nativeItems(family=chosen){const p=panel();if(family==='Studio')return [{name:'Studio controls',kind:'studio'},{name:'Projects',kind:'studio',disabled:!p?.querySelector('#se320ModelProjects')},{name:'UV editor',kind:'studio',disabled:!p?.querySelector('#se355UVEditorOpen')},{name:'Mesh library',kind:'studio',disabled:!p?.querySelector('#se251ModelLibrary')}];if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
+function nativeItems(family=chosen){const p=panel();if(family==='Studio')return [{name:'Account',kind:'account'},{name:'Studio controls',kind:'studio'},{name:'Projects',kind:'studio',disabled:!p?.querySelector('#se320ModelProjects')},{name:'UV editor',kind:'studio',disabled:!p?.querySelector('#se355UVEditorOpen')},{name:'Mesh library',kind:'studio',disabled:!p?.querySelector('#se251ModelLibrary')}];if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
 function availableFamilies(){return families.filter(family=>nativeItems(family).length>0)}
 function labelButton(b,name){b.textContent='';const label=make('span','se-wheel-label',b);label.textContent=name;b.title=name;return label}
 function fitLabels(){if(!open)return;for(const label of stage.querySelectorAll('.se-wheel-label')){label.style.fontSize='';let size=parseFloat(getComputedStyle(label).fontSize);while(label.clientWidth&&label.scrollWidth>label.clientWidth+1&&size>10){size-=.5;label.style.fontSize=size+'px'}}}
@@ -10938,6 +10939,7 @@ function selectTool(item){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
  const a=api();const native=nativeItems().find(x=>x.name===item.name&&x.kind===item.kind);
  if(!native||native.disabled||!a?.inspect()){status('Tool is no longer available. Reopen its category.');return}
+ if(item.kind==='account'){close();document.dispatchEvent(new Event('swrlz:open-account'));return}
  if(item.kind==='studio'){close();if(item.name==='Mesh library'){toggleLibrary();return}const head=panel()?.querySelector('.atelier-head');if(item.name==='Studio controls'){head?.setAttribute('data-se-wheel-studio-open','true');head?.querySelector('#se496ModeTabs button')?.focus({preventScroll:true});return}const target=panel()?.querySelector(item.name==='Projects'?'#se320ModelProjects':'#se355UVEditorOpen');target?.click();return}
  if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();if(b.getAttribute('aria-pressed')==='true'){close();return}requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}
  if(a.inspect().family!==chosen)a.chooseFamily(chosen);
@@ -10988,6 +10990,35 @@ function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queu
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
 window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-13',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+})();
+</script>
+<dialog id="seAgentAccountDialog" aria-labelledby="seAgentTitle">
+ <div class="se-agent-account">
+  <div class="se-agent-eyebrow">§E · §C · ACCOUNT</div>
+  <h2 id="seAgentTitle">Account &amp; connections</h2>
+  <p id="seAgentGoogleStatus" role="status">Checking shared Google account…</p>
+  <button type="button" id="seAgentGoogleSignIn">Sign in with Google</button>
+  <a class="se-agent-link" id="seAgentManage" href="https://swrlz-chat.duckdns.org:8443/forge/agent" target="_blank" rel="noopener noreferrer">Connect Codex / manage connected agents</a>
+  <p>Optional project-scoped access. Review permissions and revoke connections at any time. Normal Google login is independent.</p>
+  <form method="dialog"><button>Back to studio</button></form>
+ </div>
+</dialog>
+<style>
+#seAgentAccountDialog{color:#f4ecff;background:#1c1729;border:1px solid #9e7bc5;border-radius:22px;padding:0;width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-sizing:border-box;box-shadow:0 0 30px #8a5fdc50;overflow:auto}
+#seAgentAccountDialog::backdrop{background:#090817b8;backdrop-filter:blur(5px)}
+.se-agent-account{padding:24px;display:grid;gap:12px}.se-agent-account h2,.se-agent-account p{margin:0}.se-agent-account p{color:#cbc1dd;line-height:1.45;font-size:14px}
+.se-agent-eyebrow{color:#bca6e7;font-size:11px;letter-spacing:.13em}
+.se-agent-link,#seAgentAccountDialog button{display:flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;border:1px solid #9275bf;border-radius:12px;background:linear-gradient(145deg,#302346,#20283f);color:#eadbff;font:600 14px/1.35 system-ui,sans-serif;text-decoration:none;padding:10px;text-align:center;gap:6px;cursor:pointer}
+.se-agent-link span{font-weight:400;color:#c7b6e3}#seAgentGoogleSignIn[hidden]{display:none!important}#seAgentAccountDialog form button{width:100%}
+.se-agent-link:focus-visible,#seAgentAccountDialog button:focus-visible{outline:2px solid #9ce6ff;outline-offset:3px}
+</style>
+<script id="seAgentAccountController">
+(()=>{"use strict";const d=document.getElementById("seAgentAccountDialog"),b=document.getElementById("seAgentGoogleSignIn"),s=document.getElementById("seAgentGoogleStatus");
+let timer=0;
+const refresh=()=>{const api=window.SWYRL_ENGINE_STARTUP_ACCOUNT_476;const connected=api?.connected?.()===true;const ready=api?.ready?.()===true;s.textContent=connected?"Google account connected to §E and §C":ready?"Google account not connected":"Account service connecting…";b.hidden=connected;b.disabled=!ready;};
+document.addEventListener("swrlz:open-account",()=>{refresh();if(!d.open)d.showModal();clearInterval(timer);timer=setInterval(refresh,500);});
+d.addEventListener("close",()=>clearInterval(timer));
+b.addEventListener("click",()=>{const api=window.SWYRL_ENGINE_STARTUP_ACCOUNT_476;if(api?.ready?.())api.signIn();});
 })();
 </script>
 </body>
