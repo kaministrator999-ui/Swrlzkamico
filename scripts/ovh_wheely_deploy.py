@@ -60,6 +60,22 @@ def patch(s):
     css=(SOURCE/"wheely.css").read_text()
     js=(SOURCE/"wheely.js").read_text()
     adapter="""
+      // The wheel Profile is the You pane, not the separate management account card.
+      const swProfilePane=document.querySelector('[data-settings-pane="you"]');
+      const swAccountAgent=document.getElementById("swrlzOptionalCodex");
+      if(swProfilePane&&swAccountAgent&&!document.getElementById("swrlzProfileCodex")){
+        const group=document.createElement("div");group.className="setting-group";
+        const row=document.createElement("div");row.className="setting-row";
+        const details=document.createElement("div");
+        const label=document.createElement("div");label.className="setting-label";label.textContent="Connected agents";
+        const help=document.createElement("div");help.className="setting-help";help.textContent="Optional project-scoped Codex connection. Google sign-in remains independent.";
+        details.append(label,help);
+        const control=document.createElement("div");control.className="setting-control";
+        const link=swAccountAgent.cloneNode(true);link.id="swrlzProfileCodex";link.textContent="Connect Codex / manage agents";
+        control.append(link);row.append(details,control);group.append(row);
+        const lead=swProfilePane.querySelector(".settings-pane-lead");
+        if(lead)lead.after(group);else swProfilePane.prepend(group);
+      }
       const swWheel = installWheely({
         attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending,account:()=>String(chatAccountUser?.id||"guest"),canVision:()=>String(chatAccountUser?.id||"").startsWith("google:")},
         theme:true, manage:()=>{setMenu(true);document.getElementById("swManageDismiss")?.focus({preventScroll:true})}, closeManage:()=>setMenu(false),
@@ -67,7 +83,7 @@ def patch(s):
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},
         newChat:()=>{swWheel.attachment.clear();startDraft()},
         settings:()=>settingsGear.click(),
-        profile:()=>{settingsGear.click();document.querySelector('[data-settings-section="you"]')?.click()},
+        profile:()=>{setWorkSurfaceOpen(false);setMenu(false);setSettingsOpen(true);activateSettingsPane("you")},
         select:async id=>{const t=chatThreads.find(x=>x.id===id);if(!t)return;swWheel.attachment.clear();draftThread=false;activeThreadId=t.id;renderThreads();renderConversation(t);setMenu(false);await setCurrentThreadMetadata(t.id)}
       });
 """
