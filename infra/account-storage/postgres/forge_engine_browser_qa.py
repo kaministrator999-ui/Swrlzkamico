@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Real OVH Chromium, exact engine candidate and live Chat assets, synthetic identity.
+
+All requests are intercepted with no external network. The account fixture
+models the already-tested pair API; it never creates or uses a production login.
+"""
+import base64, hashlib, json, mimetypes, os, re, secrets, socket, sys, time, urllib.request
+from pathlib import Path
+from urllib.parse import urlsplit,unquote
+from playwright.sync_api import sync_playwright
+
+ENGINE="https://swrlz-engine.duckdns.org"
+CHAT="https://swrlz-chat.duckdns.org:8443"
+LIVE=Path("/var/www/swrlz-engine")
+SOURCE=Path("/srv/swrlz/source/.deploy")
+CHAT_ROOT=Path("/srv/swrlz/staging/chat-ovh-preview")
+RUNTIME="swrlz-engine-v11.552.js"
+USER={"id":"google:chromium-fixture","displayName":"Account QA fixture"}
+PAIR="1"*32
+TOKEN="sfe1_"+"a"*43
+
+def sha(raw):return hashlib.sha256(raw).hexdigest()
+def read(root,rel):
+    p=root/rel
+    if not p.resolve().is_relative_to(root.resolve()) or not p.is_file() or p.stat().st_size>16*1024*1024:
+        raise FileNotFoundError(rel)
+    return p.read_bytes()
+def mime(path):
+    return {".js":"text/javascript",".mjs":"text/javascript",".glb":"model/gltf-binary"}.get(Path(path).suffix,mimetypes.guess_type(path)[0] or "application/octet-stream")
+def b64url(raw):return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+def main():
+    assert os.geteuid()!=0
+    r=SOURCE/"engine-runtime/payload";u=SOURCE/"engine-uv/payload"
+    m=json.loads((r/"manifest.json").read_text());uv=json.loads((u/"manifest.json").read_text())
+    assert m["qaOnly"] is True and m["accountBridge"]["backendRun"]==46574822316
+    assets={}
+    for root,manifest in ((r,m),(u,uv)):
+        for rel,rec in manifest["assets"].items():
+            data=read(root/"overlay",rel)
+            assert sha(data)==rec["sha256"] and len(data)==rec["bytes"],rel
+            assets[rel]=data
+    # Read the actual active §C guest response through the local listener.
+    with urllib.request.urlopen("http://127.0.0.1:8766/",timeout=10) as response:
+        chat_html=response.read(2_000_000)
+    assert b"OVH_FORGE_SHARED_ACCOUNT_V1" in chat_html
+    broker=read(CHAT_ROOT,"forge_embed_client.js")
+    popup=read(CHAT_ROOT,"forge_connect.html")
+    assert sha(broker)=="3f69e2f8de4cd48d255abf851b6811126cfe76b53dae9f076e614eec5fcf9161"
+    assert sha(popup)=="26505e8defa6729b3685773e27eb076068ce7a0af16f0edde1ea1f55f589c1ae"
+    for mobile in (False,True):
+        state={"binding":None,"approved":False,"exchanged":False,"revoked":False,"authenticatedReads":0}
+        errors=[]
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,chromium_sandbox=True,
+                proxy={"server":"http://127.0.0.1:9","bypass":""},
+                args=["--proxy-bypass-list=<-loopback>","--disable-dev-shm-usage","--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-background-networking"],timeout=20000)
+            try:
+                viewport={"width":412,"height":915} if mobile else {"width":1440,"height":900}
+                ctx=browser.new_context(viewport=viewport,screen=viewport,is_mobile=mobile,has_touch=mobile,
+                    device_scale_factor=1,service_workers="block",accept_downloads=False)
+                ctx.set_default_timeout(20000)
+                def route(q):
+                    req=q.request;parsed=urlsplit(req.url);origin=parsed.scheme+"://"+parsed.netloc
+                    path=unquote(parsed.path)
+                    def answer(value,status=200):
+                        q.fulfill(status=status,json=value,headers={"Cache-Control":"no-store"})
+                    def file(data,kind):
+                        q.fulfill(status=200,body=data,headers={"Content-Type":kind,"Cache-Control":"no-store"})
+                    if origin==ENGINE and req.method=="GET":
+                        rel=path.lstrip("/") or "index.html"
+                        if not re.fullmatch(r"[A-Za-z0-9_. /§-]+",rel) or ".." in rel.split("/") or rel.startswith("."):
+                            q.abort();return
+                        try:file(assets[rel] if rel in assets else read(LIVE,rel),mime(rel))
+                        except FileNotFoundError:q.fulfill(status=404,body="Not found")
+                        return
+                    if origin!=CHAT:
+                        q.abort();return
+                    if path=="/" and req.method=="GET":file(chat_html,"text/html");return
+                    if path=="/forge/embed-client.js":file(broker,"text/javascript");return
+                    if path=="/forge/login":file(popup,"text/html");return
+                    if path=="/api/forge/embed/pair" and req.method=="POST":
+                        body=req.post_data_json
+                        assert body["parentOrigin"]==ENGINE and len(body["challenge"])==43
+                        state["binding"]={k:body[k] for k in ("parentOrigin","hostId","channelId")}
+                        state["challenge"]=body["challenge"];state["expiresAt"]=time.time()+300
+                        answer({"pairId":PAIR,"loginUrl":"/forge/login?pairId="+PAIR,
+                            "binding":state["binding"],"expiresAt":state["expiresAt"]});return
+                    if path=="/api/forge/embed/pair/"+PAIR:
+                        if not state["binding"]:answer({},404);return
+                        answer({"pairId":PAIR,**state["binding"],"approved":state["approved"],"expiresAt":state["expiresAt"]});return
+                    if path=="/api/forge/embed/pair/approve":
+                        body=req.post_data_json
+                        assert set(body)=={"pairId","parentOrigin","hostId","channelId"} and body["pairId"]==PAIR
+                        assert all(body[k]==v for k,v in state["binding"].items())
+                        assert req.headers.get("origin")==CHAT
+                        state["approved"]=True;answer({"approved":True});return
+                    if path=="/api/forge/embed/pair/exchange":
+                        body=req.post_data_json
+                        assert state["approved"] and not state["exchanged"] and body["pairId"]==PAIR
+                        assert b64url(hashlib.sha256(body["verifier"].encode()).digest())==state["challenge"]
+                        assert all(body[k]==state["binding"][k] for k in ("hostId","channelId"))
+                        state["exchanged"]=True
+                        answer({"token":TOKEN,"user":USER,"expiresAt":time.time()+3600,**state["binding"]});return
+                    if path=="/api/account/me":
+                        token=req.headers.get("x-swrlz-forge-session")
+                        if token=="Bearer "+TOKEN and state["exchanged"] and not state["revoked"]:
+                            state["authenticatedReads"]+=1;answer({"user":USER,"profile":{"version":0},"durable":True});return
+                        # Simulated root Google login is only visible to the top-level popup.
+                        if req.frame.url.startswith(CHAT+"/forge/login") and not token:
+                            answer({"user":USER,"profile":{"version":0},"durable":True});return
+                        answer({"code":"ACCOUNT_SESSION_INVALID"},401);return
+                    if path=="/api/forge/embed/logout":
+                        assert req.headers.get("x-swrlz-forge-session")=="Bearer "+TOKEN
+                        state["revoked"]=True;answer({"ok":True});return
+                    if path=="/api/account/status":
+                        answer({"googleClientId":"","durable":True});return
+                    if path=="/api/forge/projects":
+                        answer({"detail":"Cloud projects not yet enabled"},503);return
+                    if path.startswith("/api/"):
+                        # Never proxy a synthetic session to the real server.
+                        # No backend state is changed by this browser fixture.
+                        answer({},200);return
+                    if req.method=="GET":
+                        rel=path.lstrip("/")
+                        if rel.startswith("chat/§wyrlz/"):rel=rel[len("chat/§wyrlz/"):]
+                        try:file(read(CHAT_ROOT/"chat/§wyrlz",rel),mime(rel));return
+                        except FileNotFoundError:pass
+                    q.fulfill(status=404,body="Fixture asset not found")
+                ctx.route("**/*",route)
+                ctx.route_web_socket("**/*",lambda ws:ws.close())
+                page=ctx.new_page()
+                page.on("pageerror",lambda e:errors.append(str(e)[:160]))
+                page.on("dialog",lambda d:d.dismiss())
+                page.goto(ENGINE+"/modeler.html",wait_until="domcontentloaded",timeout=60000)
+                page.wait_for_function("window.SWYRL_ENGINE_STARTUP_ACCOUNT_476?.ready?.()===true",timeout=60000)
+                assert page.locator("#seChatFrame").count()==1
+                assert page.locator("#se476SignIn").is_visible()
+                with page.expect_popup(timeout=20000) as event:
+                    page.locator("#se476SignIn").click()
+                pop=event.value
+                pop.wait_for_url(CHAT+"/forge/login?pairId="+PAIR,timeout=20000)
+                pop.locator("#connect").wait_for(state="visible")
+                pop.wait_for_function("document.querySelector('#connect').disabled===false")
+                assert pop.locator("input").count()==0,"Normal sign-in unexpectedly requires a code"
+                pop.locator("#connect").click()
+                page.wait_for_function("window.SWYRL_ENGINE_STARTUP_ACCOUNT_476?.connected?.()===true",timeout=30000)
+                assert state["approved"] and state["exchanged"]
+                assert not page.locator("#se536LoginProof").is_visible()
+                frame=page.frame_locator("#seChatFrame")
+                page.wait_for_function("document.getElementById('se476AccountLabel')?.textContent.includes('Google account connected')")
+                # Existing real Chat refresh must consume the same owner, not a
+                # separate synthetic browser login.
+                deadline=time.monotonic()+12
+                while state["authenticatedReads"]==0 and time.monotonic()<deadline:
+                    page.wait_for_timeout(250)
+                assert state["authenticatedReads"]>=1,"Integrated Chat did not refresh the approved identity"
+                assert not errors,"Native engine page error"
+                print("SWRLZ_ENGINE_SHARED_ACCOUNT_BROWSER_OK",("mobile" if mobile else "desktop"),
+                      "same-owner code-free popup and Chat refresh; synthetic identity",flush=True)
+                ctx.close()
+            finally:browser.close()
+    print("SWRLZ_ENGINE_SHARED_ACCOUNT_FIXTURE_OK",socket.gethostname(),flush=True)
+
+if __name__=="__main__":main()
