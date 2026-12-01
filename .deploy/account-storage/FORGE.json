@@ -1,5 +1,6 @@
 {
   "mode": "stage-shared-account",
   "source": "46573985416",
-  "scope": "read-only candidate syntax"
+  "scope": "read-only candidate syntax",
+  "validator": "server-chromium"
 }
