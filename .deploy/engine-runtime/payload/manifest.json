@@ -12,8 +12,8 @@
       "bytes": 758849
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "975a09f7430b1dc2a32518f9aac68a74fceb0609bb28bcaa868619c927713dfd",
-      "bytes": 12849994
+      "sha256": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
+      "bytes": 12827680
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "95be938fd83e2654fb78162459401596c22fba43",
-  "browserRun": 46732749754,
+  "sourceCommit": "1121572867ea8baa5363bc3cb3e6d8f1fc8bf251",
+  "browserRun": 46765930816,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -282,7 +282,7 @@
   "browserReceipt": {
     "realStarterCard": false,
     "errors": [
-      "Awaiting isolated SE609 VR QA"
+      "Awaiting clean runtime browser review"
     ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
@@ -1097,5 +1097,17 @@
     "sourceCommit": "a69f5c38e2a8f3ad67efe11f7e80ca54e98a6f58",
     "physicalHeadsetVerified": false,
     "priorRuntime": "880f898c628a60248adfc2f59834d797651abbd1396b1d415b0420526cb9d08e"
+  },
+  "se609CleanReview": {
+    "gameRun": 46732749754,
+    "gameFixture": {
+      "sha256": "975a09f7430b1dc2a32518f9aac68a74fceb0609bb28bcaa868619c927713dfd",
+      "bytes": 12849994
+    },
+    "cleanRuntime": {
+      "sha256": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
+      "bytes": 12827680
+    },
+    "fixtureFree": true
   }
 }
