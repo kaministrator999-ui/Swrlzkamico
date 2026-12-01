@@ -186,7 +186,18 @@ def main():
                     if launcher.get_attribute("aria-expanded")!="true":
                         launcher.click()
                     wheel=frame.locator("#swWheely")
-                    wheel.wait_for(state="visible")
+                    try:
+                        wheel.wait_for(state="visible",timeout=5000)
+                    except Exception:
+                        # The fixture has no real account data. Report only UI state
+                        # and exception names, not messages or source credentials.
+                        print("SWRLZ_CHAT_WHEEL_DIAGNOSTIC",json.dumps({
+                            "launcherExpanded":launcher.get_attribute("aria-expanded"),
+                            "wheel":wheel.evaluate("n=>({hidden:n.hidden,inert:n.inert,display:getComputedStyle(n).display,classes:n.className,rect:{w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height}})"),
+                            "errors":errors,
+                            "frame":frame.locator("body").evaluate("n=>({w:innerWidth,h:innerHeight,classes:n.className})")
+                        }),file=sys.stderr,flush=True)
+                        raise
                     print("SWRLZ_CHAT_WHEEL_CONTROLS",wheel.locator("button.sw-wheel-shortcut").evaluate_all("nodes=>nodes.map(n=>({label:n.getAttribute('aria-label'),text:n.querySelector('.sw-wheel-label')?.textContent,mode:n.dataset.utilityPage,hidden:n.hidden}))"),flush=True)
                     tabs=wheel.locator('button[data-mode="navigation"]')
                     if tabs.count() and tabs.first.is_visible():tabs.first.click()
