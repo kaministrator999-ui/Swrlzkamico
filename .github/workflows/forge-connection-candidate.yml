@@ -69,4 +69,4 @@ jobs:
           done
       - name: Test existing storage and durable connections
         working-directory: infra/account-storage/postgres
-        run: python -m unittest -v test_account_store test_forge_connection_postgres test_forge_connection_runtime test_forge_agent_runtime
+        run: python -m unittest -v test_account_store test_forge_connection_postgres test_forge_connection_runtime test_forge_agent_runtime test_station_account_adapter test_github_oauth_store
