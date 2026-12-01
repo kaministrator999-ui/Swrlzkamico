@@ -37,7 +37,7 @@ async function openProject(project){
     if(!/^[0-9a-f]{32}$/.test(project.id))continue;
     const row=document.createElement("article"),label=document.createElement("span"),button=document.createElement("button");
     label.textContent=String(project.name||"Untitled")+" · revision "+project.revision;
-    button.type="button";button.textContent="Inspect";button.onclick=()=>openProject(project);row.append(label,button);root.append(row);
+    button.type="button";button.dataset.projectId=project.id;button.textContent="Inspect";button.onclick=()=>openProject(project);row.append(label,button);root.append(row);
   }
   if(!root.children.length)root.textContent="No project access approved.";
   $("library").hidden=false;status("Restricted account view ready.");
