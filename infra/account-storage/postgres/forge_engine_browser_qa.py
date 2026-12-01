@@ -29,6 +29,72 @@ def mime(path):
     return {".js":"text/javascript",".mjs":"text/javascript",".glb":"model/gltf-binary"}.get(Path(path).suffix,mimetypes.guess_type(path)[0] or "application/octet-stream")
 def b64url(raw):return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
+
+# This fixture is network-isolated and uses only synthetic account data.
+# Record UI input without collecting text, credentials, or request payloads.
+INPUT_TRACE = """() => {
+  window.__swrlzQaInput = [];
+  for (const type of ['pointerdown','pointerup','click','touchstart','touchend']) {
+    document.addEventListener(type, e => {
+      const p = e.changedTouches?.[0] || e;
+      const n = e.target.closest?.('button,a,[role=button]') || e.target;
+      const row = {type, x:p.clientX, y:p.clientY, pointer:e.pointerType ||
+        (type.startsWith('touch') ? 'touch' : null), tag:n.tagName, id:n.id || '',
+        role:n.getAttribute?.('role') || '', trusted:e.isTrusted};
+      window.__swrlzQaInput.push(row);
+      if(window.__swrlzQaInput.length > 20) window.__swrlzQaInput.shift();
+    }, true);
+  }
+}"""
+
+def capture_action(page, target, label, mobile, expected, evidence):
+    target.scroll_into_view_if_needed(timeout=5000)
+    box=target.bounding_box(timeout=5000)
+    assert box and box["width"]>0 and box["height"]>0, label
+    evidence.update({"label":label,"expected":expected,"input":"touch" if mobile else "mouse",
+                     "box":box,"x":box["x"]+box["width"]/2,"y":box["y"]+box["height"]/2})
+    evidence["before"]=annotated_capture(page,evidence,"BEFORE")
+    if mobile:target.tap(timeout=5000)
+    else:target.click(timeout=5000)
+
+def annotated_capture(page, evidence, phase):
+    # Screenshot-only overlay, removed before any real input is dispatched.
+    page.evaluate("""d => {
+      const n=document.createElement('div'); n.id='swrlz-qa-pointer-marker';
+      n.style.cssText='position:fixed;inset:0;z-index:2147483647;pointer-events:none;';
+      const ring=document.createElement('div');
+      ring.style.cssText='position:absolute;width:30px;height:30px;border:3px solid #ff5050;box-shadow:0 0 0 2px white;border-radius:50%;transform:translate(-50%,-50%);';
+      ring.style.left=d.x+'px';ring.style.top=d.y+'px';
+      const t=document.createElement('div');
+      t.style.cssText='position:absolute;top:8px;left:8px;background:#111;color:white;font:14px monospace;padding:8px;max-width:90%;border:2px solid #ff5050;';
+      t.textContent=d.phase+' | '+d.input+' | '+d.label+' @ '+Math.round(d.x)+','+Math.round(d.y)+' | expected: '+d.expected;
+      n.append(ring,t);document.documentElement.append(n);
+    }""",{"x":evidence["x"],"y":evidence["y"],"phase":phase,"input":evidence["input"],
+          "label":evidence["label"],"expected":evidence["expected"]})
+    try:return page.screenshot(type="jpeg",quality=72,timeout=5000)
+    finally:page.evaluate("document.getElementById('swrlz-qa-pointer-marker')?.remove()")
+
+def emit_failure(page, evidence, mobile, exc):
+    profile="mobile" if mobile else "desktop"
+    metadata={k:v for k,v in evidence.items() if k!="before"}
+    metadata["exception"]=type(exc).__name__
+    metadata["inputEvents"]=[]
+    for i,fr in enumerate(page.frames):
+        try:
+            events=fr.evaluate("()=>window.__swrlzQaInput||[]")
+            metadata["inputEvents"].append({"frame":i,"events":events})
+        except Exception:pass
+    print("SWRLZ_ACCOUNT_QA_FAILURE_JSON",profile,json.dumps(metadata),flush=True)
+    for phase in ("before","failure"):
+        try:
+            data=evidence.get("before") if phase=="before" else (
+                annotated_capture(page,evidence,"FAILED") if "x" in evidence else
+                page.screenshot(type="jpeg",quality=72,timeout=5000))
+            if data and len(data)<=1024*1024:
+                print("SWRLZ_ACCOUNT_QA_FAILURE_JPEG",profile,phase,base64.b64encode(data).decode(),flush=True)
+        except Exception as capture_error:
+            print("SWRLZ_ACCOUNT_QA_CAPTURE_ERROR",profile,phase,type(capture_error).__name__,flush=True)
+
 def main():
     assert os.geteuid()!=0
     r=SOURCE/"engine-runtime/payload";u=SOURCE/"engine-uv/payload"
@@ -60,6 +126,9 @@ def main():
                 ctx=browser.new_context(viewport=viewport,screen=viewport,is_mobile=mobile,has_touch=mobile,
                     device_scale_factor=1,service_workers="block",accept_downloads=False)
                 ctx.set_default_timeout(20000)
+                ctx.add_init_script("("+INPUT_TRACE+")()")
+                evidence={}
+                page=None
                 def route(q):
                     req=q.request;parsed=urlsplit(req.url);origin=parsed.scheme+"://"+parsed.netloc
                     path=unquote(parsed.path)
@@ -184,7 +253,7 @@ def main():
                     launcher=frame.locator("#swWheelyLaunch")
                     launcher.wait_for(state="visible")
                     if launcher.get_attribute("aria-expanded")!="true":
-                        launcher.click()
+                        capture_action(page,launcher,"Open Chat wheel",mobile,"#swWheely visible",evidence)
                     wheel=frame.locator("#swWheely")
                     try:
                         wheel.wait_for(state="visible",timeout=5000)
@@ -200,11 +269,12 @@ def main():
                         raise
                     print("SWRLZ_CHAT_WHEEL_CONTROLS",wheel.locator("button.sw-wheel-shortcut").evaluate_all("nodes=>nodes.map(n=>({label:n.getAttribute('aria-label'),text:n.querySelector('.sw-wheel-label')?.textContent,mode:n.dataset.utilityPage,hidden:n.hidden}))"),flush=True)
                     tabs=wheel.locator('button[data-mode="navigation"]')
-                    if tabs.count() and tabs.first.is_visible():tabs.first.click()
+                    if tabs.count() and tabs.first.is_visible():
+                        capture_action(page,tabs.first,"Chat navigation tab",mobile,"Profile shortcut visible",evidence)
                     profile=wheel.locator('button.sw-down[data-utility-page="navigation"]')
                     profile.wait_for(state="visible")
                     assert "Profile" in (profile.get_attribute("aria-label") or profile.inner_text())
-                    profile.click()
+                    capture_action(page,profile,"Chat Profile",mobile,"Connected agents link visible",evidence)
                     link=frame.locator("#swrlzOptionalCodex")
                     link.wait_for(state="visible",timeout=10000)
                     assert link.get_attribute("href")==CHAT+"/forge/agent"
@@ -213,6 +283,11 @@ def main():
                 print("SWRLZ_ENGINE_SHARED_ACCOUNT_BROWSER_OK",("mobile" if mobile else "desktop"),
                       "same-owner code-free popup and Chat refresh; synthetic identity",flush=True)
                 ctx.close()
+            except Exception as exc:
+                if page is not None:
+                    try:emit_failure(page,evidence,mobile,exc)
+                    except Exception as capture_error:print("SWRLZ_ACCOUNT_QA_CAPTURE_ERROR",type(capture_error).__name__,flush=True)
+                raise
             finally:browser.close()
     print("SWRLZ_ENGINE_SHARED_ACCOUNT_FIXTURE_OK",socket.gethostname(),flush=True)
 
