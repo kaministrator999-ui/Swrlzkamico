@@ -78,6 +78,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se-wheel-chrome=t
 html #modelAtelierPanel.se187-modeler-page[data-se-wheel-chrome=true][data-se496-studio=model]:not(:has(>.atelier-head[data-se-wheel-studio-open=true]))>.se187-model-tabs{display:none!important}
 html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>#se355UVEditorOpen{font-size:0!important;line-height:1!important;padding:7px 12px!important;overflow:visible!important}
 html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>#se355UVEditorOpen>*{display:none!important}
+html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>#se355UVEditorOpen::before{content:none!important;display:none!important}
 html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>#se355UVEditorOpen::after{content:'UV EDITOR';font:600 10px/1.1 ui-monospace,monospace;letter-spacing:.06em;color:#b5efff}
 #seModelWheelCrown .se-wheel-crown-name{display:flex;align-items:center;gap:7px;font-size:12px}
 #seModelWheelCrown .se-wheel-crown-name>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -153,5 +154,5 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-9',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-10',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
 })();
