@@ -1,4 +1,4 @@
-name: OVH §E optional Codex account navigation release r2
+name: OVH §E optional Codex account navigation release r3
 on:
   push:
     branches: [main]
