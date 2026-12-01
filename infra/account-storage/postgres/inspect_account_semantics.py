@@ -2,6 +2,7 @@
 """Report only redacted AST of the inspected account implementation; no runtime imports."""
 import ast
 import hashlib
+import json
 from pathlib import Path
 
 ROOT = Path("/srv/swrlz/staging/chat-ovh-preview")
@@ -86,6 +87,13 @@ def main():
         name = match.group(1)
         if re.search(r"account|google|sign.?in|logout|sync|boot|init", name, re.I):
             print("FORGE_UI_FUNCTION", name, source.count("\n", 0, match.start())+1)
+    # Bounded source-only slices of the known account call sites. Mask long
+    # opaque strings and credential-shaped constants; no live requests.
+    for term in ("/api/account/me", "/api/account/google", "/api/account/logout"):
+        for match in re.finditer(re.escape(term), source):
+            piece = source[max(0,match.start()-550):match.end()+800]
+            piece = re.sub(r"[A-Za-z0-9_+/=-]{64,}", "<opaque>", piece)
+            print("FORGE_UI_CALLSITE", term, json.dumps(piece, ensure_ascii=True))
     print("SWRLZ_ACCOUNT_SEMANTICS_OK")
 
 if __name__ == "__main__":
