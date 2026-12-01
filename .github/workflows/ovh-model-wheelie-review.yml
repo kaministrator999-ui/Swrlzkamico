@@ -1,4 +1,4 @@
-name: OVH Modeling candidate 12 fitted labels and viewport review
+name: OVH Modeling candidate 13 camera dock spacing review
 on:
   push:
     branches: [main]
