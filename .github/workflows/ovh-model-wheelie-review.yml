@@ -1,4 +1,4 @@
-name: OVH Modeling crown candidate 10 final visual review
+name: OVH Modeling candidate 11 spectral polish review
 on:
   push:
     branches: [main]
@@ -41,7 +41,7 @@ jobs:
           def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
           p=R/'manifest.json'; m=json.loads(p.read_text())
           assert not m['qaOnly'] and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
-          assert m['assets']['modeler.html']['sha256']=='2becee9da67cb5c8300386df3c0e9e1526d03ba0aa943c54b3c5a8c9ab6369a0'
+          assert m['assets']['modeler.html']['sha256']=='12c13aca53e788398a157a642761a09e13adb8579a4e0d1cf79ddbf4a3d92adf'
           assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b'
           for rel,meta in m['assets'].items():
               assert rec((R/'overlay'/rel).read_bytes())==meta
@@ -58,7 +58,7 @@ jobs:
           for page in ('index.html','modeler.html'):
               f=R/'overlay'/page;raw=f.read_bytes()
               import subprocess
-              prior=subprocess.check_output(['git','show','8e63d3a1d163ba04b28a6248b2fb4650b0570555:projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'])
+              prior=subprocess.check_output(['git','show','11e61e66414c92b979f6e5f6e043dc88e886e273:projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'])
               marker=b'<script id="seModelWheelieCandidate">'+prior+b'</script>'
               assert raw.count(marker)==1 and raw.count(b'</body>')==1
               patched=raw.replace(marker,b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n<script id="seModelWheelieReview">'+review+b'</script>',1)
