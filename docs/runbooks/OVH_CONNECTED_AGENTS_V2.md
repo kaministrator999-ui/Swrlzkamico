@@ -15,6 +15,34 @@ Status: isolated candidate, not deployed. Preserve the verified r5 production pa
 - Grant survives service restart. Candidate defaults: one-hour access, 90-day unused refresh cutoff, immediate owner revocation for subsequent requests. No blanket future-project permission, GitHub authority, or ordinary account endpoints. Revalidate before publication and retain exact revision checks.
 - Lost client credentials, explicit revocation, expired idle period or scope changes require fresh owner consent.
 
+## Both connection directions
+
+**Client-initiated:** use the appropriate client start command, review its
+public approval code while signed in on the owner page, then finish in the
+same client environment. The owner confirms the exact projects and scopes.
+
+**Owner-initiated:** from Connected Agents, choose the recipient and
+permissions, then create a one-time invitation. Enter the invitation into
+the recipient's private interactive claim prompt, never into a conversation,
+command argument, GitHub issue or workflow log. The invitation expires in
+five minutes, is single-use, and can be cancelled before redemption. It
+cannot be used for a general account login. Chromium remains temporary
+and view-only; Codex can be persistent if explicitly selected.
+
+Once the candidate is installed, the corresponding client commands are:
+
+- `python3 scripts/forge_codex.py start --persistent` or
+  `python3 scripts/forge_codex.py claim`
+- `python3 scripts/forge_chromium_qa.py start` or
+  `python3 scripts/forge_chromium_qa.py claim`
+- After client-initiated approval, use the same client's `finish` command.
+- Codex: use `status` and select an approved project when necessary.
+- Chromium: its restricted inspection surface is not the full native editor.
+
+These commands require the authorized client environment and the installed
+v2 server routes. The existing production deployment does not yet provide
+those routes.
+
 ## Release requirements
 1. Validate capability policy, encrypted PostgreSQL adapter, migration and owner isolation in disposable DB. Existing temporary grants and account APIs must remain compatible.
 2. Wire device approval, owner listing and revoke UI; distinguish temporary and persistent requests. Verify no privilege escalation by malicious request fields.
@@ -23,4 +51,24 @@ Status: isolated candidate, not deployed. Preserve the verified r5 production pa
 5. Run actual server Chromium in desktop and mobile with synthetic identities and forced-failure annotated screenshot checks; then release through existing guarded deployment and verify production.
 6. Owner personally approves the real connection. Do not automatically create a standing grant or claim real login before approval.
 
-This branch contains policy and storage candidates; it does not install these routes, perform the migration, or issue any real account credentials.
+## Release checkpoint
+
+The candidate workflow at run 46740335035 passed 34 tests (10 policy and
+invitation tests, 10 client tests, 14 storage and HTTP tests), Python
+compilation and JavaScript syntax. Its PostgreSQL service is disposable.
+The latest interface concurrency corrections require a fresh candidate
+run. Browser visual verification remains outstanding; the attempted browser
+fixture creation was blocked. Do not substitute syntax or HTTP tests for
+a visual acceptance receipt.
+
+The legacy installer is pinned to older runtime and UI hashes and expects
+the original pre-agent baseline. Do not invoke it against this candidate,
+remove those integrity assertions, or repurpose its old approval evidence.
+A separate reviewed activation is needed, with exact live baseline and
+candidate hashes, authorized database migration, existing account guards,
+desktop/mobile verification, backup and rollback coverage. Migration must
+not drop or modify existing account records.
+
+This branch contains candidate code and tests; it does not install the
+routes on OVH, perform the production migration, or issue real credentials.
+
