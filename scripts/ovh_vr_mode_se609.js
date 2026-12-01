@@ -95,7 +95,7 @@ function se609Install(){
  turn.value=se609VR.turn;turn.onchange=()=>{se609VR.turn=turn.value};
  play.onclick=()=>{if(se181XR.session)void se181XRExit();else void se181XREnter("play")};
  group.append(document.createTextNode("VR Play settings"),posture,turn);edit.after(play);const more=document.querySelector("#se320GameMore .se320-game-extras");(more||edit.parentElement).append(group);se609VR.playButton=play;
- const style=document.createElement("style");style.id="se609VRLayout";style.textContent="#se351GameQuickBar #se609PlayVR{min-width:0;white-space:nowrap;background:#28596b;color:#eaffff} #se351GameQuickBar #se181EnterVR{min-width:0;white-space:nowrap} #se609VRModeOptions{font-size:12px;gap:6px!important} #se609VRModeOptions select{min-width:80px;max-width:100%} @media(min-width:900px){#se351GameQuickBar{grid-template-columns:repeat(7,minmax(75px,156px))!important}} @media(max-width:899px){#se351GameQuickBar{grid-template-columns:repeat(3,minmax(0,1fr))!important}}";document.head.append(style);
+ const style=document.createElement("style");style.id="se609VRLayout";style.textContent="html #se320GameHeader #se351GameQuickBar #se609PlayVR{min-width:0;white-space:nowrap;background:#28596b!important;color:#eaffff!important} #se351GameQuickBar #se181EnterVR{min-width:0;white-space:nowrap} #se609VRModeOptions{font-size:12px;gap:6px!important} #se609VRModeOptions select{min-width:80px;max-width:100%} @media(min-width:900px){html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(7,minmax(75px,156px))!important}} @media(max-width:899px){html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(3,minmax(0,1fr))!important}}";document.head.append(style);
  se609RefreshLabel();return true;
 }
 function se609RefreshLabel(){
