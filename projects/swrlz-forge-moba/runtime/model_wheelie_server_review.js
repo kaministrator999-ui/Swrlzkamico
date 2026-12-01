@@ -52,6 +52,11 @@ async function run(){
   const controls=[...wheel().querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length);
   require(controls.every(hit),name+' contains obscured or clipped wheel controls');
   require(controls.every(b=>b.getBoundingClientRect().height>=43),'undersized touch target in '+name);
+  for(const label of wheel().querySelectorAll('.se-wheel-label')){
+   const lb=label.getBoundingClientRect(),bb=label.parentElement.getBoundingClientRect();
+   require(label.scrollWidth<=label.clientWidth+1&&lb.left>=bb.left-1&&lb.right<=bb.right+1&&lb.top>=bb.top-1&&lb.bottom<=bb.bottom+1,'clipped label '+label.textContent);
+  }
+
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
    const a=controls[i].getBoundingClientRect(),b=controls[j].getBoundingClientRect();
    require(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,name+' overlapping '+controls[i].textContent+' and '+controls[j].textContent);
@@ -75,7 +80,7 @@ async function run(){
  open();category('Sculpt');
  require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
  // Report only after every required native control has passed.
- const note=document.createElement('div');note.textContent='OVH POLISH QA · full-size crown · retractable meshes · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ const note=document.createElement('div');note.textContent='OVH POLISH QA · fitted labels · retractable meshes · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
  document.body.append(note);
 }
