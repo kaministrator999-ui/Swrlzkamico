@@ -1,4 +1,4 @@
-name: OVH §E optional Codex account navigation release r3
+name: OVH §E optional Codex account navigation release r4 — visual failure receipts
 on:
   push:
     branches: [main]
@@ -97,10 +97,30 @@ jobs:
           printf '%s\n' "$SSH_KEY" > "$d/key"
           printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
           unset SSH_KEY KNOWN_HOSTS
+          fixture_status=0
           ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
             -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-            -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "swrlz-pinned chat $STAGED_SHA" > "$d/fixture"
+            -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "swrlz-pinned chat $STAGED_SHA" > "$d/fixture" || fixture_status=$?
+          mkdir -p engine-asset-lab/account-navigation
+          python3 - "$d/fixture" <<'PY'
+          import base64,json,sys
+          from pathlib import Path
+          out=Path('engine-asset-lab/account-navigation')
+          for line in Path(sys.argv[1]).read_text().splitlines():
+              if line.startswith('SWRLZ_ACCOUNT_QA_FAILURE_JSON '):
+                  _,profile,raw=line.split(' ',2)
+                  assert profile in ('desktop','mobile')
+                  (out/(profile+'-interaction.json')).write_text(json.dumps(json.loads(raw),indent=2))
+              elif line.startswith('SWRLZ_ACCOUNT_QA_FAILURE_JPEG '):
+                  _,profile,phase,encoded=line.split(' ',3)
+                  assert profile in ('desktop','mobile') and phase in ('before','failure')
+                  data=base64.b64decode(encoded,validate=True)
+                  assert len(data)<=1024*1024 and data.startswith(b'\xff\xd8') and data.endswith(b'\xff\xd9')
+                  (out/(profile+'-'+phase+'.jpg')).write_bytes(data)
+          print('ACCOUNT_NAVIGATION_FAILURE_ARTIFACTS',sorted(p.name for p in out.iterdir()))
+          PY
+          test "$fixture_status" = 0
           grep -Fxq "SWRLZ_PINNED_ACTION_OK $STAGED_SHA" "$d/fixture"
           grep -q '^SWRLZ_ENGINE_SHARED_ACCOUNT_BROWSER_OK desktop ' "$d/fixture"
           grep -q '^SWRLZ_ENGINE_SHARED_ACCOUNT_BROWSER_OK mobile ' "$d/fixture"
