@@ -53,11 +53,14 @@ those routes.
 
 ## Release checkpoint
 
-The candidate workflow at run 46740335035 passed 34 tests (10 policy and
-invitation tests, 10 client tests, 14 storage and HTTP tests), Python
-compilation and JavaScript syntax. Its PostgreSQL service is disposable.
-The latest interface concurrency corrections require a fresh candidate
-run. Browser visual verification remains outstanding; the attempted browser
+The earlier candidate workflow at run 46740335035 passed 34 tests.
+The expanded run 46757860851 at commit 4005fd33608123cb4d774256476cfcedbba548c5
+passed 40 tests: 10 policy/invitation, 10 client and 20 storage/HTTP/legacy
+compatibility tests, including the station login and GitHub OAuth suites.
+All four migrations ran in order, and migration 004 ran a second time.
+Python compilation and JavaScript syntax checks also passed, including
+the interface concurrency corrections. The PostgreSQL service was disposable;
+no production migration or browser acceptance is implied. Browser visual verification remains outstanding; the attempted browser
 fixture creation was blocked. Do not substitute syntax or HTTP tests for
 a visual acceptance receipt.
 
