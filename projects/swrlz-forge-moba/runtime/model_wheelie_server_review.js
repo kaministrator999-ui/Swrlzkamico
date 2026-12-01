@@ -28,7 +28,7 @@ async function run(){
  const tabs=q('#modelAtelierPanel>.se187-model-tabs'),uv=q('#se355UVEditorOpen');
  require(tabs&&getComputedStyle(tabs).display==='none','old global navigation visible');
  require(cr.top>=0&&cr.top<22,'crown is not the top header');
- require(getComputedStyle(uv,'::after').content.includes('UV EDITOR')&&getComputedStyle(uv).fontSize==='0px','duplicate UV label');
+ require(getComputedStyle(uv,'::after').content.includes('UV EDITOR')&&getComputedStyle(uv).fontSize==='0px'&&getComputedStyle(uv,'::before').content==='none','duplicate UV label');
  require(q('#seModelWheelCrown .se-wheel-crown-mark')&&hit(q('#seModelWheelCrown .se-wheel-crown-mark')),'crown model mark missing');
  open();category('Studio');click(tool('Studio controls'),'Studio controls');
  require(wheel().hidden&&head.dataset.seWheelStudioOpen==='true','studio controls did not open');
