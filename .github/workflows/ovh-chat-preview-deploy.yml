@@ -209,6 +209,11 @@ jobs:
               grep -Fxq SWRLZ_FORGE_ACCOUNT_BACKEND_LIVE_OK "$d/build-result"
               grep -Fxq SWRLZ_FORGE_ACCOUNT_LIVE_GUEST_GUARDS_OK "$d/build-result"
               grep -Fxq SWRLZ_FORGE_ACCOUNT_ROOT_PRESERVED "$d/build-result"
+            elif grep -Fq '"mode": "activate-forge-projects"' .deploy/account-storage/FORGE.json; then
+              grep -Fxq SWRLZ_FORGE_PROJECT_LIVE_OK "$d/build-result"
+              grep -Fxq SWRLZ_FORGE_PROJECT_LIVE_GUEST_GUARDS_OK "$d/build-result"
+              grep '^SWRLZ_FORGE_PROJECT_' "$d/build-result"
+              exit 0
             elif grep -Fq '"mode": "verify-engine-shared-account"' .deploy/account-storage/FORGE.json; then
               grep -q '^SWRLZ_ENGINE_SHARED_ACCOUNT_FIXTURE_OK ' "$d/build-result"
               grep '^SWRLZ_ENGINE_SHARED_ACCOUNT_' "$d/build-result"

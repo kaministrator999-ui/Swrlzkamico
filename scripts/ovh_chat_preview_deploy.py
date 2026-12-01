@@ -708,6 +708,8 @@ def main():
             name = "forge_account_stage.py"
         elif request.get("mode") == "activate-shared-account" and request.get("validated_stage_run") == 46574409196:
             name = "forge_account_activate.py"
+        elif request.get("mode") == "activate-forge-projects" and request.get("validated_ci_run") == 46575939362:
+            name = "forge_projects_activate.py"
         elif request.get("mode") == "verify-engine-shared-account":
             subprocess.run(["/srv/swrlz/browser-venv/bin/python", "-I", str(SOURCE/"infra/account-storage/postgres/forge_engine_browser_qa.py")],
                            check=True, timeout=300)

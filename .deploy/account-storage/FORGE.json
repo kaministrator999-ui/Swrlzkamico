@@ -1,5 +1,6 @@
 {
-  "mode": "verify-shared-account-live",
-  "backendRun": 46574822316,
-  "scope": "read-only live guest recheck"
+  "mode": "activate-forge-projects",
+  "validated_ci_run": 46575939362,
+  "validated_source": "ee1845b85e8082282a62fc0648465de0f0076af3",
+  "scope": "encrypted account-native project storage only"
 }
