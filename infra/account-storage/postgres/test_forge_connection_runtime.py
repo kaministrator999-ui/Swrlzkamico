@@ -122,4 +122,39 @@ class ConnectionRuntimeTests(unittest.TestCase):
         with patch.object(legacy.projects,"load_project",self.projects.load_project):
             self.assertEqual(self.c.get("/api/forge/agent/project",headers={"X-Swrlz-Agent-Session":b["accessToken"]}).content,RAW)
 
+    def test_owner_invitation_qa_claim_and_cancel(self):
+        fields={"kind":"chromium","projects":[P1],"scopes":["qa.view"],"persistent":False}
+        self.assertEqual(self.c.post(PREFIX+"/invitations",json=fields).status_code,403)
+        self.assertEqual(self.c.post(PREFIX+"/invitations",headers=BOB,json=fields).status_code,404)
+        r=self.c.post(PREFIX+"/invitations",headers=ROOT,json=fields)
+        self.assertEqual(r.status_code,200,r.text)
+        d=r.json();code=d["invitationCode"]
+        self.assertNotIn(code,self.c.get(PREFIX+"/invitations",headers=ROOT).text)
+        self.assertEqual(self.c.get(PREFIX+"/invitations",headers=BOB).json(),{"invitations":[]})
+        self.assertEqual(self.c.post(PREFIX+"/invitations/cancel",headers=BOB,json={"invitationId":d["invitationId"]}).status_code,403)
+        claim={"invitationCode":code,"kind":"chromium"}
+        self.assertEqual(self.c.post(PREFIX+"/invitations/claim",json={**claim,"scopes":["project.write"]}).status_code,400)
+        self.assertEqual(self.c.post(PREFIX+"/invitations/claim",json={**claim,"kind":"codex"}).status_code,403)
+        r=self.c.post(PREFIX+"/invitations/claim",json=claim)
+        self.assertEqual(r.status_code,200,r.text)
+        a=r.json();self.assertEqual(a["scopes"],["qa.view"]);self.assertIsNone(a["refreshToken"])
+        self.assertEqual(self.c.post(PREFIX+"/invitations/claim",json=claim).status_code,403)
+        self.assertEqual(self.c.get("/api/account/me",headers={"X-Swrlz-QA-Session":a["accessToken"]}).status_code,401)
+        d=self.c.post(PREFIX+"/invitations",headers=ROOT,json=fields).json()
+        self.assertEqual(self.c.post(PREFIX+"/invitations/cancel",headers=ROOT,json={"invitationId":d["invitationId"]}).status_code,200)
+        self.assertEqual(self.c.post(PREFIX+"/invitations/claim",json={"invitationCode":d["invitationCode"],"kind":"chromium"}).status_code,403)
+
+    def test_owner_invitation_persistent_codex(self):
+        fields={"kind":"codex","projects":[P1],"scopes":["project.read"],"persistent":True}
+        d=self.c.post(PREFIX+"/invitations",headers=ROOT,json=fields).json()
+        r=self.c.post(PREFIX+"/invitations/claim",json={"invitationCode":d["invitationCode"],"kind":"codex"})
+        self.assertEqual(r.status_code,200,r.text)
+        a=r.json();self.assertTrue(a["persistent"]);self.assertEqual(a["projects"],[P1])
+        h={"X-Swrlz-Agent-Session":a["accessToken"]}
+        self.assertEqual(self.c.put("/api/forge/agent/project",headers=h).status_code,403)
+        self.t+=ACCESS_TTL
+        r=self.c.post(PREFIX+"/refresh",json={"refreshToken":a["refreshToken"]})
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(r.json()["grantId"],a["grantId"])
+
 if __name__=="__main__":unittest.main()
