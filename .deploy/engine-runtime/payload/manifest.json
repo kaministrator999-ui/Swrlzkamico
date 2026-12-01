@@ -180,7 +180,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": true,
+  "qaOnly": false,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -280,10 +280,123 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Awaiting clean runtime browser review"
-    ]
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+    "profiles": {
+      "mobile": {
+        "mode": "candidate",
+        "executionHost": "swrlz-server",
+        "browserExecutable": "/usr/bin/chromium",
+        "origin": "https://40.160.61.231",
+        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
+        "accountIntegrationVerified": false,
+        "sandbox": true,
+        "profile": "mobile",
+        "viewport": {
+          "width": 412,
+          "height": 915
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": true,
+        "hasTouch": true,
+        "chromiumVersion": "156.0.8078.114",
+        "browserDisplay": {
+          "width": 412,
+          "height": 915,
+          "dpr": 1,
+          "screenWidth": 412,
+          "screenHeight": 915,
+          "touch": 1,
+          "coarse": true,
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+        },
+        "ok": true,
+        "realStarterCard": true,
+        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "labels": {
+          "enabled": true,
+          "model": true,
+          "labels": 93,
+          "target": "clean-topology-humanoid-base",
+          "selected": "clean-topology-humanoid-base",
+          "meshCount": 5,
+          "attached": true
+        },
+        "errors": [],
+        "missing": [],
+        "served": {
+          "modeler.html": "6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179",
+          "swrlz-engine-v11.552.js": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
+          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
+        },
+        "durationMs": 34146,
+        "screenshots": {
+          "starter-library.png": "d6dab707aeb79fe8f01ecfc50366a0f5e184b008a59c19f37a01449e885fc6b7",
+          "native-starter.png": "315fc39c69575608ee7d6e353295fefff7bb947aa4b36dd8638323be0881ad1d",
+          "expanded-uv-default.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
+          "native-uv-numbered.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
+          "native-numbered-model.png": "2be41463cefe4bca5d54151ba95b89697dbeb52150d9546cdf7953a814f3dac8"
+        }
+      },
+      "desktop": {
+        "mode": "candidate",
+        "executionHost": "swrlz-server",
+        "browserExecutable": "/usr/bin/chromium",
+        "origin": "https://40.160.61.231",
+        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
+        "accountIntegrationVerified": false,
+        "sandbox": true,
+        "profile": "desktop",
+        "viewport": {
+          "width": 2560,
+          "height": 1440
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": false,
+        "hasTouch": false,
+        "chromiumVersion": "156.0.8078.114",
+        "browserDisplay": {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1,
+          "screenWidth": 2560,
+          "screenHeight": 1440,
+          "touch": 0,
+          "coarse": false,
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+        },
+        "ok": true,
+        "realStarterCard": true,
+        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "labels": {
+          "enabled": true,
+          "model": true,
+          "labels": 93,
+          "target": "clean-topology-humanoid-base",
+          "selected": "clean-topology-humanoid-base",
+          "meshCount": 5,
+          "attached": true
+        },
+        "errors": [],
+        "missing": [],
+        "served": {
+          "modeler.html": "6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179",
+          "swrlz-engine-v11.552.js": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
+          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
+        },
+        "durationMs": 52315,
+        "screenshots": {
+          "starter-library.png": "4cd1e130c14e602d6af92f03f32fe57d507a264e3d808820fdc685d82b25e135",
+          "native-starter.png": "96552c745f63743fe562038743712fe6a2bc6d9e4786426e3f4b70c210c7f6d3",
+          "expanded-uv-default.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
+          "native-uv-numbered.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
+          "native-numbered-model.png": "dbabbbbce0088e00def79b939de2e834906e1837b8d5b99ad5402ea6733d04df"
+        }
+      }
+    }
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -1088,10 +1201,6 @@
       "browserVerified": true
     }
   },
-  "cleanGeometryRuntime": {
-    "sha256": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
-    "bytes": 12827680
-  },
   "se609Candidate": {
     "buildRun": 46732680258,
     "sourceCommit": "a69f5c38e2a8f3ad67efe11f7e80ca54e98a6f58",
@@ -1109,5 +1218,148 @@
       "bytes": 12827680
     },
     "fixtureFree": true
+  },
+  "se609Release": {
+    "gameRun": 46732749754,
+    "cleanRun": 46765930816,
+    "sourceCommit": "a69f5c38e2a8f3ad67efe11f7e80ca54e98a6f58",
+    "fixtureFree": true,
+    "gameProfiles": {
+      "mobile": {
+        "ok": true,
+        "vr609": {
+          "ok": true,
+          "editPlayExclusive": true,
+          "selectionBlocked": true,
+          "rayHidden": true,
+          "snap": true,
+          "smooth": true,
+          "pivot": true,
+          "move": true,
+          "wrist": true,
+          "posture": true,
+          "trace": [
+            {
+              "name": "right-stick snap radians",
+              "actual": -0.5235987755982988
+            },
+            {
+              "name": "smooth radians",
+              "actual": -0.07853981633974481
+            },
+            {
+              "name": "translation meters",
+              "actual": 0.13000000000000003
+            },
+            {
+              "name": "max reachable error",
+              "actual": 2.486410087150353e-16
+            },
+            {
+              "name": "posture eye height",
+              "actual": 1.65
+            }
+          ],
+          "physicalHeadsetVerified": false
+        },
+        "nativeProjectLoaded": "success",
+        "circuitClearance": 0.01814999995902181,
+        "gateClear": true,
+        "arenaActors": 29,
+        "relayCount": 3,
+        "relayObjective": true,
+        "editRoundTrip": true,
+        "labPreserved": true,
+        "starterCard": true,
+        "nativeScene": true,
+        "vertices": 8880,
+        "bones": 44,
+        "walk": true,
+        "run": true,
+        "syntheticGrip": true,
+        "maxHandError": 6.684427777288335e-16,
+        "cameraOffset": true,
+        "cancel": true,
+        "autoComplete": true,
+        "deathHold": true,
+        "respawn": true,
+        "sourceUnchanged": true,
+        "projectRoundTrip": true,
+        "oldAvatarDisposed": true,
+        "headsetTested": false,
+        "draws": 31,
+        "triangles": 18022,
+        "actualAvatarDraws": 21,
+        "maxRestError": 1.4897326608731462e-07
+      },
+      "desktop": {
+        "ok": true,
+        "vr609": {
+          "ok": true,
+          "editPlayExclusive": true,
+          "selectionBlocked": true,
+          "rayHidden": true,
+          "snap": true,
+          "smooth": true,
+          "pivot": true,
+          "move": true,
+          "wrist": true,
+          "posture": true,
+          "trace": [
+            {
+              "name": "right-stick snap radians",
+              "actual": -0.5235987755982988
+            },
+            {
+              "name": "smooth radians",
+              "actual": -0.07853981633974481
+            },
+            {
+              "name": "translation meters",
+              "actual": 0.13000000000000003
+            },
+            {
+              "name": "max reachable error",
+              "actual": 2.486410087150353e-16
+            },
+            {
+              "name": "posture eye height",
+              "actual": 1.65
+            }
+          ],
+          "physicalHeadsetVerified": false
+        },
+        "nativeProjectLoaded": "success",
+        "circuitClearance": 0.01814999995902181,
+        "gateClear": true,
+        "arenaActors": 29,
+        "relayCount": 3,
+        "relayObjective": true,
+        "editRoundTrip": true,
+        "labPreserved": true,
+        "starterCard": true,
+        "nativeScene": true,
+        "vertices": 8880,
+        "bones": 44,
+        "walk": true,
+        "run": true,
+        "syntheticGrip": true,
+        "maxHandError": 6.684427777288335e-16,
+        "cameraOffset": true,
+        "cancel": true,
+        "autoComplete": true,
+        "deathHold": true,
+        "respawn": true,
+        "sourceUnchanged": true,
+        "projectRoundTrip": true,
+        "oldAvatarDisposed": true,
+        "headsetTested": false,
+        "draws": 41,
+        "triangles": 19470,
+        "actualAvatarDraws": 21,
+        "maxRestError": 1.4897326608731462e-07
+      }
+    },
+    "physicalHeadsetVerified": false
   }
 }
