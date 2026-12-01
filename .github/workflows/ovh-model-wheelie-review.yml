@@ -1,4 +1,4 @@
-name: OVH Modeling crown candidate 9 top navigation review
+name: OVH Modeling crown candidate 10 final visual review
 on:
   push:
     branches: [main]
