@@ -1,0 +1,39 @@
+name: SE609 VR session mode source candidate
+on:
+  push:
+    branches: [feature/se609-vr-play-edit-quest-feedback]
+    paths:
+      - '.github/workflows/se609-vr-candidate.yml'
+      - 'scripts/ovh_*se609*'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            .deploy/engine-runtime/payload
+            scripts
+          sparse-checkout-cone-mode: false
+      - name: Build and compile exact native engine and isolated fixture
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/ovh_build_vr_mode_se609.py
+          python3 scripts/ovh_build_vr_mode_se609.py
+          for file in clean fixture; do
+            cp "vr-evidence/$file-runtime.js" "$RUNNER_TEMP/$file.mjs"
+            node --check "$RUNNER_TEMP/$file.mjs"
+          done
+          node --check scripts/ovh_vr_mode_se609.js
+          node --check scripts/ovh_vr_mode_fixture_se609.js
+          grep -q SE609_VR_SESSION_MODE vr-evidence/clean-runtime.js
+          ! grep -q SE609_QA_ONLY vr-evidence/clean-runtime.js
+          grep -q SE609_QA_ONLY vr-evidence/fixture-runtime.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se609-vr-source-candidate
+          path: vr-evidence/
