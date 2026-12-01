@@ -48,12 +48,18 @@ INPUT_TRACE = """() => {
 }"""
 
 def capture_action(page, target, label, mobile, expected, evidence):
+    evidence.clear()
+    evidence.update({"label":label,"expected":expected,"input":"touch" if mobile else "mouse"})
+    for fr in page.frames:
+        try:fr.evaluate("()=>{window.__swrlzQaInput=[]}")
+        except Exception:pass
     target.scroll_into_view_if_needed(timeout=5000)
     box=target.bounding_box(timeout=5000)
     assert box and box["width"]>0 and box["height"]>0, label
     evidence.update({"label":label,"expected":expected,"input":"touch" if mobile else "mouse",
                      "box":box,"x":box["x"]+box["width"]/2,"y":box["y"]+box["height"]/2})
-    evidence["before"]=annotated_capture(page,evidence,"BEFORE")
+    try:evidence["before"]=annotated_capture(page,evidence,"BEFORE (intended target)")
+    except Exception as exc:evidence["beforeCaptureError"]=type(exc).__name__
     if mobile:target.tap(timeout=5000)
     else:target.click(timeout=5000)
 
@@ -79,16 +85,27 @@ def emit_failure(page, evidence, mobile, exc):
     metadata={k:v for k,v in evidence.items() if k!="before"}
     metadata["exception"]=type(exc).__name__
     metadata["inputEvents"]=[]
+    delivered=None
     for i,fr in enumerate(page.frames):
         try:
             events=fr.evaluate("()=>window.__swrlzQaInput||[]")
             metadata["inputEvents"].append({"frame":i,"events":events})
+            event=next((e for e in reversed(events) if e["type"] in ("click","pointerup","touchend")),None)
+            if event:
+                if fr==page.main_frame:ox=oy=0
+                else:
+                    el=fr.frame_element();bounds=el.bounding_box()
+                    border=el.evaluate("n=>({x:n.clientLeft,y:n.clientTop})")
+                    ox=bounds["x"]+border["x"];oy=bounds["y"]+border["y"]
+                delivered={"x":ox+event["x"],"y":oy+event["y"],"event":event,"frame":i}
         except Exception:pass
+    metadata["delivered"]=delivered
     print("SWRLZ_ACCOUNT_QA_FAILURE_JSON",profile,json.dumps(metadata),flush=True)
     for phase in ("before","failure"):
         try:
             data=evidence.get("before") if phase=="before" else (
-                annotated_capture(page,evidence,"FAILED") if "x" in evidence else
+                annotated_capture(page,{**evidence,**({"x":delivered["x"],"y":delivered["y"]} if delivered else {})},
+                                  "FAILED (delivered input)" if delivered else "FAILED (intended target; no event)") if "x" in evidence else
                 page.screenshot(type="jpeg",quality=72,timeout=5000))
             if data and len(data)<=1024*1024:
                 print("SWRLZ_ACCOUNT_QA_FAILURE_JPEG",profile,phase,base64.b64encode(data).decode(),flush=True)
@@ -114,6 +131,7 @@ def main():
     popup=read(CHAT_ROOT,"forge_connect.html")
     assert sha(broker)=="3f69e2f8de4cd48d255abf851b6811126cfe76b53dae9f076e614eec5fcf9161"
     assert sha(popup)=="26505e8defa6729b3685773e27eb076068ce7a0af16f0edde1ea1f55f589c1ae"
+    failures=[]
     for mobile in (False,True):
         state={"binding":None,"approved":False,"exchanged":False,"revoked":False,"authenticatedReads":0}
         errors=[]
@@ -121,14 +139,13 @@ def main():
             browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,chromium_sandbox=True,
                 proxy={"server":"http://127.0.0.1:9","bypass":""},
                 args=["--proxy-bypass-list=<-loopback>","--disable-dev-shm-usage","--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-background-networking"],timeout=20000)
+            page=None;evidence={}
             try:
                 viewport={"width":412,"height":915} if mobile else {"width":1440,"height":900}
                 ctx=browser.new_context(viewport=viewport,screen=viewport,is_mobile=mobile,has_touch=mobile,
                     device_scale_factor=1,service_workers="block",accept_downloads=False)
                 ctx.set_default_timeout(20000)
                 ctx.add_init_script("("+INPUT_TRACE+")()")
-                evidence={}
-                page=None
                 def route(q):
                     req=q.request;parsed=urlsplit(req.url);origin=parsed.scheme+"://"+parsed.netloc
                     path=unquote(parsed.path)
@@ -238,9 +255,9 @@ def main():
                     card=page.locator('#se236StarterModels button[data-project-template="clean-topology-humanoid"]')
                     card.wait_for(state="visible");card.click()
                     page.wait_for_function("window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().active===true&&!window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().busy&&!document.getElementById('projectHub').classList.contains('show')",timeout=45000)
-                    page.locator("#seModelWheelLaunch").click()
-                    page.locator('#seModelWheel [data-family="Studio"]').click()
-                    page.locator('#seModelWheel .se-wheel-tool').filter(has_text="Account").click()
+                    capture_action(page,page.locator("#seModelWheelLaunch"),"Open Studio wheel",mobile,"Studio wheel visible",evidence)
+                    capture_action(page,page.locator('#seModelWheel [data-family="Studio"]'),"Studio category",mobile,"Account shortcut visible",evidence)
+                    capture_action(page,page.locator('#seModelWheel .se-wheel-tool').filter(has_text="Account"),"Studio Account",mobile,"Account dialog visible",evidence)
                     dialog=page.locator("#seAgentAccountDialog")
                     dialog.wait_for(state="visible")
                     assert page.locator("#seAgentManage").get_attribute("href")==CHAT+"/forge/agent"
@@ -275,7 +292,9 @@ def main():
                     profile.wait_for(state="visible")
                     assert "Profile" in (profile.get_attribute("aria-label") or profile.inner_text())
                     capture_action(page,profile,"Chat Profile",mobile,"Connected agents link visible",evidence)
-                    link=frame.locator("#swrlzOptionalCodex")
+                    pane=frame.locator('[data-settings-pane="you"]')
+                    pane.wait_for(state="visible",timeout=10000)
+                    link=pane.locator("#swrlzProfileCodex")
                     link.wait_for(state="visible",timeout=10000)
                     assert link.get_attribute("href")==CHAT+"/forge/agent"
                     print("SWRLZ_ENGINE_AGENT_SHORTCUTS_BROWSER_OK",("mobile" if mobile else "desktop"),"startup, signed-in Studio Account and Chat Profile",flush=True)
@@ -287,8 +306,9 @@ def main():
                 if page is not None:
                     try:emit_failure(page,evidence,mobile,exc)
                     except Exception as capture_error:print("SWRLZ_ACCOUNT_QA_CAPTURE_ERROR",type(capture_error).__name__,flush=True)
-                raise
+                failures.append(("mobile" if mobile else "desktop",type(exc).__name__))
             finally:browser.close()
+    assert not failures,failures
     print("SWRLZ_ENGINE_SHARED_ACCOUNT_FIXTURE_OK",socket.gethostname(),flush=True)
 
 if __name__=="__main__":main()
