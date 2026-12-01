@@ -75,4 +75,27 @@ function se609Fixture(avatar){
   if(hadOwn)window.XRRigidTransform=priorTransform;else delete window.XRRigidTransform;
  }
 }
-/* SE609_QA_ONLY_END */
+function se609VisualPose(avatar){
+ const req=(v,m)=>{if(!v)throw Error("SE609 visual QA: "+m)};
+ const edit=document.getElementById("se181EnterVR"),play=document.getElementById("se609PlayVR"),bar=document.getElementById("se351GameQuickBar");
+ req(edit&&play&&bar&&edit.parentElement===bar&&play.parentElement===bar,"VR actions not in native quickbar");
+ const a=edit.getBoundingClientRect(),b=play.getBoundingClientRect();
+ req(a.width>35&&b.width>35&&a.height>24&&b.height>24&&b.right<=innerWidth+1&&a.right<=innerWidth+1,"VR actions clipped");
+ req(Math.abs(a.height-b.height)<10,"inconsistent VR button sizing");
+ req(bar.getBoundingClientRect().height<(innerWidth<600?175:90),"toolbar too tall");
+ req(document.querySelector("#se320GameMore #se609VRModeOptions"),"VR settings not in More options");
+ const now=performance.now()/1000;
+ req(avatar.enter(()=>true),"visual pose entry failed");
+ const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
+ const h={position:new THREE.Vector3(0,1.65,.06),quaternion:q};
+ const left=new THREE.Quaternion(),right=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2);
+ avatar.sample({head:h,arms:{pos:{position:[.68,1.38,.07],quaternion:left.toArray(),grip:.18},neg:{position:[-.35,1.22,.40],quaternion:right.toArray(),grip:.38}}},now);
+ avatar.tick(.016,now,0);
+ avatar.setHeadVisible(true);
+ const reach=avatar.inspect().reach;
+ req(Object.values(reach).length===2&&Object.values(reach).every(x=>Number.isFinite(x.reachableError)&&x.reachableError<.001),"visual pose unreachable IK solution");
+ // Freeze the actual native skinned pose for the next server screenshot; no mocked pixels.
+ se607DesktopFrame=()=>{};
+ orbit.target.set(0,1.26,.04);camera.position.set(.18,1.45,innerWidth<600?3.1:2.05);orbit.update();
+}
+ /* SE609_QA_ONLY_END */
