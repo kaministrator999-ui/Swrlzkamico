@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import fcntl
+import getpass
 import base64
 import hashlib
 import json
@@ -34,7 +35,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def request(path,method="GET",payload=None,token=None,revision=None,project=None):
     if path in ("/device/start","/device/token","/session","/project"):
         endpoint=PREFIX+path
-    elif path in ("/connections/device/start","/connections/device/token","/connections/refresh"):
+    elif path in ("/connections/device/start","/connections/device/token","/connections/refresh","/connections/invitations/claim"):
         endpoint="/api/forge"+path
     else:raise ClientError("Unknown API operation")
     if project is not None:
@@ -193,6 +194,22 @@ def v2_state(d,prior):
     return {"version":2,"accessToken":access,"refreshToken":refresh,"expiresAt":expiry,
             "grantId":grant,"projects":projects,"projectId":selected,"scopes":scopes,"persistent":d["persistent"]}
 
+def read_invitation():
+    if not sys.stdin.isatty():
+        raise ClientError("Use a private interactive terminal for the invitation.")
+    code=getpass.getpass("Private one-time invitation: ").strip()
+    if not re.fullmatch(r"swi2_[A-Za-z0-9_-]{43}",code):
+        raise ClientError("Invalid invitation format")
+    return code
+
+def claim():
+    code=read_invitation()
+    _,raw,_=request("/connections/invitations/claim","POST",{"invitationCode":code,"kind":"codex"})
+    state=v2_state(parsed(raw),{"requested":["project.read","project.write"]})
+    write_state(state)
+    print("Connected · "+str(len(state["projects"]))+" approved project(s) · "+", ".join(state["scopes"]))
+    if state["projectId"] is None:print("Choose a project with select PROJECT_ID.")
+
 def active():
     s=read_state()
     if s.get("version")==2 and s.get("persistent") and time.time()+60>=s.get("expiresAt",0):
@@ -249,7 +266,7 @@ def main():
     sub=p.add_subparsers(dest="command",required=True)
     a=sub.add_parser("start");a.add_argument("--write",action="store_true");a.add_argument("--persistent",action="store_true")
     a=sub.add_parser("select");a.add_argument("project")
-    sub.add_parser("finish");sub.add_parser("status")
+    sub.add_parser("finish");sub.add_parser("status");sub.add_parser("claim",help="Enter a private owner-created invitation")
     a=sub.add_parser("pull");a.add_argument("destination",type=Path)
     a=sub.add_parser("push");a.add_argument("source",type=Path);a.add_argument("--revision",required=True,type=int)
     a.add_argument("--confirm",action="store_true",required=True,help="Explicit owner-authorized publication")
@@ -260,6 +277,7 @@ def main():
             if a.command=="start":start(a.write,a.persistent)
             elif a.command=="select":select_project(a.project)
             elif a.command=="finish":finish()
+            elif a.command=="claim":claim()
             elif a.command=="status":status()
             elif a.command=="pull":pull(a.destination)
             elif a.command=="push":
