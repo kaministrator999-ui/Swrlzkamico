@@ -88,6 +88,7 @@ jobs:
             grep -E '^SWRLZ_SCHED_(SERIALIZED|CANCEL_RELEASE_OK|DEPLOY_OK|DASHBOARD_OK|ROLLBACK)( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_BOOT_ADMIN_[A-Z_]+( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_FORGE_ACCOUNT_[A-Z_]+( |$)' "$d/build-result" || true
+            grep -E '^SWRLZ_FORGE_(PROJECT|AGENT)_[A-Z_]+( |$)' "$d/build-result" || true
             echo 'Chat preview deployment failed.' >&2
             exit 1
           fi
@@ -213,6 +214,12 @@ jobs:
               grep -Fxq SWRLZ_FORGE_PROJECT_LIVE_OK "$d/build-result"
               grep -Fxq SWRLZ_FORGE_PROJECT_LIVE_GUEST_GUARDS_OK "$d/build-result"
               grep '^SWRLZ_FORGE_PROJECT_' "$d/build-result"
+              exit 0
+            elif grep -Fq '"mode": "activate-forge-agent"' .deploy/account-storage/FORGE.json; then
+              grep -Fxq SWRLZ_FORGE_AGENT_LIVE_OK "$d/build-result"
+              grep -Fxq SWRLZ_FORGE_AGENT_GUEST_GUARDS_OK "$d/build-result"
+              grep -q '^SWRLZ_FORGE_AGENT_BROWSER_FIXTURE_OK ' "$d/build-result"
+              grep '^SWRLZ_FORGE_AGENT_' "$d/build-result"
               exit 0
             elif grep -Fq '"mode": "verify-engine-shared-account"' .deploy/account-storage/FORGE.json; then
               grep -q '^SWRLZ_ENGINE_SHARED_ACCOUNT_FIXTURE_OK ' "$d/build-result"

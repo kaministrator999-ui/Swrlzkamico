@@ -1,6 +1,6 @@
 {
-  "mode": "activate-forge-projects",
-  "validated_ci_run": 46575939362,
-  "validated_source": "ee1845b85e8082282a62fc0648465de0f0076af3",
-  "scope": "encrypted account-native project storage only"
+  "mode": "activate-forge-agent",
+  "validated_ci_run": 46576616634,
+  "validated_source": "0216c985c78f334a7d1d7b2ae897c859a5c51ade",
+  "scope": "optional project-scoped agent grant only"
 }

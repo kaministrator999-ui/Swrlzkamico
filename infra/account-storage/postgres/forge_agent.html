@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>§E · Optional Codex connection</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#100e19;color:#f0eafa}*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100dvh}main{width:min(100%,540px);margin:auto;padding:24px;background:#1c1729;border:1px solid #5b496f;border-radius:24px;box-shadow:0 18px 55px #0006}h1{font-size:1.65rem;margin:8px 0 12px}h2{font-size:1.12rem;margin:24px 0 8px}p{color:#d1c7e0;margin:8px 0}label{display:block;margin:10px 0}input:not([type=checkbox]),select,button{width:100%;font:inherit;border-radius:12px;border:1px solid #74628d;background:#120f20;color:#f2edff;min-height:44px;padding:10px 12px}button{background:#cbb2f0;color:#171020;font-weight:700;cursor:pointer;margin-top:10px}button.secondary{background:#272038;color:#eee6ff}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #87e3ff;outline-offset:2px}#code{text-transform:uppercase;letter-spacing:.12em;font-family:ui-monospace,monospace}#status{min-height:2em;color:#a9deef}#status[data-error=true]{color:#ffb7ad}small{color:#c5b5db}a{color:#d8baff}article{padding:12px;border:1px solid #55476a;border-radius:12px;margin:10px 0;overflow-wrap:anywhere}article button{font-size:.9rem;min-height:38px}#details[hidden],#signedIn[hidden],#google[hidden],#writeLabel[hidden]{display:none!important}.tag{font-size:.82rem;letter-spacing:.13em;color:#baabdb}.inline{display:flex;align-items:center;gap:8px}.inline input{width:20px;height:20px}#google{min-height:44px;margin-top:12px}
+</style></head>
+<body><main>
+<div class="tag">§WYRLZ ENGINE · ACCOUNT</div><h1>Connect Codex</h1>
+<p>Optional, separate from your normal Google login. Approve a temporary connection to one saved §E project. Never share your Google password or account cookie.</p>
+<p id="status" role="status" aria-live="polite">Checking your Google account…</p>
+<div id="google"></div>
+<section id="signedIn" hidden>
+<p id="owner"></p>
+<label for="code">Code displayed by your requesting agent</label>
+<input id="code" maxlength="12" placeholder="ABCDE-FG234" autocomplete="off" spellcheck="false">
+<button id="inspect" type="button">Review request</button>
+<section id="details" hidden>
+<h2>Requested access</h2><p id="agent"></p>
+<label for="project">Choose one saved project</label><select id="project"></select>
+<label class="inline"><input type="checkbox" checked disabled>Read this project</label>
+<label id="writeLabel" class="inline" hidden><input id="write" type="checkbox">Allow saving new revisions of this project</label>
+<p><small>Authorization expires after one hour. Revoke it at any time below. No access to Chat history, Google services, GitHub, other projects or deployment permissions.</small></p>
+<button id="approve" type="button">Approve selected access</button><button id="deny" class="secondary" type="button">Deny</button>
+</section>
+<h2>Active agent connections</h2><div id="grants"></div><button id="refresh" type="button" class="secondary">Refresh connections</button>
+</section><p><a href="https://swrlz-engine.duckdns.org/">Return to §E</a></p>
+</main>
+<script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+let reviewed=null,projects=[];
+function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
+async function request(path,data,method=data===undefined?"GET":"POST"){
+  const response=await fetch(path,{method,credentials:"same-origin",cache:"no-store",headers:data===undefined?{}:{"Content-Type":"application/json"},...(data===undefined?{}:{body:JSON.stringify(data)})});
+  const value=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(typeof value.detail==="string"?value.detail:"Account request failed ("+response.status+")");
+  return value;
+}
+function clearReview(){reviewed=null;$("details").hidden=true;$("write").checked=false;}
+async function listProjects(){
+  const data=await request("/api/forge/projects");projects=Array.isArray(data.projects)?data.projects:[];
+  $("project").replaceChildren();
+  for(const p of projects){const option=document.createElement("option");option.value=p.id;option.textContent=String(p.name||"Untitled")+" · revision "+p.revision;$("project").append(option);}
+  $("approve").disabled=!projects.length;
+}
+async function listGrants(){
+  const data=await request("/api/forge/agent/grants");const root=$("grants");root.replaceChildren();
+  if(!Array.isArray(data.grants)||!data.grants.length){root.textContent="No active agent connections.";return;}
+  for(const g of data.grants){
+    const card=document.createElement("article");const label=document.createElement("strong");
+    label.textContent=String(g.agentName||"Agent");card.append(label);
+    const p=document.createElement("p");p.textContent=(projects.find(p=>p.id===g.projectId)?.name||"Selected project")+" · "+g.scopes.join(", ")+" · expires "+new Date(g.expiresAt*1000).toLocaleTimeString();card.append(p);
+    const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Revoke connection";
+    b.onclick=async()=>{b.disabled=true;try{await request("/api/forge/agent/grants/revoke",{grantId:g.grantId});await listGrants();status("Connection revoked.");}catch(e){status(e.message,true);b.disabled=false;}};
+    card.append(b);root.append(card);
+  }
+}
+async function signed(user){
+  $("owner").textContent="Signed in as "+String(user.displayName||"Google account");
+  $("signedIn").hidden=false;$("google").hidden=true;
+  await listProjects();await listGrants();status("Enter your agent's temporary code when you are ready.");
+}
+async function google(){
+  const config=await request("/api/account/status");
+  if(!config.googleClientId)throw Error("Google sign-in unavailable.");
+  const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;
+  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script);});
+  window.google.accounts.id.initialize({client_id:config.googleClientId,callback:async result=>{
+    try{const value=await request("/api/account/google",{credential:result.credential});await signed(value.user);}
+    catch(e){status(e.message,true);}
+  }});
+  window.google.accounts.id.renderButton($("google"),{type:"standard",theme:"outline",size:"large",text:"signin_with",shape:"pill"});
+  status("Sign in with your own Google account to approve an agent.");
+}
+$("code").addEventListener("input",clearReview);
+$("inspect").onclick=async()=>{
+  clearReview();$("inspect").disabled=true;
+  try{const code=$("code").value;const value=await request("/api/forge/agent/device/inspect",{userCode:code});
+    reviewed={code,...value};$("agent").textContent=String(value.agentName)+" requests "+value.requested.join(", ")+" (requesting client name is self-reported).";
+    $("writeLabel").hidden=!value.requested.includes("project.write");$("write").checked=false;
+    await listProjects();$("details").hidden=false;status(projects.length?"Select the project and review permissions.":"Save a project to your account before authorizing an agent.",!projects.length);
+  }catch(e){status(e.message,true);}finally{$("inspect").disabled=false;}
+};
+$("approve").onclick=async()=>{
+  if(!reviewed||!$("project").value)return;$("approve").disabled=true;
+  try{const scopes=["project.read"];if($("write").checked&&!$("writeLabel").hidden)scopes.push("project.write");
+    await request("/api/forge/agent/device/approve",{userCode:reviewed.code,projectId:$("project").value,scopes});
+    clearReview();$("code").value="";await listGrants();status("Approved. The requesting agent can redeem its private device code.");
+  }catch(e){status(e.message,true);$("approve").disabled=false;}
+};
+$("deny").onclick=async()=>{
+  if(!reviewed)return;
+  try{await request("/api/forge/agent/device/deny",{userCode:reviewed.code});clearReview();$("code").value="";status("Request denied.");}catch(e){status(e.message,true);}
+};
+$("refresh").onclick=async()=>{try{await listProjects();await listGrants();status("Connections refreshed.");}catch(e){status(e.message,true);}};
+(async()=>{try{const value=await request("/api/account/me");await signed(value.user);}catch(e){try{await google();}catch(reason){status(reason.message||"Google login unavailable.",true);}}})();
+})();
+</script></body></html>
