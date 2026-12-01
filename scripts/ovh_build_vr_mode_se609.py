@@ -72,7 +72,14 @@ def main():
  if fixture.is_file():
   anchor="window.SWYRL_ENGINE_UV_VISUAL_REVIEW=Object.freeze("
   s=clean.decode();assert s.count(anchor)==1
-  (out/"fixture-runtime.js").write_text(s.replace(anchor,fixture.read_text()+"\n"+anchor,1))
+  prior=Path("scripts/ovh_synthia_arena_fixture_se608.js").read_text()
+  point='a.exit();req(a.inspect().mode==="standard"&&a.inspect().headVisible,"exit did not restore standard state");'
+  assert prior.count(point)==1
+  prior=prior.replace(point,point+"\n  const vr609=se609Fixture(a);",1)
+  point="result={ok:true,nativeProjectLoaded:"
+  assert prior.count(point)==1
+  prior=prior.replace(point,"result={ok:true,vr609,nativeProjectLoaded:",1)
+  (out/"fixture-runtime.js").write_text(s.replace(anchor,fixture.read_text()+"\n"+prior+"\n"+anchor,1))
  (out/"build.json").write_text(json.dumps({"baseline":BASE,"candidate":sha(clean),"bytes":len(clean),"scene":m["requiredStarterAssets"][SCENE],"productionChanged":False,"physicalHeadsetVerified":False},indent=2)+"\n")
  print("SE609_VR_SOURCE_BUILD",sha(clean))
 
