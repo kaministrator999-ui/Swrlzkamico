@@ -98,4 +98,10 @@ function se609VisualPose(avatar){
  se607DesktopFrame=()=>{};
  orbit.target.set(0,1.26,.04);camera.position.set(.18,1.45,innerWidth<600?3.1:2.05);orbit.update();
 }
+function se609FailureBanner(error){
+ const n=document.createElement("pre");n.id="se609FailureBanner";
+ n.textContent="SE609 VR regression stopped\n"+String(error)+"\n"+(error?.stack||"").slice(0,1200);
+ Object.assign(n.style,{position:"fixed",top:"8px",left:"8px",right:"8px",background:"#371c29",color:"#fff",padding:"12px",margin:0,zIndex:2147483647,whiteSpace:"pre-wrap",font:"12px monospace",border:"2px solid #ff758a",pointerEvents:"none"});document.body.append(n);
+ for(const id of ["se181EnterVR","se609PlayVR"]){const b=document.getElementById(id);if(b)b.style.outline="3px solid #ff758a"}
+}
  /* SE609_QA_ONLY_END */
