@@ -25,9 +25,15 @@ async function run(){
  require(Math.abs(cr.left+cr.width/2-lr.left-lr.width/2)<3,'§ not centered in crown');
  require([...head.children].filter(e=>e!==crown&&e.id!=='se355UVEditorOpen').every(e=>!e.getClientRects().length),'legacy header visible');
  require(hit(q('#se355UVEditorOpen')),'native UV shortcut unreachable');
+ const tabs=q('#modelAtelierPanel>.se187-model-tabs'),uv=q('#se355UVEditorOpen');
+ require(tabs&&getComputedStyle(tabs).display==='none','old global navigation visible');
+ require(cr.top>=0&&cr.top<22,'crown is not the top header');
+ require(getComputedStyle(uv,'::after').content.includes('UV EDITOR')&&getComputedStyle(uv).fontSize==='0px','duplicate UV label');
+ require(q('#seModelWheelCrown .se-wheel-crown-mark')&&hit(q('#seModelWheelCrown .se-wheel-crown-mark')),'crown model mark missing');
  open();category('Studio');click(tool('Studio controls'),'Studio controls');
  require(wheel().hidden&&head.dataset.seWheelStudioOpen==='true','studio controls did not open');
  require(hit(q('#se320ModelProjects'))||hit(q('#se496ModeTabs button')),'studio navigation inaccessible');
+ require(getComputedStyle(tabs).display!=='none','Studio navigation did not restore global tabs');
  open();require(!head.hasAttribute('data-se-wheel-studio-open'),'old header did not collapse on reopening');
 
  const names=window.SWYRL_ENGINE_MODEL_WHEELIE.inspect().availableFamilies;
@@ -60,7 +66,7 @@ async function run(){
  open();category('Sculpt');
  require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
  // Report only after every required native control has passed.
- const note=document.createElement('div');note.textContent='OVH CROWN QA · centered § · rail hidden · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ const note=document.createElement('div');note.textContent='OVH CROWN QA · top § · old navigation hidden · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
  document.body.append(note);
 }
