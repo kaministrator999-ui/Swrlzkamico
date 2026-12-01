@@ -47,7 +47,15 @@ def finish():
         raise transport.ClientError("No pending request; start a new connection.")
     status,raw,_=transport.request("/connections/device/token","POST",{"deviceCode":s["deviceCode"]})
     if status==202:print("Owner approval pending.");return
-    data=transport.parsed(raw);token=data.get("accessToken","");projects=data.get("projects");grant=data.get("grantId","")
+    accept_grant(transport.parsed(raw))
+
+def claim():
+    code=transport.read_invitation()
+    _,raw,_=transport.request("/connections/invitations/claim","POST",{"invitationCode":code,"kind":"chromium"})
+    accept_grant(transport.parsed(raw))
+
+def accept_grant(data):
+    token=data.get("accessToken","");projects=data.get("projects");grant=data.get("grantId","")
     if (not isinstance(token,str) or not token.startswith("swa2_") or not transport.TOKEN.fullmatch(token)
         or not isinstance(grant,str) or not ID.fullmatch(grant) or token.split("_")[2]!=grant
         or data.get("persistent") is not False or data.get("refreshToken") is not None
@@ -113,13 +121,14 @@ def inspect(output,project=None,mobile=False):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     sub=parser.add_subparsers(dest="command",required=True)
-    for name in ("start","finish","forget"):sub.add_parser(name)
+    for name in ("start","finish","claim","forget"):sub.add_parser(name)
     a=sub.add_parser("inspect");a.add_argument("--output",type=Path,required=True);a.add_argument("--project");a.add_argument("--mobile",action="store_true")
     args=parser.parse_args()
     try:
         with transport.session_lock(STATE):
             if args.command=="start":start()
             elif args.command=="finish":finish()
+            elif args.command=="claim":claim()
             elif args.command=="inspect":inspect(args.output,args.project,args.mobile)
             elif args.command=="forget":
                 STATE.unlink(missing_ok=True);print("Local QA credential removed. Revoke on the owner approval page.")
