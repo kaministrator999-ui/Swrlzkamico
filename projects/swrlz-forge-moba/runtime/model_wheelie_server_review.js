@@ -31,6 +31,13 @@ async function run(){
  require(getComputedStyle(uv,'::after').content.includes('UV EDITOR')&&getComputedStyle(uv).fontSize==='0px'&&getComputedStyle(uv,'::before').content==='none','duplicate UV label');
  require(q('#seModelWheelCrown .se-wheel-crown-mark')&&hit(q('#seModelWheelCrown .se-wheel-crown-mark')),'crown model mark missing');
  require(cr.height>=64&&lr.height>=58&&parseFloat(getComputedStyle(launcher).fontSize)>=39,'undersized crown or §');
+ const dock=q('#modelAtelierPanel .atelier-viewport-controls'),compass=q('#modelAtelierPanel .se430-camera-orientation');
+ if(dock?.getClientRects().length&&compass?.getClientRects().length){
+  const d=dock.getBoundingClientRect(),c=compass.getBoundingClientRect();
+  require(Math.min(d.right,c.right)-Math.max(d.left,c.left)<=1||Math.min(d.bottom,c.bottom)-Math.max(d.top,c.top)<=1,'camera orientation overlaps viewport dock');
+  require(c.bottom<=innerHeight&&c.top>=0,'camera compass outside viewport');
+ }
+
  const library=q('#se251ModelLibrary'),libraryToggle=q('#seModelWheelCrown .se-wheel-crown-name');
  require(library&&getComputedStyle(library).display==='none','mesh library taking viewport by default');
  click(libraryToggle,'mesh library toggle');
