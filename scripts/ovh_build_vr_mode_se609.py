@@ -13,9 +13,10 @@ def sha(data):return hashlib.sha256(data).hexdigest()
 
 def integrate(s):
  def patch(a,b):
+  nonlocal s
   count=s.count(a)
   if count!=1:raise AssertionError(("SE609 anchor",a[:160],count))
-  return s.replace(a,b,1)
+  s=s.replace(a,b,1)
  source=Path("scripts/ovh_vr_mode_se609.js").read_text()
  patch("/* SE607_GAME_AVATAR: native Game Engine avatar, independent of Model Atelier state. */",source+"\n/* SE607_GAME_AVATAR: native Game Engine avatar, independent of Model Atelier state. */")
  patch("function se181XRLabel(){","function se609BaseXRLabel(){")
