@@ -1,0 +1,20 @@
+name: §E Codex client tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/forge_codex.py'
+      - 'scripts/test_forge_codex.py'
+      - '.agents/skills/swrlz-forge-account/**'
+      - '.github/workflows/forge-codex-client.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m py_compile scripts/forge_codex.py scripts/test_forge_codex.py
+      - run: python3 -m unittest discover -s scripts -p test_forge_codex.py -v
+      - run: python3 scripts/forge_codex.py --help
