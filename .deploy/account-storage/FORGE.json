@@ -1,6 +1,6 @@
 {
-  "mode": "stage-shared-account",
-  "source": "46573985416",
-  "scope": "read-only candidate syntax",
-  "validator": "server-chromium"
+  "mode": "activate-shared-account",
+  "validated_stage_run": 46574409196,
+  "validated_ci_run": 46574394144,
+  "scope": "exact staged account-only activation"
 }

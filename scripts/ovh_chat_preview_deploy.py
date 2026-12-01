@@ -704,10 +704,14 @@ def main():
         return
     if ".deploy/account-storage/FORGE.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/FORGE.json").read_text())
-        if request.get("mode") != "stage-shared-account":
+        if request.get("mode") == "stage-shared-account":
+            name = "forge_account_stage.py"
+        elif request.get("mode") == "activate-shared-account" and request.get("validated_stage_run") == 46574409196:
+            name = "forge_account_activate.py"
+        else:
             raise RuntimeError("Unexpected Forge account request")
-        subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/forge_account_stage.py")],
-                       check=True, timeout=180)
+        subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres"/name)],
+                       check=True, timeout=240)
         print(rev)
         return
     if ".deploy/account-storage/SEMANTICS.json" in changed_paths:
