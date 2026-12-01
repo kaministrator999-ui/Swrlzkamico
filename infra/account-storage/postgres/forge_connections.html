@@ -28,7 +28,7 @@
 </main><script>
 (()=>{"use strict";
 const $=id=>document.getElementById(id),prefix="/api/forge/connections";
-let reviewed=null,projects=[],busy=false;
+let reviewed=null,projects=[],busy=false,reviewEpoch=0,invitationTimer=null;
 function status(text,error=false){$("status").textContent=text;$("status").dataset.error=String(error);}
 async function request(path,data){
   const response=await fetch(path,{method:data===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",headers:data===undefined?{}:{"Content-Type":"application/json"},...(data===undefined?{}:{body:JSON.stringify(data)})});
@@ -36,8 +36,8 @@ async function request(path,data){
   if(!response.ok)throw Error(typeof result.detail==="string"?result.detail:"Request failed ("+response.status+")");
   return result;
 }
-function clearReview(){reviewed=null;$("details").hidden=true;$("write").checked=false;$("persistent").checked=false;$("approve").textContent="Approve selected access";$("deny").textContent="Deny";}
-function dismissCode(){$("invitationCode").value="";$("invitationCode").type="password";$("invitationResult").hidden=true;$("revealInvite").textContent="Show code";}
+function clearReview(){reviewEpoch++;reviewed=null;$("details").hidden=true;$("write").checked=false;$("persistent").checked=false;$("approve").textContent="Approve selected access";$("deny").textContent="Deny";}
+function dismissCode(){if(invitationTimer!==null){clearTimeout(invitationTimer);invitationTimer=null;}$("invitationCode").value="";$("invitationCode").type="password";$("invitationResult").hidden=true;$("revealInvite").textContent="Show code";}
 $("hideInvite").onclick=dismissCode;$("revealInvite").onclick=()=>{const hidden=$("invitationCode").type==="password";$("invitationCode").type=hidden?"text":"password";$("revealInvite").textContent=hidden?"Hide code":"Show code";};$("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("invitationCode").value);status("Invitation copied. Keep it private.");}catch(e){status("Clipboard unavailable; use Show code.",true);}};
 function selected(){return [...$("projects").querySelectorAll("input:checked")].map(x=>x.value);}
 function updateApprove(){$("approve").disabled=busy||!reviewed||(reviewed.kind==="codex"&&!selected().length);}
@@ -76,14 +76,14 @@ async function listInvites(){
   }
 }
 $("prepareInvite").onclick=async()=>{
-  if(busy)return;clearReview();dismissCode();const kind=$("inviteKind").value;
+  if(busy)return;clearReview();dismissCode();const epoch=reviewEpoch,kind=$("inviteKind").value;
   reviewed={kind,invitation:true};const qa=kind==="chromium";
   $("kind").textContent=qa?"Chromium QA invitation — view only":"Codex invitation — approved projects";
   $("limits").textContent=qa?"Inspect connection status and selected project data. No editing or account mutations.":"Approve only the projects and editing permissions you choose.";
   $("expiry").textContent="The invitation can be used once within five minutes. "+(qa?"The resulting QA grant lasts one hour.":"Persistent access is optional; temporary access lasts one hour.");
   $("writeLabel").hidden=qa;$("persistentLabel").hidden=qa;
   $("approve").textContent="Create one-time invitation";$("deny").textContent="Cancel";
-  try{await listProjects();if(!reviewed?.invitation)return;showProjects();$("details").hidden=false;updateApprove();status("Review the invitation permissions before creating a code.");}catch(e){clearReview();status(e.message,true);}
+  try{await listProjects();if(epoch!==reviewEpoch||!reviewed?.invitation)return;showProjects();$("details").hidden=false;updateApprove();status("Review the invitation permissions before creating a code.");}catch(e){if(epoch===reviewEpoch){clearReview();status(e.message,true);}}
 };
 async function signed(user){
   $("owner").textContent="Signed in as "+String(user.displayName||"Google account");$("signedIn").hidden=false;$("google").hidden=true;
@@ -99,17 +99,17 @@ async function google(){
 }
 $("code").addEventListener("input",clearReview);
 $("inspect").onclick=async()=>{clearReview();dismissCode();$("inspect").disabled=true;
-  const code=$("code").value;try{
+  const epoch=reviewEpoch,code=$("code").value;try{
     const value=await request(prefix+"/device/inspect",{userCode:code});
-    if($("code").value!==code)return;
+    if(epoch!==reviewEpoch||$("code").value!==code)return;
     if(!["chromium","codex"].includes(value.kind)||!Array.isArray(value.requested))throw Error("Invalid request");
     reviewed={code,...value};const qa=value.kind==="chromium";
     $("kind").textContent=qa?"Chromium QA — view only":"Codex — approved projects";
     $("limits").textContent=qa?"Inspect connection status and explicitly selected project data. Cannot modify your account or projects.":"Read selected projects. Editing is a separate optional permission.";
     $("expiry").textContent=qa?"Expires after one hour. No automatic renewal.":"Temporary access lasts one hour. Persistent access renews automatically and expires after 90 days without renewal. Revoke at any time.";
     $("writeLabel").hidden=qa||!value.requested.includes("project.write");$("persistentLabel").hidden=qa||!value.persistentRequested;
-    await listProjects();if(!reviewed||reviewed.code!==code)return;showProjects();$("details").hidden=false;updateApprove();status("Review and approve only the access you want.");
-  }catch(e){clearReview();status(e.message,true);}finally{$("inspect").disabled=false;}
+    await listProjects();if(epoch!==reviewEpoch||!reviewed||reviewed.code!==code)return;showProjects();$("details").hidden=false;updateApprove();status("Review and approve only the access you want.");
+  }catch(e){if(epoch===reviewEpoch){clearReview();status(e.message,true);}}finally{$("inspect").disabled=false;}
 };
 $("approve").onclick=async()=>{
   if(!reviewed||busy)return;const current=reviewed;const scopes=current.kind==="chromium"?["qa.view"]:["project.read"];
@@ -121,7 +121,7 @@ $("approve").onclick=async()=>{
     if(current.invitation){
       const result=await request(prefix+"/invitations",{kind:current.kind,...permission});
       clearReview();$("invitationCode").value=result.invitationCode;$("invitationResult").hidden=false;
-      setTimeout(dismissCode,Math.max(0,Math.min(300000,result.expiresAt*1000-Date.now())));await listInvites();status("Private invitation created.");
+      invitationTimer=setTimeout(dismissCode,Math.max(0,Math.min(300000,result.expiresAt*1000-Date.now())));await listInvites();status("Private invitation created.");
     }else{await request(prefix+"/device/approve",{userCode:current.code,...permission});clearReview();$("code").value="";await listGrants();status("Approved. The requesting client can redeem its private device code.");}
   }
   catch(e){status(e.message,true);}finally{busy=false;updateApprove();$("deny").disabled=false;$("code").disabled=false;$("inspect").disabled=false;$("prepareInvite").disabled=false;}
