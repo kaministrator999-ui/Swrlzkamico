@@ -45,6 +45,21 @@ class QAClientTests(unittest.TestCase):
             self.assertIn("ABCDE-FG234",out.getvalue())
             self.assertNotIn(DEVICE,out.getvalue());self.assertNotIn(TOKEN,out.getvalue())
 
+    def test_owner_invitation_claim(self):
+        invite="swi2_"+"i"*43
+        grant={"accessToken":TOKEN,"grantId":GRANT,"projects":[P],"scopes":["qa.view"],"persistent":False,"refreshToken":None,"accessUntil":time.time()+3600}
+        with tempfile.TemporaryDirectory() as d:
+            state=Path(d)/"private"/"session.json"
+            output=io.StringIO()
+            with patch.object(qa,"STATE",state),patch.object(qa.transport,"read_invitation",return_value=invite),patch.object(qa.transport,"request",return_value=(200,json.dumps(grant).encode(),{})) as request,contextlib.redirect_stdout(output):
+                qa.claim()
+                self.assertEqual(request.call_args.args,("/connections/invitations/claim","POST",{"invitationCode":invite,"kind":"chromium"}))
+            self.assertEqual(qa.transport.read_state(state)["projects"],[P])
+            self.assertNotIn(invite,output.getvalue())
+            self.assertNotIn(invite,state.read_text())
+            with self.assertRaises(qa.transport.ClientError):
+                qa.accept_grant({**grant,"persistent":True})
+
     def test_screenshot_is_private_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/"private"/"fixture.png"
