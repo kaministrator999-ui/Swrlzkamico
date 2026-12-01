@@ -1,4 +1,4 @@
-name: OVH Modeling crown and wheel-only navigation review
+name: OVH Modeling crown candidate 9 top navigation review
 on:
   push:
     branches: [main]
