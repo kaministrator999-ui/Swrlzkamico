@@ -48,6 +48,19 @@ class PersistentClientTests(unittest.TestCase):
                 self.assertEqual(request.call_args.args[0],"/connections/refresh")
                 self.assertEqual(state.stat().st_mode&0o777,0o600)
             for secret in (DEVICE,ACCESS,REFRESH,ACCESS2,REFRESH2):self.assertNotIn(secret,output.getvalue())
+    def test_owner_invitation_claim(self):
+        invite="swi2_"+"i"*43
+        output=io.StringIO()
+        with tempfile.TemporaryDirectory() as d:
+            state=Path(d)/"private"/"session.json"
+            original_write=c.write_state
+            with patch.object(c,"read_invitation",return_value=invite),patch.object(c,"request",return_value=(200,json.dumps(reply()).encode(),{})) as request,patch.object(c,"write_state",side_effect=lambda value:original_write(value,state)),contextlib.redirect_stdout(output):
+                c.claim()
+                self.assertEqual(request.call_args.args,("/connections/invitations/claim","POST",{"invitationCode":invite,"kind":"codex"}))
+            self.assertTrue(c.read_state(state)["persistent"])
+            self.assertNotIn(invite,output.getvalue())
+            self.assertNotIn(invite,state.read_text())
+
     def test_reject_refresh_scope_or_project_changes(self):
         prior=c.v2_state(reply(),{"requested":["project.read"]})
         for changed in (reply(ACCESS2,REFRESH2,projects=[P1]),reply(ACCESS2,REFRESH2,scopes=["project.read","project.write"])):
