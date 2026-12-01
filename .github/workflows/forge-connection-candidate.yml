@@ -1,0 +1,23 @@
+name: Connection capability candidate
+on:
+  push:
+    branches: [feature/owner-approved-qa-persistent-codex]
+  pull_request:
+    paths:
+      - 'infra/account-storage/postgres/forge_connection_*.py'
+      - 'infra/account-storage/postgres/test_forge_connection*.py'
+      - 'infra/account-storage/postgres/004_agent_grants.sql'
+      - '.github/workflows/forge-connection-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test isolated candidate
+        working-directory: infra/account-storage/postgres
+        run: |
+          python3 -m py_compile forge_connection_policy.py forge_connection_store.py test_forge_connection_policy.py
+          python3 -m unittest -v test_forge_connection_policy
