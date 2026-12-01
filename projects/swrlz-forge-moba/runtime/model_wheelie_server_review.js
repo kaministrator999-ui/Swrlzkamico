@@ -30,6 +30,14 @@ async function run(){
  require(cr.top>=0&&cr.top<22,'crown is not the top header');
  require(getComputedStyle(uv,'::after').content.includes('UV EDITOR')&&getComputedStyle(uv).fontSize==='0px'&&getComputedStyle(uv,'::before').content==='none','duplicate UV label');
  require(q('#seModelWheelCrown .se-wheel-crown-mark')&&hit(q('#seModelWheelCrown .se-wheel-crown-mark')),'crown model mark missing');
+ require(cr.height>=64&&lr.height>=58&&parseFloat(getComputedStyle(launcher).fontSize)>=39,'undersized crown or §');
+ const library=q('#se251ModelLibrary'),libraryToggle=q('#seModelWheelCrown .se-wheel-crown-name');
+ require(library&&getComputedStyle(library).display==='none','mesh library taking viewport by default');
+ click(libraryToggle,'mesh library toggle');
+ require(libraryToggle.getAttribute('aria-expanded')==='true'&&library.getBoundingClientRect().width>100&&getComputedStyle(library).visibility!=='hidden','mesh drawer did not reopen');
+ click(libraryToggle,'mesh library toggle');
+ require(libraryToggle.getAttribute('aria-expanded')==='false'&&getComputedStyle(library).display==='none','mesh drawer did not close completely');
+
  open();category('Studio');click(tool('Studio controls'),'Studio controls');
  require(wheel().hidden&&head.dataset.seWheelStudioOpen==='true','studio controls did not open');
  require(hit(q('#se320ModelProjects'))||hit(q('#se496ModeTabs button')),'studio navigation inaccessible');
@@ -43,6 +51,7 @@ async function run(){
   category(name);
   const controls=[...wheel().querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length);
   require(controls.every(hit),name+' contains obscured or clipped wheel controls');
+  require(controls.every(b=>b.getBoundingClientRect().height>=43),'undersized touch target in '+name);
   for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
    const a=controls[i].getBoundingClientRect(),b=controls[j].getBoundingClientRect();
    require(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,name+' overlapping '+controls[i].textContent+' and '+controls[j].textContent);
@@ -66,7 +75,7 @@ async function run(){
  open();category('Sculpt');
  require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
  // Report only after every required native control has passed.
- const note=document.createElement('div');note.textContent='OVH CROWN QA · top § · old navigation hidden · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ const note=document.createElement('div');note.textContent='OVH POLISH QA · full-size crown · retractable meshes · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
  document.body.append(note);
 }
