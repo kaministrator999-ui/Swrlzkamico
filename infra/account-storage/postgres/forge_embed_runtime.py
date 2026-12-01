@@ -712,7 +712,7 @@ def wait_batch(context, batchId, timeout=30.0):
         time.sleep(min(0.2, max(0, deadline - time.monotonic())))
 
 
-def install(app, legacy_authenticate, load_login, *, chat_origin=CHAT_ORIGIN, parent_origins=PARENT_ORIGINS, diagnostic_hook=None):
+def install(app, legacy_authenticate, load_login, *, chat_origin=CHAT_ORIGIN, parent_origins=PARENT_ORIGINS, diagnostic_hook=None, account_only=False):
     """Host-only CORS; no general Chat/account CORS or cookie weakening."""
     global _legacy_authenticate, _load_login, _chat_origin, _parent_origins, _diagnostic_hook
     _legacy_authenticate = legacy_authenticate
@@ -723,6 +723,9 @@ def install(app, legacy_authenticate, load_login, *, chat_origin=CHAT_ORIGIN, pa
 
     @app.middleware("http")
     async def host_cors(request, call_next):
+        path = request.url.path
+        if account_only and path.startswith("/api/forge/embed/") and not (path == "/api/forge/embed/logout" or path == "/api/forge/embed/pair" or path.startswith("/api/forge/embed/pair/")):
+            return _response({"detail":"FORGE_EDITOR_AUTHORITY_NOT_ENABLED"}, 403)
         if not request.url.path.startswith("/api/forge/embed/host/"):
             return await call_next(request)
         origin = request.headers.get("origin", "")
