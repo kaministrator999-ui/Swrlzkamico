@@ -19,9 +19,19 @@ function category(name){const before=JSON.stringify(api().inspect());click(q('#s
 function tool(name){return [...wheel().querySelectorAll('.se-wheel-tool')].find(b=>b.textContent.trim()===name)}
 async function run(){
  require(api()?.inspect()&&window.SWYRL_ENGINE_MODEL_WHEELIE,'native controls or wheel missing');
- open();
+ const head=q('#modelAtelierPanel .atelier-head'),crown=q('#seModelWheelCrown'),launcher=q('#seModelWheelLaunch'),rail=q('#modelAtelierToolRail');
+ require(crown&&hit(launcher)&&getComputedStyle(rail).display==='none','crown missing or legacy category rail visible');
+ const cr=crown.getBoundingClientRect(),lr=launcher.getBoundingClientRect();
+ require(Math.abs(cr.left+cr.width/2-lr.left-lr.width/2)<3,'§ not centered in crown');
+ require([...head.children].filter(e=>e!==crown&&e.id!=='se355UVEditorOpen').every(e=>!e.getClientRects().length),'legacy header visible');
+ require(hit(q('#se355UVEditorOpen')),'native UV shortcut unreachable');
+ open();category('Studio');click(tool('Studio controls'),'Studio controls');
+ require(wheel().hidden&&head.dataset.seWheelStudioOpen==='true','studio controls did not open');
+ require(hit(q('#se320ModelProjects'))||hit(q('#se496ModeTabs button')),'studio navigation inaccessible');
+ open();require(!head.hasAttribute('data-se-wheel-studio-open'),'old header did not collapse on reopening');
+
  const names=window.SWYRL_ENGINE_MODEL_WHEELIE.inspect().availableFamilies;
- require(['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance'].every(n=>names.includes(n)),'required modeling category missing '+JSON.stringify(names));
+ require(['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Studio'].every(n=>names.includes(n)),'required modeling category missing '+JSON.stringify(names));
  require(wheel().querySelectorAll('[data-family]').length===names.length,'visible category count mismatch');
  for(const name of names){
   category(name);
@@ -50,7 +60,7 @@ async function run(){
  open();category('Sculpt');
  require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
  // Report only after every required native control has passed.
- const note=document.createElement('div');note.textContent='OVH WHEELIE QA · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ const note=document.createElement('div');note.textContent='OVH CROWN QA · centered § · rail hidden · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
  document.body.append(note);
 }
