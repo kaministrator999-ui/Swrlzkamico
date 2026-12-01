@@ -22,6 +22,26 @@ class PostgresGrantCAS:
                 (uuid.UUID(owner),)).fetchone()
         return row is not None
 
+    def resolve_owner(self, google_owner):
+        if not isinstance(google_owner, str) or not google_owner.startswith("google:"):
+            raise Denied("Invalid owner")
+        with self.store._connection() as conn:
+            row = conn.execute(
+                "SELECT owner_id FROM swrlz_account.identity WHERE provider='google' AND provider_subject=%s",
+                (google_owner[7:],)).fetchone()
+        if row is None:
+            raise Denied("Owner unavailable")
+        return row[0].hex
+
+    def google_owner(self, owner):
+        with self.store._connection() as conn:
+            row = conn.execute(
+                "SELECT provider_subject FROM swrlz_account.identity WHERE provider='google' AND owner_id=%s",
+                (uuid.UUID(owner),)).fetchone()
+        if row is None:
+            raise Denied("Owner unavailable")
+        return "google:" + row[0]
+
     def read(self, owner):
         row = self.store.get(uuid.UUID(owner), COLLECTION, RECORD)
         if row is None:
