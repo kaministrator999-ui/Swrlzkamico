@@ -708,6 +708,16 @@ def main():
             name = "forge_account_stage.py"
         elif request.get("mode") == "activate-shared-account" and request.get("validated_stage_run") == 46574409196:
             name = "forge_account_activate.py"
+        elif request.get("mode") == "verify-engine-shared-account":
+            subprocess.run(["/srv/swrlz/browser-venv/bin/python", "-I", str(SOURCE/"infra/account-storage/postgres/forge_engine_browser_qa.py")],
+                           check=True, timeout=300)
+            print(rev)
+            return
+        elif request.get("mode") == "verify-shared-account-live":
+            subprocess.run([PYTHON, "-I", "-c", "import sys;sys.path.insert(0,"+repr(str(SOURCE/"infra/account-storage/postgres"))+");from forge_account_activate import verify;verify({})"],check=True,timeout=100)
+            print("SWRLZ_FORGE_ACCOUNT_BACKEND_RECHECK_OK",flush=True)
+            print(rev)
+            return
         else:
             raise RuntimeError("Unexpected Forge account request")
         subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres"/name)],
