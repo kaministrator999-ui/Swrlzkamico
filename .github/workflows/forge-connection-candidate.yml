@@ -6,6 +6,10 @@ on:
     paths:
       - 'infra/account-storage/postgres/forge_connection_*.py'
       - 'infra/account-storage/postgres/forge_agent_runtime.py'
+      - 'infra/account-storage/postgres/forge_connections.html'
+      - 'scripts/forge_codex.py'
+      - 'scripts/forge_chromium_qa.py'
+      - 'scripts/test_forge_*.py'
       - 'infra/account-storage/postgres/test_forge_connection*.py'
       - 'infra/account-storage/postgres/004_agent_grants.sql'
       - '.github/workflows/forge-connection-candidate.yml'
@@ -20,8 +24,18 @@ jobs:
       - name: Compile and test isolated candidate
         working-directory: infra/account-storage/postgres
         run: |
-          python3 -m py_compile forge_connection_policy.py forge_connection_store.py test_forge_connection_policy.py
-          python3 -m unittest -v test_forge_connection_policy
+          python3 -m py_compile forge_connection_*.py test_forge_connection*.py forge_agent_runtime.py
+          python3 -m unittest -v test_forge_connection_policy test_forge_connection_invites
+      - name: Compile and exercise client regressions
+        working-directory: scripts
+        run: |
+          python3 -m py_compile forge_codex.py forge_chromium_qa.py
+          python3 -m unittest -v test_forge_codex test_forge_codex_persistent test_forge_chromium_qa
+      - name: Check candidate page JavaScript syntax
+        working-directory: infra/account-storage/postgres
+        run: |
+          python3 -c 'import re,pathlib; names=["forge_connections","forge_qa_view","forge_agent"]; [(pathlib.Path("/tmp")/(name+".js")).write_text("\n".join(re.findall(r"<script>(.*?)</script>",pathlib.Path(name+".html").read_text(),re.S))) for name in names]'
+          for name in forge_connections forge_qa_view forge_agent; do node --check "/tmp/$name.js"; done
   postgres:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
