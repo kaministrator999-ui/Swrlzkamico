@@ -7,11 +7,11 @@ from pathlib import Path
 ROOT = Path("/srv/swrlz/staging/chat-ovh-preview")
 FILES = {
     "account_chat_store.py": (
-        "a40364a679c9748065dbb8b1528fe3d576447f2e7ae6cc870b036f4acdc21c52",
-        None,
+        "ca6330361ce4c2d1178e9bf6275795c002a56b1f23bac00efb10fdad695ccb0c",
+        {"load_login", "revoke_login", "configured"},
     ),
     "station.py": (
-        "33858db58f2bbb0485a7b085eb5156cae92fcbca6ef3d13df673b55b51a83408",
+        "807d564471303f547756f4abeae2325e99b2dc5eb40f32f5658849793a10e357",
         {"_session", "_refresh_account_chat", "_account_session", "account_status",
          "account_me", "account_google", "account_logout"},
     ),
@@ -55,7 +55,7 @@ def main():
         tree = ast.parse(data)
         # The dictionary keys of the reviewed load_chat return are interface
         # names only (not values). Expose exactly those five keys.
-        if name == "account_chat_store.py":
+        if name == "account_chat_store.py" and selected is None:
             fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "load_chat")
             returns = [n.value for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict)]
             assert len(returns) == 1 and len(returns[0].keys) == 5
@@ -72,6 +72,20 @@ def main():
                     print(ast.unparse(Redact().visit(node)))
             elif selected is None and isinstance(node, (ast.Assign, ast.AnnAssign, ast.ClassDef)):
                 print(ast.unparse(Redact().visit(node)))
+    # Bounded static interface inventory; no runtime account values.
+    ui = ROOT / "chat/§wyrlz/index.html"
+    raw = ui.read_bytes()
+    assert len(raw) < 5_000_000
+    source = raw.decode("utf-8")
+    print("FORGE_UI_SHA256", hashlib.sha256(raw).hexdigest())
+    for term in ("SwrlzForgeEmbedV1", "swrlz-forge-account-changed", "forge-embed-v1.js", "/api/account/me", "/api/account/google", "/api/account/logout", "DOMContentLoaded", "frame-ancestors", "forgeEmbed"):
+        print("FORGE_UI_ANCHOR", term, source.count(term))
+    # Only names and line locations, not raw HTML or JS constants.
+    import re
+    for match in re.finditer(r"\b(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", source):
+        name = match.group(1)
+        if re.search(r"account|google|sign.?in|logout|sync|boot|init", name, re.I):
+            print("FORGE_UI_FUNCTION", name, source.count("\n", 0, match.start())+1)
     print("SWRLZ_ACCOUNT_SEMANTICS_OK")
 
 if __name__ == "__main__":
