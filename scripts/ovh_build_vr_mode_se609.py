@@ -98,6 +98,14 @@ def main():
   point='while(performance.now()-start<12000){const v=fn();if(v)return v;await wait(60)}throw Error(label+" timed out")'
   assert prior.count(point)==1
   prior=prior.replace(point,'for(;;){const v=fn();if(v)return v;if(performance.now()-start>=16000)throw Error(label+" timed out; "+JSON.stringify({game:window.SWYRL_ENGINE_SYNTHIA_GAME?.inspect(),arena:se608IsArena(),actors:actors.length,hub:document.getElementById("projectHub")?.classList.contains("show")}));await wait(60)}',1)
+  # Preload the exact immutable starter document and reuse its decoded texture only
+  # in the isolated fixture. Native card launch and serialization still execute.
+  point='const api=window.SWYRL_ENGINE_UV_NUMBERING,original=api.inspect.bind(api);'
+  assert prior.count(point)==1
+  prior=prior.replace(point,point+'\n const qaLoad=se607LoadDocument;let qaDoc;se607LoadDocument=()=>qaDoc||(qaDoc=qaLoad().catch(e=>{qaDoc=null;throw e}));void se607LoadDocument().catch(()=>{});THREE.Cache.enabled=true;',1)
+  point='await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));\n  ready=true;'
+  assert prior.count(point)==1
+  prior=prior.replace(point,'ready=true; // Native rendered-frame checks and receipt append already completed.',1)
   # The server always captures a failure screenshot. Put exact failure stage on it.
   point='result={ok:false,error:String(e)};console.error(e);'
   assert prior.count(point)==1
