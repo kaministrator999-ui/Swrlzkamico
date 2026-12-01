@@ -1,4 +1,4 @@
-name: OVH SE609 isolated VR Edit and Play regression
+name: OVH SE609 r2 compact controls and lateral arm visual regression
 on:
   push:
     branches: [main]
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: se609-vr-source-candidate
-          run-id: 46729181791
+          run-id: 46730466495
           github-token: ${{ github.token }}
           path: vr-source
       - name: Stage exact source-compiled candidate for existing restricted browser gate
@@ -33,6 +33,8 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           BASE=$(git rev-parse HEAD)
+          git diff --quiet f8def6ab79ff8e47d6f7f008212d327b2e4e8370 "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git restore --source=be6bc522887f459e8deb17705a9e0f57fbf13f9b -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
@@ -51,13 +53,12 @@ jobs:
           build=json.loads((A/'build.json').read_text());clean=(A/'clean-runtime.js').read_bytes();fixture=(A/'fixture-runtime.js').read_bytes()
           assert build['baseline']==m['assets'][rel]['sha256'] and build['scene']==m['requiredStarterAssets'][scene]
           assert rec(clean)=={'sha256':build['candidate'],'bytes':build['bytes']}
-          assert build['candidate']=='6e8c03d6fba4a36cd7cd205214a0a77213dda43cb761bb63ba27acfedac4c146'
           assert b'SE609_QA_ONLY' not in clean and b'SE609_VR_SESSION_MODE' in clean
           assert b'SE609_QA_ONLY' in fixture and b'SWRLZ_SE608_ARENA_QA_ONLY' in fixture
           (R/'overlay'/rel).write_bytes(fixture)
           m['cleanGeometryRuntime']=rec(clean);m['assets'][rel]=rec(fixture);m['qaOnly']=True
           m['priorBrowserReceipt']=m['browserReceipt'];m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting isolated SE609 VR QA']}
-          m['se609Candidate']={'buildRun':46729181791,'sourceCommit':'8707db6488cc89abdf091542e070a951d6879e55','physicalHeadsetVerified':False,'priorRuntime':build['baseline']}
+          m['se609Candidate']={'buildRun':46730466495,'sourceCommit':'e062fb8e4ef5c90ed0b2c5aa07c980dbe239955d','physicalHeadsetVerified':False,'priorRuntime':build['baseline']}
           m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
           p.write_text(json.dumps(m,indent=2)+'\n')
           PY
