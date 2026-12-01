@@ -91,8 +91,10 @@ class Grants:
             raise Denied("Invalid connection")
         if not isinstance(scopes, (list, tuple, set, frozenset)):
             raise Denied("Invalid scope")
+        if not all(isinstance(scope, str) for scope in scopes):
+            raise Denied("Invalid scope")
         allowed = frozenset(scopes)
-        if not isinstance(projects, (list, tuple)) or not projects or len(projects) > 32:
+        if not isinstance(projects, (list, tuple)) or len(projects) > 32 or (kind == "codex" and not projects):
             raise Denied("Select owned projects")
         if not all(isinstance(p, str) and PROJECT_ID.fullmatch(p) for p in projects):
             raise Denied("Invalid project")
@@ -168,7 +170,8 @@ class Grants:
         if project is not None and project not in row["projects"]:
             raise Denied("Project outside consent")
         return {"owner":owner,"grantId":key,"kind":row["kind"],
-                "projects":tuple(row["projects"]),"scopes":tuple(row["scopes"])}
+                "projects":tuple(row["projects"]),"scopes":tuple(row["scopes"]),
+                "persistent":row["persistent"],"accessUntil":row["accessUntil"]}
 
     def list(self, owner):
         """Trusted first-party owner management, never a capability endpoint."""
