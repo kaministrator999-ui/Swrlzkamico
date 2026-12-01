@@ -1,4 +1,4 @@
-name: OVH SE609 r3 compact controls and lateral arm visual regression
+name: OVH SE609 r4 compact controls and lateral arm visual regression
 on:
   push:
     branches: [main]
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: se609-vr-source-candidate
-          run-id: 46731211518
+          run-id: 46732019959
           github-token: ${{ github.token }}
           path: vr-source
       - name: Stage exact source-compiled candidate for existing restricted browser gate
@@ -33,7 +33,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           BASE=$(git rev-parse HEAD)
-          git diff --quiet 1c5b46d98cd8f710367b915067b576004c796261 "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --quiet 514a9ea34cc12fcceb559adf35a7c2d2b363f01f "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           git restore --source=be6bc522887f459e8deb17705a9e0f57fbf13f9b -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           python3 - <<'PY'
           import hashlib,json,os
@@ -58,7 +58,7 @@ jobs:
           (R/'overlay'/rel).write_bytes(fixture)
           m['cleanGeometryRuntime']=rec(clean);m['assets'][rel]=rec(fixture);m['qaOnly']=True
           m['priorBrowserReceipt']=m['browserReceipt'];m['browserReceipt']={'realStarterCard':False,'errors':['Awaiting isolated SE609 VR QA']}
-          m['se609Candidate']={'buildRun':46731211518,'sourceCommit':'06b20ed613f8c6442bf01287690dfe5f98527754','physicalHeadsetVerified':False,'priorRuntime':build['baseline']}
+          m['se609Candidate']={'buildRun':46732019959,'sourceCommit':'984ac073a66b93755b7a6e2b20e2383c81f9fbe9','physicalHeadsetVerified':False,'priorRuntime':build['baseline']}
           m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
           p.write_text(json.dumps(m,indent=2)+'\n')
           PY
