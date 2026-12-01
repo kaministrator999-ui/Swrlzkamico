@@ -51,21 +51,37 @@ def prepare():
             compile(data,str(path),"exec")
     return files
 
+def chromium_syntax(root):
+    from playwright.sync_api import sync_playwright
+    root=Path(root)
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,
+            chromium_sandbox=True,args=["--disable-dev-shm-usage","--disable-background-networking"],timeout=20000)
+        try:
+            page=browser.new_page()
+            for script in sorted(root.glob("*.js")):
+                result=page.evaluate("(source)=>{try{new Function(source);return true;}catch(e){return false;}}",script.read_text("utf-8"))
+                if result is not True:
+                    raise ValueError("Chromium script syntax rejected: "+script.name)
+            if list(root.glob("*.mjs")):
+                raise ValueError("Module script requires a separate module parse gate")
+        finally:
+            browser.close()
+
 def syntax(files):
     with tempfile.TemporaryDirectory(prefix="forge-account-stage-") as directory:
         root=Path(directory)
-        for p,data in files.items():
+        for n,(p,data) in enumerate(files.items()):
             if p.suffix==".html":
                 parser=Scripts()
                 parser.feed(data.decode("utf-8"))
                 for i,(body,module) in enumerate(parser.scripts):
-                    f=root/("script-"+str(i)+(".mjs" if module else ".js"))
+                    f=root/("script-"+str(n)+"-"+str(i)+(".mjs" if module else ".js"))
                     f.write_text(body,encoding="utf-8")
-                    subprocess.run(["node","--check",str(f)],check=True,capture_output=True,timeout=30)
             elif p.suffix==".js":
-                f=root/p.name
-                f.write_bytes(data)
-                subprocess.run(["node","--check",str(f)],check=True,capture_output=True,timeout=30)
+                (root/p.name).write_bytes(data)
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python","-I",str(Path(__file__).resolve()),
+            "--chromium-syntax",str(root)],check=True,timeout=90)
         print("SWRLZ_FORGE_ACCOUNT_SYNTAX_OK",flush=True)
     for p,data in files.items():
         print("SWRLZ_FORGE_ACCOUNT_CANDIDATE",p.name,len(data),hashlib.sha256(data).hexdigest(),flush=True)
@@ -76,4 +92,7 @@ def main():
     print("SWRLZ_FORGE_ACCOUNT_STAGE_OK",flush=True)
 
 if __name__=="__main__":
-    main()
+    if len(sys.argv)==3 and sys.argv[1]=="--chromium-syntax":
+        chromium_syntax(sys.argv[2])
+    else:
+        main()
