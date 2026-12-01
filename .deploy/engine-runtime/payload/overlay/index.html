@@ -10747,16 +10747,40 @@ html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se496-studio=mode
  */
 (function(){
 'use strict';
-const doc=document, families=['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Motion','References'];
-const icons=['◇','✥','◒','⌁','⌬','△','✧','↻','▧'];
+const doc=document, families=['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Motion','References','Studio'];
+const icons=['◇','✥','◒','⌁','⌬','△','✧','↻','▧','§'];
 const make=(tag,cls,parent)=>{const el=doc.createElement(tag);el.className=cls;if(parent)parent.append(el);return el};
 const btn=(parent,cls,label,fn)=>{const el=make('button',cls,parent);el.type='button';el.textContent=label;el.addEventListener('click',fn);return el};
 const api=()=>window.SWYRL_ENGINE_PROGRESSIVE_TOOLS_474;
 const panel=()=>doc.querySelector('#modelAtelierPanel');
 const pending=()=>!!window.SWYRL_ENGINE_MODEL_WORKSHOP?.inspect?.()?.preview?.active;
 const reduce=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let owner=null,launch=null,overlay=null,stage=null,categoryRing=null,toolRing=null,info=null,hub=null,svg=null,geometry=null,frame=0,last=0,chosen='',page=0,open=false,observer=null,queued=false;
+let owner=null,launch=null,crown=null,crownStatus=null,overlay=null,stage=null,categoryRing=null,toolRing=null,info=null,hub=null,svg=null,geometry=null,frame=0,last=0,chosen='',page=0,open=false,observer=null,queued=false;
 const css=`
+ 
+html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head{display:flex!important;flex-flow:row wrap!important;position:relative!important;justify-content:center!important;align-items:center!important;gap:5px!important;padding:6px 9px 9px!important;min-height:0!important;overflow:visible!important;background:transparent!important;border:0!important}
+html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>:not(.se-wheel-crown):not(#se355UVEditorOpen){display:none!important}
+html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head>.se-wheel-crown{position:relative!important;isolation:isolate;display:grid!important;grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);align-items:center;order:-10!important;flex:1 1 100%!important;width:100%;max-width:1100px;height:58px;box-sizing:border-box;margin:0 auto 5px;padding:0 16px;border:1px solid #c7a5ff;border-radius:34px;background:radial-gradient(ellipse at 50% 0%,#563b826b,transparent 55%),linear-gradient(145deg,#162741f5,#191b36f5 58%,#30204bf5);box-shadow:0 0 3px #e9c3ff,0 0 14px #ad79ff99,inset 0 0 15px #b589ff42;color:#f3e9ff;overflow:visible}
+#seModelWheelCrown .se-wheel-crown-art{position:absolute;inset:0;width:100%;height:calc(100% + 12px);pointer-events:none;overflow:visible;z-index:-1}
+#seModelWheelCrown .sw-crown-bloom{stroke:#a36aff;stroke-width:5;filter:blur(3px);opacity:.8}
+#seModelWheelCrown .sw-crown-ribbon{stroke:url(#seWheelCrownLight);stroke-width:1.7;filter:drop-shadow(0 0 4px #bc8bff)}
+#seModelWheelCrown .sw-crown-thread,#seModelWheelCrown .sw-crown-wing-light{stroke:#d7bbff;stroke-width:.9;opacity:.7}
+#seModelWheelCrown .sw-crown-wing{stroke:#b990ff;stroke-width:3;opacity:.36;filter:blur(3px)}
+#seModelWheelCrown .sw-crown-orbit{stroke:#ba91f5;stroke-width:.8;stroke-dasharray:2 5;opacity:.65}
+#seModelWheelCrown .sw-crown-titleline{stroke:#9585c2;stroke-width:.8;opacity:.65}
+#seModelWheelCrown .sw-crown-current{stroke:#97efff;stroke-width:1.6;filter:drop-shadow(0 0 3px #8deaff)}
+#seModelWheelCrown #seModelWheelLaunch{grid-column:2;justify-self:center;align-self:start;width:48px!important;height:49px!important;min-width:48px!important;min-height:44px!important;margin:-2px 0 0!important;padding:0!important;border-radius:0 0 50% 50%!important;border:1px solid #d8b6ff!important;border-top:0!important;background:linear-gradient(155deg,#4a326b,#251b42)!important;color:#f1dcff!important;font:400 34px/1 system-ui,sans-serif!important;box-shadow:0 3px 12px #b477ffa8,inset 0 0 8px #bda0ef50!important}
+#seModelWheelCrown .se-wheel-crown-name{grid-column:1;grid-row:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:650 12px/1.2 system-ui,sans-serif;padding-right:4px}
+#seModelWheelCrown .se-wheel-crown-status{display:none} 
+html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>#se355UVEditorOpen{position:absolute!important;z-index:3!important;display:block!important;top:15px!important;right:max(22px,calc((100% - 1100px)/2 + 16px))!important;width:auto!important;max-width:29%!important;min-height:34px!important;padding:6px 12px!important;margin:0!important;border:1px solid #8ca4cd99!important;border-radius:20px!important;background:#151d35!important;color:#a2e6f5!important;font:600 11px/1.2 system-ui,sans-serif!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:680px){html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head:not([data-se-wheel-studio-open=true])>#se355UVEditorOpen{top:13px!important;right:20px!important;min-height:34px!important;padding:5px 9px!important;font-size:10px!important}}
+#seModelWheelCrown[hidden]{display:none!important}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se-wheel-chrome=true][data-se496-studio=model][data-se251-layout][data-se473-rail-collapsed] #modelAtelierToolRail,html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] #se474ToolFlyout{display:none!important;visibility:hidden!important;pointer-events:none!important}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se-wheel-chrome=true][data-se496-studio=model][data-se251-layout=desktop][data-se473-rail-collapsed] .atelier-body{--se320-rail:0px!important}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se-wheel-chrome=true][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed] .atelier-body{grid-template-rows:minmax(140px,1fr) 0px minmax(0,32dvh)!important}
+html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se-wheel-chrome=true][data-se496-studio=model][data-se251-layout=compact][data-se473-rail-collapsed]:is([data-se474-settings-open=false],[data-se320-inspector-collapsed=true],[data-se251-right-collapsed=true]) .atelier-body{grid-template-rows:minmax(140px,1fr) 0px 0px!important}
+@media(max-width:680px){html #modelAtelierPanel[data-se-wheel-chrome=true][data-se496-studio=model] .atelier-head>.se-wheel-crown{height:49px;grid-template-columns:minmax(0,1fr) 46px minmax(0,1fr);padding:0 11px}#seModelWheelCrown #seModelWheelLaunch{width:44px!important;height:44px!important;min-width:44px!important;font-size:31px!important}#seModelWheelCrown .se-wheel-crown-status{font-size:10px;padding:5px 7px}}
+
 #seModelWheelLaunch{flex:0 0 42px;min-width:42px;min-height:42px;color:#e6d4ff;background:linear-gradient(135deg,#462b67,#252e49);border:1px solid #a485e4;border-radius:50%;font-size:24px;line-height:1;box-shadow:0 0 12px #9462d866}
 #seModelWheel[hidden],#seModelWheelLaunch[hidden]{display:none!important}
 #seModelWheel{position:fixed;inset:0;z-index:2147482000;background:#090b16b8;display:grid;place-items:center;overscroll-behavior:contain;touch-action:manipulation;color:#f0e8ff}
@@ -10800,7 +10824,7 @@ function activeModel(p=panel()){if(!p||p.hidden||p.dataset.se496Studio!=='model'
 function place(el,i,n,r,offset=-90){const a=(offset+i*360/n)*Math.PI/180;el.style.left=(50+Math.cos(a)*r)+'%';el.style.top=(50+Math.sin(a)*r)+'%'}
 const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide'],['splitEdge','Split edge'],['solidify','Solidify'],['deleteFaces','Delete faces'],['fillHole','Fill hole'],['repairNormals','Repair normals']];
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
-function nativeItems(family=chosen){const p=panel();if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
+function nativeItems(family=chosen){const p=panel();if(family==='Studio')return [{name:'Studio controls',kind:'studio'},{name:'Projects',kind:'studio',disabled:!p?.querySelector('#se320ModelProjects')},{name:'UV editor',kind:'studio',disabled:!p?.querySelector('#se355UVEditorOpen')}];if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
 function availableFamilies(){return families.filter(family=>nativeItems(family).length>0)}
 function renderCats(){categoryRing.replaceChildren();const available=availableFamilies();available.forEach((family,i)=>{const b=btn(categoryRing,'se-wheel-category',family,()=>selectFamily(family));const icon=make('span','');icon.textContent=icons[families.indexOf(family)];b.prepend(icon);b.dataset.family=family;b.setAttribute('aria-pressed',String(family===chosen));place(b,i,available.length,42);})}
 function selectFamily(family){
@@ -10812,6 +10836,7 @@ function selectTool(item){
  if(pending()){status('Apply or cancel the geometry preview first.');return}
  const a=api();const native=nativeItems().find(x=>x.name===item.name&&x.kind===item.kind);
  if(!native||native.disabled||!a?.inspect()){status('Tool is no longer available. Reopen its category.');return}
+ if(item.kind==='studio'){close();const head=panel()?.querySelector('.atelier-head');if(item.name==='Studio controls'){head?.setAttribute('data-se-wheel-studio-open','true');head?.querySelector('#se496ModeTabs button')?.focus({preventScroll:true});return}const target=panel()?.querySelector(item.name==='Projects'?'#se320ModelProjects':'#se355UVEditorOpen');target?.click();return}
  if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();if(b.getAttribute('aria-pressed')==='true'){close();return}requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}
  if(a.inspect().family!==chosen)a.chooseFamily(chosen);
  const actual=flyoutItems().find(x=>x.name===item.name&&x.kind===item.kind);
@@ -10841,10 +10866,10 @@ function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems
 
 function layout(){const w=stage.clientWidth;if(!w)return;geometry={cx:w/2,cy:w/2,rx1:w*.32,ry1:w*.32};svg.setAttribute('viewBox','0 0 '+w+' '+w);const aura=svg.querySelector('.sw-aura');for(const [k,v] of Object.entries({cx:w/2,cy:w/2,rx:w/2,ry:w/2}))aura.setAttribute(k,v);for(const [cl,r] of [['.sw-guide',w*.32],['.sw-outer-guide',w*.42]])svg.querySelector(cl).setAttribute('d','M'+w/2+' '+(w/2-r)+'a'+r+' '+r+' 0 1 1 0 '+(r*2)+'a'+r+' '+r+' 0 1 1 0 '+(-r*2));dragon(0)}
 function tick(t){if(!open)return;if(t-last>33){last=t;dragon(t*.0016)}frame=requestAnimationFrame(tick)}
-function show(){if(open||!activeModel()||!api()?.inspect())return;open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();const available=availableFamilies();chosen=chosen==='Transform'&&available.includes(chosen)?chosen:available.includes(s.family)?s.family:available[0]||'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');hub.focus({preventScroll:true});layout();if(!reduce())frame=requestAnimationFrame(tick)}
+function show(){if(open||!activeModel()||!api()?.inspect())return;panel()?.querySelector('.atelier-head')?.removeAttribute('data-se-wheel-studio-open');open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();const available=availableFamilies();chosen=chosen==='Transform'&&available.includes(chosen)?chosen:available.includes(s.family)?s.family:available[0]||'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');hub.focus({preventScroll:true});layout();if(!reduce())frame=requestAnimationFrame(tick)}
 function close(focus=true){if(!open)return;open=false;cancelAnimationFrame(frame);frame=0;overlay.hidden=true;overlay.inert=true;launch?.setAttribute('aria-expanded','false');if(focus&&activeModel())launch?.focus({preventScroll:true})}
-function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head||!api()?.inspect())return;if(owner===p&&launch?.isConnected){const hidden=!activeModel(p);if(launch.hidden!==hidden)launch.hidden=hidden;if(hidden)close(false);return}
- close(false);launch?.remove();owner=p;launch=btn(head,'','§',show);launch.id='seModelWheelLaunch';launch.setAttribute('aria-label','Open Modeling §wheelie');launch.setAttribute('aria-expanded','false');launch.setAttribute('aria-controls','seModelWheel');launch.hidden=!activeModel(p);
+function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head||!api()?.inspect())return;if(owner===p&&launch?.isConnected){const hidden=!activeModel(p);if(crown.hidden!==hidden)crown.hidden=hidden;if(launch.hidden!==hidden)launch.hidden=hidden;if(hidden){close(false);head.removeAttribute('data-se-wheel-studio-open')}const mode=api()?.inspect()?.tool||'Modeling';if(crownStatus.textContent!==mode)crownStatus.textContent=mode;return}
+ close(false);crown?.remove();owner=p;crown=make('div','se-wheel-crown');crown.id='seModelWheelCrown';head.prepend(crown);const art=doc.createElementNS('http://www.w3.org/2000/svg','svg');art.setAttribute('class','se-wheel-crown-art');art.setAttribute('viewBox','0 0 400 72');art.setAttribute('preserveAspectRatio','none');art.setAttribute('aria-hidden','true');art.innerHTML="<defs><linearGradient id=\"seWheelCrownLight\"><stop stop-color=\"#72dfff\" stop-opacity=\".15\"/><stop offset=\".32\" stop-color=\"#9b6cff\" stop-opacity=\".7\"/><stop offset=\".5\" stop-color=\"#f3d2ff\"/><stop offset=\".72\" stop-color=\"#9e76ff\" stop-opacity=\".65\"/><stop offset=\"1\" stop-color=\"#76ebff\" stop-opacity=\".15\"/></linearGradient></defs><g fill=\"none\" stroke-linecap=\"round\"><path class=\"sw-crown-bloom\" d=\"M4 14 Q52 8 112 8 C170 8 165 51 200 51 C235 51 230 8 288 8 Q350 8 396 14\"/><path class=\"sw-crown-ribbon\" d=\"M4 14 Q52 8 112 8 C170 8 165 51 200 51 C235 51 230 8 288 8 Q350 8 396 14\"/><path class=\"sw-crown-thread\" d=\"M23 4 C108 21 140 -8 170 22 Q200 72 230 22 C260 -8 292 21 377 4\"/><path class=\"sw-crown-orbit\" d=\"M153 30 A47 35 0 0 0 247 30 M144 32 A56 42 0 0 0 256 32\"/><path class=\"sw-crown-wing\" d=\"M38 9 C84 4 103 -11 145 4 S178 45 200 51 M362 9 C316 4 297 -11 255 4 S222 45 200 51\"/><path class=\"sw-crown-wing-light\" d=\"M80 5 C118 -13 141 -3 159 16 S181 49 200 51 M320 5 C282 -13 259 -3 241 16 S219 49 200 51\"/><path class=\"sw-crown-titleline\" d=\"M39 53 H149\"/><path class=\"sw-crown-current\" d=\"M39 53 H102\"/><circle cx=\"200\" cy=\"63\" r=\"1.8\" fill=\"#a9efff\" stroke=\"none\"/><path d=\"M200 67 l2 2 -2 2 -2 -2Z\" fill=\"#dfc9ff\" stroke=\"none\"/></g>";crown.append(art);const label=make('div','se-wheel-crown-name',crown);label.textContent='§E · Model Studio';launch=btn(crown,'','§',show);crownStatus=make('div','se-wheel-crown-status',crown);crownStatus.textContent=api()?.inspect()?.tool||'Modeling';p.dataset.seWheelChrome='true';crown.hidden=!activeModel(p);launch.id='seModelWheelLaunch';launch.setAttribute('aria-label','Open Modeling §wheelie');launch.setAttribute('aria-expanded','false');launch.setAttribute('aria-controls','seModelWheel');launch.hidden=!activeModel(p);
  if(overlay)return;
  overlay=make('div','',doc.body);overlay.id='seModelWheel';overlay.hidden=true;overlay.inert=true;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Modeling §wheelie');
  stage=make('div','se-wheel-stage',overlay);
@@ -10858,7 +10883,87 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-7',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-8',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+})();
+</script>
+<script id="seModelWheelieReview">/* QA-only companion to the existing fixed OVH screenshot sequence.
+ * Never changes the UV receipt or the engine's test results.
+ * After the genuine UV close click, verify live DOM targets and native actions,
+ * then leave the wheel open for the existing final screenshot.
+ * This file must never be included in production pages.
+ */
+(function(){
+'use strict';
+if(new URLSearchParams(location.search).get('serverqa')!=='1')return;
+const q=s=>document.querySelector(s);
+const api=()=>window.SWYRL_ENGINE_PROGRESSIVE_TOOLS_474;
+const wheel=()=>q('#seModelWheel');
+const require=(v,m)=>{if(!v)throw Error('WHEELIE QA: '+m)};
+const hit=e=>{if(!e||e.disabled)return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))};
+function click(e,label){require(hit(e),label+' is not reachable');e.click()}
+function finishOpening(){for(const a of q('#seModelWheel .se-wheel-stage')?.getAnimations()||[])a.finish()}
+function open(){click(q('#seModelWheelLaunch'),'launcher');require(!wheel()?.hidden,'wheel did not open');finishOpening()}
+function category(name){const before=JSON.stringify(api().inspect());click(q('#seModelWheel [data-family="'+name+'"]'),name);require(JSON.stringify(api().inspect())===before,'browsing altered active model tool');require(wheel().querySelectorAll('.se-wheel-tool').length>0,name+' empty')}
+function tool(name){return [...wheel().querySelectorAll('.se-wheel-tool')].find(b=>b.textContent.trim()===name)}
+async function run(){
+ require(api()?.inspect()&&window.SWYRL_ENGINE_MODEL_WHEELIE,'native controls or wheel missing');
+ const head=q('#modelAtelierPanel .atelier-head'),crown=q('#seModelWheelCrown'),launcher=q('#seModelWheelLaunch'),rail=q('#modelAtelierToolRail');
+ require(crown&&hit(launcher)&&getComputedStyle(rail).display==='none','crown missing or legacy category rail visible');
+ const cr=crown.getBoundingClientRect(),lr=launcher.getBoundingClientRect();
+ require(Math.abs(cr.left+cr.width/2-lr.left-lr.width/2)<3,'§ not centered in crown');
+ require([...head.children].filter(e=>e!==crown&&e.id!=='se355UVEditorOpen').every(e=>!e.getClientRects().length),'legacy header visible');
+ require(hit(q('#se355UVEditorOpen')),'native UV shortcut unreachable');
+ open();category('Studio');click(tool('Studio controls'),'Studio controls');
+ require(wheel().hidden&&head.dataset.seWheelStudioOpen==='true','studio controls did not open');
+ require(hit(q('#se320ModelProjects'))||hit(q('#se496ModeTabs button')),'studio navigation inaccessible');
+ open();require(!head.hasAttribute('data-se-wheel-studio-open'),'old header did not collapse on reopening');
+
+ const names=window.SWYRL_ENGINE_MODEL_WHEELIE.inspect().availableFamilies;
+ require(['Meshes','Transform','Sculpt','Lasso','Topology','Face','Appearance','Studio'].every(n=>names.includes(n)),'required modeling category missing '+JSON.stringify(names));
+ require(wheel().querySelectorAll('[data-family]').length===names.length,'visible category count mismatch');
+ for(const name of names){
+  category(name);
+  const controls=[...wheel().querySelectorAll('button')].filter(b=>!b.disabled&&b.getClientRects().length);
+  require(controls.every(hit),name+' contains obscured or clipped wheel controls');
+  for(let i=0;i<controls.length;i++)for(let j=i+1;j<controls.length;j++){
+   const a=controls[i].getBoundingClientRect(),b=controls[j].getBoundingClientRect();
+   require(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,name+' overlapping '+controls[i].textContent+' and '+controls[j].textContent);
+  }
+ }
+ category('Sculpt');click(q('#seModelWheel .se-wheel-page'),'next tool page');require(!!tool('Repair normals'),'second Sculpt page missing');
+ category('Topology');click(tool('Extrude'),'native Extrude');require(wheel().hidden&&api().inspect().tool==='Extrude','native Extrude not selected');
+ require(!window.SWYRL_ENGINE_MODEL_WORKSHOP?.inspect?.()?.preview?.active,'unexpected geometry preview');
+ open();category('Transform');
+ const transforms=[];
+ for(const name of ['Move','Rotate','Scale']){
+  const b=tool(name);require(b,'missing '+name);
+  require(!b.disabled,name+' disabled on selected starter mesh');
+  click(b,name);
+  require(wheel().hidden&&q('#se320ModelTransform [data-se320-transform="'+name.toLowerCase()+'"]')?.getAttribute('aria-pressed')==='true',name+' native mode mismatch');
+  transforms.push(name);open();category('Transform');
+ }
+ require(transforms.length===3,'incomplete native transform review');
+ q('#seModelWheel .se-wheel-hub').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ require(wheel().hidden,'Escape failed');
+ open();category('Sculpt');
+ require(q('#seModelWheel .sw-dragon-body')?.getAttribute('d'),'dragon artwork missing');
+ // Report only after every required native control has passed.
+ const note=document.createElement('div');note.textContent='OVH CROWN QA · centered § · rail hidden · '+names.length+' native categories · pagination · Extrude · transforms '+transforms.length+'/3';
+ Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',maxWidth:'calc(100vw - 16px)',color:'#e9dfff',background:'#171c2c',border:'1px solid #8b75ae',borderRadius:'6px',padding:'6px',font:'12px system-ui',zIndex:'2147483000',pointerEvents:'none'});
+ document.body.append(note);
+}
+let started=false;
+document.addEventListener('click',e=>{
+ if(started||!e.target?.closest?.('[data-se556-view]'))return;
+ started=true;
+ const trigger=()=>{
+  if(q('#se552UVHost'))return false;
+  run().catch(e=>setTimeout(()=>{throw e},0));return true;
+ };
+ // The fixed runner captures its final native screenshot after the UV panel closes.
+ // This hook never intercepts or changes the UV check.
+ setTimeout(()=>{if(trigger())return;const ob=new MutationObserver(()=>{if(trigger())ob.disconnect()});ob.observe(document.body,{childList:true,subtree:true});setTimeout(()=>ob.disconnect(),10000)},0);
+},true);
 })();
 </script>
 </body>
