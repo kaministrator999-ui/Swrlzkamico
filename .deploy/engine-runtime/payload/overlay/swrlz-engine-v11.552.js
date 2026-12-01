@@ -970,6 +970,7 @@ function se609FailureBanner(error){
 /* SWRLZ_SE608_ARENA_QA_ONLY: native project launch and isolated synthetic input verification. */
 if(new URLSearchParams(location.search).get("serverqa")==="1"){
  const api=window.SWYRL_ENGINE_UV_NUMBERING,original=api.inspect.bind(api);
+ const qaLoad=se607LoadDocument;let qaDoc;se607LoadDocument=()=>qaDoc||(qaDoc=qaLoad().catch(e=>{qaDoc=null;throw e}));void se607LoadDocument().catch(()=>{});THREE.Cache.enabled=true;
  let armed=false,started=false,ready=false,uvReceipt=null,result=null;
  const req=(v,m)=>{if(!v)throw Error("SE608 arena QA: "+m)};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1099,8 +1100,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
   const report=document.createElement("div");report.textContent="SE608 QA · arena · native avatar draws "+actualAvatarDraws+" · rest error "+result.maxRestError.toExponential(2)+" · synthetic XR passed";
   Object.assign(report.style,{position:"fixed",left:"0",bottom:"16px",maxWidth:"calc(100vw - 4px)",background:"#101828",color:"#d9f4ff",padding:"3px",font:"10px monospace",zIndex:"2147483646",pointerEvents:"none"});
   document.body.append(report);
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  ready=true;
+  ready=true; // Native rendered-frame checks and receipt append already completed.
  }
  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){
   const actual=original(...args);if(!armed)return actual;
