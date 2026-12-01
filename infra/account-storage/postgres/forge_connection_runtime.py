@@ -15,6 +15,7 @@ from pathlib import Path
 from starlette.concurrency import run_in_threadpool
 from forge_agent_runtime import origin, body, code_key, digest, response, fail, CODE_ALPHABET
 from forge_connection_policy import Denied, Conflict, PROJECT_ID, READ, WRITE, QA
+from forge_connection_invites import Invitations
 
 PREFIX = "/api/forge/connections"
 DEVICE = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -31,6 +32,7 @@ def install(app, *, grants, owners, projects, legacy_authenticate, load_login, c
     pending = {}
     codes = {}
     attempts = {}
+    invites = Invitations(clock)
 
     def prune():
         t = clock()
@@ -161,6 +163,51 @@ def install(app, *, grants, owners, projects, legacy_authenticate, load_login, c
         verified=await run_in_threadpool(load_login,row["rootSid"])
         google=await run_in_threadpool(guarded,owners.google_owner,row["owner"])
         if not verified or verified.get("id")!=google:fail(401,"CONNECTION_LOGIN_REQUIRED")
+        if row["projects"]:
+            listing=await run_in_threadpool(projects.list_projects,google)
+            if not set(row["projects"])<={p["id"] for p in listing["projects"]}:fail(404,"CONNECTION_PROJECT_NOT_FOUND")
+        result=await run_in_threadpool(guarded,grants.issue,row["owner"],kind=row["kind"],
+            projects=row["projects"],scopes=row["scopes"],persistent=row["persistent"])
+        return response(result)
+
+    @app.post(PREFIX+"/invitations")
+    async def create_invitation(request:Request):
+        origin(request,first_party=True);_,owner=await run_in_threadpool(root,request)
+        data=await body(request)
+        if set(data)!={"kind","projects","scopes","persistent"}:fail(400,"CONNECTION_FIELDS")
+        chosen=data["projects"]
+        if (not isinstance(chosen,list) or len(chosen)>32
+            or not all(isinstance(p,str) and PROJECT_ID.fullmatch(p) for p in chosen)
+            or len(set(chosen))!=len(chosen)):fail(400,"CONNECTION_FIELDS")
+        google=await run_in_threadpool(guarded,owners.google_owner,owner)
+        if chosen:
+            listing=await run_in_threadpool(projects.list_projects,google)
+            if not set(chosen)<={p["id"] for p in listing["projects"]}:fail(404,"CONNECTION_PROJECT_NOT_FOUND")
+        result=guarded(invites.create,owner,kind=data["kind"],projects=chosen,
+                       scopes=data["scopes"],persistent=data["persistent"])
+        return response(result)
+
+    @app.get(PREFIX+"/invitations")
+    def list_invitations(request:Request):
+        _,owner=root(request)
+        return response({"invitations":guarded(invites.list,owner)})
+
+    @app.post(PREFIX+"/invitations/cancel")
+    async def cancel_invitation(request:Request):
+        origin(request,first_party=True);_,owner=await run_in_threadpool(root,request)
+        data=await body(request)
+        if set(data)!={"invitationId"}:fail(400,"CONNECTION_FIELDS")
+        guarded(invites.cancel,owner,data["invitationId"])
+        return response({"cancelled":True})
+
+    @app.post(PREFIX+"/invitations/claim")
+    async def claim_invitation(request:Request):
+        origin(request);data=await body(request)
+        if set(data)!={"invitationCode","kind"}:fail(400,"CONNECTION_FIELDS")
+        # The invitation is consumed before issuing a capability. The caller
+        # cannot request or override authority during redemption.
+        row=guarded(invites.consume,data["invitationCode"],data["kind"])
+        google=await run_in_threadpool(guarded,owners.google_owner,row["owner"])
         if row["projects"]:
             listing=await run_in_threadpool(projects.list_projects,google)
             if not set(row["projects"])<={p["id"] for p in listing["projects"]}:fail(404,"CONNECTION_PROJECT_NOT_FOUND")
