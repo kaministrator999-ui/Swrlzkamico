@@ -20,6 +20,7 @@ on:
       - 'scripts/wheely.css'
       - 'scripts/qa_wheely.py'
       - 'scripts/ovh_static_hosting.py'
+      - '.deploy/account-storage/FORGE.json'
       - '.deploy/account-storage/SEMANTICS.json'
       - '.deploy/account-storage/STAGE.json'
       - '.deploy/account-storage/CUTOVER.json'
@@ -200,6 +201,12 @@ jobs:
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/STAGE.json; then
             grep -Fxq SWRLZ_ACCOUNT_STAGE_OK "$d/build-result"
             cat "$d/build-result"
+            exit 0
+          fi
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/FORGE.json; then
+            grep -Fxq SWRLZ_FORGE_ACCOUNT_STAGE_OK "$d/build-result"
+            grep -Fxq SWRLZ_FORGE_ACCOUNT_SYNTAX_OK "$d/build-result"
+            grep '^SWRLZ_FORGE_ACCOUNT_' "$d/build-result"
             exit 0
           fi
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq .deploy/account-storage/SEMANTICS.json; then

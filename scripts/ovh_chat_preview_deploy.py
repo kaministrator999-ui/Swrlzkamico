@@ -702,6 +702,14 @@ def main():
                        check=True, timeout=240)
         print(rev)
         return
+    if ".deploy/account-storage/FORGE.json" in changed_paths:
+        request = json.loads((SOURCE/".deploy/account-storage/FORGE.json").read_text())
+        if request.get("mode") != "stage-shared-account":
+            raise RuntimeError("Unexpected Forge account request")
+        subprocess.run([PYTHON, "-I", str(SOURCE/"infra/account-storage/postgres/forge_account_stage.py")],
+                       check=True, timeout=180)
+        print(rev)
+        return
     if ".deploy/account-storage/SEMANTICS.json" in changed_paths:
         request = json.loads((SOURCE/".deploy/account-storage/SEMANTICS.json").read_text())
         if request.get("mode") != "read-only-account-semantics":
