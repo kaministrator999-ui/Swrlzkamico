@@ -1,4 +1,4 @@
-name: OVH Modeling candidate 11 spectral polish review
+name: OVH Modeling candidate 12 fitted labels and viewport review
 on:
   push:
     branches: [main]
