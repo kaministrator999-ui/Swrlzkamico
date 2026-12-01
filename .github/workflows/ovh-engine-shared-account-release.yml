@@ -1,4 +1,4 @@
-name: OVH §E shared Google account production release
+name: OVH §E shared Google account production release r2
 on:
   push:
     branches: [main]
