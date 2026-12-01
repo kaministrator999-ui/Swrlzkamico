@@ -66,7 +66,7 @@ def _ovh_forge_client():
     return FileResponse(Path(__file__).with_name("forge_embed_client.js"), media_type="text/javascript",
         headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
 
-_ovh_forge.install(app, _legacy_account_session, account_chat_store.load_login)
+_ovh_forge.install(app, _legacy_account_session, account_chat_store.load_login, account_only=True)
 """]
     out="".join(rows)
     ast.parse(out)
