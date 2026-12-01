@@ -4,12 +4,12 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "12c13aca53e788398a157a642761a09e13adb8579a4e0d1cf79ddbf4a3d92adf",
-      "bytes": 740934
+      "sha256": "72a9f1ce50acb5790d6373f71e7425a8250347d1819d079c01bdcca847539b2a",
+      "bytes": 764149
     },
     "modeler.html": {
-      "sha256": "12c13aca53e788398a157a642761a09e13adb8579a4e0d1cf79ddbf4a3d92adf",
-      "bytes": 740934
+      "sha256": "72a9f1ce50acb5790d6373f71e7425a8250347d1819d079c01bdcca847539b2a",
+      "bytes": 764149
     },
     "swrlz-engine-v11.552.js": {
       "sha256": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
@@ -41,8 +41,8 @@
       "bytes": 50293
     }
   },
-  "sourceCommit": "963a0fbe086ea336fd913e4e2fda0654095a84ab",
-  "browserRun": 46544003947,
+  "sourceCommit": "7516fed733cd1f8609cf2598a8524f829c53a09c",
+  "browserRun": 46548310125,
   "rendererBundle": {
     "version": "0.169.0",
     "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
@@ -55,231 +55,6 @@
     ]
   },
   "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "2becee9da67cb5c8300386df3c0e9e1526d03ba0aa943c54b3c5a8c9ab6369a0",
-          "swrlz-engine-v11.552.js": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 32973,
-        "screenshots": {
-          "starter-library.png": "28fe18889c7310410124664580306f3dfaa714f3c92b5662b7cbefe58b0b5b15",
-          "native-starter.png": "31ffcf937d45fa4cea43b2828661493f7478ccabe523651dad1b649ee8d5dd07",
-          "expanded-uv-default.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-uv-numbered.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-numbered-model.png": "ddda23e119c37c0d55567d0d0dc10c03971a1d42a27bddf3681b11a1c3f65ea1"
-        }
-      },
-      "desktop": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "desktop",
-        "viewport": {
-          "width": 2560,
-          "height": 1440
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": false,
-        "hasTouch": false,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 2560,
-          "height": 1440,
-          "dpr": 1,
-          "screenWidth": 2560,
-          "screenHeight": 1440,
-          "touch": 0,
-          "coarse": false,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "2becee9da67cb5c8300386df3c0e9e1526d03ba0aa943c54b3c5a8c9ab6369a0",
-          "swrlz-engine-v11.552.js": "f4a6d0c1d7710710aeb377263feef4b856d09c088cd88ace2f3dee7bb904660b",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 53249,
-        "screenshots": {
-          "starter-library.png": "e0785c13374025122b4728523e0052d01ffed07ca2d8fbcc66ca68ddd8db58d5",
-          "native-starter.png": "3928d6f6bef6c5a515ac974b51650c8aa894af478dd2918089ff0fa6c235f5a1",
-          "expanded-uv-default.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-uv-numbered.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-numbered-model.png": "64397dc3f3f6ac41b0d93b17d8ee8f5e29182049f0e3aa1a155c6941aa35b5e2"
-        }
-      }
-    }
-  },
-  "previousCandidateBrowserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "QA fixture must never be promoted"
-    ]
-  },
-  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
-  "functionalVerification": {
-    "run": 46114660276,
-    "job": 140886104995,
-    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
-    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
-    "paintSamples": 8499,
-    "maxPaintChannelError": 0,
-    "centerErrorPx": 0,
-    "cancel": true,
-    "apply": true,
-    "undo": true,
-    "redo": true,
-    "geometryPreserved": true,
-    "renderTexture": true,
-    "optimizeAllOnePart": true
-  },
-  "anatomicalVerification": {
-    "run": 46165284553,
-    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
-    "profiles": {
-      "desktop": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 41.430809220763365,
-        "visibleLabels": 10,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 1027.8125,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      },
-      "mobile": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 12.820718132115275,
-        "visibleLabels": 9,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 390,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      }
-    }
-  },
-  "browserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -397,6 +172,118 @@
         }
       }
     }
+  },
+  "previousCandidateBrowserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "QA fixture must never be promoted"
+    ]
+  },
+  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
+  "qaOnly": true,
+  "functionalVerification": {
+    "run": 46114660276,
+    "job": 140886104995,
+    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
+    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
+    "paintSamples": 8499,
+    "maxPaintChannelError": 0,
+    "centerErrorPx": 0,
+    "cancel": true,
+    "apply": true,
+    "undo": true,
+    "redo": true,
+    "geometryPreserved": true,
+    "renderTexture": true,
+    "optimizeAllOnePart": true
+  },
+  "anatomicalVerification": {
+    "run": 46165284553,
+    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
+    "profiles": {
+      "desktop": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 41.430809220763365,
+        "visibleLabels": 10,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 1027.8125,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      },
+      "mobile": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 12.820718132115275,
+        "visibleLabels": 9,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 390,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      }
+    }
+  },
+  "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Wheelie server screenshot review pending"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -1168,21 +1055,13 @@
   },
   "wheelieReview": {
     "source": {
-      "sha256": "b9afb78d5c1d3d7826c910edfa7f619b53fea3d7114eed86029b4c1d258ced45",
-      "bytes": 28615
+      "sha256": "844c277e0a8a5570c5e29e0c12cde65ae92029e2b53116f56c00d3d1d04d75aa",
+      "bytes": 43354
     },
-    "reviewRun": 46543535778,
-    "reviewArtifact": 15436419842,
-    "reviewedScreenshots": {
-      "mobile": "cfe1be09a3b7f0a2aef6460016efdff92023b403ad96bcff8a91dd4f608d9d59",
-      "desktop": "35157b93b017b5592c79653a5a13e56b4602f658c4bb8f4be8d0d8f5d84398b3"
+    "qaOnlyScript": {
+      "sha256": "a20fe79a47692c1438cbafea278b09b1ee0d87b9010b8cdb2a214d65671b0af3",
+      "bytes": 8432
     },
-    "reviewedHeaderScreenshots": {
-      "mobile": "5678fdfd077f4397fe9c30b2fd7aa4190e63a811f1cead9726991dd97afea648",
-      "desktop": "c5de0ffb4ce39d1cd47d71539444584163dde00aa95f63a1c7bc434db986073b"
-    },
-    "baselineHtmlSha256": "2becee9da67cb5c8300386df3c0e9e1526d03ba0aa943c54b3c5a8c9ab6369a0",
-    "fixtureFree": true,
-    "scope": "Modeling crown top navigation; legacy rail and header concealed; eight available categories; native transforms and Extrude selection; not VR"
+    "finalScreenshot": "native-numbered-model.png; explicit wheelie QA view after UV close"
   }
 }
