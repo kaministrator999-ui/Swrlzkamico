@@ -250,7 +250,7 @@ def _live_session(key):
 
 
 def require_embed(request):
-    authorization = request.headers.get("authorization", "")
+    authorization = request.headers.get("x-swrlz-forge-session", "")
     if not authorization.startswith("Bearer sfe1_"):
         _error(401, "FORGE_EMBED_CREDENTIAL_REQUIRED")
     token = authorization[7:]
@@ -263,8 +263,8 @@ def require_embed(request):
 
 
 def resolve_account(request):
-    """No supplied credential means no embed account; invalid ones never fall back."""
-    if "authorization" not in request.headers:
+    """No supplied Forge credential means no embed account; invalid ones never fall back.\n    Use a dedicated header so the existing Basic Auth ingress remains intact."""
+    if "x-swrlz-forge-session" not in request.headers:
         return None, None
     session = require_embed(request)
     return "forge:" + session["record"]["sessionId"], copy.deepcopy(session["user"])
@@ -311,7 +311,7 @@ def pair_status(pair_id: str):
 @router.post("/api/forge/embed/pair/approve")
 async def approve(request: Request):
     require_write_origin(request)
-    if request.headers.get("authorization"):
+    if request.headers.get("x-swrlz-forge-session"):
         _error(403, "FORGE_FIRST_PARTY_LOGIN_REQUIRED")
     if _legacy_authenticate is None:
         _error(503, "FORGE_ACCOUNT_BRIDGE_UNAVAILABLE")
