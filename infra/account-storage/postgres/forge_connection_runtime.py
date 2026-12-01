@@ -198,6 +198,12 @@ def install(app, *, grants, owners, projects, legacy_authenticate, load_login, c
         if row["kind"]!="chromium":fail(403,"QA_CREDENTIAL_REQUIRED")
         return row
 
+    @app.get("/forge/qa")
+    def qa_page():
+        return FileResponse(Path(__file__).with_name("forge_qa_view.html"),media_type="text/html",
+            headers={"Cache-Control":"private, no-store","Content-Security-Policy":"frame-ancestors 'none'; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+                     "Referrer-Policy":"no-referrer"})
+
     @app.get("/api/forge/qa/session")
     def qa_session(request:Request):
         row=qa(request)
