@@ -58,6 +58,12 @@ async function se181XREnter(intent="edit"){
   else delete reachDiagnostics[side];
  }''')
  patch("calibrated,headVisible,trackedHead:", "calibrated,headVisible,bodyYaw:root.rotation.y,reach:structuredClone(reachDiagnostics),trackedHead:")
+ patch('const primary=["projectBtn","playBtn","stopBtn","se181EnterVR"];','const primary=["projectBtn","playBtn","stopBtn","se181EnterVR","se609PlayVR"];')
+ patch('function se198Editor(){return!!se181XR.session','function se198Editor(){return!se609IsPlay()&&!!se181XR.session')
+ patch('se192Select=function(record){const hit=se210PanelHit(record);','se192Select=function(record){if(se609IsPlay()&&se607IsProject()){if(se609ExitOnly(record))void se181XRExit();return}const hit=se210PanelHit(record);')
+ patch('const onSelect=()=>{if(se181XR.session&&renderer.xr.isPresenting)se192Select(record)};','const onSelect=()=>{if(se181XR.session&&renderer.xr.isPresenting){if(se609IsPlay()&&se607IsProject()){if(se609ExitOnly(record))void se181XRExit();return}se192Select(record)}};')
+ patch('for(const r of se181XR.controllers)if(r.ray)r.ray.visible=!se308Active;','for(const r of se181XR.controllers)if(r.ray)r.ray.visible=!se308Active&&!se609IsPlay();')
+ patch('if(!navigator.xr||typeof navigator.xr.requestSession!=="function"){se181XRNote("Open in Meta Quest Browser with an XR-capable headset.",true);return false}', 'if(!navigator.xr||typeof navigator.xr.requestSession!=="function"){se609Reset();se181XRNote("Open in Meta Quest Browser with an XR-capable headset.",true);return false}')
  return s
 
 def main():
@@ -76,6 +82,9 @@ def main():
   point='a.exit();req(a.inspect().mode==="standard"&&a.inspect().headVisible,"exit did not restore standard state");'
   assert prior.count(point)==1
   prior=prior.replace(point,point+"\n  const vr609=se609Fixture(a);",1)
+  point='orbit.target.set(0,.9,-2);camera.position.set(10,8,13);orbit.update();'
+  assert prior.count(point)==1
+  prior=prior.replace(point,'se609VisualPose(restored);',1)
   point="result={ok:true,nativeProjectLoaded:"
   assert prior.count(point)==1
   prior=prior.replace(point,"result={ok:true,vr609,nativeProjectLoaded:",1)
