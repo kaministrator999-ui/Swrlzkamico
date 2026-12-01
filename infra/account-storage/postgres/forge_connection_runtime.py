@@ -27,6 +27,32 @@ def guarded(fn,*args,**kwargs):
     except Denied:fail(403,"CONNECTION_DENIED")
     except Conflict:fail(409,"CONNECTION_CONFLICT")
 
+def install_station(app, *, station_store, legacy_authenticate, load_login):
+    """Register the candidate using the existing StationStore instance.
+
+    The caller supplies the already configured account store and existing
+    first-party verifier. This function does not migrate storage, start a
+    service, change login behavior, or create credentials.
+    Replace the previous standalone agent registration; do not append to it.
+    """
+    from forge_connection_store import PostgresGrantCAS
+    from forge_connection_policy import Grants
+    import forge_agent_runtime as legacy
+    import forge_project_runtime as projects
+    occupied = {getattr(route, "path", "") for route in app.routes}
+    if any(path == "/forge/agent" or path == "/forge/connections"
+           or path == "/forge/qa"
+           or path.startswith(("/api/forge/agent/", "/api/forge/connections/", "/api/forge/qa/"))
+           for path in occupied):
+        raise RuntimeError("Connected Agents routes already registered")
+    owners = PostgresGrantCAS(station_store.store)
+    grants = Grants(owners)
+    legacy.install(app, legacy_authenticate, load_login,
+                   connection_grants=grants, connection_owners=owners)
+    install(app, grants=grants, owners=owners, projects=projects,
+            legacy_authenticate=legacy_authenticate, load_login=load_login)
+
+
 def install(app, *, grants, owners, projects, legacy_authenticate, load_login, clock=time.time):
     lock = threading.RLock()
     pending = {}
