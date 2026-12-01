@@ -88,6 +88,16 @@ def main():
   point="result={ok:true,nativeProjectLoaded:"
   assert prior.count(point)==1
   prior=prior.replace(point,"result={ok:true,vr609,nativeProjectLoaded:",1)
+  # On software Chromium, avoid competing with the async native starter import.
+  point='renderer.setPixelRatio(Math.min(originalRatio,960/Math.max(size.x,size.y)));'
+  assert prior.count(point)==1
+  prior=prior.replace(point, 'const originalCap=performancePrefs.maxFps;performancePrefs.maxFps=8;renderer.setPixelRatio(Math.min(originalRatio,640/Math.max(size.x,size.y)));',1)
+  point='renderer.setPixelRatio(originalRatio);'
+  assert prior.count(point)==1
+  prior=prior.replace(point,'performancePrefs.maxFps=originalCap;renderer.setPixelRatio(originalRatio);',1)
+  point='while(performance.now()-start<12000){const v=fn();if(v)return v;await wait(60)}throw Error(label+" timed out")'
+  assert prior.count(point)==1
+  prior=prior.replace(point,'for(;;){const v=fn();if(v)return v;if(performance.now()-start>=16000)throw Error(label+" timed out; "+JSON.stringify({game:window.SWYRL_ENGINE_SYNTHIA_GAME?.inspect(),arena:se608IsArena(),actors:actors.length,hub:document.getElementById("projectHub")?.classList.contains("show")}));await wait(60)}',1)
   # The server always captures a failure screenshot. Put exact failure stage on it.
   point='result={ok:false,error:String(e)};console.error(e);'
   assert prior.count(point)==1
