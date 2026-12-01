@@ -959,6 +959,12 @@ function se609VisualPose(avatar){
  se607DesktopFrame=()=>{};
  orbit.target.set(0,1.26,.04);camera.position.set(.18,1.45,innerWidth<600?3.1:2.05);orbit.update();
 }
+function se609FailureBanner(error){
+ const n=document.createElement("pre");n.id="se609FailureBanner";
+ n.textContent="SE609 VR regression stopped\n"+String(error)+"\n"+(error?.stack||"").slice(0,1200);
+ Object.assign(n.style,{position:"fixed",top:"8px",left:"8px",right:"8px",background:"#371c29",color:"#fff",padding:"12px",margin:0,zIndex:2147483647,whiteSpace:"pre-wrap",font:"12px monospace",border:"2px solid #ff758a",pointerEvents:"none"});document.body.append(n);
+ for(const id of ["se181EnterVR","se609PlayVR"]){const b=document.getElementById(id);if(b)b.style.outline="3px solid #ff758a"}
+}
  /* SE609_QA_ONLY_END */
 
 /* SWRLZ_SE608_ARENA_QA_ONLY: native project launch and isolated synthetic input verification. */
@@ -1098,7 +1104,7 @@ if(new URLSearchParams(location.search).get("serverqa")==="1"){
  }
  window.SWYRL_ENGINE_UV_NUMBERING=Object.freeze({...api,inspect(...args){
   const actual=original(...args);if(!armed)return actual;
-  if(!started&&!document.getElementById("se552UVHost")&&actual.labels>=1){uvReceipt=actual;started=true;setTimeout(()=>run().catch(e=>{result={ok:false,error:String(e)};console.error(e);setTimeout(()=>{throw e},0)}),0)}
+  if(!started&&!document.getElementById("se552UVHost")&&actual.labels>=1){uvReceipt=actual;started=true;setTimeout(()=>run().catch(e=>{result={ok:false,error:String(e)};se609FailureBanner(e);console.error(e);setTimeout(()=>{throw e},0)}),0)}
   return started?(ready?{...uvReceipt,gameQA:result}:{...actual,labels:0,gameQA:result}):actual;
  }});
 }
@@ -1258,7 +1264,7 @@ function se609Install(){
  turn.value=se609VR.turn;turn.onchange=()=>{se609VR.turn=turn.value};
  play.onclick=()=>{if(se181XR.session)void se181XRExit();else void se181XREnter("play")};
  group.append(document.createTextNode("VR Play settings"),posture,turn);edit.after(play);const more=document.querySelector("#se320GameMore .se320-game-extras");(more||edit.parentElement).append(group);se609VR.playButton=play;
- const style=document.createElement("style");style.id="se609VRLayout";style.textContent="#se351GameQuickBar #se609PlayVR{min-width:0;white-space:nowrap;background:#28596b;color:#eaffff} #se351GameQuickBar #se181EnterVR{min-width:0;white-space:nowrap} #se609VRModeOptions{font-size:12px;gap:6px!important} #se609VRModeOptions select{min-width:80px;max-width:100%} @media(min-width:900px){#se351GameQuickBar{grid-template-columns:repeat(7,minmax(75px,156px))!important}} @media(max-width:899px){#se351GameQuickBar{grid-template-columns:repeat(3,minmax(0,1fr))!important}}";document.head.append(style);
+ const style=document.createElement("style");style.id="se609VRLayout";style.textContent="html #se320GameHeader #se351GameQuickBar #se609PlayVR{min-width:0;white-space:nowrap;background:#28596b!important;color:#eaffff!important} #se351GameQuickBar #se181EnterVR{min-width:0;white-space:nowrap} #se609VRModeOptions{font-size:12px;gap:6px!important} #se609VRModeOptions select{min-width:80px;max-width:100%} @media(min-width:900px){html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(7,minmax(75px,156px))!important}} @media(max-width:899px){html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(3,minmax(0,1fr))!important}}";document.head.append(style);
  se609RefreshLabel();return true;
 }
 function se609RefreshLabel(){
