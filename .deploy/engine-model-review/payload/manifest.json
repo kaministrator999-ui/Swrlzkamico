@@ -1,0 +1,60 @@
+{
+  "schema": "swrlz-native-model-review-v1",
+  "target": "vesper-moonveil",
+  "asset": {
+    "path": "vesper-moonveil.swyrl.json",
+    "bytes": 13348884,
+    "sha256": "dc78aa88a874ed075ab450ca68f87df1f3d4a16a5dc5cc71b77b02b97ef48b3f"
+  },
+  "landmarks": {
+    "face-front": {
+      "center": [
+        0,
+        2.02,
+        0.22
+      ],
+      "extent": 1.1
+    },
+    "face-profile": {
+      "center": [
+        0,
+        2.02,
+        0.22
+      ],
+      "extent": 1.1,
+      "azimuth": 1.5707963267948966
+    },
+    "left-hand": {
+      "center": [
+        -0.716,
+        0.965,
+        0.085
+      ],
+      "extent": 0.52
+    },
+    "right-hand": {
+      "center": [
+        0.716,
+        0.965,
+        0.085
+      ],
+      "extent": 0.52
+    },
+    "boots": {
+      "center": [
+        0,
+        0.285,
+        0.12
+      ],
+      "extent": 0.83
+    },
+    "staff-crown": {
+      "center": [
+        1.19,
+        2.59,
+        0.054
+      ],
+      "extent": 0.85
+    }
+  }
+}
