@@ -127,7 +127,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
+  "qaOnly": true,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -1279,5 +1279,282 @@
     "visualApproval": false,
     "publishedSource": "28a425984312195588f5c92c8fc4e66129b879bc",
     "releaseMode": "live-development-smoke-tested"
+  },
+  "capturePlan": {
+    "schema": "swrlz-browser-capture-plan-v1",
+    "name": "forge-large-source-paged-roundtrip",
+    "fixture": "startup",
+    "steps": [
+      {
+        "name": "wheel-opens",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheelLaunch"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel"
+          }
+        ]
+      },
+      {
+        "name": "studio-family",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel [data-family=\"Studio\"]"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel"
+          }
+        ]
+      },
+      {
+        "name": "forge-button-present",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel .se-wheel-page"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel button:has-text(\"Model Forge\")"
+          }
+        ]
+      },
+      {
+        "name": "forge-dialog-opens",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel button:has-text(\"Model Forge\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge"
+          },
+          {
+            "op": "hidden",
+            "selector": "#seModelWheel"
+          }
+        ]
+      },
+      {
+        "name": "apply-96-native-meshes",
+        "actions": [
+          {
+            "op": "fill",
+            "selector": "#seModelForge textarea",
+            "value": "{\"schema\":\"swyrl-model-atelier-v1\",\"name\":\"96-mesh loading fixture\",\"parts\":[{\"id\":\"forge-load-1\",\"kind\":\"sphere\",\"name\":\"Mesh 1\",\"position\":[-0.84,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-2\",\"kind\":\"sphere\",\"name\":\"Mesh 2\",\"position\":[-0.6,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-3\",\"kind\":\"sphere\",\"name\":\"Mesh 3\",\"position\":[-0.36,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-4\",\"kind\":\"sphere\",\"name\":\"Mesh 4\",\"position\":[-0.12,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-5\",\"kind\":\"sphere\",\"name\":\"Mesh 5\",\"position\":[0.12,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-6\",\"kind\":\"sphere\",\"name\":\"Mesh 6\",\"position\":[0.36,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-7\",\"kind\":\"sphere\",\"name\":\"Mesh 7\",\"position\":[0.6,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-8\",\"kind\":\"sphere\",\"name\":\"Mesh 8\",\"position\":[0.84,0.25,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-9\",\"kind\":\"sphere\",\"name\":\"Mesh 9\",\"position\":[-0.84,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-10\",\"kind\":\"sphere\",\"name\":\"Mesh 10\",\"position\":[-0.6,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-11\",\"kind\":\"sphere\",\"name\":\"Mesh 11\",\"position\":[-0.36,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-12\",\"kind\":\"sphere\",\"name\":\"Mesh 12\",\"position\":[-0.12,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-13\",\"kind\":\"sphere\",\"name\":\"Mesh 13\",\"position\":[0.12,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-14\",\"kind\":\"sphere\",\"name\":\"Mesh 14\",\"position\":[0.36,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-15\",\"kind\":\"sphere\",\"name\":\"Mesh 15\",\"position\":[0.6,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-16\",\"kind\":\"sphere\",\"name\":\"Mesh 16\",\"position\":[0.84,0.25,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-17\",\"kind\":\"sphere\",\"name\":\"Mesh 17\",\"position\":[-0.84,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-18\",\"kind\":\"sphere\",\"name\":\"Mesh 18\",\"position\":[-0.6,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-19\",\"kind\":\"sphere\",\"name\":\"Mesh 19\",\"position\":[-0.36,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-20\",\"kind\":\"sphere\",\"name\":\"Mesh 20\",\"position\":[-0.12,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-21\",\"kind\":\"sphere\",\"name\":\"Mesh 21\",\"position\":[0.12,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-22\",\"kind\":\"sphere\",\"name\":\"Mesh 22\",\"position\":[0.36,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-23\",\"kind\":\"sphere\",\"name\":\"Mesh 23\",\"position\":[0.6,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-24\",\"kind\":\"sphere\",\"name\":\"Mesh 24\",\"position\":[0.84,0.25,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-25\",\"kind\":\"sphere\",\"name\":\"Mesh 25\",\"position\":[-0.84,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-26\",\"kind\":\"sphere\",\"name\":\"Mesh 26\",\"position\":[-0.6,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-27\",\"kind\":\"sphere\",\"name\":\"Mesh 27\",\"position\":[-0.36,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-28\",\"kind\":\"sphere\",\"name\":\"Mesh 28\",\"position\":[-0.12,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-29\",\"kind\":\"sphere\",\"name\":\"Mesh 29\",\"position\":[0.12,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-30\",\"kind\":\"sphere\",\"name\":\"Mesh 30\",\"position\":[0.36,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-31\",\"kind\":\"sphere\",\"name\":\"Mesh 31\",\"position\":[0.6,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-32\",\"kind\":\"sphere\",\"name\":\"Mesh 32\",\"position\":[0.84,0.25,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-33\",\"kind\":\"sphere\",\"name\":\"Mesh 33\",\"position\":[-0.84,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-34\",\"kind\":\"sphere\",\"name\":\"Mesh 34\",\"position\":[-0.6,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-35\",\"kind\":\"sphere\",\"name\":\"Mesh 35\",\"position\":[-0.36,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-36\",\"kind\":\"sphere\",\"name\":\"Mesh 36\",\"position\":[-0.12,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-37\",\"kind\":\"sphere\",\"name\":\"Mesh 37\",\"position\":[0.12,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-38\",\"kind\":\"sphere\",\"name\":\"Mesh 38\",\"position\":[0.36,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-39\",\"kind\":\"sphere\",\"name\":\"Mesh 39\",\"position\":[0.6,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-40\",\"kind\":\"sphere\",\"name\":\"Mesh 40\",\"position\":[0.84,0.49,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-41\",\"kind\":\"sphere\",\"name\":\"Mesh 41\",\"position\":[-0.84,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-42\",\"kind\":\"sphere\",\"name\":\"Mesh 42\",\"position\":[-0.6,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-43\",\"kind\":\"sphere\",\"name\":\"Mesh 43\",\"position\":[-0.36,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-44\",\"kind\":\"sphere\",\"name\":\"Mesh 44\",\"position\":[-0.12,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-45\",\"kind\":\"sphere\",\"name\":\"Mesh 45\",\"position\":[0.12,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-46\",\"kind\":\"sphere\",\"name\":\"Mesh 46\",\"position\":[0.36,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-47\",\"kind\":\"sphere\",\"name\":\"Mesh 47\",\"position\":[0.6,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-48\",\"kind\":\"sphere\",\"name\":\"Mesh 48\",\"position\":[0.84,0.49,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-49\",\"kind\":\"sphere\",\"name\":\"Mesh 49\",\"position\":[-0.84,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-50\",\"kind\":\"sphere\",\"name\":\"Mesh 50\",\"position\":[-0.6,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-51\",\"kind\":\"sphere\",\"name\":\"Mesh 51\",\"position\":[-0.36,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-52\",\"kind\":\"sphere\",\"name\":\"Mesh 52\",\"position\":[-0.12,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-53\",\"kind\":\"sphere\",\"name\":\"Mesh 53\",\"position\":[0.12,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-54\",\"kind\":\"sphere\",\"name\":\"Mesh 54\",\"position\":[0.36,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-55\",\"kind\":\"sphere\",\"name\":\"Mesh 55\",\"position\":[0.6,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-56\",\"kind\":\"sphere\",\"name\":\"Mesh 56\",\"position\":[0.84,0.49,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-57\",\"kind\":\"sphere\",\"name\":\"Mesh 57\",\"position\":[-0.84,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-58\",\"kind\":\"sphere\",\"name\":\"Mesh 58\",\"position\":[-0.6,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-59\",\"kind\":\"sphere\",\"name\":\"Mesh 59\",\"position\":[-0.36,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-60\",\"kind\":\"sphere\",\"name\":\"Mesh 60\",\"position\":[-0.12,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-61\",\"kind\":\"sphere\",\"name\":\"Mesh 61\",\"position\":[0.12,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-62\",\"kind\":\"sphere\",\"name\":\"Mesh 62\",\"position\":[0.36,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-63\",\"kind\":\"sphere\",\"name\":\"Mesh 63\",\"position\":[0.6,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-64\",\"kind\":\"sphere\",\"name\":\"Mesh 64\",\"position\":[0.84,0.49,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-65\",\"kind\":\"sphere\",\"name\":\"Mesh 65\",\"position\":[-0.84,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-66\",\"kind\":\"sphere\",\"name\":\"Mesh 66\",\"position\":[-0.6,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-67\",\"kind\":\"sphere\",\"name\":\"Mesh 67\",\"position\":[-0.36,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-68\",\"kind\":\"sphere\",\"name\":\"Mesh 68\",\"position\":[-0.12,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-69\",\"kind\":\"sphere\",\"name\":\"Mesh 69\",\"position\":[0.12,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-70\",\"kind\":\"sphere\",\"name\":\"Mesh 70\",\"position\":[0.36,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-71\",\"kind\":\"sphere\",\"name\":\"Mesh 71\",\"position\":[0.6,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-72\",\"kind\":\"sphere\",\"name\":\"Mesh 72\",\"position\":[0.84,0.73,-0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-73\",\"kind\":\"sphere\",\"name\":\"Mesh 73\",\"position\":[-0.84,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-74\",\"kind\":\"sphere\",\"name\":\"Mesh 74\",\"position\":[-0.6,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-75\",\"kind\":\"sphere\",\"name\":\"Mesh 75\",\"position\":[-0.36,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-76\",\"kind\":\"sphere\",\"name\":\"Mesh 76\",\"position\":[-0.12,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-77\",\"kind\":\"sphere\",\"name\":\"Mesh 77\",\"position\":[0.12,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-78\",\"kind\":\"sphere\",\"name\":\"Mesh 78\",\"position\":[0.36,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-79\",\"kind\":\"sphere\",\"name\":\"Mesh 79\",\"position\":[0.6,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-80\",\"kind\":\"sphere\",\"name\":\"Mesh 80\",\"position\":[0.84,0.73,-0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-81\",\"kind\":\"sphere\",\"name\":\"Mesh 81\",\"position\":[-0.84,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-82\",\"kind\":\"sphere\",\"name\":\"Mesh 82\",\"position\":[-0.6,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-83\",\"kind\":\"sphere\",\"name\":\"Mesh 83\",\"position\":[-0.36,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-84\",\"kind\":\"sphere\",\"name\":\"Mesh 84\",\"position\":[-0.12,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-85\",\"kind\":\"sphere\",\"name\":\"Mesh 85\",\"position\":[0.12,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-86\",\"kind\":\"sphere\",\"name\":\"Mesh 86\",\"position\":[0.36,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-87\",\"kind\":\"sphere\",\"name\":\"Mesh 87\",\"position\":[0.6,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-88\",\"kind\":\"sphere\",\"name\":\"Mesh 88\",\"position\":[0.84,0.73,0.12],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-89\",\"kind\":\"sphere\",\"name\":\"Mesh 89\",\"position\":[-0.84,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-90\",\"kind\":\"sphere\",\"name\":\"Mesh 90\",\"position\":[-0.6,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-91\",\"kind\":\"sphere\",\"name\":\"Mesh 91\",\"position\":[-0.36,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-92\",\"kind\":\"sphere\",\"name\":\"Mesh 92\",\"position\":[-0.12,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-93\",\"kind\":\"sphere\",\"name\":\"Mesh 93\",\"position\":[0.12,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-94\",\"kind\":\"sphere\",\"name\":\"Mesh 94\",\"position\":[0.36,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-95\",\"kind\":\"sphere\",\"name\":\"Mesh 95\",\"position\":[0.6,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"},{\"id\":\"forge-load-96\",\"kind\":\"sphere\",\"name\":\"Mesh 96\",\"position\":[0.84,0.73,0.36],\"rotation\":[0,0,0],\"scale\":[0.2,0.2,0.2],\"color\":\"#a78bfa\",\"material\":\"gloss\",\"group\":\"Capture\"}],\"meshGroups\":[],\"references\":[],\"poseFrames\":[],\"poseNeutral\":{},\"editedAt\":\"local\"}"
+          },
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge[data-apply-state=\"complete\"]"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge [role=\"status\"]",
+            "value": "Applied complete scene: 96 native meshes"
+          }
+        ]
+      },
+      {
+        "name": "loading-timing-visible",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelForge .se-forge-progress"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge .se-forge-progress",
+            "value": "Complete \u00b7 96 meshes"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge .se-forge-pages"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge .se-forge-pages",
+            "value": "Apply, Copy and Save use all pages"
+          }
+        ]
+      },
+      {
+        "name": "unchanged-source-skips-rebuild",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge [aria-label=\"Next source page\"]"
+          },
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge[data-apply-state=\"complete\"]"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge .se-forge-progress",
+            "value": "rebuild skipped"
+          }
+        ]
+      },
+      {
+        "name": "replace-existing-model-completely",
+        "actions": [
+          {
+            "op": "fill",
+            "selector": "#seModelForge textarea",
+            "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Replacement capture fixture\",\n  \"parts\": [\n    {\n      \"id\": \"capture-replacement-1\",\n      \"kind\": \"box\",\n      \"name\": \"Replacement box\",\n      \"position\": [\n        0.35,\n        1.8,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#52d5bf\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+          },
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge[data-apply-state=\"complete\"]"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge [role=\"status\"]",
+            "value": "Applied complete scene: 1 native meshes"
+          }
+        ]
+      },
+      {
+        "name": "edit-old-source-without-applying",
+        "actions": [
+          {
+            "op": "fill",
+            "selector": "#seModelForge textarea",
+            "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Unapplied old source\",\n  \"parts\": [\n    {\n      \"id\": \"capture-sphere-1\",\n      \"kind\": \"sphere\",\n      \"name\": \"Capture sphere\",\n      \"position\": [\n        0,\n        1.6,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#a78bfa\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+          }
+        ]
+      },
+      {
+        "name": "minimize-forge",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge [aria-label=\"Minimize Model Forge\"]"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForgeBubble"
+          },
+          {
+            "op": "hidden",
+            "selector": "#seModelForge"
+          }
+        ]
+      },
+      {
+        "name": "reopen-wheel",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheelLaunch"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel"
+          }
+        ]
+      },
+      {
+        "name": "open-studio-controls",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel [data-family=\"Studio\"]"
+          },
+          {
+            "op": "click",
+            "selector": "#seModelWheel button:has-text(\"Studio controls\")"
+          },
+          {
+            "op": "visible",
+            "selector": ".se187-model-tabs .se187-new-model"
+          }
+        ]
+      },
+      {
+        "name": "start-new-blank-model",
+        "actions": [
+          {
+            "op": "click",
+            "selector": ".se187-model-tabs .se187-new-model"
+          },
+          {
+            "op": "text",
+            "selector": ".se187-model-tabs .se187-draft-state",
+            "value": "0 meshes"
+          }
+        ]
+      },
+      {
+        "name": "restore-forge-on-new-scene",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForgeBubble"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge"
+          },
+          {
+            "op": "attribute",
+            "selector": "#seModelForge",
+            "attribute": "data-scene-parts",
+            "value": "0"
+          }
+        ]
+      },
+      {
+        "name": "new-source-is-blank",
+        "actions": [
+          {
+            "op": "attribute",
+            "selector": "#seModelForge",
+            "attribute": "data-scene-parts",
+            "value": "0"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge button:has-text(\"Save previous source\")"
+          }
+        ]
+      },
+      {
+        "name": "apply-new-blank-source",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge[data-apply-state=\"complete\"]"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge [role=\"status\"]",
+            "value": "Applied complete scene: 0 native meshes"
+          }
+        ]
+      }
+    ]
   }
 }
