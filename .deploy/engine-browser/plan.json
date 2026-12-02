@@ -1,6 +1,6 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "forge-96-mesh-progress-roundtrip",
+  "name": "forge-96-mesh-progress-roundtrip-v2",
   "fixture": "startup",
   "steps": [
     {
