@@ -1,6 +1,6 @@
 {
-  "purpose": "Inspect live OVH Google account and Forge pairing contract before engine sign-in migration",
+  "purpose": "Read-only refresh of live OVH account interface baseline for Connected Agents v2 release review",
   "mode": "read-only",
   "scope": "account-interface",
-  "nonce": "20261130-engine-google-login"
+  "nonce": "20261201-connected-agents-v2-baseline"
 }
