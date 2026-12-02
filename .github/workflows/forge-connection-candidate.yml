@@ -1,0 +1,73 @@
+name: Connection capability candidate
+on:
+  push:
+    branches: [feature/owner-approved-qa-persistent-codex]
+  pull_request:
+    paths:
+      - 'infra/account-storage/postgres/forge_connection*.py'
+      - 'scripts/ovh_chat_preview_deploy.py'
+      - 'infra/account-storage/postgres/forge_agent_runtime.py'
+      - 'infra/account-storage/postgres/forge_connections.html'
+      - 'scripts/forge_codex.py'
+      - 'scripts/forge_chromium_qa.py'
+      - 'scripts/test_forge_*.py'
+      - 'infra/account-storage/postgres/test_forge_connection*.py'
+      - 'infra/account-storage/postgres/004_agent_grants.sql'
+      - '.github/workflows/forge-connection-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test isolated candidate
+        working-directory: infra/account-storage/postgres
+        run: |
+          python3 -m py_compile forge_connection*.py test_forge_connection*.py forge_agent_runtime.py ../../../scripts/ovh_chat_preview_deploy.py
+          python3 -m unittest -v test_forge_connection_policy test_forge_connection_invites
+      - name: Compile and exercise client regressions
+        working-directory: scripts
+        run: |
+          python3 -m py_compile forge_codex.py forge_chromium_qa.py
+          python3 -m unittest -v test_forge_codex test_forge_codex_persistent test_forge_chromium_qa
+      - name: Check candidate page JavaScript syntax
+        working-directory: infra/account-storage/postgres
+        run: |
+          python3 -c 'import re,pathlib; names=["forge_connections","forge_qa_view","forge_agent"]; [(pathlib.Path("/tmp")/(name+".js")).write_text("\n".join(re.findall(r"<script>(.*?)</script>",pathlib.Path(name+".html").read_text(),re.S))) for name in names]'
+          for name in forge_connections forge_qa_view forge_agent; do node --check "/tmp/$name.js"; done
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+          POSTGRES_DB: swrlz_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SWRLZ_TEST_POSTGRES_DSN: postgresql://swrlz_fixture:fixture-only@127.0.0.1:5432/swrlz_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4' 'cryptography>=44,<48' 'fastapi>=0.115,<1' 'httpx>=0.27,<1'
+      - name: Initialize restricted role and apply schema twice
+        working-directory: infra/account-storage/postgres
+        run: |
+          PGPASSWORD=disposable-ci-only psql -h 127.0.0.1 -U postgres -d swrlz_test -v ON_ERROR_STOP=1 -c "CREATE ROLE swrlz_fixture LOGIN PASSWORD 'fixture-only' NOSUPERUSER NOBYPASSRLS; GRANT CREATE ON DATABASE swrlz_test TO swrlz_fixture;"
+          for file in 001_account_store.sql 002_station_compat.sql 003_github_oauth.sql 004_agent_grants.sql 004_agent_grants.sql; do
+            psql "$SWRLZ_TEST_POSTGRES_DSN" -v ON_ERROR_STOP=1 -f "$file"
+          done
+      - name: Test existing storage and durable connections
+        working-directory: infra/account-storage/postgres
+        run: python -m unittest -v test_account_store test_forge_connection_postgres test_forge_connection_runtime test_forge_agent_runtime test_station_account_adapter test_github_oauth_store test_forge_connections_activate

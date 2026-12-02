@@ -80,7 +80,9 @@ def bounded_attempt(owner):
     if owner not in _attempts and len(_attempts)>=CAP:fail(503,"AGENT_CAPACITY")
     _attempts[owner]=(n+1,until)
 
-def install(app,legacy_authenticate,load_login):
+def install(app,legacy_authenticate,load_login,*,connection_grants=None,connection_owners=None):
+    if (connection_grants is None)!=(connection_owners is None):
+        raise ValueError("Both v2 authorization dependencies required")
     def root(request):
         if "x-swrlz-forge-session" in request.headers or "x-swrlz-agent-session" in request.headers:
             fail(403,"AGENT_FIRST_PARTY_LOGIN_REQUIRED")
@@ -93,6 +95,23 @@ def install(app,legacy_authenticate,load_login):
 
     def grant(request,required="project.read"):
         token=request.headers.get("x-swrlz-agent-session","")
+        if connection_grants is not None and token.startswith("swa2_"):
+            from forge_connection_policy import Denied, Conflict
+            origin(request)
+            try:
+                # Resolve approved projects without accepting a general account login.
+                session=connection_grants.authorize(token,method="GET",path="/api/forge/agent/session")
+                if session["kind"]!="codex":fail(403,"AGENT_SCOPE_DENIED")
+                selected=request.query_params.get("projectId")
+                if selected is None and len(session["projects"])==1:selected=session["projects"][0]
+                row=connection_grants.authorize(token,method=request.method,path=request.url.path,project=selected)
+                if required not in row["scopes"]:fail(403,"AGENT_SCOPE_DENIED")
+                owner=connection_owners.google_owner(row["owner"])
+            except Denied:fail(403,"AGENT_GRANT_INVALID")
+            except Conflict:fail(409,"AGENT_GRANT_CHANGED")
+            return {"grantId":row["grantId"],"agentName":"Codex","owner":owner,
+                    "projectId":selected,"scopes":list(row["scopes"]),"expiresAt":row["accessUntil"],
+                    "projects":list(row["projects"]),"persistent":row["persistent"]}
         if not _GRANT.fullmatch(token):fail(401,"AGENT_GRANT_REQUIRED")
         key=digest(token)
         with _lock:
@@ -230,7 +249,7 @@ def install(app,legacy_authenticate,load_login):
     @app.get("/api/forge/agent/session")
     def agent_session(request:Request):
         row=grant(request)
-        return response({k:row[k] for k in ("grantId","agentName","projectId","scopes","expiresAt")})
+        return response({k:row[k] for k in ("grantId","agentName","projectId","scopes","expiresAt","projects","persistent") if k in row})
 
     @app.get("/api/forge/agent/project")
     async def agent_read(request:Request):
