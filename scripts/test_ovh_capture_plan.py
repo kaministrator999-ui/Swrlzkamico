@@ -23,7 +23,17 @@ reject(lambda p:p['steps'][0]['actions'][0].update(op='evaluate',value='alert(1)
 reject(lambda p:p['steps'][0]['actions'][0].update(op='shell'))
 reject(lambda p:p['steps'][0]['actions'][0].update(selector='div >> xpath=//*'))
 reject(lambda p:p['steps'][0]['actions'][0].update(op='press',key='Control+O'))
-reject(lambda p:p['steps'][0]['actions'][0].update(op='fill',value='x'*524289))
+# Exercise the enlarged source limits and retain a bounded plan budget.
+def large_plan(op, size):
+    return {'schema':mod.PLAN_SCHEMA,'name':'large-model','fixture':'startup','steps':[{'name':'source','actions':[{'op':op,'selector':'#source','value':'x'*size}]}]}
+for op in ('fill','value','text'):
+    assert mod.validate_capture_plan(large_plan(op,mod.PLAN_MODEL_TEXT_LIMIT))
+    reject(lambda p,op=op:p['steps'][0]['actions'][0].update(op=op,value='x'*(mod.PLAN_MODEL_TEXT_LIMIT+1)))
+reject(lambda p:p['steps'][0]['actions'][0].update(op='attribute',attribute='data-value',value='x'*501))
+def oversized_plan(p):
+    p.update(large_plan('value',mod.PLAN_MODEL_TEXT_LIMIT))
+    p['steps']=[{'name':f'large-{i}','actions':[{'op':'value','selector':'#source','value':'x'*mod.PLAN_MODEL_TEXT_LIMIT}]} for i in range(5)]
+reject(oversized_plan)
 reject(lambda p:p['steps'][0]['actions'][0].update(op='attribute',attribute='src',value='x'))
 class Locator:
     def wait_for(self,state,timeout):
