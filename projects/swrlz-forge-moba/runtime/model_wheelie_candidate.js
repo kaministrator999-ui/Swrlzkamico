@@ -264,6 +264,25 @@ function forgeFullPaste(text){
  const selected=forgeInput.selectionStart===0&&forgeInput.selectionEnd===forgeInput.value.length;
  return typeof text==='string'&&text.trimStart().startsWith('{')&&(selected||!forgeInput.value);
 }
+async function forgePrepare(raw,format=true){
+ const local=()=>{const document=forgeBuild(raw);return{document,formatted:format?JSON.stringify(document,null,2):null}};
+ if(typeof Worker==='undefined'||typeof URL==='undefined'||typeof Blob==='undefined'||raw.length<32768)return local();
+ let worker,url;
+ let result;
+ try{
+  url=URL.createObjectURL(new Blob([forgeBuild.toString(),'\nself.onmessage=e=>{try{const document=forgeBuild(e.data.raw);self.postMessage({document,formatted:e.data.format?JSON.stringify(document,null,2):null})}catch(error){self.postMessage({error:String(error.message||error)})}}'],{type:'text/javascript'}));
+  worker=new Worker(url);
+  result=await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('Source worker timed out')),30000);
+   worker.onmessage=e=>{clearTimeout(timer);resolve(e.data)};
+   worker.onerror=e=>{clearTimeout(timer);e.preventDefault?.();reject(Error('Source worker unavailable'))};
+   try{worker.postMessage({raw,format})}catch(error){clearTimeout(timer);reject(error)}
+  });
+ }catch(error){return local()}
+ finally{worker?.terminate();if(url)URL.revokeObjectURL(url)}
+ if(result.error)throw Error(result.error);
+ return result;
+}
 function forgeAdopt(state,formatted=JSON.stringify(state.document,null,2),write=true){
  if(write)forgeWrite(formatted);
  forgeLast=formatted;forgeToken=state.token;
@@ -315,13 +334,14 @@ async function forgeImport(file,paste=false){
   forgeMessage('Reading and formatting model source…');
   const raw=await file.text();
   if(forgeBusy)throw Error('A scene operation started during import. Try again.');
-  const next=forgeBuild(raw);
+  const prepared=await forgePrepare(raw),next=prepared.document;
+  if(forgeBusy)throw Error('A scene operation started during import. Try again.');
   if(!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate(next))throw Error('Native model validation rejected the imported source.');
   const now=forgeCurrent();
   if(now.token!==state.token||JSON.stringify(now.document)!==expected||forgeSource()!==previous)throw Error('Model or source changed during import. Try again.');
   if(paste)forgeBackupSource();
   forgeAdopt(now,JSON.stringify(now.document,null,2),false);
-  forgeWrite(JSON.stringify(next,null,2));
+  forgeWrite(prepared.formatted);
   forgeMessage('Imported '+next.parts.length+' native meshes. Scene unchanged. Select Apply scene to replace it.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
@@ -351,7 +371,7 @@ async function forgeGenerate(){
   forgeMessage('Preparing model source…');
   await forgePaint();
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
-  const next=forgeBuild(forgeSource()),state=forgeCurrent();
+  const prepared=await forgePrepare(forgeSource(),false),next=prepared.document,state=forgeCurrent();
   if(forgeLast===null||state.token!==forgeToken||JSON.stringify(state.document,null,2)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
   const expected=JSON.stringify(state.document);
   forgePhase('2/3 · Rebuilding and verifying '+next.parts.length+' native meshes',2);
