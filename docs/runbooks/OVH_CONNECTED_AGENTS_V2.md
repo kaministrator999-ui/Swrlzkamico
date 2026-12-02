@@ -75,3 +75,7 @@ not drop or modify existing account records.
 This branch contains candidate code and tests; it does not install the
 routes on OVH, perform the production migration, or issue real credentials.
 
+
+## Live read-only baseline receipt
+
+Run [46777128865](https://github.com/kaministrator999-ui/Swrlzkamico/actions/runs/46777128865) completed successfully using the existing account inspection gate. The live station fingerprint is `30ae2aa4f477c7842a9b6f9ee453904adf2c1dbc6c5eddbedfe25e60e1c8df3a`; both PostgreSQL and cryptography drivers are available. This differs from the old pinned installer baseline. The result establishes the current inspected source fingerprint, not approval to modify it. It does not prove migration 004 is applied, capture a browser acceptance receipt, or authorize new server commands. Candidate runs 46771583208 and 46771577759 passed the station registration and identity mapping regressions (42 tests). Production remains unchanged.
