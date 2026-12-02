@@ -20,6 +20,8 @@ def load_file(root,rel):
     return path.read_bytes()
 
 PLAN_SCHEMA='swrlz-browser-capture-plan-v1'
+PLAN_MODEL_TEXT_LIMIT=2*1024*1024
+PLAN_TOTAL_BYTES_LIMIT=8*1024*1024
 PLAN_ACTIONS={'click','click_if_visible','fill','press','hover','scroll','check','uncheck','visible','hidden','text','value','attribute'}
 PLAN_FIELDS={'click':set(),'click_if_visible':set(),'fill':{'value'},'press':{'key'},'hover':set(),'scroll':set(),'check':set(),'uncheck':set(),'visible':set(),'hidden':set(),'text':{'value'},'value':{'value'},'attribute':{'attribute','value'}}
 def plan_digest(plan):
@@ -49,10 +51,12 @@ def validate_capture_plan(plan):
             require(type(s) is str and 1<=len(s)<=240 and not any(ord(x)<32 for x in s) and '>>' not in s,'Invalid CSS selector')
             if 'value' in action:
                 v=action['value']
-                require(type(v) is str and len(v.encode())<=(512*1024 if op=='fill' else 500),'Invalid text length')
+                limit=500 if op=='attribute' else PLAN_MODEL_TEXT_LIMIT
+                require(type(v) is str and len(v.encode())<=limit,'Invalid text length')
             if op=='press':require(action['key'] in ('Enter','Escape','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Backspace','Delete'),'Unsupported key')
             if op=='attribute':require(type(action['attribute']) is str and re.fullmatch(r'(?:data-[a-z0-9-]+|aria-[a-z0-9-]+|role|class|title|hidden|disabled)',action['attribute']),'Unsupported attribute')
     require(total<=48,'Too many actions')
+    require(len(json.dumps(plan,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode())<=PLAN_TOTAL_BYTES_LIMIT,'Capture plan exceeds 8 MiB')
     return plan
 def run_capture_plan(page,shot,plan):
     """Run only bounded UI actions in the pre-existing isolated browser context."""
