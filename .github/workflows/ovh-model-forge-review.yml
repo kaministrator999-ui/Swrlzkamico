@@ -62,6 +62,7 @@ jobs:
           git push origin HEAD:main
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # Retry after administrator-installed JPEG marker correction (2f647fc).
       - name: Capture each changed feature on server Chromium
         env:
           HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
