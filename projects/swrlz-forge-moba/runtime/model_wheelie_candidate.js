@@ -213,6 +213,23 @@ function forgeLoad(initial=false){
   forgeMessage('Loaded '+state.document.parts.length+' native meshes. Scene unchanged.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
+async function forgeImport(file){
+ if(!file)return;
+ try{
+  if(!/\.json$/i.test(file.name))throw Error('Choose a JSON model source file.');
+  if(file.size>32*1024*1024)throw Error('JSON file exceeds 32 MiB.');
+  if(pending())throw Error('Apply or cancel the active modeling preview first.');
+  const state=forgeCurrent(),previous=forgeInput.value;
+  if(forgeLast!==null&&previous!==forgeLast&&!window.confirm('Replace unapplied source edits with the imported file?'))return;
+  const raw=await file.text(),next=forgeBuild(raw);
+  if(!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate(next))throw Error('Native model validation rejected the imported source.');
+  const now=forgeCurrent();
+  if(now.token!==state.token||JSON.stringify(now.document)!==JSON.stringify(state.document)||forgeInput.value!==previous)throw Error('Model or source changed during import. Try again.');
+  forgeLast=JSON.stringify(now.document,null,2);forgeToken=now.token;
+  forgeInput.value=raw;
+  forgeMessage('Imported '+next.parts.length+' native meshes. Scene unchanged. Select Apply scene to replace it.');
+ }catch(e){forgeMessage(e?.message||String(e),true)}
+}
 function forgeGenerate(){
  try{
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
@@ -247,7 +264,7 @@ function forgeOpen(){
  if(!forgeDialog){
   const style=make('style','',doc.head);style.textContent=
   '#seModelForge[hidden],#seModelForgeBubble[hidden]{display:none!important}#seModelForge{position:fixed;z-index:2147482001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(650px,94vw);max-height:85dvh;box-sizing:border-box;overflow:auto;display:grid;gap:10px;padding:14px;border:1px solid #bb94f5;border-radius:18px;background:linear-gradient(145deg,#201a35,#15243a);box-shadow:0 12px 50px #000b;color:#efe3ff;font:14px system-ui}#seModelForge header,#seModelForge footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#seModelForge header strong{flex:1}#seModelForge button,#seModelForgeBubble{border:1px solid #9479c3;border-radius:12px;color:#eee6ff;background:#372951;min-height:44px;padding:6px 12px;cursor:pointer}#seModelForge textarea{width:100%;box-sizing:border-box;min-height:120px;height:min(44dvh,360px);resize:vertical;background:#100e20;color:#e7defa;border:1px solid #776598;border-radius:10px;padding:10px;font:13px/1.5 monospace;tab-size:2}#seModelForge [role=status]{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#aeeed9}#seModelForge [data-error=true]{color:#ffc5cb}#seModelForgeBubble{position:fixed;z-index:2147482001;width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;font-size:21px;font-weight:600;touch-action:none;box-shadow:0 0 14px #b480ed80;user-select:none}'+
-  '@media(min-width:681px){#seModelForge{left:auto;right:12px;top:50%;transform:translateY(-50%);width:min(520px,42vw);max-height:80dvh}}@media(max-width:680px){#seModelForge{left:50%;top:auto;bottom:10px;transform:translateX(-50%);width:96vw;max-height:53dvh;gap:6px;padding:9px;border-radius:14px}#seModelForge textarea{height:clamp(85px,21dvh,200px);min-height:85px;resize:vertical;font-size:12px}#seModelForge header,#seModelForge footer{gap:5px}#seModelForge footer button{padding:4px 7px;min-height:40px;font-size:12px}#seModelForge [role=status]{font-size:11px}}';
+  '@media(min-width:681px){#seModelForge{left:auto;right:12px;top:50%;transform:translateY(-50%);width:min(520px,42vw);max-height:80dvh}}@media(max-width:680px){#seModelForge{left:50%;top:auto;bottom:10px;transform:translateX(-50%);width:96vw;max-height:53dvh;gap:6px;padding:9px;border-radius:14px}#seModelForge textarea{height:clamp(85px,21dvh,200px);min-height:85px;resize:vertical;font-size:16px}#seModelForge header,#seModelForge footer{gap:5px}#seModelForge footer button{padding:4px 7px;min-height:40px;font-size:12px}#seModelForge [role=status]{font-size:11px}}@media (pointer:coarse){#seModelForge textarea{font-size:16px!important}}';
   forgeDialog=make('section','',doc.body);forgeDialog.id='seModelForge';forgeDialog.setAttribute('role','dialog');forgeDialog.setAttribute('aria-label','Model Forge');forgeDialog.tabIndex=-1;forgeDialog.hidden=true;
   const head=make('header','',forgeDialog);make('strong','',head).textContent='§E · Model Forge';
   btn(head,'','−',()=>forgeSet('minimized')).setAttribute('aria-label','Minimize Model Forge');
@@ -256,6 +273,9 @@ function forgeOpen(){
   forgeInput=make('textarea','',forgeDialog);forgeInput.setAttribute('aria-label','Model Forge source');forgeInput.spellcheck=false;forgeInput.wrap='off';forgeInput.setAttribute('autocapitalize','off');forgeInput.setAttribute('autocomplete','off');forgeInput.value=JSON.stringify(forgeBlank,null,2);
   const foot=make('footer','',forgeDialog);
   btn(foot,'','Load',()=>forgeLoad());
+  const fileInput=make('input','',foot);fileInput.id='seModelForgeImportFile';fileInput.type='file';fileInput.accept='.json,application/json';fileInput.hidden=true;fileInput.setAttribute('aria-label','Import model JSON file');
+  fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];fileInput.value='';void forgeImport(file)});
+  btn(foot,'','Import JSON',()=>fileInput.click());
   btn(foot,'','Apply scene',forgeGenerate);
   btn(foot,'','Save source',()=>{try{const url=URL.createObjectURL(new Blob([forgeInput.value],{type:'application/json'}));const a=make('a','',doc.body);a.href=url;a.download='model-forge.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);forgeMessage('Source export requested.')}catch(e){forgeMessage(e.message,true)}});
   btn(foot,'','Copy source',async()=>{try{await navigator.clipboard.writeText(forgeInput.value);forgeMessage('Source copied.')}catch(e){forgeMessage('Select the source and copy manually.',true)}});
