@@ -8,6 +8,7 @@ const click=e=>{req(visible(e)&&!e.disabled,'control unavailable');e.click()};
 const tool=name=>[...q('#seModelWheel').querySelectorAll('.se-wheel-tool')].find(b=>b.textContent.trim()===name);
 function run(){
  const ws=window.SWYRL_ENGINE_WORKSPACES;
+ req(generated,'generation test did not complete');
  req(typeof ws?.loadStandaloneModel==='function','native model loader absent');
  click(q('#seModelWheelLaunch'));
  for(const a of q('#seModelWheel .se-wheel-stage')?.getAnimations()||[])a.finish();
@@ -20,6 +21,12 @@ function run(){
  click(d.querySelector('[aria-label="Minimize Model Forge"]'));
  req(!visible(d)&&visible(bubble),'minimize failed');
  const before=bubble.getBoundingClientRect();
+ const x=before.left+before.width/2,y=before.top+before.height/2;
+ for(const [type,dx,dy] of [['pointerdown',0,0],['pointermove',-75,35],['pointerup',-75,35]])bubble.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:91,button:0,clientX:x+dx,clientY:y+dy}));
+ const after=bubble.getBoundingClientRect();
+ req(Math.abs(after.left-before.left)>20,'pointer movement failed');
+ // Reset the drag latch before testing keyboard/click restoration.
+ bubble.dispatchEvent(new PointerEvent('pointercancel',{pointerId:91,bubbles:true}));
  // Pointer handlers use real capture, so keyboard activation tests restore;
  // physical drag is checked separately by a browser pointer driver.
  click(bubble);
@@ -32,10 +39,43 @@ function run(){
  click(q('#seModelWheel .se-wheel-hub'));
  req(visible(bubble),'bubble not restored after wheel closes');
  if(innerWidth>=1000)click(bubble);
- const note=document.createElement('div');note.textContent='MODEL FORGE QA · native loader present · dialog/minimize/restore/wheel handoff PASS';
+ const note=document.createElement('div');note.textContent='MODEL FORGE QA · native generate/revise/reject · dialog/minimize/drag/restore PASS';
  Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',zIndex:'2147483000',background:'#221935',color:'#fff',padding:'7px',font:'12px system-ui',pointerEvents:'none'});
  document.body.append(note);
 }
+
+let generated=false;
+function testGeneration(){
+ const ws=window.SWYRL_ENGINE_WORKSPACES,hub=q('#projectHub');
+ req(ws?.modelerActive?.()&&typeof ws.loadStandaloneModel==='function','native Model Studio unavailable at startup');
+ const blank={schema:'swyrl-model-atelier-v1',name:'QA empty draft',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
+ req(ws.loadStandaloneModel(blank),'native blank draft failed');
+ hub.classList.remove('show');
+ try{
+  click(q('#seModelWheelLaunch'));
+  for(const a of q('#seModelWheel .se-wheel-stage')?.getAnimations()||[])a.finish();
+  click(q('#seModelWheel [data-family="Studio"]'));click(q('#seModelWheel .se-wheel-page'));click(tool('Model Forge'));
+  const d=q('#seModelForge'),input=d.querySelector('textarea'),status=d.querySelector('[role="status"]');
+  const generate=[...d.querySelectorAll('button')].find(b=>b.textContent==='Generate');
+  const source=JSON.stringify({name:'Forge QA',parts:[{kind:'sphere',name:'QA sphere',position:[0,1.5,0],scale:[.3,.3,.3]},{kind:'topologyMesh',name:'QA mesh',topologyMesh:{positions:[0,0,0,1,0,0,0,1,0],indices:[0,1,2],uvs:[0,0,1,0,0,1]}}]});
+  input.value=source;click(generate);
+  req(status.dataset.error==='false'&&ws.scratchModel().parts.length===2,'generation failed: '+status.textContent);
+  req(ws.scratchModel().parts[1].topologyMesh.indices.length===3,'indexed geometry not loaded');
+  const before=JSON.stringify(ws.scratchModel());
+  input.value='{"parts":[]}';click(generate);
+  req(status.dataset.error==='true'&&JSON.stringify(ws.scratchModel())===before,'invalid input replaced valid draft');
+  input.value=JSON.stringify({name:'Forge QA revision',parts:[{kind:'box',name:'QA replacement'}]});click(generate);
+  req(status.dataset.error==='false'&&ws.scratchModel().parts.length===1&&ws.scratchModel().parts[0].kind==='box','replacement failed: '+status.textContent);
+  click(d.querySelector('[aria-label="Close Model Forge"]'));
+  req(ws.loadStandaloneModel(blank),'QA scratch cleanup failed');
+  generated=true;
+ }finally{hub.classList.add('show')}
+}
+document.addEventListener('click',e=>{
+ if(generated||!e.target?.closest?.('#se236StarterTab-models'))return;
+ try{testGeneration()}catch(err){setTimeout(()=>{throw err},0)}
+},true);
+
 let started=false;
 document.addEventListener('click',e=>{
  if(started||!e.target?.closest?.('[data-se556-view]'))return;
