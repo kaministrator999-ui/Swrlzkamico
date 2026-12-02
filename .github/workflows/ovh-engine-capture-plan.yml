@@ -1,0 +1,167 @@
+name: OVH declarative engine browser capture
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-engine-capture-plan.yml', '.deploy/engine-browser/plan.json', 'scripts/ovh_engine_browser_qa.py']
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile controller and test declarative plan policy
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/ovh_engine_browser_qa.py
+          python3 scripts/test_ovh_capture_plan.py
+  capture:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.modified, '.deploy/engine-browser/plan.json') || contains(github.event.head_commit.added, '.deploy/engine-browser/plan.json')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compile isolated complete-model candidate
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/ovh_model_forge_roundtrip_candidate.py scripts/ovh_engine_browser_qa.py
+          node --check projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js
+          python3 scripts/ovh_model_forge_roundtrip_candidate.py "$RUNNER_TEMP/forge-candidate"
+          cp "$RUNNER_TEMP/forge-candidate/overlay/swrlz-engine-v11.552.js" "$RUNNER_TEMP/forge-candidate.mjs"
+          node --check "$RUNNER_TEMP/forge-candidate.mjs"
+          echo 'MODEL_FORGE_CANDIDATE_COMPILED'
+      - name: Stage isolated QA-only payload
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js scripts/ovh_model_forge_roundtrip_candidate.py scripts/ovh_engine_browser_qa.py .deploy/engine-browser/plan.json
+          BASE=$(git rev-parse HEAD)
+          cp -a "$RUNNER_TEMP/forge-candidate/." .deploy/engine-runtime/payload/
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          r=Path('.deploy/engine-runtime/payload')
+          u=Path('.deploy/engine-uv/payload')
+          m=json.loads((r/'manifest.json').read_text())
+          assert m['qaOnly'] and not m['modelForgeRoundtrip']['visualApproval']
+          m['capturePlan']=json.loads(Path('.deploy/engine-browser/plan.json').read_text())
+          (r/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          p=u/'manifest.json';uv=json.loads(p.read_text())
+          uv['assets']={**uv['assets'],**uv.pop('unchangedAssets',{})}
+          assert uv['assets']==m['requiredStarterAssets']
+          for rel,meta in uv['assets'].items():
+              data=(u/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==meta['sha256'] and len(data)==meta['bytes']
+          p.write_text(json.dumps(uv,indent=2)+'\n')
+          PY
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Stage QA-only full-scene Model Forge candidate for per-feature screenshots'
+          git push origin HEAD:main
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture each changed feature on server Chromium
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          failed=0
+          for profile in desktop mobile; do
+            action=engine-check
+            if test "$profile" = desktop; then action=engine-check-desktop; fi
+            cmd="swrlz-pinned $action $STAGED_SHA"
+            status=0
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "browser-plan-evidence/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY' || status=1
+          import base64,hashlib,io,json,os,re,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('browser-plan-evidence')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:
+              (out/'capture-blocker.json').write_text(json.dumps({'status':'FAILED','reason':'No server screenshot archive returned'}))
+              raise SystemExit('Server returned no screenshot archive')
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+              m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+              plan=m['capturePlan']
+              expected=hashlib.sha256(json.dumps(plan,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
+              assert r.get('evidenceSchema')=='swrlz-browser-capture-plan-v1', 'Installed controller does not support declarative plans'
+              assert r.get('planSha256')==expected and r.get('planName')==plan['name'], 'Capture plan identity mismatch'
+              assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile and r['visualApproval'] is False
+              for step in r['featureEvidence']:
+                  assert step['status'] in ('SUCCESS','FAILED') and step['visualReview']=='PENDING'
+                  name=step['screenshot']
+                  if name is None:continue
+                  assert re.fullmatch(r'[0-9]{2}-(SUCCESS|FAILED)-[a-z0-9-]+\.jpg',name)
+                  info=z.getinfo(name);assert info.file_size<=360*1024
+                  data=z.read(info);assert hashlib.sha256(data).hexdigest()==r['screenshots'][name]
+                  assert data.startswith(bytes.fromhex('ffd8')) and data.endswith(bytes.fromhex('ffd9'))
+                  (out/name).write_bytes(data)
+              print(json.dumps(r['featureEvidence'],indent=2))
+              assert r['ok'], 'Browser startup failed; retained tagged failure evidence'
+              assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+              assert [s['feature'] for s in r['featureEvidence']]==[s['name'] for s in plan['steps']], 'Incomplete plan execution'
+              assert all(s['screenshot'] for s in r['featureEvidence']), 'One or more screenshots could not be captured'
+          PY
+            if test "$status" != 0; then failed=1; fi
+          done
+          test "$failed" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: declarative-browser-evidence
+          path: browser-plan-evidence/
+          if-no-files-found: warn
+      - name: Restore sealed production payload without deploying
+        if: always() && steps.stage.outputs.sha != ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore sealed payload after isolated Model Forge evidence capture'
+          git push origin HEAD:main
