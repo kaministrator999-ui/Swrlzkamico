@@ -1,4 +1,4 @@
-name: OVH declarative engine browser capture
+name: OVH engine live update and feature captures
 on:
   push:
     branches: [main]
@@ -43,7 +43,7 @@ jobs:
           cp "$RUNNER_TEMP/forge-candidate/overlay/swrlz-engine-v11.552.js" "$RUNNER_TEMP/forge-candidate.mjs"
           node --check "$RUNNER_TEMP/forge-candidate.mjs"
           echo 'MODEL_FORGE_CANDIDATE_COMPILED'
-      - name: Stage isolated QA-only payload
+      - name: Stage compiled runtime for required starter smoke test
         id: stage
         run: |
           set -euo pipefail
@@ -62,7 +62,7 @@ jobs:
           u=Path('.deploy/engine-uv/payload')
           m=json.loads((r/'manifest.json').read_text())
           assert m['qaOnly'] and not m['modelForgeRoundtrip']['visualApproval']
-          m['capturePlan']=json.loads(Path('.deploy/engine-browser/plan.json').read_text())
+          m['capturePlan']={'schema':'swrlz-browser-capture-plan-v1','name':'runtime-release-smoke','fixture':'clean-topology-humanoid','steps':[{'name':'native-model-open','actions':[{'op':'visible','selector':'#seModelWheelLaunch'}]}]}
           (r/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
           p=u/'manifest.json';uv=json.loads(p.read_text())
           uv['assets']={**uv['assets'],**uv.pop('unchangedAssets',{})}
@@ -73,17 +73,152 @@ jobs:
           p.write_text(json.dumps(uv,indent=2)+'\n')
           PY
           git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
-          git commit -m 'Stage QA-only full-scene Model Forge candidate for per-feature screenshots'
+          git commit -m 'Stage compiled Forge runtime for genuine starter-model smoke evidence'
           git push origin HEAD:main
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Capture each changed feature on server Chromium
+      - name: Capture one real starter model before publishing
+        id: smoke
         env:
           HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
           LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
           SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
           STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote "swrlz-pinned engine-check $STAGED_SHA" > "$d/smoke"
+          mkdir -p browser-smoke-evidence
+          python3 - "$d/smoke" <<'PY'
+          import base64,hashlib,io,json,sys,zipfile
+          from pathlib import Path
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing actual starter smoke evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+              assert r['ok'] and r['sandbox'] and r['mode']=='candidate' and r['realStarterCard'] and not r['errors'] and not r['missing']
+              assert r['profile']=='mobile' and r['planName']=='runtime-release-smoke'
+              assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+              assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+              assert r['planSha256']==hashlib.sha256(json.dumps(m['capturePlan'],sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
+              assert len(r['featureEvidence'])==1 and r['featureEvidence'][0]['status']=='SUCCESS' and r['featureEvidence'][0]['screenshot']
+              for name,digest in r['screenshots'].items():
+                  assert name in ('starter-library.jpg','01-SUCCESS-native-model-open.jpg')
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (Path('browser-smoke-evidence')/name).write_bytes(data)
+              (Path('browser-smoke-evidence')/'receipt.json').write_text(json.dumps(r,indent=2))
+          print('REAL_STARTER_SMOKE_OK')
+          PY
+      - name: Seal exact smoke-tested assets for live development
+        id: seal
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path('.deploy/engine-runtime/payload/manifest.json')
+          m=json.loads(p.read_text());r=json.loads(Path('browser-smoke-evidence/receipt.json').read_text())
+          assert m['qaOnly'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          m.pop('capturePlan')
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['sceneSha256'],'profiles':{'mobile':r}}
+          m['modelForgeRoundtrip'].update(publishedSource=os.environ['GITHUB_SHA'],visualApproval=False,releaseMode='live-development-smoke-tested')
+          # Retain actual prior receipt without recursively embedding every historic receipt.
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          assert p.stat().st_size<=256*1024
+          PY
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Seal smoke-tested Forge runtime for owner live development'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Publish to the owner live engine before feature capture
+        id: publish
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.seal.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote "swrlz-pinned engine-runtime $STAGED_SHA" | tee "$d/deploy"
+          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
+          echo 'LIVE_ENGINE_UPDATE_PUBLISHED'
+      - name: Stage feature instructions against identical published assets
+        id: feature
+        env:
+          SEALED: ${{ steps.seal.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git diff --quiet "$SEALED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          r=Path('.deploy/engine-runtime/payload');u=Path('.deploy/engine-uv/payload')
+          p=r/'manifest.json';m=json.loads(p.read_text())
+          assert not m['qaOnly'] and m['modelForgeRoundtrip']['releaseMode']=='live-development-smoke-tested'
+          for rel,meta in m['assets'].items():
+              raw=(r/'overlay'/rel).read_bytes()
+              assert hashlib.sha256(raw).hexdigest()==meta['sha256'] and len(raw)==meta['bytes']
+          m['qaOnly']=True
+          m['capturePlan']=json.loads(Path('.deploy/engine-browser/plan.json').read_text())
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          p=u/'manifest.json';uv=json.loads(p.read_text())
+          uv['assets']={**uv['assets'],**uv.pop('unchangedAssets',{})}
+          assert uv['assets']==m['requiredStarterAssets']
+          p.write_text(json.dumps(uv,indent=2)+'\n')
+          PY
+          git add .deploy/engine-runtime/payload/manifest.json .deploy/engine-uv/payload/manifest.json
+          git commit -m 'Stage isolated browser instructions for already published Forge assets'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture each feature against published asset bytes in an isolated browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.feature.outputs.sha }}
         run: |
           set -euo pipefail
           test -n "$HOST" && test "$LOGIN" = swrlz-deploy
@@ -147,13 +282,15 @@ jobs:
         if: always()
         with:
           name: declarative-browser-evidence
-          path: browser-plan-evidence/
+          path: |
+            browser-smoke-evidence/
+            browser-plan-evidence/
           if-no-files-found: warn
-      - name: Restore sealed production payload without deploying
-        if: always() && steps.stage.outputs.sha != ''
+      - name: Restore clean release manifest after feature captures, or baseline if preflight failed
+        if: always() && (steps.feature.outputs.sha != '' || (steps.stage.outputs.sha != '' && steps.seal.outputs.sha == ''))
         env:
-          BASE: ${{ steps.stage.outputs.base }}
-          STAGED: ${{ steps.stage.outputs.sha }}
+          BASE: ${{ steps.feature.outputs.sha != '' && steps.seal.outputs.sha || steps.stage.outputs.base }}
+          STAGED: ${{ steps.feature.outputs.sha != '' && steps.feature.outputs.sha || steps.stage.outputs.sha }}
         run: |
           set -euo pipefail
           git fetch origin main
@@ -163,5 +300,5 @@ jobs:
           git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
           git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
           git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
-          git commit -m 'Restore sealed payload after isolated Model Forge evidence capture'
+          git commit -m 'Restore release manifest after isolated evidence capture; retain published live assets'
           git push origin HEAD:main
