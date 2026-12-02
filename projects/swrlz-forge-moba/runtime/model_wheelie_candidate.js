@@ -211,8 +211,8 @@ function forgeSplit(text){
  while(offset<text.length){
   let end=Math.min(text.length,offset+forgePageLimit);
   if(end<text.length){
-   const line=text.lastIndexOf('\n',end-1);
-   if(line>offset+forgePageLimit/2)end=line+1;
+   const line=text.slice(offset,end).lastIndexOf('\n');
+   if(line>forgePageLimit/2)end=offset+line+1;
    // Never split a UTF-16 surrogate pair.
    const last=text.charCodeAt(end-1);if(last>=0xd800&&last<=0xdbff)end--;
   }
@@ -246,6 +246,23 @@ function forgePageMove(delta){
 function forgeWrite(text){
  forgePages=forgeSplit(text);forgePageIndex=0;
  forgeShowText(forgePages?forgePages[0]:text);forgePageControls();
+}
+function forgeBackupSource(){
+ const previous=forgeSource();
+ if(forgeLast!==null&&previous!==forgeLast&&previous.length){
+  forgePreviousSource=previous;
+  if(forgePreviousButton)forgePreviousButton.hidden=false;
+ }
+}
+function forgeReplaceSource(){
+ if(forgeBusy)return;
+ forgeBackupSource();
+ forgeWrite('');
+ forgeMessage('Paste or type the complete replacement source. Scene unchanged.');
+}
+function forgeFullPaste(text){
+ const selected=forgeInput.selectionStart===0&&forgeInput.selectionEnd===forgeInput.value.length;
+ return typeof text==='string'&&text.trimStart().startsWith('{')&&(selected||!forgeInput.value);
 }
 function forgeAdopt(state,formatted=JSON.stringify(state.document,null,2),write=true){
  if(write)forgeWrite(formatted);
@@ -287,20 +304,22 @@ function forgeLoad(initial=false){
   forgeMessage('Loaded '+state.document.parts.length+' native meshes. Scene unchanged.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
-async function forgeImport(file){
+async function forgeImport(file,paste=false){
  if(!file||forgeBusy)return;
  try{
   if(!/\.json$/i.test(file.name))throw Error('Choose a JSON model source file.');
   if(file.size>32*1024*1024)throw Error('JSON file exceeds 32 MiB.');
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
   const state=forgeCurrent(),previous=forgeSource(),expected=JSON.stringify(state.document);
-  if(forgeLast!==null&&previous!==forgeLast&&!window.confirm('Replace unapplied source edits with the imported file?'))return;
+  if(!paste&&forgeLast!==null&&previous!==forgeLast&&!window.confirm('Replace unapplied source edits with the imported file?'))return;
+  forgeMessage('Reading and formatting model source…');
   const raw=await file.text();
   if(forgeBusy)throw Error('A scene operation started during import. Try again.');
   const next=forgeBuild(raw);
   if(!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate(next))throw Error('Native model validation rejected the imported source.');
   const now=forgeCurrent();
   if(now.token!==state.token||JSON.stringify(now.document)!==expected||forgeSource()!==previous)throw Error('Model or source changed during import. Try again.');
+  if(paste)forgeBackupSource();
   forgeAdopt(now,JSON.stringify(now.document,null,2),false);
   forgeWrite(JSON.stringify(next,null,2));
   forgeMessage('Imported '+next.parts.length+' native meshes. Scene unchanged. Select Apply scene to replace it.');
@@ -383,13 +402,19 @@ function forgeOpen(){
   btn(head,'','×',()=>forgeSet('closed')).setAttribute('aria-label','Close Model Forge');
   make('div','',forgeDialog).textContent='Load the current native model, edit the complete JSON, then Apply scene. Nothing is generated or appended.';
   forgeInput=make('textarea','',forgeDialog);forgeInput.setAttribute('aria-label','Model Forge source');forgeInput.spellcheck=false;forgeInput.wrap='off';forgeInput.setAttribute('autocapitalize','off');forgeInput.setAttribute('autocomplete','off');forgeInput.value=JSON.stringify(forgeBlank,null,2);
+  forgeInput.addEventListener('paste',event=>{
+   const raw=event.clipboardData?.getData('text/plain');
+   if(forgeBusy||!forgeFullPaste(raw))return;
+   event.preventDefault();
+   void forgeImport({name:'paste.json',size:new Blob([raw]).size,text:async()=>raw},true);
+  });
   forgePageBar=make('div','se-forge-pages',forgeDialog);forgePageBar.hidden=true;
   forgePageBack=btn(forgePageBar,'','‹',()=>forgePageMove(-1));forgePageBack.setAttribute('aria-label','Previous source page');
   forgePageLabel=make('span','',forgePageBar);forgePageLabel.setAttribute('aria-live','polite');
   forgePageNext=btn(forgePageBar,'','›',()=>forgePageMove(1));forgePageNext.setAttribute('aria-label','Next source page');
   const foot=make('footer','',forgeDialog);
   btn(foot,'','Load',()=>forgeLoad());
-  btn(foot,'','Replace source',()=>{if(window.confirm('Replace the entire Forge source with new JSON? The viewport stays unchanged until Apply scene.')){forgeWrite('');forgeInput.focus({preventScroll:true});forgeMessage('Paste or type the complete replacement source.');}});
+  btn(foot,'','Replace source',()=>{forgeReplaceSource();if(!forgeBusy)forgeInput.focus({preventScroll:true})});
   const fileInput=make('input','',foot);fileInput.id='seModelForgeImportFile';fileInput.type='file';fileInput.accept='.json,application/json';fileInput.hidden=true;fileInput.setAttribute('aria-label','Import model JSON file');
   fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];fileInput.value='';void forgeImport(file)});
   btn(foot,'','Import JSON',()=>fileInput.click());
@@ -409,7 +434,7 @@ function forgeOpen(){
   forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
   window.addEventListener('resize',forgeSync);
   window.addEventListener('swyrl-forge-scene-change',forgeSync);
-  window.addEventListener('swyrl-forge-native-edit',()=>{if(!forgeInput||forgeMode!=='open')return;clearTimeout(forgeRefreshTimer);forgeRefreshTimer=setTimeout(()=>{try{forgeFollow(true)}catch(e){forgeMessage(e?.message||String(e),true)}},180)});
+  window.addEventListener('swyrl-forge-native-edit',()=>{if(forgeBusy||!forgeInput||forgeMode!=='open')return;clearTimeout(forgeRefreshTimer);forgeRefreshTimer=setTimeout(()=>{try{forgeFollow(true)}catch(e){forgeMessage(e?.message||String(e),true)}},180)});
  }
  forgeSet('open');
 }
