@@ -1,0 +1,353 @@
+name: OVH Model Forge verified production release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ovh-model-forge-release.yml']
+permissions: {}
+concurrency:
+  group: ovh-engine-browser
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require the exact completed server generation and viewport review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46844918495" > "$RUNNER_TEMP/forge-review.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads((Path(os.environ['RUNNER_TEMP'])/'forge-review.json').read_text())
+          assert r['status']=='completed' and r['conclusion']=='success' and r['head_branch']=='main'
+          assert r['head_sha']=='557e7256623fad54033b174492126aa9962cb551'
+          assert r['path'].split('@')[0]=='.github/workflows/ovh-model-forge-review.yml'
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: model-forge-ovh-review-evidence
+          path: forge-reviewed
+          run-id: 46844918495
+          github-token: ${{ github.token }}
+      - name: Verify unchanged live baseline before staging the exact reviewed runtime
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-engine-check | grep -Fx SWRLZ_ENGINE_GATE_OK
+          remote swrlz-engine-browser-live > "$d/live"
+          python3 - "$d/live" <<'PY'
+          import base64,io,json,sys,zipfile
+          from pathlib import Path
+          lines=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(lines)==1
+          with zipfile.ZipFile(io.BytesIO(base64.b64decode(lines[0],validate=True))) as z:r=json.loads(z.read('receipt.json'))
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing']
+          assert r['served']['swrlz-engine-v11.552.js']=='e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf'
+          assert r['served']['modeler.html']=='6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179'
+          assert r['sceneSha256']=='7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74'
+          print('LIVE_BASELINE_MATCH_NO_CHARACTER_CHANGE')
+          PY
+      - name: Stage fixture-free release on the exact reviewed baseline
+        id: stage
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git checkout --detach origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" HEAD
+          BASE=$(git rev-parse HEAD)
+          git diff --quiet 38c40bb5bd95cf0cf38e647eac2d7e7697f16432 HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --quiet 557e7256623fad54033b174492126aa9962cb551 HEAD -- projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js projects/swrlz-forge-moba/runtime/model_forge_server_review.js
+          node --check projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js
+          node --check projects/swrlz-forge-moba/runtime/model_forge_server_review.js
+          python3 - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          R=Path('.deploy/engine-runtime/payload'); U=Path('.deploy/engine-uv/payload')
+          def rec(b): return {'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b)}
+          p=R/'manifest.json'; m=json.loads(p.read_text())
+          assert not m['qaOnly'] and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']
+          assert m['assets']['modeler.html']['sha256']=='6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179'
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf'
+          for rel,meta in m['assets'].items():
+              assert rec((R/'overlay'/rel).read_bytes())==meta
+          up=U/'manifest.json';u=json.loads(up.read_text())
+          u['assets']={**u['assets'],**u.pop('unchangedAssets',{})}
+          assert u['assets']==m['requiredStarterAssets']
+          for rel,meta in u['assets'].items():
+              assert rec((U/'overlay'/rel).read_bytes())=={k:meta[k] for k in ('sha256','bytes')}
+          up.write_text(json.dumps(u,indent=2)+'\n')
+          src=Path('projects/swrlz-forge-moba/runtime')
+          wheel=(src/'model_wheelie_candidate.js').read_bytes()
+          review=(src/'model_forge_server_review.js').read_bytes()
+          assert b'</script' not in (wheel+review).lower()
+          import subprocess
+          for name,data in [('model_wheelie_candidate.js',wheel),('model_forge_server_review.js',review)]:
+              assert data==subprocess.check_output(['git','show','557e7256623fad54033b174492126aa9962cb551:projects/swrlz-forge-moba/runtime/'+name])
+          baseline=m['assets']['modeler.html']['sha256']
+          receipts={}
+          expected={};headerExpected={}
+          for profile in ('mobile','desktop'):
+              folder=Path('forge-reviewed')/profile
+              receipt=json.loads((folder/'receipt.json').read_text())
+              assert receipt['ok'] and receipt['sandbox'] and receipt['realStarterCard'] and not receipt['errors'] and not receipt['missing']
+              assert receipt['executionHost']=='swrlz-server' and receipt['profile']==profile and receipt['mode']=='candidate'
+              assert receipt['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+              expected[profile]=receipt['screenshots']['native-numbered-model.png']
+              headerExpected[profile]=receipt['screenshots']['native-starter.png']
+              assert receipt['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+              for name,digest in receipt['screenshots'].items():
+                  assert rec((folder/name).read_bytes())['sha256']==digest
+              receipts[profile]=receipt
+          for page in ('index.html','modeler.html'):
+              f=R/'overlay'/page;raw=f.read_bytes()
+              prior=subprocess.check_output(['git','show','38c40bb5bd95cf0cf38e647eac2d7e7697f16432:projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'])
+              old=b"if(family==='Studio')return [{name:'Studio controls'"
+              new=b"if(family==='Studio')return [{name:'Account',kind:'account'},{name:'Studio controls'"
+              action=b" if(item.kind==='studio'){close();"
+              account=b" if(item.kind==='account'){close();document.dispatchEvent(new Event('swrlz:open-account'));return}\n"
+              assert prior.count(old)==1 and prior.count(action)==1
+              prior=prior.replace(old,new,1).replace(action,account+action,1)
+              assert b"{name:'Account',kind:'account'}" in wheel and account.strip() in wheel
+              marker=b'<script id="seModelWheelieCandidate">'+prior+b'</script>'
+              assert raw.count(marker)==1 and raw.count(b'</body>')==1
+              reviewed=raw.replace(marker,b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n<script id="seModelForgeReview">'+review+b'</script>',1)
+              assert all(r['served']['modeler.html']==rec(reviewed)['sha256'] for r in receipts.values())
+              patched=raw.replace(marker,b'<script id="seModelWheelieCandidate">'+wheel+b'</script>',1)
+              assert b'id="seModelForgeReview"' not in patched
+              f.write_bytes(patched);m['assets'][page]=rec(patched)
+          m['priorBrowserReceipt']=m['browserReceipt'];m['qaOnly']=True
+          m['browserReceipt']={'realStarterCard':False,'errors':['Model Forge clean candidate screenshot review pending']}
+          m['modelForgeReview']={'source':rec(wheel),'reviewRun':46844918495,'reviewedScreenshots':expected,'reviewedHeaderScreenshots':headerExpected,'baselineHtmlSha256':baseline,'fixtureFree':True,'scope':'Model Forge native draft generation, validated geometry, revision replacement, movable bubble, dialog lifecycle; Account menu preserved; not VR'}
+          m['sourceCommit']='557e7256623fad54033b174492126aa9962cb551';m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet -- .deploy/engine-uv/payload/overlay .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          git commit -m 'Stage fixture-free reviewed Model Forge for clean OVH Chromium verification'
+          git push origin HEAD:main
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Capture native desktop and mobile screenshots on OVH Chromium
+        id: browser
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$STAGED_SHA"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$STAGED_SHA" "$actual"
+            git diff --quiet "$STAGED_SHA" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          failed=0
+          for profile in mobile desktop; do
+            status=0
+            cmd=swrlz-engine-browser-candidate
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            remote "$cmd" > "$d/evidence" || status=$?
+            mkdir -p "engine-asset-lab/$profile"
+            PROFILE="$profile" python3 - "$d/evidence" <<'PY' || status=1
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('engine-asset-lab')/profile
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1,'Missing OVH browser evidence'
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          print(json.dumps({k:v for k,v in r.items() if k!='served'},indent=2))
+          assert r['mode']=='candidate' and r['sandbox'] and r['profile']==profile
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['served']['swrlz-engine-v11.552.js']==m['assets']['swrlz-engine-v11.552.js']['sha256']
+          assert r['served']['modeler.html']==m['assets']['modeler.html']['sha256']
+          assert r['ok'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert 'native-starter.png' in r['screenshots']
+          print('MODEL_FORGE_CLEAN_CANDIDATE_CAPTURED',profile)
+          PY
+            if test "$status" != 0; then failed=1; fi
+          done
+          test "$failed" = 0
+      - name: Seal clean candidate from exact browser receipts
+        id: seal
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-uv/payload
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('.deploy/engine-runtime/payload')
+          p=root/'manifest.json';m=json.loads(p.read_text())
+          assert m['qaOnly'] and m['modelForgeReview']['fixtureFree']
+          profiles={}
+          for profile in ('mobile','desktop'):
+              folder=Path('engine-asset-lab')/profile
+              r=json.loads((folder/'receipt.json').read_text())
+              assert r['ok'] and r['sandbox'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+              assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+              for name,digest in r['screenshots'].items():
+                  assert hashlib.sha256((folder/name).read_bytes()).hexdigest()==digest
+              profiles[profile]=r
+          for page in ('index.html','modeler.html'):
+              raw=(root/'overlay'/page).read_bytes()
+              assert b'id="seModelForgeReview"' not in raw and b'id="seModelWheelieCandidate"' in raw
+          m['qaOnly']=False
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':profiles['desktop']['sceneSha256'],'profiles':profiles}
+          p.write_text(json.dumps(m,indent=2)+'\n')
+          PY
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          git commit -m 'Seal fixture-free Model Forge after actual clean server QA'
+          git push origin HEAD:main
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Deploy with restricted runtime-only gate and verify both live browser profiles
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+          CLEAN: ${{ steps.seal.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          remote() {
+            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
+              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
+          }
+          remote swrlz-source-sync > "$d/sync"
+          actual=$(grep -E '^[0-9a-f]{40}$' "$d/sync")
+          if test "$actual" != "$CLEAN"; then
+            git fetch origin main
+            git merge-base --is-ancestor "$CLEAN" "$actual"
+            git diff --quiet "$CLEAN" "$actual" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          fi
+          remote swrlz-engine-runtime-deploy | tee "$d/deploy"
+          grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
+          code=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
+          test "$code" = 401
+          grep -qi '^www-authenticate: Basic' "$d/headers"
+          for profile in mobile desktop; do
+            cmd=swrlz-engine-browser-live
+            if test "$profile" = desktop; then cmd="$cmd-desktop"; fi
+            status=0
+            remote "$cmd" > "$d/live" || status=$?
+            PROFILE="$profile" python3 - "$d/live" <<'PY'
+          import base64,hashlib,io,json,os,sys,zipfile
+          from pathlib import Path
+          profile=os.environ['PROFILE'];out=Path('live-evidence')/profile;out.mkdir(parents=True,exist_ok=True)
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          assert len(rows)==1
+          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              r=json.loads(z.read('receipt.json'))
+              for name,digest in r['screenshots'].items():
+                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['ok'] and r['mode']=='live' and r['sandbox'] and not r['errors'] and not r['missing'] and r['profile']==profile
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert r['sceneSha256']==m['browserReceipt']['hash']
+          approved=json.loads((Path('engine-asset-lab')/profile/'receipt.json').read_text())
+          assert r['served']==approved['served'] and r['sceneSha256']==approved['sceneSha256']
+          assert set(r['screenshots'])==set(approved['screenshots'])
+          differences=[k for k,v in r['screenshots'].items() if v!=approved['screenshots'][k]]
+          (out/'comparison.json').write_text(json.dumps({'differentScreenshots':differences,'sameFiles':True,'visualApproval':False},indent=2))
+          print('MODEL_FORGE_LIVE_CAPTURED',profile,json.dumps(differences))
+          PY
+            test "$status" = 0
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-forge-release-evidence
+          path: |
+            engine-asset-lab/
+            live-evidence/
+          if-no-files-found: warn
+      - name: Restore original candidate payload without deploying
+        if: always() && steps.stage.outputs.sha != '' && steps.seal.outputs.sha == ''
+        env:
+          BASE: ${{ steps.stage.outputs.base }}
+          STAGED: ${{ steps.stage.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$STAGED" origin/main
+          git diff --quiet "$STAGED" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git checkout --detach origin/main
+          git restore --source="$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git add .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git diff --cached --quiet "$BASE" -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+          git commit -m 'Restore original engine payload after isolated Model Forge release review'
+          git push origin HEAD:main
