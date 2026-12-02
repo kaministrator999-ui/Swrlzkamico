@@ -31,9 +31,10 @@ def forge_evidence(page,shot):
             status='FAILED';reason=str(e)[:700]
         key=f'{len(steps)+1:02d}-{status}-{name}'
         capture_error=None
-        try:shot(key)
+        filename=None
+        try:filename=shot(key)
         except Exception as e:capture_error=str(e)[:700]
-        steps.append({'feature':name,'status':status,'reason':reason,'screenshot':None if capture_error else key+'.png','captureError':capture_error,'visualReview':'PENDING'})
+        steps.append({'feature':name,'status':status,'reason':reason,'screenshot':filename,'captureError':capture_error,'visualReview':'PENDING'})
     def visible(selector):
         return page.locator(selector).is_visible()
     def click(selector):
@@ -157,10 +158,19 @@ def main():
         page.on('dialog',handle_dialog)
         def shot(name):
             page.wait_for_timeout(250)
+            if forge_mode:
+                # Keep every full-resolution screenshot inside the existing 8 MiB
+                # transport boundary; do not weaken the server evidence limit.
+                for quality in (92,84,72,60,48,36,25):
+                    data=page.screenshot(timeout=25000,scale='css',type='jpeg',quality=quality)
+                    if len(data)<=360*1024:
+                        require(data.startswith(b'\\xff\\xd8') and data.endswith(b'\\xff\\xd9'),'Expected JPEG screenshot')
+                        filename=name+'.jpg';shots[filename]=data;return filename
+                raise RuntimeError('Feature screenshot exceeds its evidence budget')
             data=page.screenshot(timeout=25000,scale='css')
             require(data[:8]==b'\x89PNG\r\n\x1a\n','Expected PNG screenshot')
             require(int.from_bytes(data[16:20],'big')==viewport['width'] and int.from_bytes(data[20:24],'big')==viewport['height'],'Screenshot resolution mismatch')
-            shots[name+'.png']=data
+            filename=name+'.png';shots[filename]=data;return filename
         try:
             nav=page.goto(ORIGIN+'/modeler.html?serverqa=1',wait_until='domcontentloaded',timeout=60000)
             require(nav.status==200 and sha(nav.body())==sha(read('modeler.html')),'Entry mismatch')
