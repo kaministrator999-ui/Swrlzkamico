@@ -2,7 +2,7 @@
 """Build a review-only Model Forge overlay from the exact current sealed runtime.
 No deployment, no credential use, no modification of the live tree.
 """
-import hashlib,json,subprocess,sys
+import ast,hashlib,json,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 R=ROOT/'.deploy/engine-runtime/payload'
@@ -19,6 +19,7 @@ const seForgeRenderBase=renderParts;renderParts=function(...args){const result=s
 NATIVE="""const seForgeTokens=new WeakMap();let seForgeSequence=0;
 const seForgeActive=()=>active==="modeler"?(usingScratch()?readDraft():currentProject?.kind==="model-atelier"?currentProject.modelAtelier:null):null;
 const seForgeToken=doc=>{if(!seForgeTokens.has(doc))seForgeTokens.set(doc,++seForgeSequence);return seForgeTokens.get(doc)};
+const seForgePreserved=(expected,actual)=>Array.isArray(expected)?Array.isArray(actual)&&expected.length===actual.length&&expected.every((v,i)=>seForgePreserved(v,actual[i])):expected&&typeof expected==='object'?actual&&typeof actual==='object'&&!Array.isArray(actual)&&Object.keys(expected).every(k=>Object.hasOwn(actual,k)&&seForgePreserved(expected[k],actual[k])):Object.is(expected,actual);
 window.SWYRL_ENGINE_MODEL_FORGE_NATIVE=Object.freeze({
 identity(){const doc=seForgeActive();return doc?seForgeToken(doc):null},
 snapshot(){const doc=seForgeActive();return doc?{token:seForgeToken(doc),document:structuredClone(doc)}:null},
@@ -34,9 +35,9 @@ replace(data,token,expected){
  const install=doc=>{if(isScratch)scratch=doc;else currentProject.modelAtelier=doc;ModelAtelier.syncProject();renderTabs()};
  try{
   install(next);
-  const expectedIds=next.parts.map(p=>p.id).sort(),rendered=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
+  const expectedIds=data.parts.map(p=>p.id).sort(),rendered=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
   if(JSON.stringify(rendered)!==JSON.stringify(expectedIds))throw Error("Rendered model IDs do not match the source document.");
-  if(JSON.stringify(seForgeActive())!==JSON.stringify(data))throw Error("Native document differs from the applied source.");
+  if(!seForgePreserved(data,seForgeActive()))throw Error("Native document changed or removed supplied source values.");
   if(isScratch){draftChanged=true;flushDraft()}else markDirty();
   return{ok:true,parts:expectedIds.length};
  }catch(e){try{install(previous)}catch(rollback){return{ok:false,reason:"Native rollback failed: "+String(rollback.message||rollback)}}return{ok:false,reason:String(e.message||e)}}
@@ -48,7 +49,12 @@ def build(dest):
     for rel,meta in manifest['assets'].items():
         raw=(R/'overlay'/rel).read_bytes()
         assert rec(raw)==meta,rel
-    old=subprocess.check_output(['git','show',BASE+':projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js']).decode()
+    prior=manifest.get('modelForgeRoundtrip',{}).get('publishedSource')
+    old=subprocess.check_output(['git','show',(prior or BASE)+':projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js']).decode()
+    old_constants={}
+    if prior:
+        old_builder=subprocess.check_output(['git','show',prior+':scripts/ovh_model_forge_roundtrip_candidate.py']).decode()
+        old_constants={node.targets[0].id:ast.literal_eval(node.value) for node in ast.parse(old_builder).body if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id in ('RENDER','NATIVE')}
     wheel=(ROOT/'projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js').read_text()
     assert '</script' not in wheel.lower()
     marker='<script id="seModelWheelieCandidate">'
@@ -62,17 +68,23 @@ def build(dest):
             text=raw.decode()
             old_blank='const blank=()=>{const base=typeof MODEL_ATELIER_CANONICAL_PROJECT!=="undefined"?structuredClone(MODEL_ATELIER_CANONICAL_PROJECT?.project?.modelAtelier||{}):{};return{...base,schema:"swyrl-model-atelier-v1",parts:[],editedAt:"local",name:"Untitled model"}};'
             new_blank='const blank=()=>({schema:"swyrl-model-atelier-v1",name:"Untitled model",parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:"local"});'
-            text=once(text,old_blank,new_blank)
-            anchor='function modelSnapshot(){return JSON.stringify(model())}'
-            text=once(text,anchor,RENDER+anchor)
-            anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
-            text=once(text,anchor,anchor+NATIVE)
-            anchor='function renderTabs(){'
-            text=once(text,anchor,anchor+"queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));")
+            if prior:
+                assert text.count(new_blank)==1
+                text=once(text,old_constants['RENDER'],RENDER)
+                text=once(text,old_constants['NATIVE'],NATIVE)
+            else:
+                text=once(text,old_blank,new_blank)
+                anchor='function modelSnapshot(){return JSON.stringify(model())}'
+                text=once(text,anchor,RENDER+anchor)
+                anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
+                text=once(text,anchor,anchor+NATIVE)
+                anchor='function renderTabs(){'
+                text=once(text,anchor,anchor+"queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));")
             raw=text.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         manifest['assets'][rel]=rec(raw)
     manifest['priorBrowserReceipt']=manifest['browserReceipt']
+    manifest.pop('capturePlan',None)
     manifest['qaOnly']=True
     manifest['browserReceipt']={'realStarterCard':False,'errors':['Feature-specific Chromium capture pending']}
     manifest['modelForgeRoundtrip']={'schema':'swrlz-feature-evidence-v1','visualApproval':False}
