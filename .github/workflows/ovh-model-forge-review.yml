@@ -59,6 +59,14 @@ jobs:
               f=R/'overlay'/page;raw=f.read_bytes()
               import subprocess
               prior=subprocess.check_output(['git','show','38c40bb5bd95cf0cf38e647eac2d7e7697f16432:projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'])
+              # The released account bridge intentionally patched these two exact source anchors.
+              old=b"if(family==='Studio')return [{name:'Studio controls'"
+              new=b"if(family==='Studio')return [{name:'Account',kind:'account'},{name:'Studio controls'"
+              action=b" if(item.kind==='studio'){close();"
+              account=b" if(item.kind==='account'){close();document.dispatchEvent(new Event('swrlz:open-account'));return}\n"
+              assert prior.count(old)==1 and prior.count(action)==1
+              prior=prior.replace(old,new,1).replace(action,account+action,1)
+              assert b"{name:'Account',kind:'account'}" in wheel and account.strip() in wheel
               marker=b'<script id="seModelWheelieCandidate">'+prior+b'</script>'
               assert raw.count(marker)==1 and raw.count(b'</body>')==1
               patched=raw.replace(marker,b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n<script id="seModelForgeReview">'+review+b'</script>',1)
