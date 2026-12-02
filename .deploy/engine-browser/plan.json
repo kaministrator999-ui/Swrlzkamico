@@ -1,17 +1,8 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "model-forge-populated-roundtrip",
+  "name": "model-forge-scene-switch",
   "fixture": "startup",
   "steps": [
-    {
-      "name": "wheel-launch-present",
-      "actions": [
-        {
-          "op": "visible",
-          "selector": "#seModelWheelLaunch"
-        }
-      ]
-    },
     {
       "name": "wheel-opens",
       "actions": [
@@ -73,93 +64,6 @@
       ]
     },
     {
-      "name": "import-json-button-present",
-      "actions": [
-        {
-          "op": "visible",
-          "selector": "#seModelForge button:has-text(\"Import JSON\")"
-        },
-        {
-          "op": "attribute",
-          "selector": "#seModelForgeImportFile",
-          "attribute": "aria-label",
-          "value": "Import model JSON file"
-        }
-      ]
-    },
-    {
-      "name": "focus-source-editor",
-      "actions": [
-        {
-          "op": "click",
-          "selector": "#seModelForge textarea"
-        },
-        {
-          "op": "visible",
-          "selector": "#seModelForge textarea:focus"
-        }
-      ]
-    },
-    {
-      "name": "load-button-present",
-      "actions": [
-        {
-          "op": "visible",
-          "selector": "#seModelForge"
-        },
-        {
-          "op": "visible",
-          "selector": "#seModelForge button:has-text(\"Load\")"
-        }
-      ]
-    },
-    {
-      "name": "load-current-model",
-      "actions": [
-        {
-          "op": "click",
-          "selector": "#seModelForge button:has-text(\"Load\")"
-        },
-        {
-          "op": "visible",
-          "selector": "#seModelForge textarea"
-        }
-      ]
-    },
-    {
-      "name": "apply-button-present",
-      "actions": [
-        {
-          "op": "visible",
-          "selector": "#seModelForge button:has-text(\"Apply scene\")"
-        }
-      ]
-    },
-    {
-      "name": "apply-current-model",
-      "actions": [
-        {
-          "op": "click",
-          "selector": "#seModelForge button:has-text(\"Apply scene\")"
-        },
-        {
-          "op": "visible",
-          "selector": "#seModelForge [role=\"status\"]"
-        },
-        {
-          "op": "attribute",
-          "selector": "#seModelForge [role=\"status\"]",
-          "attribute": "data-error",
-          "value": "false"
-        },
-        {
-          "op": "text",
-          "selector": "#seModelForge [role=\"status\"]",
-          "value": "Applied complete scene:"
-        }
-      ]
-    },
-    {
       "name": "apply-populated-model",
       "actions": [
         {
@@ -205,6 +109,27 @@
       ]
     },
     {
+      "name": "old-scene-code-present",
+      "actions": [
+        {
+          "op": "attribute",
+          "selector": "#seModelForge",
+          "attribute": "data-scene-parts",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "edit-old-source-without-applying",
+      "actions": [
+        {
+          "op": "fill",
+          "selector": "#seModelForge textarea",
+          "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Unapplied old source\",\n  \"parts\": [\n    {\n      \"id\": \"capture-sphere-1\",\n      \"kind\": \"sphere\",\n      \"name\": \"Capture sphere\",\n      \"position\": [\n        0,\n        1.6,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#a78bfa\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+        }
+      ]
+    },
+    {
       "name": "minimize-forge",
       "actions": [
         {
@@ -222,7 +147,51 @@
       ]
     },
     {
-      "name": "restore-forge",
+      "name": "reopen-wheel",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelWheelLaunch"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelWheel"
+        }
+      ]
+    },
+    {
+      "name": "open-studio-controls",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelWheel [data-family=\"Studio\"]"
+        },
+        {
+          "op": "click",
+          "selector": "#seModelWheel button:has-text(\"Studio controls\")"
+        },
+        {
+          "op": "visible",
+          "selector": ".se187-model-tabs .se187-new-model"
+        }
+      ]
+    },
+    {
+      "name": "start-new-blank-model",
+      "actions": [
+        {
+          "op": "click",
+          "selector": ".se187-model-tabs .se187-new-model"
+        },
+        {
+          "op": "text",
+          "selector": ".se187-model-tabs .se187-draft-state",
+          "value": "0 meshes"
+        }
+      ]
+    },
+    {
+      "name": "restore-forge-on-new-scene",
       "actions": [
         {
           "op": "click",
@@ -231,6 +200,40 @@
         {
           "op": "visible",
           "selector": "#seModelForge"
+        },
+        {
+          "op": "attribute",
+          "selector": "#seModelForge",
+          "attribute": "data-scene-parts",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "name": "new-source-is-blank",
+      "actions": [
+        {
+          "op": "value",
+          "selector": "#seModelForge textarea",
+          "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Untitled model\",\n  \"parts\": [],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForge button:has-text(\"Save previous source\")"
+        }
+      ]
+    },
+    {
+      "name": "apply-new-blank-source",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge button:has-text(\"Apply scene\")"
+        },
+        {
+          "op": "text",
+          "selector": "#seModelForge [role=\"status\"]",
+          "value": "Applied complete scene: 0 native meshes"
         }
       ]
     },
