@@ -72,6 +72,41 @@ assert.equal(JSON.parse(ctx.forgeSource()).parts.length,96);
 const split=ctx.forgeSplit('x'.repeat(16383)+'😀'+'y'.repeat(20000));
 assert.equal(split.join(''),'x'.repeat(16383)+'😀'+'y'.repeat(20000));
 assert.equal(split[0].length,16383);
+// Pasting a complete document over a selected page must not leave old pages attached.
+ctx.forgePageMove(1);
+ctx.forgeInput.selectionStart=0;
+ctx.forgeInput.selectionEnd=ctx.forgeInput.value.length;
+assert.equal(ctx.forgeFullPaste(raw),true);
+const oldFull=ctx.forgeSource();
+await ctx.forgeImport(file(raw),true);
+assert.equal(ctx.forgePages,null);
+assert.equal(ctx.forgeSource(),formatted);
+assert.equal(ctx.forgePreviousSource,oldFull);
+assert.equal(ctx.forgeToken,state.token);
+assert.deepEqual(state.document.parts[0].position,[5,6,7]);
+await ctx.forgeImport(file(JSON.stringify(large)));
+ctx.forgePageMove(1);
+ctx.forgeReplaceSource();
+assert.equal(ctx.forgePages,null);
+assert.equal(ctx.forgeSource(),'');
+assert.equal(ctx.forgePreviousSource,full);
+assert.equal(ctx.forgeFullPaste(raw),true);
+// Test the worker's own source and structured result without requiring a browser.
+let workerBlob,terminated=false,revoked=false;
+Object.assign(ctx,{Blob,URL:{createObjectURL:b=>{workerBlob=b;return 'blob:mock'},revokeObjectURL:()=>{revoked=true}},setTimeout,clearTimeout,
+ Worker:class{
+  postMessage(data){void workerBlob.text().then(code=>{
+   const self={postMessage:result=>this.onmessage({data:structuredClone(result)})};
+   vm.runInNewContext(code,{self,TextEncoder});self.onmessage({data});
+  }).catch(error=>this.onerror({preventDefault(){},message:error.message}));}
+  terminate(){terminated=true;}
+ }});
+const prepared=await ctx.forgePrepare(JSON.stringify(large));
+assert.deepEqual(prepared.document,large);
+assert.equal(prepared.formatted,full);
+assert.ok(terminated&&revoked);
+ctx.Worker=class{constructor(){throw Error('CSP blocked worker')}};
+assert.equal((await ctx.forgePrepare(JSON.stringify(large))).formatted,full);
 ctx.forgeWrite('{}');
 assert.equal(ctx.forgePages,null);
 assert.equal(ctx.forgeSource(),'{}');
