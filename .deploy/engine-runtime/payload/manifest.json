@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
   "assets": {
     "index.html": {
-      "sha256": "7c78aacc7df3ee4d1060a4e11032420d180fdd17736bc548c421e079802ccb8c",
-      "bytes": 769017
+      "sha256": "a7011f3da73e7347e29a1e04eb1d5f3d0ac706a311c2dc50b4661eee807bffc0",
+      "bytes": 769930
     },
     "modeler.html": {
-      "sha256": "7c78aacc7df3ee4d1060a4e11032420d180fdd17736bc548c421e079802ccb8c",
-      "bytes": 769017
+      "sha256": "a7011f3da73e7347e29a1e04eb1d5f3d0ac706a311c2dc50b4661eee807bffc0",
+      "bytes": 769930
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
-      "bytes": 12827680
+      "sha256": "763a12b9618fc93a11a13b513f41b9385d99bb81e271e48dbd1ffcf913e9db54",
+      "bytes": 12829754
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -55,231 +55,6 @@
     ]
   },
   "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179",
-          "swrlz-engine-v11.552.js": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 34146,
-        "screenshots": {
-          "starter-library.png": "d6dab707aeb79fe8f01ecfc50366a0f5e184b008a59c19f37a01449e885fc6b7",
-          "native-starter.png": "315fc39c69575608ee7d6e353295fefff7bb947aa4b36dd8638323be0881ad1d",
-          "expanded-uv-default.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-uv-numbered.png": "7823fbbddefb3185c5d32ff7f589f4cdb6371848b8eaea83afeac3ea403fdbd6",
-          "native-numbered-model.png": "2be41463cefe4bca5d54151ba95b89697dbeb52150d9546cdf7953a814f3dac8"
-        }
-      },
-      "desktop": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "desktop",
-        "viewport": {
-          "width": 2560,
-          "height": 1440
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": false,
-        "hasTouch": false,
-        "chromiumVersion": "156.0.8078.114",
-        "browserDisplay": {
-          "width": 2560,
-          "height": 1440,
-          "dpr": 1,
-          "screenWidth": 2560,
-          "screenHeight": 1440,
-          "touch": 0,
-          "coarse": false,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179",
-          "swrlz-engine-v11.552.js": "e5ca2200683013ff54346cc4323795bc922b75665c6ac242b276ad0928aac6bf",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 52315,
-        "screenshots": {
-          "starter-library.png": "4cd1e130c14e602d6af92f03f32fe57d507a264e3d808820fdc685d82b25e135",
-          "native-starter.png": "96552c745f63743fe562038743712fe6a2bc6d9e4786426e3f4b70c210c7f6d3",
-          "expanded-uv-default.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-uv-numbered.png": "46a26bbac786fa47d2e13c44f8f09a6b3340c01662bee31bf1b00bedd0252810",
-          "native-numbered-model.png": "dbabbbbce0088e00def79b939de2e834906e1837b8d5b99ad5402ea6733d04df"
-        }
-      }
-    }
-  },
-  "previousCandidateBrowserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "QA fixture must never be promoted"
-    ]
-  },
-  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
-  "functionalVerification": {
-    "run": 46114660276,
-    "job": 140886104995,
-    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
-    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
-    "paintSamples": 8499,
-    "maxPaintChannelError": 0,
-    "centerErrorPx": 0,
-    "cancel": true,
-    "apply": true,
-    "undo": true,
-    "redo": true,
-    "geometryPreserved": true,
-    "renderTexture": true,
-    "optimizeAllOnePart": true
-  },
-  "anatomicalVerification": {
-    "run": 46165284553,
-    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
-    "profiles": {
-      "desktop": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 41.430809220763365,
-        "visibleLabels": 10,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 1027.8125,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      },
-      "mobile": {
-        "ok": true,
-        "cancel": true,
-        "apply": true,
-        "undo": true,
-        "redo": true,
-        "anatomicalLayout": true,
-        "visualReview": true,
-        "guideStableFrames": 3,
-        "guideDarkPixels": 7955,
-        "guideBlankSamples": 23,
-        "texturePreviewSamples": 218,
-        "texturePreviewMaxError": 0,
-        "referenceClearancePx": 12.820718132115275,
-        "visibleLabels": 9,
-        "visibleConfirmation": true,
-        "visibleProgress": true,
-        "visibleResult": true,
-        "geometryPreserved": true,
-        "paintSamples": 7951,
-        "maxPaintChannelError": 0,
-        "renderTexture": true,
-        "restoredOriginal": true,
-        "centerErrorPx": 0,
-        "atlasSizePx": 390,
-        "exportReceipt": {
-          "width": 4096,
-          "height": 4096,
-          "bytes": 648264,
-          "darkPixels": 305963,
-          "whiteBackground": true,
-          "transparentInterior": true,
-          "overlayBytes": 647854,
-          "matchingOutlines": true
-        },
-        "coverage": 0.4180033842933,
-        "legendCount": 22
-      }
-    }
-  },
-  "browserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -397,6 +172,118 @@
         }
       }
     }
+  },
+  "previousCandidateBrowserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "QA fixture must never be promoted"
+    ]
+  },
+  "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
+  "qaOnly": true,
+  "functionalVerification": {
+    "run": 46114660276,
+    "job": 140886104995,
+    "fixtureCommit": "840394b6c4a973c255833dfb75757ecd7621b32d",
+    "fixtureModuleSha256": "7dca647a643fa438a20c33d7233827a6032e2cf5e6a82d88421f8d5025e05809",
+    "paintSamples": 8499,
+    "maxPaintChannelError": 0,
+    "centerErrorPx": 0,
+    "cancel": true,
+    "apply": true,
+    "undo": true,
+    "redo": true,
+    "geometryPreserved": true,
+    "renderTexture": true,
+    "optimizeAllOnePart": true
+  },
+  "anatomicalVerification": {
+    "run": 46165284553,
+    "fixtureModuleSha256": "f89084d8690f17243add530b1ae5acf1907ea54e37b0186ee42af623a3b16b8d",
+    "profiles": {
+      "desktop": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 41.430809220763365,
+        "visibleLabels": 10,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 1027.8125,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      },
+      "mobile": {
+        "ok": true,
+        "cancel": true,
+        "apply": true,
+        "undo": true,
+        "redo": true,
+        "anatomicalLayout": true,
+        "visualReview": true,
+        "guideStableFrames": 3,
+        "guideDarkPixels": 7955,
+        "guideBlankSamples": 23,
+        "texturePreviewSamples": 218,
+        "texturePreviewMaxError": 0,
+        "referenceClearancePx": 12.820718132115275,
+        "visibleLabels": 9,
+        "visibleConfirmation": true,
+        "visibleProgress": true,
+        "visibleResult": true,
+        "geometryPreserved": true,
+        "paintSamples": 7951,
+        "maxPaintChannelError": 0,
+        "renderTexture": true,
+        "restoredOriginal": true,
+        "centerErrorPx": 0,
+        "atlasSizePx": 390,
+        "exportReceipt": {
+          "width": 4096,
+          "height": 4096,
+          "bytes": 648264,
+          "darkPixels": 305963,
+          "whiteBackground": true,
+          "transparentInterior": true,
+          "overlayBytes": 647854,
+          "matchingOutlines": true
+        },
+        "coverage": 0.4180033842933,
+        "legendCount": 22
+      }
+    }
+  },
+  "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Feature-specific Chromium capture pending"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -1379,5 +1266,260 @@
     "baselineHtmlSha256": "6e84b36066a40686e2e0de13e505093f212520df2076b3a442cbd4ad7cdd2179",
     "fixtureFree": true,
     "scope": "Model Forge native draft generation, validated geometry, revision replacement, movable bubble, dialog lifecycle; Account menu preserved; not VR"
+  },
+  "modelForgeRoundtrip": {
+    "schema": "swrlz-feature-evidence-v1",
+    "visualApproval": false
+  },
+  "capturePlan": {
+    "schema": "swrlz-browser-capture-plan-v1",
+    "name": "model-forge-populated-roundtrip",
+    "fixture": "startup",
+    "steps": [
+      {
+        "name": "wheel-launch-present",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelWheelLaunch"
+          }
+        ]
+      },
+      {
+        "name": "wheel-opens",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheelLaunch"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel"
+          },
+          {
+            "op": "hover",
+            "selector": "#seModelWheel [data-family=\"Studio\"]"
+          }
+        ]
+      },
+      {
+        "name": "studio-family",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel [data-family=\"Studio\"]"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel"
+          }
+        ]
+      },
+      {
+        "name": "forge-button-present",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel .se-wheel-page"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelWheel button:has-text(\"Model Forge\")"
+          }
+        ]
+      },
+      {
+        "name": "forge-dialog-opens",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelWheel button:has-text(\"Model Forge\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge"
+          },
+          {
+            "op": "hidden",
+            "selector": "#seModelWheel"
+          }
+        ]
+      },
+      {
+        "name": "import-json-button-present",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelForge button:has-text(\"Import JSON\")"
+          },
+          {
+            "op": "attribute",
+            "selector": "#seModelForgeImportFile",
+            "attribute": "aria-label",
+            "value": "Import model JSON file"
+          }
+        ]
+      },
+      {
+        "name": "focus-source-editor",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge textarea"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge textarea:focus"
+          }
+        ]
+      },
+      {
+        "name": "load-button-present",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelForge"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge button:has-text(\"Load\")"
+          }
+        ]
+      },
+      {
+        "name": "load-current-model",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Load\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge textarea"
+          }
+        ]
+      },
+      {
+        "name": "apply-button-present",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          }
+        ]
+      },
+      {
+        "name": "apply-current-model",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge [role=\"status\"]"
+          },
+          {
+            "op": "attribute",
+            "selector": "#seModelForge [role=\"status\"]",
+            "attribute": "data-error",
+            "value": "false"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge [role=\"status\"]",
+            "value": "Applied complete scene:"
+          }
+        ]
+      },
+      {
+        "name": "apply-populated-model",
+        "actions": [
+          {
+            "op": "fill",
+            "selector": "#seModelForge textarea",
+            "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Capture fixture\",\n  \"parts\": [\n    {\n      \"id\": \"capture-sphere-1\",\n      \"kind\": \"sphere\",\n      \"name\": \"Capture sphere\",\n      \"position\": [\n        0,\n        1.6,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#a78bfa\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+          },
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "attribute",
+            "selector": "#seModelForge [role=\"status\"]",
+            "attribute": "data-error",
+            "value": "false"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge [role=\"status\"]",
+            "value": "Applied complete scene: 1 native meshes"
+          }
+        ]
+      },
+      {
+        "name": "reapply-without-duplicates",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge button:has-text(\"Apply scene\")"
+          },
+          {
+            "op": "attribute",
+            "selector": "#seModelForge [role=\"status\"]",
+            "attribute": "data-error",
+            "value": "false"
+          },
+          {
+            "op": "text",
+            "selector": "#seModelForge [role=\"status\"]",
+            "value": "Applied complete scene: 1 native meshes"
+          }
+        ]
+      },
+      {
+        "name": "minimize-forge",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge [aria-label=\"Minimize Model Forge\"]"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForgeBubble"
+          },
+          {
+            "op": "hidden",
+            "selector": "#seModelForge"
+          }
+        ]
+      },
+      {
+        "name": "restore-forge",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForgeBubble"
+          },
+          {
+            "op": "visible",
+            "selector": "#seModelForge"
+          }
+        ]
+      },
+      {
+        "name": "close-forge",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#seModelForge [aria-label=\"Close Model Forge\"]"
+          },
+          {
+            "op": "hidden",
+            "selector": "#seModelForge"
+          }
+        ]
+      }
+    ]
   }
 }
