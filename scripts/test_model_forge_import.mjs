@@ -24,4 +24,19 @@ await ctx.forgeImport(file(JSON.stringify(blank)));assert.equal(ctx.forgeInput.v
 ctx.window.confirm=()=>true;
 await ctx.forgeImport({name:'model.json',size:raw.length,text:async()=>{ctx.forgeInput.value='new user edit';return raw}});
 assert.equal(ctx.forgeInput.value,'new user edit');assert.equal(ctx.forgeStatus.dataset.error,'true');
-console.log('FORGE_IMPORT_SOURCE_TESTS_OK (mock native validation, no browser file picker)');
+// Scene identity change must replace stale code, even when the old source is dirty.
+let state={token:8,document:structuredClone(blank)};
+Object.assign(ctx,{activeModel:()=>true,forgeNative:()=>({identity:()=>state.token}),forgeCurrent:()=>structuredClone(state),forgePreviousSource:null,forgePreviousButton:{hidden:true},forgeDialog:{setAttribute(){}}});
+assert.equal(ctx.forgeFollow(),true);
+assert.equal(ctx.forgeToken,8);
+assert.equal(ctx.forgeInput.value,original);
+assert.equal(ctx.forgePreviousSource,'new user edit');
+assert.equal(ctx.forgePreviousButton.hidden,false);
+ctx.forgeInput.value='same scene edit';
+assert.equal(ctx.forgeFollow(),false);
+assert.equal(ctx.forgeInput.value,'same scene edit');
+state={token:9,document:structuredClone(fixture)};
+assert.equal(ctx.forgeFollow(),true);
+assert.deepEqual(JSON.parse(ctx.forgeInput.value),fixture);
+assert.equal(ctx.forgeToken,9);
+console.log('FORGE_IMPORT_AND_SCENE_SWITCH_SOURCE_TESTS_OK (mock native validation, no browser file picker)');
