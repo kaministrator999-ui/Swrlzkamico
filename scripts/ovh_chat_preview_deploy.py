@@ -712,6 +712,10 @@ def main():
             name = "forge_projects_activate.py"
         elif request.get("mode") == "activate-forge-agent" and request.get("validated_ci_run") == 46576616634:
             name = "forge_agent_activate.py"
+        elif request.get("mode") == "stage-agent-grants-schema-v2":
+            if request.get("validated_ci_run") != 46783423980:
+                raise RuntimeError("Unreviewed grant schema request")
+            name = "stage_agent_grants_schema.py"
         elif request.get("mode") == "verify-engine-shared-account":
             subprocess.run(["/srv/swrlz/browser-venv/bin/python", "-I", str(SOURCE/"infra/account-storage/postgres/forge_engine_browser_qa.py")],
                            check=True, timeout=300)

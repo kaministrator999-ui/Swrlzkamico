@@ -1,6 +1,5 @@
 {
-  "mode": "activate-forge-agent",
-  "validated_ci_run": 46576616634,
-  "validated_source": "0216c985c78f334a7d1d7b2ae897c859a5c51ade",
-  "scope": "optional project-scoped agent grant only"
+  "mode": "stage-agent-grants-schema-v2",
+  "validated_ci_run": 46783423980,
+  "scope": "reviewed additive record collection migration only; no activation"
 }

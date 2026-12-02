@@ -221,6 +221,9 @@ jobs:
               grep -q '^SWRLZ_FORGE_AGENT_BROWSER_FIXTURE_OK ' "$d/build-result"
               grep '^SWRLZ_FORGE_AGENT_' "$d/build-result"
               exit 0
+            elif grep -Fq '"mode": "stage-agent-grants-schema-v2"' .deploy/account-storage/FORGE.json; then
+              grep -Fx SWRLZ_AGENT_GRANTS_SCHEMA_STAGE_OK "$d/build-result"
+              exit 0
             elif grep -Fq '"mode": "verify-engine-shared-account"' .deploy/account-storage/FORGE.json; then
               grep -q '^SWRLZ_ENGINE_SHARED_ACCOUNT_FIXTURE_OK ' "$d/build-result"
               grep '^SWRLZ_ENGINE_SHARED_ACCOUNT_' "$d/build-result"
