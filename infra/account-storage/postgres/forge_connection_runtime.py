@@ -30,7 +30,7 @@ def guarded(fn,*args,**kwargs):
 def install_station(app, *, station_store, legacy_authenticate, load_login):
     """Register the candidate using the existing StationStore instance.
 
-    The caller supplies the already configured account store and existing
+    The caller supplies a configured StationStore or its lazy factory and existing
     first-party verifier. This function does not migrate storage, start a
     service, change login behavior, or create credentials.
     Replace the previous standalone agent registration; do not append to it.
@@ -45,7 +45,7 @@ def install_station(app, *, station_store, legacy_authenticate, load_login):
            or path.startswith(("/api/forge/agent/", "/api/forge/connections/", "/api/forge/qa/"))
            for path in occupied):
         raise RuntimeError("Connected Agents routes already registered")
-    owners = PostgresGrantCAS(station_store.store)
+    owners = PostgresGrantCAS(lambda: (station_store() if callable(station_store) else station_store).store)
     grants = Grants(owners)
     legacy.install(app, legacy_authenticate, load_login,
                    connection_grants=grants, connection_owners=owners)
