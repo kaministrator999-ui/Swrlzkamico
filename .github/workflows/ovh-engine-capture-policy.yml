@@ -1,0 +1,21 @@
+name: OVH browser controller source validation
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/ovh_engine_browser_qa.py'
+      - 'scripts/test_ovh_capture_plan.py'
+      - '.github/workflows/ovh-engine-capture-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and test capture controller without server access
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/ovh_engine_browser_qa.py
+          python3 scripts/test_ovh_capture_plan.py
