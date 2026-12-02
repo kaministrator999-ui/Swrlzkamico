@@ -1,6 +1,6 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "model-forge-native-document-roundtrip",
+  "name": "model-forge-native-document-roundtrip-v2",
   "fixture": "startup",
   "steps": [
     {
