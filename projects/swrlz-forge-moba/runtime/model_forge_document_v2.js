@@ -58,6 +58,7 @@ const seForgeDocumentV2=(()=>{
   let next;
   try{next=validate(raw,m)}catch(e){return fail(e.message)}
   const old=editable(m);
+  se521Journal.before();
   function assign(value){
    for(const k of Object.keys(m))if(!protectedKeys.has(k))delete m[k];
    for(const [k,v] of Object.entries(value))m[k]=structuredClone(v);
