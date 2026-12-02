@@ -13,7 +13,12 @@ RECORD = "forge-connections:v2"
 
 class PostgresGrantCAS:
     def __init__(self, account_store):
-        self.store = account_store
+        self._account_store = account_store
+
+    @property
+    def store(self):
+        # Resolve service-managed credentials only when the request needs storage.
+        return self._account_store() if callable(self._account_store) else self._account_store
 
     def exists(self, owner):
         with self.store._connection() as conn:
