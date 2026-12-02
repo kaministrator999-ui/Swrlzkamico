@@ -1,4 +1,4 @@
-name: OVH Model Forge candidate interaction review
+name: OVH Model Forge native generation and viewport review
 on:
   push:
     branches: [main]
