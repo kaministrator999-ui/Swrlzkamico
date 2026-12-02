@@ -182,32 +182,24 @@ const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide']
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
 
 /* Model Forge: native document round-trip, no generated defaults or append. */
-let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
+let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeToken=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
 const forgeBlank={schema:'swyrl-model-atelier-v1',name:'Untitled model',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
+const forgeNative=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
 function forgeCurrent(){
- const ws=window.SWYRL_ENGINE_WORKSPACES;
- if(!activeModel()||!ws?.modelerActive?.())throw Error('Open Model Studio first.');
- const data=ws.usingScratch?.()?ws.scratchModel?.():window.SWYRL_ENGINE_AGENT?.inspectScene?.()?.project?.modelAtelier;
- if(!data||!Array.isArray(data.parts))throw Error('Native active model is unavailable; source was not changed.');
- return data;
+ if(!activeModel())throw Error('Open Model Studio first.');
+ const state=forgeNative()?.snapshot?.();
+ if(!state?.document||!Array.isArray(state.document.parts))throw Error('Native model bridge unavailable; scene unchanged.');
+ return state;
 }
 function forgeBuild(raw){
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>32*1024*1024)throw Error('Source exceeds the 32 MiB import limit.');
  const value=JSON.parse(raw);
- if(!value||value.schema!=='swyrl-model-atelier-v1'||!Array.isArray(value.parts)||value.parts.length>5000)throw Error('Expected a native model document with 0–5000 parts.');
+ if(!value||value.schema!=='swyrl-model-atelier-v1'||!Array.isArray(value.parts))throw Error('Expected a complete native model document.');
+ // Native renderer owns validation of every part type. Never normalize or manufacture values.
  const ids=new Set();
  for(const [i,p] of value.parts.entries()){
-  if(!p||typeof p.id!=='string'||!p.id||p.id.length>100||ids.has(p.id))throw Error('Missing or duplicate native part ID at part '+(i+1));
+  if(!p||typeof p.id!=='string'||!p.id||ids.has(p.id))throw Error('Missing or duplicate native part ID at part '+(i+1));
   ids.add(p.id);
-  if(typeof p.kind!=='string'||typeof p.color!=='string'||!/^#[0-9a-f]{6}$/i.test(p.color))throw Error('Invalid native part kind or color at part '+(i+1));
-  for(const k of ['position','rotation','scale'])if(!Array.isArray(p[k])||p[k].length!==3||p[k].some(x=>typeof x!=='number'||!Number.isFinite(x)))throw Error('Invalid '+k+' at part '+(i+1));
-  if(p.scale.some(x=>x<=.005||x>20))throw Error('Invalid scale at part '+(i+1));
-  if(p.kind==='topologyMesh'){
-   const t=p.topologyMesh,pos=t?.positions,ind=t?.indices,uv=t?.uvs;
-   if(!Array.isArray(pos)||pos.length<9||pos.length%3||pos.some(x=>!Number.isFinite(x)))throw Error('Invalid mesh positions at part '+(i+1));
-   if(!Array.isArray(ind)||ind.length<3||ind.length%3||ind.some(x=>!Number.isInteger(x)||x<0||x>=pos.length/3))throw Error('Invalid triangle indices at part '+(i+1));
-   if(uv!==undefined&&(!Array.isArray(uv)||uv.length!==pos.length/3*2||uv.some(x=>!Number.isFinite(x))))throw Error('Invalid UVs at part '+(i+1));
-  }
  }
  return value;
 }
@@ -216,21 +208,20 @@ function forgeLoad(initial=false){
  try{
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
   if(!initial&&forgeLast!==null&&forgeInput.value!==forgeLast&&!window.confirm('Discard unapplied source edits and load the current model?'))return;
-  const data=forgeCurrent();
-  forgeInput.value=JSON.stringify(data,null,2);forgeLast=forgeInput.value;
-  forgeMessage('Loaded '+data.parts.length+' native meshes. Scene unchanged.');
+  const state=forgeCurrent();
+  forgeInput.value=JSON.stringify(state.document,null,2);forgeLast=forgeInput.value;forgeToken=state.token;
+  forgeMessage('Loaded '+state.document.parts.length+' native meshes. Scene unchanged.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
 function forgeGenerate(){
  try{
-  const ws=window.SWYRL_ENGINE_WORKSPACES;
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
-  const next=forgeBuild(forgeInput.value),current=forgeCurrent();
-  if(forgeLast===null||JSON.stringify(current,null,2)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
-  if(!ws.usingScratch?.())throw Error('In-place saved-project adapter is required. The original project has not been changed.');
-  if(typeof ws.loadStandaloneModel!=='function'||!ws.loadStandaloneModel(next))throw Error('Native loader rejected this document.');
-  forgeInput.value=JSON.stringify(forgeCurrent(),null,2);forgeLast=forgeInput.value;
-  forgeMessage('Applied complete scene: '+next.parts.length+' native meshes.');
+  const next=forgeBuild(forgeInput.value),state=forgeCurrent();
+  if(forgeLast===null||state.token!==forgeToken||JSON.stringify(state.document,null,2)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
+  const result=forgeNative().replace(next,forgeToken,JSON.stringify(state.document));
+  if(!result?.ok)throw Error(result?.reason||'Native loader rejected this document.');
+  forgeLoad(true);
+  forgeMessage('Applied complete scene: '+next.parts.length+' native meshes. Save explicitly to keep project changes.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
 function forgeBounds(){
@@ -275,8 +266,8 @@ function forgeOpen(){
   forgeBubble.addEventListener('pointerup',e=>{if(forgeDrag?.id!==e.pointerId)return;if(forgeBubble.hasPointerCapture(e.pointerId))forgeBubble.releasePointerCapture(e.pointerId);setTimeout(()=>{forgeDrag=null},0)});
   forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
   window.addEventListener('resize',forgeSync);
-  forgeLoad(true);
  }
+ if(forgeLast===null||forgeInput.value===forgeLast)forgeLoad(true);
  forgeSet('open');
 }
 
