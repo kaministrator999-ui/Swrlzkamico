@@ -182,6 +182,7 @@ function installWheely(adapter) {
     ornament(doc.querySelector(".composer-shell"),"sw-dock-art","0 0 400 55",'<defs><linearGradient id="swDockLight"><stop stop-color="#8d65f5" stop-opacity=".4"/><stop offset=".22" stop-color="#e4c3ff"/><stop offset=".5" stop-color="#94e9ff"/><stop offset=".78" stop-color="#e0b7ff"/><stop offset="1" stop-color="#7759d7" stop-opacity=".45"/></linearGradient></defs><path class="sw-dock-fill" d="M0 55V38 Q4 33 13 22 Q20 13 34 13 H150 Q163 13 169 19 Q174 25 179 12 Q183 3 200 3 Q217 3 221 12 Q226 25 231 19 Q237 13 250 13 H366 Q380 13 387 22 Q396 33 400 38 V55Z"/><path class="sw-dock-bloom" d="M0 38 Q4 33 13 22 Q20 13 34 13 H150 Q163 13 169 19 Q174 25 179 12 Q183 3 200 3 Q217 3 221 12 Q226 25 231 19 Q237 13 250 13 H366 Q380 13 387 22 Q396 33 400 38"/><path class="sw-dock-edge" d="M0 38 Q4 33 13 22 Q20 13 34 13 H150 Q163 13 169 19 Q174 25 179 12 Q183 3 200 3 Q217 3 221 12 Q226 25 231 19 Q237 13 250 13 H366 Q380 13 387 22 Q396 33 400 38"/><path class="sw-dock-sweep" d="M22 20 H149 Q163 20 169 25 M231 25 Q237 20 251 20 H378"/>');
     ornament(doc.querySelector(".composer-box"),"sw-input-art","0 0 400 62",'<defs><linearGradient id="swInputLight"><stop stop-color="#7deaff"/><stop offset=".38" stop-color="#a47aff"/><stop offset=".7" stop-color="#dfafff"/><stop offset="1" stop-color="#86eaff"/></linearGradient></defs><g fill="none"><path class="sw-input-rail" d="M52 4 H365 Q395 4 395 31 Q395 58 365 58 H35 Q5 58 5 31 Q5 4 35 4 H52"/><path class="sw-input-glint" d="M20 14 Q28 6 42 6 H55 M8 42 Q13 55 34 56 H52 M274 56 H365 Q390 56 393 37"/><path class="sw-input-orbit" d="M316 61 A44 44 0 0 1 365 5 M306 61 A54 54 0 0 1 365 -5 M325 61 A35 35 0 0 1 365 13"/><path class="sw-input-slash" d="M21 9l7 -5m2 5 7 -5m2 5 7 -5"/><circle cx="307" cy="51" r="1.2" fill="#c9a7ff"/></g>');
     doc.body.classList.add("sw-spectral");
+    installWheelyDictation(adapter);
     const footer=doc.querySelector(".composer-shell");
     if(footer&&typeof ResizeObserver!=="undefined"){
       const viewport=doc.querySelector(".chat-viewport");
@@ -302,4 +303,56 @@ function installWheelyAttachments(config){
   const title=doc.querySelector("#topThreadTitle");
   if(title)new MutationObserver(reconcile).observe(title,{childList:true,characterData:true,subtree:true});
   return {pick,prepare,accepted,failed,clear,reconcile};
+}
+
+/* Composer dictation — draft-only; browser speech service, never Station audio. */
+function installWheelyDictation(adapter){
+  const doc=document,prompt=doc.querySelector("#prompt"),send=doc.querySelector("#sendButton"),tools=doc.querySelector(".composer-tools");
+  if(!prompt||!send||!tools||doc.querySelector("#micButton"))return;
+  const mic=doc.createElement("button");mic.id="micButton";mic.type="button";
+  mic.setAttribute("aria-label","Start speech-to-text");mic.setAttribute("aria-pressed","false");mic.title="Dictate message";
+  mic.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></svg>';
+  Object.assign(mic.style,{display:"inline-grid",placeItems:"center",width:"36px",height:"36px",flex:"0 0 36px",marginRight:"5px",padding:"0",border:"1px solid rgba(186,153,255,.38)",borderRadius:"11px",background:"rgba(90,66,137,.28)",color:"#e1caff",cursor:"pointer"});
+  tools.insertBefore(mic,send);
+  prompt.style.setProperty("width","calc(100% - 110px)","important");
+  const status=doc.createElement("div");status.setAttribute("role","status");status.setAttribute("aria-live","polite");status.hidden=true;
+  Object.assign(status.style,{fontSize:"12px",color:"#ddcaff",padding:"3px 10px",overflowWrap:"anywhere"});
+  prompt.closest("form")?.append(status);
+  const notice=(message="")=>{status.textContent=message;status.hidden=!message};
+  const scope=()=>adapter.attachments?.scope?.()??String(adapter.active?.()??"");
+  let session=null,writing=false;
+  const paint=active=>{mic.setAttribute("aria-pressed",String(active));mic.setAttribute("aria-label",active?"Stop speech-to-text":"Start speech-to-text");mic.title=active?"Stop dictation":"Dictate message";mic.style.background=active?"#743b80":"rgba(90,66,137,.28)";mic.style.boxShadow=active?"0 0 12px rgba(230,128,255,.55)":"none"};
+  const finish=(message="",abort=true)=>{const old=session;session=null;paint(false);notice(message);if(old&&abort)try{old.recognition.abort()}catch{}};
+  const valid=s=>session===s&&s.owner===scope()&&!adapter.attachments?.busy?.();
+  const stop=()=>{if(!session)return;session.stopping=true;notice("Finishing dictation…");try{session.recognition.stop()}catch{finish()}};
+  mic.addEventListener("click",()=>{
+    if(session){if(session.stopping)finish();else stop();return}
+    if(adapter.attachments?.busy?.()){notice("Wait for the current response to finish.");return}
+    const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Recognition){notice("Dictation is unavailable here. Use your keyboard microphone or a supported browser.");return}
+    let recognition;try{recognition=new Recognition()}catch{notice("Unable to open speech recognition.");return}
+    const s={recognition,owner:scope(),original:prompt.value,stopping:false};session=s;
+    recognition.lang=navigator.language||"en-US";recognition.interimResults=true;recognition.continuous=false;
+    recognition.onresult=event=>{
+      if(!valid(s)){if(session===s)finish();return}
+      let transcript="";for(let i=0;i<event.results.length;i++){const part=String(event.results[i][0]?.transcript||"").trim();if(part)transcript+=(transcript?" ":"")+part}
+      if(!transcript)return;
+      const separator=s.original&&!/\s$/.test(s.original)?" ":"";
+      const limit=prompt.maxLength>0?prompt.maxLength:16000;
+      writing=true;try{prompt.value=(s.original+separator+transcript).slice(0,limit);prompt.dispatchEvent(new Event("input",{bubbles:true}));}finally{writing=false}
+      if(prompt.value.length>=limit)stop();
+    };
+    recognition.onerror=event=>{if(session!==s)return;const code=String(event.error||"unknown");finish(code==="not-allowed"||code==="service-not-allowed"?"Microphone permission or speech service unavailable. Try your keyboard microphone.":code==="aborted"?"":"Dictation stopped: "+code)};
+    recognition.onend=()=>{if(session===s)finish("",false)};
+    paint(true);notice("Listening… tap the microphone to stop.");
+    try{recognition.start()}catch{finish("Unable to start microphone recognition.")}
+  });
+  // Manual edits, send and context changes invalidate late recognition events.
+  prompt.addEventListener("input",()=>{if(session&&!writing)finish()});
+  send.addEventListener("click",()=>{if(session)finish()},true);
+  prompt.addEventListener("keydown",event=>{if(session&&event.key==="Enter"&&!event.shiftKey&&!event.isComposing)finish()},true);
+  const title=doc.querySelector("#topThreadTitle");
+  if(title)new MutationObserver(()=>{if(session&&!valid(session))finish()}).observe(title,{childList:true,characterData:true,subtree:true});
+  doc.addEventListener("visibilitychange",()=>{if(doc.hidden&&session)finish()});
+  window.addEventListener("pagehide",()=>{if(session)finish()});
 }
