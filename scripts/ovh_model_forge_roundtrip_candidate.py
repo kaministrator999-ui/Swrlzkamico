@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Build a review-only Model Forge overlay from the exact current sealed runtime.
+No deployment, no credential use, no modification of the live tree.
+"""
+import hashlib,json,subprocess,sys
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+R=ROOT/'.deploy/engine-runtime/payload'
+BASE='557e7256623fad54033b174492126aa9962cb551'
+def once(text,anchor,replacement):
+    if text.count(anchor)!=1:raise ValueError('Unexpected source anchor: '+anchor[:100])
+    return text.replace(anchor,replacement,1)
+def rec(data):return {'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
+RENDER="""window.SWYRL_ENGINE_MODEL_FORGE_RENDER=Object.freeze({
+validate:data=>Array.isArray(data?.parts)&&data.parts.length<=MODEL_ATELIER_LIMIT&&data.parts.every(checkPart),
+ids:()=>modelRoot2?.children.filter(o=>o.isMesh&&o.userData?.atelierId).map(o=>o.userData.atelierId)||[]
+});"""
+NATIVE="""const seForgeTokens=new WeakMap();let seForgeSequence=0;
+const seForgeActive=()=>active==="modeler"?(usingScratch()?readDraft():currentProject?.kind==="model-atelier"?currentProject.modelAtelier:null):null;
+const seForgeToken=doc=>{if(!seForgeTokens.has(doc))seForgeTokens.set(doc,++seForgeSequence);return seForgeTokens.get(doc)};
+window.SWYRL_ENGINE_MODEL_FORGE_NATIVE=Object.freeze({
+snapshot(){const doc=seForgeActive();return doc?{token:seForgeToken(doc),document:structuredClone(doc)}:null},
+replace(data,token,expected){
+ const previous=seForgeActive();
+ if(!previous||seForgeToken(previous)!==token||JSON.stringify(previous)!==expected)return{ok:false,reason:"Active model changed; Load again."};
+ if(window.SWYRL_ENGINE_MODEL_WORKSHOP?.inspect?.()?.preview?.active)return{ok:false,reason:"Finish the active preview first."};
+ if(playing||simulating)return{ok:false,reason:"Stop Play or Simulate first."};
+ try{
+  if(!validDraft(data)||!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate(data))return{ok:false,reason:"Native model validation rejected the source."};
+ }catch(e){return{ok:false,reason:"Invalid native model: "+String(e.message||e)}}
+ const next=structuredClone(data),isScratch=usingScratch();
+ const install=doc=>{if(isScratch)scratch=doc;else currentProject.modelAtelier=doc;ModelAtelier.syncProject();renderTabs()};
+ try{
+  install(next);
+  const expectedIds=next.parts.map(p=>p.id).sort(),rendered=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
+  if(JSON.stringify(rendered)!==JSON.stringify(expectedIds))throw Error("Rendered model IDs do not match the source document.");
+  if(isScratch){draftChanged=true;flushDraft()}else markDirty();
+  return{ok:true,parts:expectedIds.length};
+ }catch(e){try{install(previous)}catch(rollback){return{ok:false,reason:"Native rollback failed: "+String(rollback.message||rollback)}}return{ok:false,reason:String(e.message||e)}}
+}
+});"""
+def build(dest):
+    manifest=json.loads((R/'manifest.json').read_text())
+    assert not manifest['qaOnly'] and manifest['browserReceipt']['realStarterCard']
+    for rel,meta in manifest['assets'].items():
+        raw=(R/'overlay'/rel).read_bytes()
+        assert rec(raw)==meta,rel
+    old=subprocess.check_output(['git','show',BASE+':projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js']).decode()
+    wheel=(ROOT/'projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js').read_text()
+    assert '</script' not in wheel.lower()
+    marker='<script id="seModelWheelieCandidate">'
+    for rel,meta in manifest['assets'].items():
+        raw=(R/'overlay'/rel).read_bytes()
+        if rel in ('index.html','modeler.html'):
+            text=raw.decode()
+            text=once(text,marker+old+'</script>',marker+wheel+'</script>')
+            raw=text.encode()
+        elif rel=='swrlz-engine-v11.552.js':
+            text=raw.decode()
+            anchor='function modelSnapshot(){return JSON.stringify(model())}'
+            text=once(text,anchor,RENDER+anchor)
+            anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
+            text=once(text,anchor,anchor+NATIVE)
+            raw=text.encode()
+        p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
+        manifest['assets'][rel]=rec(raw)
+    manifest['priorBrowserReceipt']=manifest['browserReceipt']
+    manifest['qaOnly']=True
+    manifest['browserReceipt']={'realStarterCard':False,'errors':['Feature-specific Chromium capture pending']}
+    manifest['modelForgeRoundtrip']={'schema':'swrlz-feature-evidence-v1','visualApproval':False}
+    (dest/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+if __name__=='__main__':
+    if len(sys.argv)!=2:raise SystemExit('Usage: ovh_model_forge_roundtrip_candidate.py OUTPUT_DIRECTORY')
+    dest=Path(sys.argv[1]).resolve()
+    if dest==R.resolve() or dest.is_relative_to(R.resolve()):raise SystemExit('Build to an isolated output directory')
+    dest.mkdir(parents=True,exist_ok=True)
+    build(dest)
