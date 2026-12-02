@@ -379,6 +379,19 @@ def generate_events(payload):''')
     return s
 
 
+def patch_v8(s):
+    s=patch_v7(s)
+    if "OVH_ADAPTIVE_CONTEXT_V8" in s:return s
+    anchor='    yield {"type":"STATUS","phase":"OVH_PREFILL_PROFILE","reason":compact_kind}'
+    s=replace_once(s,anchor,r'''
+    # OVH_ADAPTIVE_CONTEXT_V8: distinguish enduring facts from temporary state.
+    if history and not programming.get("codingTask") and not cognition_is_external(response_cognition):
+        system+="\nInterpret ordinary conversational implications. Distinguish a person's employer or regular workplace from their current physical location and the time their next shift begins. Waiting to go to work, being off duty, or starting a shift later does not imply unemployment, a new job, or an unknown employer. For a simple recall question, answer the relevant fact directly; do not invent qualifications or contradict the user's statement. If a user mentions a workplace without explicitly giving a role, location, or industry, do not guess those details."
+''' + anchor)
+    ast.parse(s)
+    return s
+
+
 def patch_memory(s):
     if "OVH_MEMORY_POSTINGS_V1" in s:
         return s
@@ -772,7 +785,7 @@ def main():
     memory=PREVIEW/"chatgpt_account_memory.py"
     ui=PREVIEW/"chat/§wyrlz/index.html"
     originals={p:p.read_bytes() for p in (TARGET,memory,ui)}
-    updates={TARGET:patch_v7(originals[TARGET].decode()).encode(),
+    updates={TARGET:patch_v8(originals[TARGET].decode()).encode(),
              memory:patch_memory(originals[memory].decode()).encode(),
              ui:patch_ui(originals[ui].decode()).encode()}
     for p,data in updates.items():
@@ -799,14 +812,20 @@ def main():
         # Use separate synthetic guest sessions, never real account history.
         chain=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())), 'ovh-grounding-'+str(uuid.uuid4()))
         def employer(name):
-            return lambda answer: answer.strip().rstrip(".!").casefold() in (
-                name.casefold(), "you work at "+name.casefold(), "you work for "+name.casefold(),
-                "your workplace is "+name.casefold(), "you said you work at "+name.casefold())
+            def check(answer):
+                # Accept equivalent direct wording, not invented employment or location claims.
+                clean=answer.strip().replace("**","").rstrip(".!").casefold()
+                n=re.escape(name.casefold())
+                return bool(re.fullmatch(r"(?:you (?:currently |now )?work (?:at|for) |you (?:said|mentioned)(?: that)? you (?:currently |now )?work (?:at|for) |your (?:current )?(?:workplace|employer) is )?"+n+r"(?: now| currently)?",clean))
+            return check
         probe("grounding_statement","Doing great! Waiting for work at Northstar Lantern in about an hour",None,chain)
         probe("grounding_recall","Thank you can you tell me where I work at now",None,chain,employer("Northstar Lantern"),2)
-        probe("grounding_correction","Actually I work at Copper Harbor now.",None,chain,min_history=4)
+        probe("grounding_correction","Actually I work at Copper Harbor now. My next shift begins tomorrow.",None,chain,min_history=4)
         probe("grounding_corrected","Where do I work now?",None,chain,employer("Copper Harbor"),2)
         probe("grounding_unknown","Where do I work? I haven't told you yet.",None,check=lambda a: bool(re.search(r"haven.t|not (?:told|shared|provided|know)|don.t know|unknown",a,re.I)) and not re.search(r"Northstar Lantern|Copper Harbor",a,re.I))
+        other=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())), 'ovh-grounding-'+str(uuid.uuid4()))
+        probe("grounding_explicit_statement","I work at Silver Finch. My shift starts in two hours.",None,other)
+        probe("grounding_explicit_recall","Where do I work?",None,other,employer("Silver Finch"),2)
         print("SWRLZ_CONVERSATION_GROUNDING_OK",file=__import__("sys").stderr,flush=True)
         cpu_receipt()
         subprocess.run([PYTHON,str(SOURCE/"scripts/ovh_extended_response_qa.py")],check=True,timeout=360)
