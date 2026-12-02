@@ -297,7 +297,6 @@ async function forgeGenerate(){
   const buildMs=performance.now()-buildStart;
   if(!result?.ok)throw Error(result?.reason||'Native loader rejected this document.');
   forgePhase('3/3 · Synchronizing source and viewport',3);
-  await forgePaint();
   forgeAdopt(forgeCurrent());
   const elapsed=((performance.now()-started)/1000).toFixed(2);
   forgePhase((result.unchanged?'Unchanged scene · rebuild skipped':'Complete · '+next.parts.length+' meshes')+' · '+elapsed+' s (native '+(buildMs/1000).toFixed(2)+' s)',3);
