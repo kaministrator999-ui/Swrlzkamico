@@ -1,47 +1,8 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "model-forge-docked-ui",
+  "name": "model-forge-import-and-focus",
   "fixture": "startup",
   "steps": [
-    {
-      "name": "open-project-library",
-      "actions": [
-        {
-          "op": "click_if_visible",
-          "selector": "body:has(#projectHub:not(.show)) #openProjectsBtn"
-        },
-        {
-          "op": "visible",
-          "selector": "#projectHub"
-        }
-      ]
-    },
-    {
-      "name": "select-model-starters",
-      "actions": [
-        {
-          "op": "click",
-          "selector": "#se236StarterTab-models"
-        },
-        {
-          "op": "visible",
-          "selector": "#se236StarterModels button[data-project-template=\"clean-topology-humanoid\"]"
-        }
-      ]
-    },
-    {
-      "name": "open-native-model",
-      "actions": [
-        {
-          "op": "click",
-          "selector": "#se236StarterModels button[data-project-template=\"clean-topology-humanoid\"]"
-        },
-        {
-          "op": "visible",
-          "selector": "#seModelWheelLaunch"
-        }
-      ]
-    },
     {
       "name": "wheel-launch-present",
       "actions": [
@@ -104,6 +65,34 @@
         {
           "op": "hidden",
           "selector": "#seModelWheel"
+        }
+      ]
+    },
+    {
+      "name": "import-json-button-present",
+      "actions": [
+        {
+          "op": "visible",
+          "selector": "#seModelForge button:has-text(\"Import JSON\")"
+        },
+        {
+          "op": "attribute",
+          "selector": "#seModelForgeImportFile",
+          "attribute": "aria-label",
+          "value": "Import model JSON file"
+        }
+      ]
+    },
+    {
+      "name": "focus-source-editor",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge textarea"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForge textarea:focus"
         }
       ]
     },
@@ -190,15 +179,6 @@
           "op": "click",
           "selector": "#seModelForgeBubble"
         },
-        {
-          "op": "visible",
-          "selector": "#seModelForge"
-        }
-      ]
-    },
-    {
-      "name": "restored-dialog-observed",
-      "actions": [
         {
           "op": "visible",
           "selector": "#seModelForge"
