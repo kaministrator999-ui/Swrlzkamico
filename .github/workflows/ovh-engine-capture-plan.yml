@@ -22,7 +22,8 @@ jobs:
           python3 scripts/test_ovh_capture_plan.py
   capture:
     needs: validate
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.modified, '.deploy/engine-browser/plan.json') || contains(github.event.head_commit.added, '.deploy/engine-browser/plan.json')
+    # Enable plan-push capture only after the administrator installs controller v1.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 22
     permissions:
