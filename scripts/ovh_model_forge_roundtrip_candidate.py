@@ -31,11 +31,15 @@ replace(data,token,expected){
  try{
   if(!validDraft(data)||!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate(data))return{ok:false,reason:"Native model validation rejected the source."};
  }catch(e){return{ok:false,reason:"Invalid native model: "+String(e.message||e)}}
+ // Identical complete source needs no geometry disposal, tessellation or redraw.
+ const expectedIds=data.parts.map(p=>p.id).sort();
+ const beforeIds=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
+ if(seForgePreserved(data,previous)&&seForgePreserved(previous,data)&&JSON.stringify(beforeIds)===JSON.stringify(expectedIds))return{ok:true,parts:expectedIds.length,unchanged:true};
  const next=structuredClone(data),isScratch=usingScratch();
  const install=doc=>{if(isScratch)scratch=doc;else currentProject.modelAtelier=doc;ModelAtelier.syncProject();renderTabs()};
  try{
   install(next);
-  const expectedIds=data.parts.map(p=>p.id).sort(),rendered=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
+  const rendered=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
   if(JSON.stringify(rendered)!==JSON.stringify(expectedIds))throw Error("Rendered model IDs do not match the source document.");
   if(!seForgePreserved(data,seForgeActive()))throw Error("Native document changed or removed supplied source values.");
   if(isScratch){draftChanged=true;flushDraft()}else markDirty();
