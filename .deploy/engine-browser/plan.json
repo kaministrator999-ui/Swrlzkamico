@@ -1,6 +1,6 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "model-forge-scene-switch",
+  "name": "model-forge-native-document-roundtrip",
   "fixture": "startup",
   "steps": [
     {
@@ -89,8 +89,13 @@
       ]
     },
     {
-      "name": "reapply-without-duplicates",
+      "name": "replace-existing-model-completely",
       "actions": [
+        {
+          "op": "fill",
+          "selector": "#seModelForge textarea",
+          "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Replacement capture fixture\",\n  \"parts\": [\n    {\n      \"id\": \"capture-replacement-1\",\n      \"kind\": \"box\",\n      \"name\": \"Replacement box\",\n      \"position\": [\n        0.35,\n        1.8,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#52d5bf\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+        },
         {
           "op": "click",
           "selector": "#seModelForge button:has-text(\"Apply scene\")"
@@ -102,9 +107,9 @@
           "value": "false"
         },
         {
-          "op": "text",
-          "selector": "#seModelForge [role=\"status\"]",
-          "value": "Applied complete scene: 1 native meshes"
+          "op": "value",
+          "selector": "#seModelForge textarea",
+          "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Replacement capture fixture\",\n  \"parts\": [\n    {\n      \"id\": \"capture-replacement-1\",\n      \"kind\": \"box\",\n      \"name\": \"Replacement box\",\n      \"position\": [\n        0.35,\n        1.8,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#52d5bf\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
         }
       ]
     },
