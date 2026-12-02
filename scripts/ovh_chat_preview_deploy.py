@@ -360,6 +360,25 @@ def patch_v6(s):
     return s
 
 
+def patch_v7(s):
+    s=patch_v6(s)
+    if "OVH_ADAPTIVE_CONTEXT_V7" in s:return s
+    anchor='    yield {"type":"STATUS","phase":"OVH_PREFILL_PROFILE","reason":compact_kind}'
+    s=replace_once(s,anchor,r'''
+    # OVH_ADAPTIVE_CONTEXT_V7: ground conversational recall in recent user turns.
+    if history and not programming.get("codingTask") and not cognition_is_external(response_cognition):
+        system+="\nFor conversational questions about the user, read the recent user messages first. A fact the user just supplied is available evidence, not a request to access external records. Answer from the newest explicit user statement; do not confuse assistant guesses with user facts. Do not infer a location, employer type, fictional setting or other details merely from a name. If only the name is known, give only the name. A correction replaces the earlier fact. If no user statement supports the answer, say that it has not been supplied; do not invent one."
+''' + anchor)
+    # The existing cognition source-preference contract is sufficient; do not
+    # intercept explicitly sourced requests or alter tools, history or routing.
+    s=replace_once(s,"def generate_events(payload):",'''def cognition_is_external(cognition):
+    return cognition.get("sourcePreference") not in ("unspecified", None)
+
+def generate_events(payload):''')
+    ast.parse(s)
+    return s
+
+
 def patch_memory(s):
     if "OVH_MEMORY_POSTINGS_V1" in s:
         return s
@@ -513,7 +532,7 @@ def restart():
     raise RuntimeError("Preview health failed")
 
 
-def probe(label,prompt,expected,session=None):
+def probe(label,prompt,expected,session=None,check=None,min_history=0):
     import http.cookiejar
     import urllib.parse
     import uuid
@@ -564,7 +583,7 @@ def probe(label,prompt,expected,session=None):
         attempts=[{"status":a.get("validationStatus"),"reasons":a.get("validationReasons"),"firstMs":a.get("firstTokenLatencyMs")} for a in active.get("candidateAttempts",[])]
         print("SWRLZ_PROBE_FAILURE "+json.dumps({"case":label,"failure":failed,"attempts":attempts}),file=__import__("sys").stderr,flush=True)
         raise RuntimeError("End-to-end generation failed: "+label)
-    if profile!=expected or not isinstance(tokens,int) or tokens>(2200 if expected=="conversation" else 1800 if label=="code" else 512):
+    if (expected is not None and (profile!=expected or not isinstance(tokens,int) or tokens>(2200 if expected=="conversation" else 1800 if label=="code" else 512))) or not isinstance(tokens,int):
         raise RuntimeError("Compact profile budget not verified: "+label)
     if label=="math" and not re.search(r"(?<!\d)4(?!\d)","".join(parts)):
         raise RuntimeError("Arithmetic acceptance failed")
@@ -589,8 +608,14 @@ def probe(label,prompt,expected,session=None):
         print("SWRLZ_CODE_STATIC_ACCEPTANCE_OK",file=__import__("sys").stderr,flush=True)
     if progress is None or "OVH_MODEL_PREFILL" not in phases:
         raise RuntimeError("Missing real progress events: "+label)
-    if label=="followup" and (active.get("contextBudget") or {}).get("historyMessagesKept",0)<2:
-        raise RuntimeError("Multi-turn history lost")
+    kept=(active.get("contextBudget") or {}).get("historyMessagesKept",0)
+    if kept<max(min_history,2 if label=="followup" else 0):
+        raise RuntimeError("Multi-turn history lost: "+label)
+    if check is not None:
+        answer="".join(parts).strip()
+        ok=bool(check(answer))
+        print("SWRLZ_GROUNDING_RECEIPT "+json.dumps({"case":label,"passed":ok,"historyKept":kept,"answer":answer[:500],"firstSec":first},ensure_ascii=False),file=__import__("sys").stderr,flush=True)
+        if not ok: raise RuntimeError("Conversational grounding failed: "+label)
     if first>(85 if label=="code" else 30 if label=="followup" else 45):
         raise RuntimeError("First token latency exceeded 45 seconds: "+label)
 
@@ -747,7 +772,7 @@ def main():
     memory=PREVIEW/"chatgpt_account_memory.py"
     ui=PREVIEW/"chat/§wyrlz/index.html"
     originals={p:p.read_bytes() for p in (TARGET,memory,ui)}
-    updates={TARGET:patch_v6(originals[TARGET].decode()).encode(),
+    updates={TARGET:patch_v7(originals[TARGET].decode()).encode(),
              memory:patch_memory(originals[memory].decode()).encode(),
              ui:patch_ui(originals[ui].decode()).encode()}
     for p,data in updates.items():
@@ -771,6 +796,18 @@ def main():
         probe('social','Hello §wyrlz!','social',session)
         probe('followup','Doing fine I see your inference speed is pretty on point','conversation',session)
         probe('explain','What is RAM?','explain')
+        # Use separate synthetic guest sessions, never real account history.
+        chain=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())), 'ovh-grounding-'+str(uuid.uuid4()))
+        def employer(name):
+            return lambda answer: answer.strip().rstrip(".!").casefold() in (
+                name.casefold(), "you work at "+name.casefold(), "you work for "+name.casefold(),
+                "your workplace is "+name.casefold(), "you said you work at "+name.casefold())
+        probe("grounding_statement","Doing great! Waiting for work at Northstar Lantern in about an hour",None,chain)
+        probe("grounding_recall","Thank you can you tell me where I work at now",None,chain,employer("Northstar Lantern"),2)
+        probe("grounding_correction","Actually I work at Copper Harbor now.",None,chain,min_history=4)
+        probe("grounding_corrected","Where do I work now?",None,chain,employer("Copper Harbor"),2)
+        probe("grounding_unknown","Where do I work? I haven't told you yet.",None,check=lambda a: bool(re.search(r"haven.t|not (?:told|shared|provided|know)|don.t know|unknown",a,re.I)) and not re.search(r"Northstar Lantern|Copper Harbor",a,re.I))
+        print("SWRLZ_CONVERSATION_GROUNDING_OK",file=__import__("sys").stderr,flush=True)
         cpu_receipt()
         subprocess.run([PYTHON,str(SOURCE/"scripts/ovh_extended_response_qa.py")],check=True,timeout=360)
     except Exception:
