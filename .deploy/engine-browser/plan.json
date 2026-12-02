@@ -1,0 +1,146 @@
+{
+  "schema": "swrlz-browser-capture-plan-v1",
+  "name": "model-forge-controls",
+  "fixture": "clean-topology-humanoid",
+  "steps": [
+    {
+      "name": "wheel-launch-present",
+      "actions": [
+        {
+          "op": "visible",
+          "selector": "#seModelWheelLaunch"
+        }
+      ]
+    },
+    {
+      "name": "wheel-opens",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelWheelLaunch"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelWheel"
+        }
+      ]
+    },
+    {
+      "name": "studio-family",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelWheel [data-family=\"Studio\"]"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelWheel"
+        }
+      ]
+    },
+    {
+      "name": "forge-dialog-opens",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelWheel button:has-text(\"Model Forge\")"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForge"
+        },
+        {
+          "op": "hidden",
+          "selector": "#seModelWheel"
+        }
+      ]
+    },
+    {
+      "name": "load-button-present",
+      "actions": [
+        {
+          "op": "visible",
+          "selector": "#seModelForge button:has-text(\"Load\")"
+        }
+      ]
+    },
+    {
+      "name": "load-current-model",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge button:has-text(\"Load\")"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForge textarea"
+        }
+      ]
+    },
+    {
+      "name": "apply-button-present",
+      "actions": [
+        {
+          "op": "visible",
+          "selector": "#seModelForge button:has-text(\"Apply scene\")"
+        }
+      ]
+    },
+    {
+      "name": "apply-current-model",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge button:has-text(\"Apply scene\")"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForge [role=\"status\"]"
+        }
+      ]
+    },
+    {
+      "name": "minimize-forge",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge [aria-label=\"Minimize Model Forge\"]"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForgeBubble"
+        },
+        {
+          "op": "hidden",
+          "selector": "#seModelForge"
+        }
+      ]
+    },
+    {
+      "name": "restore-forge",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForgeBubble"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelForge"
+        }
+      ]
+    },
+    {
+      "name": "close-forge",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge [aria-label=\"Close Model Forge\"]"
+        },
+        {
+          "op": "hidden",
+          "selector": "#seModelForge"
+        }
+      ]
+    }
+  ]
+}
