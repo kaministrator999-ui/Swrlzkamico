@@ -19,6 +19,7 @@ NATIVE="""const seForgeTokens=new WeakMap();let seForgeSequence=0;
 const seForgeActive=()=>active==="modeler"?(usingScratch()?readDraft():currentProject?.kind==="model-atelier"?currentProject.modelAtelier:null):null;
 const seForgeToken=doc=>{if(!seForgeTokens.has(doc))seForgeTokens.set(doc,++seForgeSequence);return seForgeTokens.get(doc)};
 window.SWYRL_ENGINE_MODEL_FORGE_NATIVE=Object.freeze({
+identity(){const doc=seForgeActive();return doc?seForgeToken(doc):null},
 snapshot(){const doc=seForgeActive();return doc?{token:seForgeToken(doc),document:structuredClone(doc)}:null},
 replace(data,token,expected){
  const previous=seForgeActive();
@@ -64,6 +65,8 @@ def build(dest):
             text=once(text,anchor,RENDER+anchor)
             anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
             text=once(text,anchor,anchor+NATIVE)
+            anchor="if(blankButton)blankButton.hidden=actual!=='modeler';\n  }\n }"
+            text=once(text,anchor,anchor[:-2]+"  queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));\n }")
             raw=text.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         manifest['assets'][rel]=rec(raw)
