@@ -1,6 +1,6 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "model-forge-import-and-focus",
+  "name": "model-forge-populated-roundtrip",
   "fixture": "startup",
   "steps": [
     {
@@ -22,6 +22,10 @@
         {
           "op": "visible",
           "selector": "#seModelWheel"
+        },
+        {
+          "op": "hover",
+          "selector": "#seModelWheel [data-family=\"Studio\"]"
         }
       ]
     },
@@ -152,6 +156,51 @@
           "op": "text",
           "selector": "#seModelForge [role=\"status\"]",
           "value": "Applied complete scene:"
+        }
+      ]
+    },
+    {
+      "name": "apply-populated-model",
+      "actions": [
+        {
+          "op": "fill",
+          "selector": "#seModelForge textarea",
+          "value": "{\n  \"schema\": \"swyrl-model-atelier-v1\",\n  \"name\": \"Capture fixture\",\n  \"parts\": [\n    {\n      \"id\": \"capture-sphere-1\",\n      \"kind\": \"sphere\",\n      \"name\": \"Capture sphere\",\n      \"position\": [\n        0,\n        1.6,\n        0\n      ],\n      \"rotation\": [\n        0,\n        0,\n        0\n      ],\n      \"scale\": [\n        0.6,\n        0.6,\n        0.6\n      ],\n      \"color\": \"#a78bfa\",\n      \"material\": \"gloss\",\n      \"group\": \"Capture\"\n    }\n  ],\n  \"meshGroups\": [],\n  \"references\": [],\n  \"poseFrames\": [],\n  \"poseNeutral\": {},\n  \"editedAt\": \"local\"\n}"
+        },
+        {
+          "op": "click",
+          "selector": "#seModelForge button:has-text(\"Apply scene\")"
+        },
+        {
+          "op": "attribute",
+          "selector": "#seModelForge [role=\"status\"]",
+          "attribute": "data-error",
+          "value": "false"
+        },
+        {
+          "op": "text",
+          "selector": "#seModelForge [role=\"status\"]",
+          "value": "Applied complete scene: 1 native meshes"
+        }
+      ]
+    },
+    {
+      "name": "reapply-without-duplicates",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge button:has-text(\"Apply scene\")"
+        },
+        {
+          "op": "attribute",
+          "selector": "#seModelForge [role=\"status\"]",
+          "attribute": "data-error",
+          "value": "false"
+        },
+        {
+          "op": "text",
+          "selector": "#seModelForge [role=\"status\"]",
+          "value": "Applied complete scene: 1 native meshes"
         }
       ]
     },
