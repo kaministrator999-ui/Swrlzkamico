@@ -57,6 +57,9 @@ def build(dest):
             raw=text.encode()
         elif rel=='swrlz-engine-v11.552.js':
             text=raw.decode()
+            old_blank='const blank=()=>{const base=typeof MODEL_ATELIER_CANONICAL_PROJECT!=="undefined"?structuredClone(MODEL_ATELIER_CANONICAL_PROJECT?.project?.modelAtelier||{}):{};return{...base,schema:"swyrl-model-atelier-v1",parts:[],editedAt:"local",name:"Untitled model"}};'
+            new_blank='const blank=()=>({schema:"swyrl-model-atelier-v1",name:"Untitled model",parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:"local"});'
+            text=once(text,old_blank,new_blank)
             anchor='function modelSnapshot(){return JSON.stringify(model())}'
             text=once(text,anchor,RENDER+anchor)
             anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
