@@ -1,4 +1,4 @@
-name: Vesper model review source validation
+name: Vesper native starter source validation
 on:
   push:
     branches: ['model/vesper-moonveil-phase-i']
@@ -9,21 +9,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Syntax validation
+      - name: Build exact native starter candidate
         run: |
-          node --check scripts/ovh_native_model_review.js
-          python3 -m py_compile scripts/ovh_vesper_browser_review.py
-      - name: Validate fixed review manifest
-        run: |
-          python3 - <<'PY'
-          import json,re
-          from pathlib import Path
-          m=json.loads(Path('.deploy/engine-model-review/payload/manifest.json').read_text())
-          assert m['schema']=='swrlz-native-model-review-v1'
-          assert m['target']=='vesper-moonveil'
-          assert m['asset']['path']=='vesper-moonveil.swyrl.json'
-          assert re.fullmatch('[a-f0-9]{64}',m['asset']['sha256'])
-          assert 0<m['asset']['bytes']<=16*1024*1024
-          assert len(m['landmarks'])==6
-          print('Review manifest source validation passed; no server execution or visual approval implied.')
-          PY
+          node --check scripts/ovh_vesper_native_starter.js
+          python3 -m py_compile scripts/ovh_build_vesper_native_starter.py
+          python3 scripts/ovh_build_vesper_native_starter.py
+          cp vesper-candidate/swrlz-engine-v11.552.js /tmp/vesper-runtime.mjs
+          node --check /tmp/vesper-runtime.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vesper-native-starter-candidate
+          path: vesper-candidate/
+          retention-days: 14
