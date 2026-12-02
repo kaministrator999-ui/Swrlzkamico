@@ -182,7 +182,7 @@ const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide']
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
 
 /* Model Forge: native document round-trip, no generated defaults or append. */
-let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeToken=null,forgePreviousSource=null,forgePreviousButton=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
+let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeToken=null,forgePreviousSource=null,forgePreviousButton=null,forgeRefreshTimer=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
 const forgeBlank={schema:'swyrl-model-atelier-v1',name:'Untitled model',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
 const forgeNative=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
 function forgeCurrent(){
@@ -209,11 +209,22 @@ function forgeAdopt(state){
  forgeDialog?.setAttribute('data-scene-token',String(state.token));
  forgeDialog?.setAttribute('data-scene-parts',String(state.document.parts.length));
 }
-function forgeFollow(){
+function forgeFollow(refresh=false){
  if(!forgeInput||!activeModel())return false;
  const token=forgeNative()?.identity?.();
- if(token==null||token===forgeToken)return false;
+ if(token==null||(!refresh&&token===forgeToken))return false;
  const state=forgeCurrent();
+ if(token===forgeToken){
+  const latest=JSON.stringify(state.document,null,2);
+  if(latest===forgeLast)return false;
+  if(forgeInput.value!==forgeLast){
+   forgeMessage('Model Studio changed while source was being edited. Save or copy your source, then Load the current model before applying.',true);
+   return false;
+  }
+  forgeAdopt(state);
+  forgeMessage('Synced current Model Studio: '+state.document.parts.length+' native meshes.');
+  return true;
+ }
  if(forgeLast!==null&&forgeInput.value!==forgeLast){
   forgePreviousSource=forgeInput.value;
   if(forgePreviousButton)forgePreviousButton.hidden=false;
@@ -243,7 +254,7 @@ async function forgeImport(file){
   if(!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate(next))throw Error('Native model validation rejected the imported source.');
   const now=forgeCurrent();
   if(now.token!==state.token||JSON.stringify(now.document)!==JSON.stringify(state.document)||forgeInput.value!==previous)throw Error('Model or source changed during import. Try again.');
-  forgeLast=JSON.stringify(now.document,null,2);forgeToken=now.token;
+  forgeAdopt(now);
   forgeInput.value=raw;
   forgeMessage('Imported '+next.parts.length+' native meshes. Scene unchanged. Select Apply scene to replace it.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
@@ -277,7 +288,7 @@ function forgeSync(){
  forgeDialog.hidden=!visible||forgeMode!=='open';forgeBubble.hidden=!visible||forgeMode!=='minimized'||open;
  if(!forgeBubble.hidden){const b=forgeBounds();forgePlace(forgePoint?.x??b.right-60,forgePoint?.y??b.top+(b.bottom-b.top)*.32)}
 }
-function forgeSet(mode){forgeMode=mode;forgeSync();if(mode==='open'&&!forgeDialog.hidden)forgeDialog.focus({preventScroll:true});if(mode==='minimized'&&!forgeBubble.hidden)forgeBubble.focus({preventScroll:true});if(mode==='closed')launch?.focus({preventScroll:true})}
+function forgeSet(mode){forgeMode=mode;forgeSync();if(mode==='open'&&!forgeDialog.hidden){try{forgeFollow(true)}catch(e){forgeMessage(e?.message||String(e),true)}forgeDialog.focus({preventScroll:true});}if(mode==='minimized'&&!forgeBubble.hidden)forgeBubble.focus({preventScroll:true});if(mode==='closed')launch?.focus({preventScroll:true})}
 function forgeOpen(){
  close(false);
  if(!forgeDialog){
@@ -308,6 +319,7 @@ function forgeOpen(){
   forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
   window.addEventListener('resize',forgeSync);
   window.addEventListener('swyrl-forge-scene-change',forgeSync);
+  window.addEventListener('swyrl-forge-native-edit',()=>{if(!forgeInput||forgeMode!=='open')return;clearTimeout(forgeRefreshTimer);forgeRefreshTimer=setTimeout(()=>{try{forgeFollow(true)}catch(e){forgeMessage(e?.message||String(e),true)}},180)});
  }
  const switched=forgeFollow();
  if(!switched&&(forgeLast===null||forgeInput.value===forgeLast))forgeLoad(true);
