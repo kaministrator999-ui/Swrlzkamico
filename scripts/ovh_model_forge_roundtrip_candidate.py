@@ -14,7 +14,8 @@ def rec(data):return {'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data
 RENDER="""window.SWYRL_ENGINE_MODEL_FORGE_RENDER=Object.freeze({
 validate:data=>Array.isArray(data?.parts)&&data.parts.length<=MODEL_ATELIER_LIMIT&&data.parts.every(checkPart),
 ids:()=>modelRoot2?.children.filter(o=>o.isMesh&&o.userData?.atelierId).map(o=>o.userData.atelierId)||[]
-});"""
+});
+const seForgeRenderBase=renderParts;renderParts=function(...args){const result=seForgeRenderBase.apply(this,args);window.dispatchEvent(new Event('swyrl-forge-native-edit'));return result;};"""
 NATIVE="""const seForgeTokens=new WeakMap();let seForgeSequence=0;
 const seForgeActive=()=>active==="modeler"?(usingScratch()?readDraft():currentProject?.kind==="model-atelier"?currentProject.modelAtelier:null):null;
 const seForgeToken=doc=>{if(!seForgeTokens.has(doc))seForgeTokens.set(doc,++seForgeSequence);return seForgeTokens.get(doc)};
@@ -35,6 +36,7 @@ replace(data,token,expected){
   install(next);
   const expectedIds=next.parts.map(p=>p.id).sort(),rendered=window.SWYRL_ENGINE_MODEL_FORGE_RENDER.ids().sort();
   if(JSON.stringify(rendered)!==JSON.stringify(expectedIds))throw Error("Rendered model IDs do not match the source document.");
+  if(JSON.stringify(seForgeActive())!==JSON.stringify(data))throw Error("Native document differs from the applied source.");
   if(isScratch){draftChanged=true;flushDraft()}else markDirty();
   return{ok:true,parts:expectedIds.length};
  }catch(e){try{install(previous)}catch(rollback){return{ok:false,reason:"Native rollback failed: "+String(rollback.message||rollback)}}return{ok:false,reason:String(e.message||e)}}
@@ -65,8 +67,8 @@ def build(dest):
             text=once(text,anchor,RENDER+anchor)
             anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
             text=once(text,anchor,anchor+NATIVE)
-            anchor="if(blankButton)blankButton.hidden=actual!=='modeler';\n  }\n }"
-            text=once(text,anchor,anchor[:-2]+"  queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));\n }")
+            anchor='function renderTabs(){'
+            text=once(text,anchor,anchor+"queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));")
             raw=text.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         manifest['assets'][rel]=rec(raw)
