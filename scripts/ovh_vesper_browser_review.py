@@ -32,8 +32,11 @@ def main():
     review_record=review_manifest['asset']
     require(review_record['path']==review_rel and len(review_bytes)==review_record['bytes'] and sha(review_bytes)==review_record['sha256'],'Review model digest mismatch')
     raw_model=json.loads(review_bytes)
+    require(len(review_manifest.get('landmarks',{}))<=8,'Too many review landmarks')
     require(raw_model.get('project',{}).get('canonicalId')=='model-atelier-vesper-moonveil','Incorrect native project')
-    fixture=Path('/usr/local/libexec/swrlz-native-model-review.js').read_bytes()
+    fixture_path=Path('/usr/local/libexec/swrlz-native-model-review.js')
+    require(fixture_path.is_file() and not fixture_path.is_symlink() and fixture_path.stat().st_uid==0 and not fixture_path.stat().st_mode & 0o022,'Unsafe review fixture ownership')
+    fixture=fixture_path.read_bytes()
     require(len(fixture)<65536,'Review fixture too large')
     profile=sys.argv[2] if len(sys.argv)==3 else 'mobile'
     require(profile in ('mobile','desktop'),'Invalid browser profile')
@@ -129,7 +132,7 @@ def main():
                 require(re.fullmatch(r'[a-z0-9-]{1,40}',name) is not None,'Invalid evidence name')
                 require(item['png'].startswith('data:image/png;base64,'),'Invalid evidence type')
                 data=base64.b64decode(item['png'].split(',',1)[1],validate=True)
-                require(data[:8]==b'\\x89PNG\\r\\n\\x1a\\n','Invalid PNG')
+                require(data[:8]==b'\x89PNG\r\n\x1a\n','Invalid PNG')
                 require(int.from_bytes(data[16:20],'big')==1024 and int.from_bytes(data[20:24],'big')==1024,'Invalid dimensions')
                 require(name+'.png' not in shots,'Duplicate evidence name')
                 shots[name+'.png']=data
