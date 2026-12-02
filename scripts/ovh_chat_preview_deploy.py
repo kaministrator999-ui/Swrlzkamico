@@ -392,6 +392,47 @@ def patch_v8(s):
     return s
 
 
+def patch_v9(s):
+    s=patch_v8(s)
+    if "OVH_ADAPTIVE_CONTEXT_V9" in s:return s
+    helper=r'''
+def _ovh_workplace_evidence(prompt,history):
+    """Transient, conservative user-turn evidence for simple workplace recall."""
+    q=" ".join(str(prompt).split())
+    if not re.fullmatch(r"(?:(?:thanks|thank you)[,!. ]+)?(?:(?:can|could|would) you (?:please )?tell me )?(?:where (?:do i|i) work(?: at)?(?: now| currently)?|who (?:do i|i) work for(?: now| currently)?)[?.! ]*",q,re.I):
+        return None
+    for turn in reversed(history[-24:]):
+        if turn.get("role")!="user":
+            continue
+        body=str(turn.get("content") or turn.get("text") or "")
+        # A later departure, uncertain claim, or changed job blocks stale recall.
+        if re.search(r"\b(?:i (?:quit|resigned|left my job|lost my job|changed jobs|got fired|got a new job|no longer work|do not work|don't work|might work|may work|used to work)|i(?:'m| am) (?:unemployed|not working there))\b",body,re.I):
+            return None
+        statements=re.split(r"[.!?]\s+|\n+",body)
+        for statement in reversed(statements):
+            m=re.fullmatch(r"\s*(?:actually[, ]+)?(?:i (?:currently |now )?work (?:at|for)|(?:i(?:'m| am) )?waiting (?:for work|to go to work) at)\s+(.+?)\s*[.!?]?\s*",statement,re.I)
+            if not m:
+                continue
+            name=re.sub(r"\s+(?:now|currently|today|tomorrow|tonight|in (?:about |around |roughly )?(?:an?|\d+|one|two|three|four|five|six|seven|eight|nine|ten|half)(?:\s+(?:and a half|an?))?\s+(?:hours?|minutes?))\s*$","",m.group(1),flags=re.I).strip(" .")
+            if not re.fullmatch(r"[\w][\w &'’.-]{0,79}",name) or re.search(r"\b(?:but|because|maybe|if|until|and i|or|not|used to)\b",name,re.I):
+                return None
+            return name
+    return None
+
+'''
+    s=replace_once(s,"def generate_events(payload):",helper+"def generate_events(payload):")
+    anchor='    yield {"type":"STATUS","phase":"OVH_PREFILL_PROFILE","reason":compact_kind}'
+    s=replace_once(s,anchor,r'''
+    # OVH_ADAPTIVE_CONTEXT_V9: resolve the evidence before asking the model to verbalize it.
+    if history and not programming.get("codingTask") and not cognition_is_external(response_cognition) and not any(payload.get(k) for k in ("onlineContext","archiveEvidence","privateHistoryIntent","projectThreadEvidence","attachments","uploadedFiles","forgeContext","githubAction")):
+        workplace=_ovh_workplace_evidence(prompt,history)
+        if workplace is not None:
+            system+="\nCURRENT TURN EVIDENCE (from the user's own recent statement; not external records): "+json.dumps({"relation":"regular workplace","name":workplace},ensure_ascii=False)+". The user's question asks for the workplace name, not whether a shift is in progress. Answer in one direct sentence stating that workplace. Do not add employment-status, timing, or geographic claims."
+''' + anchor)
+    ast.parse(s)
+    return s
+
+
 def patch_memory(s):
     if "OVH_MEMORY_POSTINGS_V1" in s:
         return s
@@ -438,7 +479,7 @@ def _ovh_score(docs,frequencies,query,postings=None):
 def verify_local():
     # No imported account history, credentials, or user prompt contents in receipts.
     program=r'''
-from lfm2_700m_engine import _OVHRequestTokenModel,_ovh_small_code,_candidate_structure_check,_ovh_conversation_profile
+from lfm2_700m_engine import _OVHRequestTokenModel,_ovh_small_code,_candidate_structure_check,_ovh_conversation_profile,_ovh_workplace_evidence
 from response_cognition import classify_response_cognition
 from brain_programming import programming_intent
 from chatgpt_account_memory import _ovh_postings,_ovh_score
@@ -475,6 +516,21 @@ for p2 in ("Find the latest news","Write a Python function","Remember what we ta
     i2=programming_intent(p2,h,[],{})
     assert not _ovh_conversation_profile(p2,classify_response_cognition(p2,h,i2),i2,{},h),p2
 assert not _ovh_conversation_profile("Hey",classify_response_cognition("Hey",h,{}),{},{"archiveEvidence":"fixture"},h)
+# Evidence selection is independent of model inference and never reads assistant guesses.
+def usr(s): return {"role":"user","content":s}
+def bot(s): return {"role":"assistant","content":s}
+q="Thank you can you tell me where I work at now"
+h=[usr("Doing great! Waiting for work at Northstar Lantern in about an hour"),bot("Have a good shift.")]
+assert _ovh_workplace_evidence(q,h)=="Northstar Lantern"
+assert _ovh_workplace_evidence("Where do I work now?",h+[usr("Actually I work at Copper Harbor now. My next shift begins tomorrow.")])=="Copper Harbor"
+assert _ovh_workplace_evidence("Where do I work?",[usr("I work at Silver Finch. My shift starts in two hours.")])=="Silver Finch"
+assert _ovh_workplace_evidence(q,[bot("You work at Northstar Lantern.")]) is None
+assert _ovh_workplace_evidence(q,h+[usr("I quit my job.")]) is None
+assert _ovh_workplace_evidence(q,h+[usr("I might work at Silver Finch.")]) is None
+assert _ovh_workplace_evidence(q,[usr("My friend works at Silver Finch.")]) is None
+assert _ovh_workplace_evidence("Where am I physically right now?",h) is None
+assert _ovh_workplace_evidence("Write code to show where I work",h) is None
+print("SWRLZ_GROUNDING_EVIDENCE_FIXTURES_OK")
 docs=[{"id":i,"timestamp":i%31,"terms":{"common":2,"term"+str(i%401):1},
        "titleTokens":{"term"+str(i%401)}} for i in range(12000)]
 freq=Counter(w for d in docs for w in d["terms"])
@@ -785,7 +841,7 @@ def main():
     memory=PREVIEW/"chatgpt_account_memory.py"
     ui=PREVIEW/"chat/§wyrlz/index.html"
     originals={p:p.read_bytes() for p in (TARGET,memory,ui)}
-    updates={TARGET:patch_v8(originals[TARGET].decode()).encode(),
+    updates={TARGET:patch_v9(originals[TARGET].decode()).encode(),
              memory:patch_memory(originals[memory].decode()).encode(),
              ui:patch_ui(originals[ui].decode()).encode()}
     for p,data in updates.items():
