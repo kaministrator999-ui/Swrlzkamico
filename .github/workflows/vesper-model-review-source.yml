@@ -1,0 +1,29 @@
+name: Vesper model review source validation
+on:
+  push:
+    branches: ['model/vesper-moonveil-phase-i']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax validation
+        run: |
+          node --check scripts/ovh_native_model_review.js
+          python3 -m py_compile scripts/ovh_vesper_browser_review.py
+      - name: Validate fixed review manifest
+        run: |
+          python3 - <<'PY'
+          import json,re
+          from pathlib import Path
+          m=json.loads(Path('.deploy/engine-model-review/payload/manifest.json').read_text())
+          assert m['schema']=='swrlz-native-model-review-v1'
+          assert m['target']=='vesper-moonveil'
+          assert m['asset']['path']=='vesper-moonveil.swyrl.json'
+          assert re.fullmatch('[a-f0-9]{64}',m['asset']['sha256'])
+          assert 0<m['asset']['bytes']<=16*1024*1024
+          assert len(m['landmarks'])==6
+          print('Review manifest source validation passed; no server execution or visual approval implied.')
+          PY
