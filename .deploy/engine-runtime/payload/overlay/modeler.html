@@ -10925,98 +10925,7 @@ function activeModel(p=panel()){if(!p||p.hidden||p.dataset.se496Studio!=='model'
 function place(el,i,n,r,offset=-90){const a=(offset+i*360/n)*Math.PI/180;el.style.left=(50+Math.cos(a)*r)+'%';el.style.top=(50+Math.sin(a)*r)+'%'}
 const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide'],['splitEdge','Split edge'],['solidify','Solidify'],['deleteFaces','Delete faces'],['fillHole','Fill hole'],['repairNormals','Repair normals']];
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
-
-/* Model Forge: bounded declarative model source, native editable document, non-modal viewport dialog. */
-let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
-const forgeExample=JSON.stringify({name:'Forge example',parts:[{kind:'sphere',name:'Head',position:[0,1.65,0],scale:[.25,.3,.25],color:'#c2a4e7'},{kind:'cylinder',name:'Body',position:[0,.95,0],scale:[.36,.65,.25],color:'#788fae'}]},null,2);
-function forgeBuild(raw){
- if(typeof raw!=='string'||raw.length>1200000)throw Error('Source exceeds the 1.2 MB limit.');
- const value=JSON.parse(raw), parts=value?.parts;
- if(!value||!Array.isArray(parts)||!parts.length||parts.length>96)throw Error('Provide 1–96 parts in a JSON model recipe.');
- const vector=(v,f,min,max)=>{v=v??f;if(!Array.isArray(v)||v.length!==3||v.some(x=>typeof x!=='number'||!Number.isFinite(x)||x<min||x>max))throw Error('Invalid transform vector.');return v.slice()};
- const label=(v,f)=>typeof v==='string'&&v.trim()?v.trim().slice(0,80):f;
- let vertexBudget=0,triangleBudget=0;
- const result=parts.map((p,i)=>{
-  if(!p||!['sphere','box','cone','cylinder','topologyMesh'].includes(p.kind))throw Error('Unsupported part kind at part '+(i+1));
-  const color=p.color??'#b6a2dd',material=p.material??'matte';
-  if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||!['matte','gloss','metal','silk','emissive'].includes(material))throw Error('Invalid color or material at part '+(i+1));
-  const part={id:'forge-'+(i+1),name:label(p.name,'Mesh '+(i+1)),kind:p.kind,position:vector(p.position,[0,0,0],-100,100),rotation:vector(p.rotation,[0,0,0],-100,100),scale:vector(p.scale,[1,1,1],.006,20),color,material,group:label(p.group,'Model Forge')};
-  if(p.kind==='topologyMesh'){
-   const t=p.topologyMesh,positions=t?.positions,indices=t?.indices,uvs=t?.uvs;
-   if(!Array.isArray(positions)||positions.length<9||positions.length%3||positions.some(x=>typeof x!=='number'||!Number.isFinite(x)||Math.abs(x)>100))throw Error('Invalid mesh positions at part '+(i+1));
-   const n=positions.length/3;vertexBudget+=n;
-   if(!Array.isArray(indices)||indices.length<3||indices.length%3||indices.some(x=>!Number.isInteger(x)||x<0||x>=n))throw Error('Invalid triangle indices at part '+(i+1));
-   triangleBudget+=indices.length/3;
-   if(vertexBudget>50000||triangleBudget>100000)throw Error('Model exceeds the geometry budget.');
-   if(!Array.isArray(uvs)||uvs.length!==n*2||uvs.some(x=>typeof x!=='number'||!Number.isFinite(x)||Math.abs(x)>100))throw Error('Provide two UV coordinates per mesh vertex.');
-   for(let j=0;j<indices.length;j+=3){const a=indices[j],b=indices[j+1],c=indices[j+2];if(a===b||b===c||a===c)throw Error('Repeated triangle index at part '+(i+1));}
-   part.topologyMesh={positions:positions.slice(),indices:indices.slice(),uvs:uvs.slice()};
-  }
-  return part;
- });
- return {schema:'swyrl-model-atelier-v1',name:label(value.name,'Model Forge'),parts:result,meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
-}
-function forgeMessage(text,error=false){forgeStatus.textContent=text;forgeStatus.dataset.error=String(error)}
-function forgeGenerate(){
- try{
-  const ws=window.SWYRL_ENGINE_WORKSPACES;
-  if(!activeModel()||!ws?.usingScratch?.()||typeof ws.loadStandaloneModel!=='function')throw Error('Open a blank untitled Model Studio project first.');
-  if(pending())throw Error('Apply or cancel the active modeling preview first.');
-  const next=forgeBuild(forgeInput.value),current=ws.scratchModel?.();
-  if(current?.parts?.length&&JSON.stringify(current)!==forgeLast&&!window.confirm('Replace the current untitled model? Save or export any edits you want to keep first.'))return;
-  if(!ws.loadStandaloneModel(next))throw Error('The native model loader rejected this recipe.');
-  forgeLast=JSON.stringify(ws.scratchModel?.());
-  forgeMessage('Generated '+next.parts.length+' editable mesh'+(next.parts.length===1?'':'es')+'.');
- }catch(e){forgeMessage(e?.message||String(e),true)}
-}
-function forgeBounds(){
- const viewport=panel()?.querySelector('.atelier-viewport')||panel();
- const r=viewport?.getBoundingClientRect();
- if(!r||r.width<50||r.height<50)return {left:0,top:0,right:innerWidth,bottom:innerHeight};
- return {left:Math.max(0,r.left),top:Math.max(0,r.top),right:Math.min(innerWidth,r.right),bottom:Math.min(innerHeight,r.bottom)};
-}
-function forgePlace(x,y){
- const b=forgeBounds(),w=forgeBubble.offsetWidth||48,h=forgeBubble.offsetHeight||48;
- forgePoint={x:Math.max(b.left,Math.min(x,Math.max(b.left,b.right-w))),y:Math.max(b.top,Math.min(y,Math.max(b.top,b.bottom-h)))};
- forgeBubble.style.left=forgePoint.x+'px';forgeBubble.style.top=forgePoint.y+'px';
-}
-function forgeSync(){
- if(!forgeDialog)return;
- const visible=activeModel();
- forgeDialog.hidden=!visible||forgeMode!=='open';forgeBubble.hidden=!visible||forgeMode!=='minimized'||open;
- if(!forgeBubble.hidden){const b=forgeBounds();forgePlace(forgePoint?.x??b.right-60,forgePoint?.y??b.top+12)}
-}
-function forgeSet(mode){forgeMode=mode;forgeSync();if(mode==='open'&&!forgeDialog.hidden)forgeInput.focus({preventScroll:true});if(mode==='minimized'&&!forgeBubble.hidden)forgeBubble.focus({preventScroll:true});if(mode==='closed')launch?.focus({preventScroll:true})}
-function forgeOpen(){
- close(false);
- if(!forgeDialog){
-  const style=make('style','',doc.head);style.textContent=
-  '#seModelForge[hidden],#seModelForgeBubble[hidden]{display:none!important}#seModelForge{position:fixed;z-index:2147482001;left:50%;top:50%;transform:translate(-50%,-50%);width:min(650px,94vw);max-height:85dvh;box-sizing:border-box;overflow:auto;display:grid;gap:10px;padding:14px;border:1px solid #bb94f5;border-radius:18px;background:linear-gradient(145deg,#201a35,#15243a);box-shadow:0 12px 50px #000b;color:#efe3ff;font:14px system-ui}#seModelForge header,#seModelForge footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#seModelForge header strong{flex:1}#seModelForge button,#seModelForgeBubble{border:1px solid #9479c3;border-radius:12px;color:#eee6ff;background:#372951;min-height:44px;padding:6px 12px;cursor:pointer}#seModelForge textarea{width:100%;box-sizing:border-box;min-height:120px;height:min(44dvh,360px);resize:vertical;background:#100e20;color:#e7defa;border:1px solid #776598;border-radius:10px;padding:10px;font:13px/1.5 monospace;tab-size:2}#seModelForge [role=status]{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#aeeed9}#seModelForge [data-error=true]{color:#ffc5cb}#seModelForgeBubble{position:fixed;z-index:2147482001;width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;font-size:21px;font-weight:600;touch-action:none;box-shadow:0 0 14px #b480ed80;user-select:none}';
-  forgeDialog=make('section','',doc.body);forgeDialog.id='seModelForge';forgeDialog.setAttribute('role','dialog');forgeDialog.setAttribute('aria-label','Model Forge');forgeDialog.hidden=true;
-  const head=make('header','',forgeDialog);make('strong','',head).textContent='§E · Model Forge';
-  btn(head,'','−',()=>forgeSet('minimized')).setAttribute('aria-label','Minimize Model Forge');
-  btn(head,'','×',()=>forgeSet('closed')).setAttribute('aria-label','Close Model Forge');
-  make('div','',forgeDialog).textContent='Paste a model recipe. Generate replaces the untitled draft, not a saved project. Supports primitives and indexed UV meshes.';
-  forgeInput=make('textarea','',forgeDialog);forgeInput.setAttribute('aria-label','Model Forge source');forgeInput.spellcheck=false;forgeInput.value=forgeExample;
-  const foot=make('footer','',forgeDialog);
-  btn(foot,'','Generate',forgeGenerate);
-  btn(foot,'','Save source',()=>{try{const url=URL.createObjectURL(new Blob([forgeInput.value],{type:'application/json'}));const a=make('a','',doc.body);a.href=url;a.download='model-forge.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);forgeMessage('Source export requested.')}catch(e){forgeMessage(e.message,true)}});
-  btn(foot,'','Copy source',async()=>{try{await navigator.clipboard.writeText(forgeInput.value);forgeMessage('Source copied.')}catch(e){forgeMessage('Select the source and copy manually.',true)}});
-  btn(foot,'','Example',()=>{if(forgeInput.value!==forgeExample&&!window.confirm('Replace the current source with the example?'))return;forgeInput.value=forgeExample;forgeMessage('Example loaded; model unchanged.')});
-  forgeStatus=make('div','',forgeDialog);forgeStatus.setAttribute('role','status');
-  forgeBubble=btn(doc.body,'','§F',()=>{if(!forgeDrag?.moved){close(false);forgeSet('open')}});forgeBubble.id='seModelForgeBubble';forgeBubble.title='Drag or restore Model Forge';forgeBubble.setAttribute('aria-label','Restore Model Forge');forgeBubble.hidden=true;
-  for(const el of [forgeDialog,forgeBubble]){el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('click',e=>e.stopPropagation());el.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();forgeSet('minimized')}})}
-  forgeBubble.addEventListener('pointerdown',e=>{if(e.button!==0)return;const r=forgeBubble.getBoundingClientRect();forgeDrag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};forgeBubble.setPointerCapture(e.pointerId)});
-  forgeBubble.addEventListener('pointermove',e=>{if(forgeDrag?.id!==e.pointerId)return;if(Math.hypot(e.clientX-forgeDrag.x,e.clientY-forgeDrag.y)>5)forgeDrag.moved=true;if(forgeDrag.moved)forgePlace(e.clientX-forgeDrag.dx,e.clientY-forgeDrag.dy)});
-  forgeBubble.addEventListener('pointerup',e=>{if(forgeDrag?.id!==e.pointerId)return;if(forgeBubble.hasPointerCapture(e.pointerId))forgeBubble.releasePointerCapture(e.pointerId);setTimeout(()=>{forgeDrag=null},0)});
-  forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
-  window.addEventListener('resize',forgeSync);
-  forgeMessage('Ready. Generate the example or paste a replacement recipe.');
- }
- forgeSet('open');
-}
-
-function nativeItems(family=chosen){const p=panel();if(family==='Studio')return [{name:'Account',kind:'account'},{name:'Studio controls',kind:'studio'},{name:'Projects',kind:'studio',disabled:!p?.querySelector('#se320ModelProjects')},{name:'UV editor',kind:'studio',disabled:!p?.querySelector('#se355UVEditorOpen')},{name:'Mesh library',kind:'studio',disabled:!p?.querySelector('#se251ModelLibrary')},{name:'Model Forge',kind:'studio'}];if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
+function nativeItems(family=chosen){const p=panel();if(family==='Studio')return [{name:'Account',kind:'account'},{name:'Studio controls',kind:'studio'},{name:'Projects',kind:'studio',disabled:!p?.querySelector('#se320ModelProjects')},{name:'UV editor',kind:'studio',disabled:!p?.querySelector('#se355UVEditorOpen')},{name:'Mesh library',kind:'studio',disabled:!p?.querySelector('#se251ModelLibrary')}];if(family==='Transform')return [...(p?.querySelectorAll('#se320ModelTransform [data-se320-transform]')||[])].filter(b=>['move','rotate','scale'].includes(b.dataset.se320Transform)).map(b=>({name:b.dataset.se320Transform[0].toUpperCase()+b.dataset.se320Transform.slice(1),kind:'transform',key:b.dataset.se320Transform,disabled:b.disabled||b.getAttribute('aria-disabled')==='true',pressed:b.getAttribute('aria-pressed')==='true'}));if(api()?.inspect()?.family===family&&flyoutItems().length)return flyoutItems();if(family==='Sculpt'||family==='Topology')return meshOps.map(([kind,name])=>({name,kind}));const names=window.SWYRL_E_CONTEXT?.groups?.()?.[family]||[];return [...new Set(names.filter(n=>typeof n==='string'&&n.trim()))].map(name=>({name,kind:'native'}))}
 function availableFamilies(){return families.filter(family=>nativeItems(family).length>0)}
 function labelButton(b,name){b.textContent='';const label=make('span','se-wheel-label',b);label.textContent=name;b.title=name;return label}
 function fitLabels(){if(!open)return;for(const label of stage.querySelectorAll('.se-wheel-label')){label.style.fontSize='';let size=parseFloat(getComputedStyle(label).fontSize);while(label.clientWidth&&label.scrollWidth>label.clientWidth+1&&size>10){size-=.5;label.style.fontSize=size+'px'}}}
@@ -11031,7 +10940,7 @@ function selectTool(item){
  const a=api();const native=nativeItems().find(x=>x.name===item.name&&x.kind===item.kind);
  if(!native||native.disabled||!a?.inspect()){status('Tool is no longer available. Reopen its category.');return}
  if(item.kind==='account'){close();document.dispatchEvent(new Event('swrlz:open-account'));return}
- if(item.kind==='studio'){if(item.name==='Model Forge'){forgeOpen();return}close();if(item.name==='Mesh library'){toggleLibrary();return}const head=panel()?.querySelector('.atelier-head');if(item.name==='Studio controls'){head?.setAttribute('data-se-wheel-studio-open','true');head?.querySelector('#se496ModeTabs button')?.focus({preventScroll:true});return}const target=panel()?.querySelector(item.name==='Projects'?'#se320ModelProjects':'#se355UVEditorOpen');target?.click();return}
+ if(item.kind==='studio'){close();if(item.name==='Mesh library'){toggleLibrary();return}const head=panel()?.querySelector('.atelier-head');if(item.name==='Studio controls'){head?.setAttribute('data-se-wheel-studio-open','true');head?.querySelector('#se496ModeTabs button')?.focus({preventScroll:true});return}const target=panel()?.querySelector(item.name==='Projects'?'#se320ModelProjects':'#se355UVEditorOpen');target?.click();return}
  if(item.kind==='transform'){const b=panel()?.querySelector('#se320ModelTransform [data-se320-transform="'+native.key+'"]');if(!b||b.disabled){status('Select an editable mesh first.');return}b.click();if(b.getAttribute('aria-pressed')==='true'){close();return}requestAnimationFrame(()=>{if(!open)return;if(b.getAttribute('aria-pressed')==='true')close();else status('Native gizmo not active. Check selection.');});return}
  if(a.inspect().family!==chosen)a.chooseFamily(chosen);
  const actual=flyoutItems().find(x=>x.name===item.name&&x.kind===item.kind);
@@ -11062,10 +10971,10 @@ function renderTools(){toolRing.replaceChildren();const items=chosen?nativeItems
 
 function layout(){const w=stage.clientWidth;if(!w)return;geometry={cx:w/2,cy:w/2,rx1:w*.32,ry1:w*.32};svg.setAttribute('viewBox','0 0 '+w+' '+w);const aura=svg.querySelector('.sw-aura');for(const [k,v] of Object.entries({cx:w/2,cy:w/2,rx:w/2,ry:w/2}))aura.setAttribute(k,v);for(const [cl,r] of [['.sw-guide',w*.32],['.sw-outer-guide',w*.42]])svg.querySelector(cl).setAttribute('d','M'+w/2+' '+(w/2-r)+'a'+r+' '+r+' 0 1 1 0 '+(r*2)+'a'+r+' '+r+' 0 1 1 0 '+(-r*2));dragon(0);fitLabels()}
 function tick(t){if(!open)return;if(t-last>33){last=t;dragon(t*.0016)}frame=requestAnimationFrame(tick)}
-function show(){if(open||!activeModel()||!api()?.inspect())return;if(forgeMode==='open')forgeSet('minimized');panel()?.querySelector('.atelier-head')?.removeAttribute('data-se-wheel-studio-open');open=true;forgeSync();overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();const available=availableFamilies();chosen=chosen==='Transform'&&available.includes(chosen)?chosen:available.includes(s.family)?s.family:available[0]||'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');hub.focus({preventScroll:true});layout();if(!reduce())frame=requestAnimationFrame(tick)}
-function close(focus=true){if(!open)return;open=false;forgeSync();cancelAnimationFrame(frame);frame=0;overlay.hidden=true;overlay.inert=true;launch?.setAttribute('aria-expanded','false');if(focus&&activeModel())launch?.focus({preventScroll:true})}
+function show(){if(open||!activeModel()||!api()?.inspect())return;panel()?.querySelector('.atelier-head')?.removeAttribute('data-se-wheel-studio-open');open=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute('aria-expanded','true');const s=api().inspect();const available=availableFamilies();chosen=chosen==='Transform'&&available.includes(chosen)?chosen:available.includes(s.family)?s.family:available[0]||'';page=0;renderCats();renderTools();status(chosen?'Choose a tool or category':'Choose a modeling category');hub.focus({preventScroll:true});layout();if(!reduce())frame=requestAnimationFrame(tick)}
+function close(focus=true){if(!open)return;open=false;cancelAnimationFrame(frame);frame=0;overlay.hidden=true;overlay.inert=true;launch?.setAttribute('aria-expanded','false');if(focus&&activeModel())launch?.focus({preventScroll:true})}
 function syncDock(p){const dock=p?.querySelector('.atelier-viewport-controls');if(dock===dockTarget)return;dockObserver?.disconnect();dockTarget=dock;if(!dock)return;const update=()=>{const height=Math.ceil(dock.getBoundingClientRect().height);p.style.setProperty('--se-wheel-dock-reserve',(height+12)+'px')};update();if(typeof ResizeObserver!=='undefined'){dockObserver=new ResizeObserver(update);dockObserver.observe(dock)}}
-function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head||!api()?.inspect())return;syncDock(p);forgeSync();if(owner===p&&launch?.isConnected){const hidden=!activeModel(p);if(crown.hidden!==hidden)crown.hidden=hidden;if(launch.hidden!==hidden)launch.hidden=hidden;if(hidden){close(false);head.removeAttribute('data-se-wheel-studio-open')}const mode=api()?.inspect()?.tool||'Modeling';if(crownStatus.textContent!==mode)crownStatus.textContent=mode;return}
+function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head||!api()?.inspect())return;syncDock(p);if(owner===p&&launch?.isConnected){const hidden=!activeModel(p);if(crown.hidden!==hidden)crown.hidden=hidden;if(launch.hidden!==hidden)launch.hidden=hidden;if(hidden){close(false);head.removeAttribute('data-se-wheel-studio-open')}const mode=api()?.inspect()?.tool||'Modeling';if(crownStatus.textContent!==mode)crownStatus.textContent=mode;return}
  close(false);crown?.remove();owner=p;crown=make('div','se-wheel-crown');crown.id='seModelWheelCrown';head.prepend(crown);const art=doc.createElementNS('http://www.w3.org/2000/svg','svg');art.setAttribute('class','se-wheel-crown-art');art.setAttribute('viewBox','0 0 400 72');art.setAttribute('preserveAspectRatio','none');art.setAttribute('aria-hidden','true');art.innerHTML="<defs><linearGradient id=\"seWheelCrownLight\"><stop stop-color=\"#72dfff\" stop-opacity=\".15\"/><stop offset=\".32\" stop-color=\"#9b6cff\" stop-opacity=\".7\"/><stop offset=\".5\" stop-color=\"#f3d2ff\"/><stop offset=\".72\" stop-color=\"#9e76ff\" stop-opacity=\".65\"/><stop offset=\"1\" stop-color=\"#76ebff\" stop-opacity=\".15\"/></linearGradient></defs><g fill=\"none\" stroke-linecap=\"round\"><path class=\"sw-crown-bloom\" d=\"M4 14 Q52 8 112 8 C170 8 165 51 200 51 C235 51 230 8 288 8 Q350 8 396 14\"/><path class=\"sw-crown-ribbon\" d=\"M4 14 Q52 8 112 8 C170 8 165 51 200 51 C235 51 230 8 288 8 Q350 8 396 14\"/><path class=\"sw-crown-thread\" d=\"M23 4 C108 21 140 -8 170 22 Q200 72 230 22 C260 -8 292 21 377 4\"/><path class=\"sw-crown-orbit\" d=\"M153 30 A47 35 0 0 0 247 30 M144 32 A56 42 0 0 0 256 32\"/><path class=\"sw-crown-wing\" d=\"M38 9 C84 4 103 -11 145 4 S178 45 200 51 M362 9 C316 4 297 -11 255 4 S222 45 200 51\"/><path class=\"sw-crown-wing-light\" d=\"M80 5 C118 -13 141 -3 159 16 S181 49 200 51 M320 5 C282 -13 259 -3 241 16 S219 49 200 51\"/><path class=\"sw-crown-titleline\" d=\"M39 53 H149\"/><path class=\"sw-crown-current\" d=\"M39 53 H102\"/><circle cx=\"200\" cy=\"63\" r=\"1.8\" fill=\"#a9efff\" stroke=\"none\"/><path d=\"M200 67 l2 2 -2 2 -2 -2Z\" fill=\"#dfc9ff\" stroke=\"none\"/></g>";crown.append(art);const label=btn(crown,'se-wheel-crown-name','',toggleLibrary);label.setAttribute('aria-label','Toggle mesh library');label.setAttribute('aria-controls','se251ModelLibrary');if(!p.dataset.seWheelLibrary)p.dataset.seWheelLibrary='closed';label.setAttribute('aria-expanded',String(p.dataset.seWheelLibrary==='open'));const mark=make('span','se-wheel-crown-mark',label);mark.textContent='◈';mark.setAttribute('aria-hidden','true');const title=make('span','',label);title.textContent='Model Studio';const chevron=make('span','se-wheel-crown-chevron',label);chevron.textContent='⌄';chevron.setAttribute('aria-hidden','true');label.title='Toggle mesh library';launch=btn(crown,'','§',show);crownStatus=make('div','se-wheel-crown-status',crown);crownStatus.textContent=api()?.inspect()?.tool||'Modeling';p.dataset.seWheelChrome='true';crown.hidden=!activeModel(p);launch.id='seModelWheelLaunch';launch.setAttribute('aria-label','Open Modeling §wheelie');launch.setAttribute('aria-expanded','false');launch.setAttribute('aria-controls','seModelWheel');launch.hidden=!activeModel(p);
  if(overlay)return;
  overlay=make('div','',doc.body);overlay.id='seModelWheel';overlay.hidden=true;overlay.inert=true;overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Modeling §wheelie');
@@ -11080,55 +10989,9 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-14-model-forge',inspect:()=>({forgeMode,open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-13',inspect:()=>({open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
 })();
 </script>
-<script id="seModelForgeReview">/* Candidate-only Model Forge verification on the existing OVH browser sequence. */
-(function(){
-'use strict';
-if(new URLSearchParams(location.search).get('serverqa')!=='1')return;
-const q=s=>document.querySelector(s), req=(v,m)=>{if(!v)throw Error('MODEL FORGE QA: '+m)};
-const visible=e=>!!e&&!e.hidden&&e.getClientRects().length>0;
-const click=e=>{req(visible(e)&&!e.disabled,'control unavailable');e.click()};
-const tool=name=>[...q('#seModelWheel').querySelectorAll('.se-wheel-tool')].find(b=>b.textContent.trim()===name);
-function run(){
- const ws=window.SWYRL_ENGINE_WORKSPACES;
- req(typeof ws?.loadStandaloneModel==='function','native model loader absent');
- click(q('#seModelWheelLaunch'));
- for(const a of q('#seModelWheel .se-wheel-stage')?.getAnimations()||[])a.finish();
- click(q('#seModelWheel [data-family="Studio"]'));
- click(q('#seModelWheel .se-wheel-page'));
- click(tool('Model Forge'));
- const d=q('#seModelForge'),input=d?.querySelector('textarea'),bubble=q('#seModelForgeBubble');
- req(q('#seModelWheel').hidden&&visible(d)&&input,'dialog did not replace wheel');
- const original=input.value;input.value='{"parts":[]}';
- click(d.querySelector('[aria-label="Minimize Model Forge"]'));
- req(!visible(d)&&visible(bubble),'minimize failed');
- const before=bubble.getBoundingClientRect();
- // Pointer handlers use real capture, so keyboard activation tests restore;
- // physical drag is checked separately by a browser pointer driver.
- click(bubble);
- req(visible(d)&&!visible(bubble)&&input.value==='{"parts":[]}','restore lost source');
- input.value=original;
- click(d.querySelector('[aria-label="Minimize Model Forge"]'));
- req(visible(bubble)&&before.width>=44&&before.height>=44,'bubble too small');
- click(q('#seModelWheelLaunch'));
- req(!visible(bubble)&&!q('#seModelWheel').hidden,'bubble obstructs wheel');
- click(q('#seModelWheel .se-wheel-hub'));
- req(visible(bubble),'bubble not restored after wheel closes');
- if(innerWidth>=1000)click(bubble);
- const note=document.createElement('div');note.textContent='MODEL FORGE QA · native loader present · dialog/minimize/restore/wheel handoff PASS';
- Object.assign(note.style,{position:'fixed',left:'8px',top:'8px',zIndex:'2147483000',background:'#221935',color:'#fff',padding:'7px',font:'12px system-ui',pointerEvents:'none'});
- document.body.append(note);
-}
-let started=false;
-document.addEventListener('click',e=>{
- if(started||!e.target?.closest?.('[data-se556-view]'))return;
- started=true;
- const trigger=()=>{if(q('#se552UVHost'))return false;try{run()}catch(e){setTimeout(()=>{throw e},0)}return true};
- setTimeout(()=>{if(trigger())return;const ob=new MutationObserver(()=>{if(trigger())ob.disconnect()});ob.observe(document.body,{childList:true,subtree:true});setTimeout(()=>ob.disconnect(),10000)},0);
-},true);
-})();</script>
 <dialog id="seAgentAccountDialog" aria-labelledby="seAgentTitle">
  <div class="se-agent-account">
   <div class="se-agent-eyebrow">§E · §C · ACCOUNT</div>
