@@ -182,12 +182,13 @@ const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide']
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
 
 /* Model Forge: bounded declarative model source, native editable document, non-modal viewport dialog. */
-let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
-const forgeExample=JSON.stringify({name:'Forge example',parts:[{kind:'sphere',name:'Head',position:[0,1.65,0],scale:[.25,.3,.25],color:'#c2a4e7'},{kind:'cylinder',name:'Body',position:[0,.95,0],scale:[.36,.65,.25],color:'#788fae'}]},null,2);
+let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeBase=null,forgeBaselineText='',forgeMode='closed',forgeDrag=null,forgePoint=null;
+const forgeNative=()=>window.SWYRL_ENGINE_MODEL_FORGE_DOCUMENT;
+const forgeFormat=raw=>raw.length<180000?JSON.stringify(JSON.parse(raw),null,2):raw;
 function forgeBuild(raw){
  if(typeof raw!=='string'||raw.length>1200000)throw Error('Source exceeds the 1.2 MB limit.');
  const value=JSON.parse(raw), parts=value?.parts;
- if(!value||!Array.isArray(parts)||!parts.length||parts.length>96)throw Error('Provide 1–96 parts in a JSON model recipe.');
+ if(!value||!Array.isArray(parts)||parts.length>96)throw Error('Provide 0–96 parts in a shorthand model recipe.');
  const vector=(v,f,min,max)=>{v=v??f;if(!Array.isArray(v)||v.length!==3||v.some(x=>typeof x!=='number'||!Number.isFinite(x)||x<min||x>max))throw Error('Invalid transform vector.');return v.slice()};
  const label=(v,f)=>typeof v==='string'&&v.trim()?v.trim().slice(0,80):f;
  let vertexBudget=0,triangleBudget=0;
@@ -212,16 +213,34 @@ function forgeBuild(raw){
  return {schema:'swyrl-model-atelier-v1',name:label(value.name,'Model Forge'),parts:result,meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
 }
 function forgeMessage(text,error=false){forgeStatus.textContent=text;forgeStatus.dataset.error=String(error)}
+function forgeRead(force){
+ const snap=forgeNative()?.snapshot?.();
+ if(!snap){forgeMessage('Native document bridge is unavailable.',true);return false}
+ const dirty=forgeBase&&forgeInput.value!==forgeBaselineText;
+ if(dirty&&(force||forgeBase.token!==snap.token)){
+  if(!window.confirm('Reload the active model and discard the unapplied editor text?')){forgeMessage('Unapplied text retained; reload current before applying to a different model.',true);return false}
+ }else if(dirty){
+  if(forgeBase.source!==snap.source)forgeMessage('Viewport model changed; reload current before applying to avoid overwriting newer edits.',true);
+  return true;
+ }
+ forgeBase=snap;forgeBaselineText=forgeFormat(snap.source);forgeInput.value=forgeBaselineText;
+ forgeMessage(snap.partCount?snap.partCount+' native meshes · full model source loaded.':'Blank model · paste a complete document or add parts.');
+ return true;
+}
 function forgeGenerate(){
  try{
-  const ws=window.SWYRL_ENGINE_WORKSPACES;
-  if(!activeModel()||!ws?.usingScratch?.()||typeof ws.loadStandaloneModel!=='function')throw Error('Open a blank untitled Model Studio project first.');
+  if(!activeModel()||!forgeBase||!forgeNative()?.replace)throw Error('Open an active Model Studio document first.');
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
-  const next=forgeBuild(forgeInput.value),current=ws.scratchModel?.();
-  if(current?.parts?.length&&JSON.stringify(current)!==forgeLast&&!window.confirm('Replace the current untitled model? Save or export any edits you want to keep first.'))return;
-  if(!ws.loadStandaloneModel(next))throw Error('The native model loader rejected this recipe.');
-  forgeLast=JSON.stringify(ws.scratchModel?.());
-  forgeMessage('Generated '+next.parts.length+' editable mesh'+(next.parts.length===1?'':'es')+'.');
+  let raw=forgeInput.value;
+  const parsed=JSON.parse(raw);
+  // Existing shorthand recipes remain supported, but native source is never
+  // rebuilt by the primitive parser or stripped of authored metadata.
+  if(parsed?.schema===undefined)raw=JSON.stringify(forgeBuild(raw));
+  if(parsed?.parts?.length===0&&forgeBase.partCount>0&&!window.confirm('Clear every mesh from the active model?'))return;
+  const result=forgeNative().replace(raw,forgeBase.token,forgeBase.source);
+  if(!result?.ok)throw Error(result?.reason||'Native document replacement failed.');
+  forgeBase=result;forgeBaselineText=forgeFormat(result.source);forgeInput.value=forgeBaselineText;
+  forgeMessage('Applied full model · '+result.partCount+' editable meshes. Previous projection replaced.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
 function forgeBounds(){
@@ -241,7 +260,7 @@ function forgeSync(){
  forgeDialog.hidden=!visible||forgeMode!=='open';forgeBubble.hidden=!visible||forgeMode!=='minimized'||open;
  if(!forgeBubble.hidden){const b=forgeBounds();forgePlace(forgePoint?.x??b.right-60,forgePoint?.y??b.top+(b.bottom-b.top)*.32)}
 }
-function forgeSet(mode){forgeMode=mode;forgeSync();if(mode==='open'&&!forgeDialog.hidden)forgeInput.focus({preventScroll:true});if(mode==='minimized'&&!forgeBubble.hidden)forgeBubble.focus({preventScroll:true});if(mode==='closed')launch?.focus({preventScroll:true})}
+function forgeSet(mode){forgeMode=mode;forgeSync();if(mode==='open'&&!forgeDialog.hidden){forgeRead(false);forgeInput.focus({preventScroll:true});}if(mode==='minimized'&&!forgeBubble.hidden)forgeBubble.focus({preventScroll:true});if(mode==='closed')launch?.focus({preventScroll:true})}
 function forgeOpen(){
  close(false);
  if(!forgeDialog){
@@ -251,13 +270,13 @@ function forgeOpen(){
   const head=make('header','',forgeDialog);make('strong','',head).textContent='§E · Model Forge';
   btn(head,'','−',()=>forgeSet('minimized')).setAttribute('aria-label','Minimize Model Forge');
   btn(head,'','×',()=>forgeSet('closed')).setAttribute('aria-label','Close Model Forge');
-  make('div','',forgeDialog).textContent='Paste a model recipe. Generate replaces the untitled draft, not a saved project. Supports primitives and indexed UV meshes.';
-  forgeInput=make('textarea','',forgeDialog);forgeInput.setAttribute('aria-label','Model Forge source');forgeInput.spellcheck=false;forgeInput.value=forgeExample;
+  make('div','',forgeDialog).textContent='Edit the complete active model document. Apply replaces its contents in the same viewport; an empty parts array clears the model. Save projects normally to retain edits.';
+  forgeInput=make('textarea','',forgeDialog);forgeInput.setAttribute('aria-label','Model Forge source');forgeInput.spellcheck=false;forgeInput.value='';
   const foot=make('footer','',forgeDialog);
-  btn(foot,'','Generate',forgeGenerate);
+  btn(foot,'','Apply model',forgeGenerate);
   btn(foot,'','Save source',()=>{try{const url=URL.createObjectURL(new Blob([forgeInput.value],{type:'application/json'}));const a=make('a','',doc.body);a.href=url;a.download='model-forge.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);forgeMessage('Source export requested.')}catch(e){forgeMessage(e.message,true)}});
   btn(foot,'','Copy source',async()=>{try{await navigator.clipboard.writeText(forgeInput.value);forgeMessage('Source copied.')}catch(e){forgeMessage('Select the source and copy manually.',true)}});
-  btn(foot,'','Example',()=>{if(forgeInput.value!==forgeExample&&!window.confirm('Replace the current source with the example?'))return;forgeInput.value=forgeExample;forgeMessage('Example loaded; model unchanged.')});
+  btn(foot,'','Reload current',()=>forgeRead(true));
   forgeStatus=make('div','',forgeDialog);forgeStatus.setAttribute('role','status');
   forgeBubble=btn(doc.body,'','§F',()=>{if(!forgeDrag?.moved){close(false);forgeSet('open')}});forgeBubble.id='seModelForgeBubble';forgeBubble.title='Drag or restore Model Forge';forgeBubble.setAttribute('aria-label','Restore Model Forge');forgeBubble.hidden=true;
   for(const el of [forgeDialog,forgeBubble]){el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('click',e=>e.stopPropagation());el.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();forgeSet('minimized')}})}
@@ -266,7 +285,7 @@ function forgeOpen(){
   forgeBubble.addEventListener('pointerup',e=>{if(forgeDrag?.id!==e.pointerId)return;if(forgeBubble.hasPointerCapture(e.pointerId))forgeBubble.releasePointerCapture(e.pointerId);setTimeout(()=>{forgeDrag=null},0)});
   forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
   window.addEventListener('resize',forgeSync);
-  forgeMessage('Ready. Generate the example or paste a replacement recipe.');
+  forgeMessage('Open a model to edit its complete native source.');
  }
  forgeSet('open');
 }
@@ -335,5 +354,5 @@ function mount(){const p=panel(),head=p?.querySelector('.atelier-head');if(!head
 function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;mount()})}
 function init(){observer=new MutationObserver(records=>{if(!owner?.isConnected||!launch?.isConnected||records.some(r=>r.type==='attributes'&&(r.target===owner||r.target.contains(owner))))schedule()});observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-se496-studio','hidden','class']});mount()}
 if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init,{once:true});else init();
-window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-14-model-forge',inspect:()=>({forgeMode,open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
+window.SWYRL_ENGINE_MODEL_WHEELIE=Object.freeze({version:'candidate-15-model-forge-document',inspect:()=>({forgeMode,open,category:chosen,page,availableFamilies:availableFamilies(),native:api()?.inspect()||null})});
 })();
