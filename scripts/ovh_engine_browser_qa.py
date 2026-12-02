@@ -164,7 +164,7 @@ def main():
                 for quality in (92,84,72,60,48,36,25):
                     data=page.screenshot(timeout=25000,scale='css',type='jpeg',quality=quality)
                     if len(data)<=360*1024:
-                        require(data.startswith(b'\\xff\\xd8') and data.endswith(b'\\xff\\xd9'),'Expected JPEG screenshot')
+                        require(data.startswith(bytes.fromhex('ffd8')) and data.endswith(bytes.fromhex('ffd9')),'Expected JPEG screenshot')
                         filename=name+'.jpg';shots[filename]=data;return filename
                 raise RuntimeError('Feature screenshot exceeds its evidence budget')
             data=page.screenshot(timeout=25000,scale='css')
