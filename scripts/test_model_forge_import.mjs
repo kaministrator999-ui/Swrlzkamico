@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js',import.meta.url),'utf8');
-const start=source.indexOf('function forgeBuild('),end=source.indexOf('function forgeGenerate(',start);
+const start=source.indexOf('function forgeBuild('),end=source.indexOf('function forgePhase(',start);
 assert(start>=0&&end>start);
 const fixture={schema:'swyrl-model-atelier-v1',name:'Import test',parts:[{id:'fixture-1',kind:'sphere'}]};
 const blank={schema:'swyrl-model-atelier-v1',name:'Blank',parts:[]};
