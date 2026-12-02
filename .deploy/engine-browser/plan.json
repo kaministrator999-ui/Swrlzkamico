@@ -1,8 +1,47 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "model-forge-controls",
-  "fixture": "clean-topology-humanoid",
+  "name": "model-forge-docked-ui",
+  "fixture": "startup",
   "steps": [
+    {
+      "name": "open-project-library",
+      "actions": [
+        {
+          "op": "click_if_visible",
+          "selector": "body:has(#projectHub:not(.show)) #openProjectsBtn"
+        },
+        {
+          "op": "visible",
+          "selector": "#projectHub"
+        }
+      ]
+    },
+    {
+      "name": "select-model-starters",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#se236StarterTab-models"
+        },
+        {
+          "op": "visible",
+          "selector": "#se236StarterModels button[data-project-template=\"clean-topology-humanoid\"]"
+        }
+      ]
+    },
+    {
+      "name": "open-native-model",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#se236StarterModels button[data-project-template=\"clean-topology-humanoid\"]"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelWheelLaunch"
+        }
+      ]
+    },
     {
       "name": "wheel-launch-present",
       "actions": [
@@ -73,6 +112,10 @@
       "actions": [
         {
           "op": "visible",
+          "selector": "#seModelForge"
+        },
+        {
+          "op": "visible",
           "selector": "#seModelForge button:has-text(\"Load\")"
         }
       ]
@@ -115,6 +158,11 @@
           "selector": "#seModelForge [role=\"status\"]",
           "attribute": "data-error",
           "value": "false"
+        },
+        {
+          "op": "text",
+          "selector": "#seModelForge [role=\"status\"]",
+          "value": "Applied complete scene:"
         }
       ]
     },
@@ -142,6 +190,15 @@
           "op": "click",
           "selector": "#seModelForgeBubble"
         },
+        {
+          "op": "visible",
+          "selector": "#seModelForge"
+        }
+      ]
+    },
+    {
+      "name": "restored-dialog-observed",
+      "actions": [
         {
           "op": "visible",
           "selector": "#seModelForge"
