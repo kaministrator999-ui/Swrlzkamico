@@ -18,6 +18,80 @@ def load_file(root,rel):
     require(path.resolve().is_relative_to(root.resolve()) and path.is_file(),'Missing/unsafe asset: '+rel)
     require(path.stat().st_size<=16*1024*1024,'Asset too large: '+rel)
     return path.read_bytes()
+
+PLAN_SCHEMA='swrlz-browser-capture-plan-v1'
+PLAN_ACTIONS={'click','click_if_visible','fill','press','hover','scroll','check','uncheck','visible','hidden','text','value','attribute'}
+PLAN_FIELDS={'click':set(),'click_if_visible':set(),'fill':{'value'},'press':{'key'},'hover':set(),'scroll':set(),'check':set(),'uncheck':set(),'visible':set(),'hidden':set(),'text':{'value'},'value':{'value'},'attribute':{'attribute','value'}}
+def plan_digest(plan):
+    return sha(json.dumps(plan,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode())
+def validate_capture_plan(plan):
+    require(type(plan) is dict and set(plan)=={'schema','name','fixture','steps'},'Invalid capture plan fields')
+    require(plan['schema']==PLAN_SCHEMA,'Unsupported capture plan schema')
+    require(type(plan['name']) is str and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}',plan['name']),'Invalid plan name')
+    require(plan['fixture'] in ('startup','clean-topology-humanoid'),'Unsupported isolated fixture')
+    steps=plan['steps']
+    require(type(steps) is list and 1<=len(steps)<=16,'Expected 1–16 capture steps')
+    seen=set();total=0
+    for step in steps:
+        require(type(step) is dict and set(step)=={'name','actions'},'Invalid step fields')
+        name=step['name']
+        require(type(name) is str and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}',name) and name not in seen,'Invalid or duplicate step name')
+        seen.add(name)
+        actions=step['actions']
+        require(type(actions) is list and 1<=len(actions)<=4,'Expected 1–4 actions per capture')
+        total+=len(actions)
+        for action in actions:
+            require(type(action) is dict,'Invalid action')
+            op=action.get('op')
+            require(type(op) is str and op in PLAN_ACTIONS,'Unsupported browser action')
+            require(set(action)=={'op','selector'}|PLAN_FIELDS[op],'Unexpected action fields')
+            s=action['selector']
+            require(type(s) is str and 1<=len(s)<=240 and not any(ord(x)<32 for x in s) and '>>' not in s,'Invalid CSS selector')
+            if 'value' in action:
+                v=action['value']
+                require(type(v) is str and len(v.encode())<=(512*1024 if op=='fill' else 500),'Invalid text length')
+            if op=='press':require(action['key'] in ('Enter','Escape','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Backspace','Delete'),'Unsupported key')
+            if op=='attribute':require(type(action['attribute']) is str and re.fullmatch(r'(?:data-[a-z0-9-]+|aria-[a-z0-9-]+|role|class|title|hidden|disabled)',action['attribute']),'Unsupported attribute')
+    require(total<=48,'Too many actions')
+    return plan
+def run_capture_plan(page,shot,plan):
+    """Run only bounded UI actions in the pre-existing isolated browser context."""
+    rows=[];deadline=time.monotonic()+125
+    for step in plan['steps']:
+        status='SUCCESS';reason='';name=step['name'];observations=[]
+        try:
+            require(time.monotonic()<deadline,'Plan time budget exhausted')
+            for action in step['actions']:
+                remaining=int((deadline-time.monotonic())*1000)
+                require(remaining>0,'Plan time budget exhausted')
+                timeout=min(3500,remaining)
+                op=action['op'];loc=page.locator('css='+action['selector'])
+                if op=='click_if_visible':
+                    if loc.is_visible():loc.click(timeout=timeout)
+                    else:observations.append('Optional target not visible; skipped')
+                elif op=='click':loc.click(timeout=timeout)
+                elif op=='fill':loc.fill(action['value'],timeout=timeout)
+                elif op=='press':loc.press(action['key'],timeout=timeout)
+                elif op=='hover':loc.hover(timeout=timeout)
+                elif op=='scroll':loc.scroll_into_view_if_needed(timeout=timeout)
+                elif op=='check':loc.check(timeout=timeout)
+                elif op=='uncheck':loc.uncheck(timeout=timeout)
+                elif op in ('visible','hidden'):loc.wait_for(state=op,timeout=timeout)
+                elif op=='text':require(action['value'] in loc.inner_text(timeout=timeout),'Expected text not observed')
+                elif op=='value':require(loc.input_value(timeout=timeout)==action['value'],'Expected input value not observed')
+                elif op=='attribute':require(loc.get_attribute(action['attribute'],timeout=timeout)==action['value'],'Expected attribute not observed')
+        except Exception as e:
+            status='FAILED';reason=str(e)[:700]
+        filename=None;capture_error=None
+        try:
+            require(time.monotonic()<deadline,'Capture time budget exhausted')
+            filename=shot(f'{len(rows)+1:02d}-{status}-{name}')
+        except Exception as e:
+            status='FAILED';capture_error=str(e)[:700]
+            reason=reason or 'Screenshot capture failed'
+        rows.append({'feature':name,'status':status,'reason':reason,'screenshot':filename,'captureError':capture_error,'visualReview':'PENDING','observations':observations})
+    return rows
+
 def forge_evidence(page,shot):
     """Feature-specific captures; interaction outcomes never imply visual approval."""
     steps=[]
@@ -107,7 +181,7 @@ def main():
     receipt_path=LIVE/'.swrlz-starter-receipt.json'
     if not receipt_path.exists():receipt_path=LIVE/'SOURCE.json'
     live_receipt=json.loads(receipt_path.read_text())
-    assets={}
+    assets={};plan=None
     for rel in ('modeler.html',RUNTIME,SCENE):
         data=load_file(LIVE,rel);record=live_receipt['assets'][rel]
         require(sha(data)==record['sha256'] and len(data)==record['bytes'],'Live receipt mismatch: '+rel)
@@ -119,6 +193,9 @@ def main():
             manifest=json.loads((root/'manifest.json').read_text())
             require(manifest['schema']==schema and manifest['target']==str(LIVE),'Bad candidate manifest')
             require(set(manifest['assets'])==allowed,'Unexpected candidate paths')
+            if name=='engine-runtime' and 'capturePlan' in manifest:
+                require(manifest.get('qaOnly') is True,'Capture plans require QA-only candidate')
+                plan=validate_capture_plan(manifest['capturePlan'])
             for rel,rec in manifest['assets'].items():
                 data=load_file(root/'overlay',rel)
                 require(sha(data)==rec['sha256'] and len(data)==rec['bytes'],'Candidate integrity mismatch: '+rel)
@@ -127,6 +204,7 @@ def main():
         return assets[rel] if rel in assets else load_file(LIVE,rel)
     errors=[]; missing=[]; shots={}; served={}; result={'mode':mode,'executionHost':socket.gethostname(),'browserExecutable':CHROMIUM,'origin':ORIGIN,'transport':'server filesystem through isolated browser routes; not authenticated HTTP','accountIntegrationVerified':False,'sandbox':True}
     result.update(profile=profile,viewport=viewport,deviceScaleFactor=1,isMobile=mobile,hasTouch=mobile)
+    if plan is not None:result.update(evidenceSchema=PLAN_SCHEMA,planName=plan['name'],planSha256=plan_digest(plan),featureEvidence=[],visualApproval=False)
     start=time.monotonic()
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=CHROMIUM,headless=True,chromium_sandbox=True,proxy={'server':'http://127.0.0.1:9','bypass':''},args=['--proxy-bypass-list=<-loopback>','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-background-networking'],timeout=20000)
@@ -158,11 +236,11 @@ def main():
         page.on('dialog',handle_dialog)
         def shot(name):
             page.wait_for_timeout(250)
-            if forge_mode:
+            if forge_mode or plan is not None:
                 # Keep every full-resolution screenshot inside the existing 8 MiB
                 # transport boundary; do not weaken the server evidence limit.
-                for quality in (92,84,72,60,48,36,25):
-                    data=page.screenshot(timeout=25000,scale='css',type='jpeg',quality=quality)
+                for quality in ((84,60,36,25) if plan is not None else (92,84,72,60,48,36,25)):
+                    data=page.screenshot(timeout=5000 if plan is not None else 25000,scale='css',type='jpeg',quality=quality)
                     if len(data)<=360*1024:
                         require(data.startswith(bytes.fromhex('ffd8')) and data.endswith(bytes.fromhex('ffd9')),'Expected JPEG screenshot')
                         filename=name+'.jpg';shots[filename]=data;return filename
@@ -183,40 +261,51 @@ def main():
             if page.locator('#se476StartupGate').is_visible():page.locator('#se476ContinueLocal').click()
             page.wait_for_function("document.getElementById('se476StartupGate')?.hidden===true && document.documentElement.classList.contains('se127-editor-ready')",timeout=45000)
             if page.locator('#seReleaseNotesDialog[open]').count():page.locator('#seReleaseNotesClose').click()
-            page.evaluate("()=>{document.getElementById('projectHub').classList.add('show');document.getElementById('se236StarterTab-models').click()}")
-            card=page.locator('#se236StarterModels button[data-project-template="clean-topology-humanoid"]')
-            card.wait_for(state='visible');card.scroll_into_view_if_needed()
-            shot('starter-library')
-            with page.expect_response(lambda r:r.url.startswith(ORIGIN+'/'+SCENE) and r.status==200,timeout=30000) as response:
-                card.click()
-            scene_hash=sha(response.value.body())
-            require(scene_hash==sha(read(SCENE)),'Starter bytes differ')
-            page.wait_for_function("window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().active===true&&!window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().busy&&!document.getElementById('projectHub').classList.contains('show')")
-            if forge_mode:
-                result.update(featureEvidence=forge_evidence(page,shot),evidenceSchema='swrlz-feature-evidence-v1',visualApproval=False)
-                result.update(ok=True,realStarterCard=True,sceneSha256=scene_hash)
+            if plan is not None and plan['fixture']=='startup':
+                result.update(featureEvidence=run_capture_plan(page,shot,plan),ok=True)
             else:
-                shot('native-starter')
-                page.locator('#se355UVEditorOpen').click()
-                page.locator('[data-se551="expand"]').click()
-                shot('expanded-uv-default')
-                page.locator('#se552UVHost [data-se552-regions]').check()
-                page.wait_for_function("window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels>=1")
-                labels=page.evaluate("window.SWYRL_ENGINE_UV_NUMBERING.inspect()")
-                require(labels['enabled'] and labels['model'] and labels['labels']>=1,'UV numbering failed')
-                shot('native-uv-numbered')
-                page.locator('[data-se556-model]').uncheck()
-                page.wait_for_function("window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels===0")
-                page.locator('[data-se556-model]').check()
-                page.locator('[data-se556-view]').click()
-                page.wait_for_function("!document.getElementById('se552UVHost')&&window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels>=1")
-                shot('native-numbered-model')
-                require(not errors,'Browser errors: '+repr(errors[:5]))
-                result.update(ok=True,realStarterCard=True,sceneSha256=scene_hash,labels=labels)
+                page.evaluate("()=>{document.getElementById('projectHub').classList.add('show');document.getElementById('se236StarterTab-models').click()}")
+                card=page.locator('#se236StarterModels button[data-project-template="clean-topology-humanoid"]')
+                card.wait_for(state='visible');card.scroll_into_view_if_needed()
+                shot('starter-library')
+                with page.expect_response(lambda r:r.url.startswith(ORIGIN+'/'+SCENE) and r.status==200,timeout=30000) as response:
+                    card.click()
+                scene_hash=sha(response.value.body())
+                require(scene_hash==sha(read(SCENE)),'Starter bytes differ')
+                page.wait_for_function("window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().active===true&&!window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().busy&&!document.getElementById('projectHub').classList.contains('show')")
+                if plan is not None:
+                    result.update(featureEvidence=run_capture_plan(page,shot,plan),ok=True,realStarterCard=True,sceneSha256=scene_hash)
+                elif forge_mode:
+                    result.update(featureEvidence=forge_evidence(page,shot),evidenceSchema='swrlz-feature-evidence-v1',visualApproval=False)
+                    result.update(ok=True,realStarterCard=True,sceneSha256=scene_hash)
+                else:
+                    shot('native-starter')
+                    page.locator('#se355UVEditorOpen').click()
+                    page.locator('[data-se551="expand"]').click()
+                    shot('expanded-uv-default')
+                    page.locator('#se552UVHost [data-se552-regions]').check()
+                    page.wait_for_function("window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels>=1")
+                    labels=page.evaluate("window.SWYRL_ENGINE_UV_NUMBERING.inspect()")
+                    require(labels['enabled'] and labels['model'] and labels['labels']>=1,'UV numbering failed')
+                    shot('native-uv-numbered')
+                    page.locator('[data-se556-model]').uncheck()
+                    page.wait_for_function("window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels===0")
+                    page.locator('[data-se556-model]').check()
+                    page.locator('[data-se556-view]').click()
+                    page.wait_for_function("!document.getElementById('se552UVHost')&&window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels>=1")
+                    shot('native-numbered-model')
+                    require(not errors,'Browser errors: '+repr(errors[:5]))
+                    result.update(ok=True,realStarterCard=True,sceneSha256=scene_hash,labels=labels)
         except Exception as e:
             result.update(ok=False,error=str(e)[:1000])
-            try:shot('failure')
-            except Exception:pass
+            if plan is not None:
+                failure={'feature':'session-startup','status':'FAILED','reason':str(e)[:700],'screenshot':None,'captureError':None,'visualReview':'PENDING'}
+                try:failure['screenshot']=shot('00-FAILED-session-startup')
+                except Exception as capture_error:failure['captureError']=str(capture_error)[:700]
+                result['featureEvidence'].append(failure)
+            else:
+                try:shot('failure')
+                except Exception:pass
         finally:
             context.close();browser.close()
     result.update(errors=errors[:20],missing=missing[:30],served=served,durationMs=round((time.monotonic()-start)*1000),screenshots={k:sha(v) for k,v in shots.items()})
