@@ -39,6 +39,19 @@
       ]
     },
     {
+      "name": "forge-button-present",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelWheel .se-wheel-page"
+        },
+        {
+          "op": "visible",
+          "selector": "#seModelWheel button:has-text(\"Model Forge\")"
+        }
+      ]
+    },
+    {
       "name": "forge-dialog-opens",
       "actions": [
         {
@@ -96,6 +109,12 @@
         {
           "op": "visible",
           "selector": "#seModelForge [role=\"status\"]"
+        },
+        {
+          "op": "attribute",
+          "selector": "#seModelForge [role=\"status\"]",
+          "attribute": "data-error",
+          "value": "false"
         }
       ]
     },
