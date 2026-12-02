@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>§wyrlz · QA view</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;color:#efe9fb;background:#100e19}*{box-sizing:border-box}body{margin:0;padding:20px}main{max-width:780px;margin:auto}header,section{border:1px solid #68517f;background:#1e182e;border-radius:18px;padding:20px;margin-bottom:16px}h1,h2{margin:0 0 12px}h1{font-size:1.6rem}h2{font-size:1.15rem}p{margin:8px 0;color:#d5cae4}.tag{font-size:12px;letter-spacing:.14em;color:#bdacdc}.mode{display:inline-block;border:1px solid #9379ba;border-radius:10px;padding:4px 10px;color:#e6d4ff}button{background:#332545;color:#f3ebff;border:1px solid #9a80c8;border-radius:10px;min-height:44px;padding:8px 14px;font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #9ce8ff;outline-offset:2px}button:disabled{opacity:.55;cursor:default}article{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid #594669;padding:12px 0;overflow-wrap:anywhere}[hidden]{display:none!important}#status[data-error=true]{color:#ffb8b5}.count{font-size:1.4rem;color:#d8c5ff}
+</style></head><body><main>
+<header><div class="tag">§C / §E · AUTHORIZED QA</div><h1>Chromium inspection</h1><span class="mode">View only</span><p id="status" role="status" aria-live="polite">Checking restricted connection…</p></header>
+<section id="account" hidden><h2>Account connection</h2><p id="accountState"></p><p id="expires"></p><p>No ordinary Google login, chat history, editing or deployment permissions.</p></section>
+<section id="library" hidden><h2>Approved projects</h2><div id="projects"></div></section>
+<section id="preview" hidden><h2>Project inspection</h2><p id="projectName"></p><p id="revision"></p><p id="actors"></p><p id="integrity"></p><p>This is a restricted data preview, not the native engine editor.</p></section>
+</main><script>
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
+async function get(path){const response=await fetch(path,{credentials:"omit",cache:"no-store",redirect:"error"});if(!response.ok)throw Error("Restricted connection unavailable ("+response.status+")");return response;}
+async function openProject(project){
+  $("preview").hidden=true;
+  try{
+    const response=await get("/api/forge/qa/project?projectId="+encodeURIComponent(project.id));
+    const raw=await response.arrayBuffer();const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)),x=>x.toString(16).padStart(2,"0")).join("");
+    if(response.headers.get("X-SWRLZ-Project-SHA256")!==hash)throw Error("Project integrity check failed.");
+    const data=JSON.parse(new TextDecoder().decode(raw));
+    $("projectName").textContent=project.name;
+    $("revision").textContent="Revision "+response.headers.get("X-SWRLZ-Project-Revision");
+    $("actors").textContent=Array.isArray(data.scene?.actors)?"Scene actors: "+data.scene.actors.length:"Scene actor count unavailable";
+    $("integrity").textContent="Project checksum verified";$("preview").hidden=false;status("Read-only project inspected.");
+  }catch(e){status(e.message,true);}
+}
+(async()=>{try{
+  const session=await (await get("/api/forge/qa/session")).json();
+  if(session.mode!=="view-only"||session.kind!=="chromium")throw Error("Unexpected connection type.");
+  const profile=await (await get("/api/forge/qa/profile")).json();
+  if(profile.accountConnected!==true||profile.mode!=="view-only")throw Error("Account connection not confirmed.");
+  $("accountState").textContent="Owner-approved account connection confirmed.";
+  $("expires").textContent="Expires "+new Date(session.expiresAt*1000).toLocaleString();
+  $("account").hidden=false;
+  const listing=await (await get("/api/forge/qa/projects")).json();const root=$("projects");
+  for(const project of listing.projects||[]){
+    if(!/^[0-9a-f]{32}$/.test(project.id))continue;
+    const row=document.createElement("article"),label=document.createElement("span"),button=document.createElement("button");
+    label.textContent=String(project.name||"Untitled")+" · revision "+project.revision;
+    button.type="button";button.dataset.projectId=project.id;button.textContent="Inspect";button.onclick=()=>openProject(project);row.append(label,button);root.append(row);
+  }
+  if(!root.children.length)root.textContent="No project access approved.";
+  $("library").hidden=false;status("Restricted account view ready.");
+}catch(e){$("account").hidden=true;$("library").hidden=true;$("preview").hidden=true;status(e.message,true);}})();
+})();
+</script></body></html>

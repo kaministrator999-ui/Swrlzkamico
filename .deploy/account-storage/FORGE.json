@@ -1,5 +1,5 @@
 {
-  "mode": "stage-agent-grants-schema-v2",
-  "validated_ci_run": 46783423980,
-  "scope": "reviewed additive record collection migration only; no activation"
+  "mode": "stage-forge-connections-v2",
+  "validated_source": "112862df083d43786d98b1104623161393b8591b",
+  "scope": "read-only candidate baseline, migration readiness and static syntax; no activation or interactive acceptance"
 }

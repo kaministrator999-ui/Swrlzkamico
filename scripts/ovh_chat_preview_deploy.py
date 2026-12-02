@@ -716,6 +716,10 @@ def main():
             if request.get("validated_ci_run") != 46783423980:
                 raise RuntimeError("Unreviewed grant schema request")
             name = "stage_agent_grants_schema.py"
+        elif request.get("mode") == "stage-forge-connections-v2":
+            if request.get("validated_source") != "112862df083d43786d98b1104623161393b8591b":
+                raise RuntimeError("Unexpected staged candidate")
+            name = "stage_connections_v2.py"
         elif request.get("mode") == "verify-engine-shared-account":
             subprocess.run(["/srv/swrlz/browser-venv/bin/python", "-I", str(SOURCE/"infra/account-storage/postgres/forge_engine_browser_qa.py")],
                            check=True, timeout=300)
