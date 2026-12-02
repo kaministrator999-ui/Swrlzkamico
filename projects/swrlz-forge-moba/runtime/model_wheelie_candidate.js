@@ -239,7 +239,7 @@ function forgeSync(){
  if(!forgeDialog)return;
  const visible=activeModel();
  forgeDialog.hidden=!visible||forgeMode!=='open';forgeBubble.hidden=!visible||forgeMode!=='minimized'||open;
- if(!forgeBubble.hidden){const b=forgeBounds();forgePlace(forgePoint?.x??b.right-60,forgePoint?.y??b.top+12)}
+ if(!forgeBubble.hidden){const b=forgeBounds();forgePlace(forgePoint?.x??b.right-60,forgePoint?.y??b.top+(b.bottom-b.top)*.32)}
 }
 function forgeSet(mode){forgeMode=mode;forgeSync();if(mode==='open'&&!forgeDialog.hidden)forgeInput.focus({preventScroll:true});if(mode==='minimized'&&!forgeBubble.hidden)forgeBubble.focus({preventScroll:true});if(mode==='closed')launch?.focus({preventScroll:true})}
 function forgeOpen(){
@@ -261,7 +261,7 @@ function forgeOpen(){
   forgeStatus=make('div','',forgeDialog);forgeStatus.setAttribute('role','status');
   forgeBubble=btn(doc.body,'','§F',()=>{if(!forgeDrag?.moved){close(false);forgeSet('open')}});forgeBubble.id='seModelForgeBubble';forgeBubble.title='Drag or restore Model Forge';forgeBubble.setAttribute('aria-label','Restore Model Forge');forgeBubble.hidden=true;
   for(const el of [forgeDialog,forgeBubble]){el.addEventListener('pointerdown',e=>e.stopPropagation());el.addEventListener('click',e=>e.stopPropagation());el.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();forgeSet('minimized')}})}
-  forgeBubble.addEventListener('pointerdown',e=>{if(e.button!==0)return;const r=forgeBubble.getBoundingClientRect();forgeDrag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};forgeBubble.setPointerCapture(e.pointerId)});
+  forgeBubble.addEventListener('pointerdown',e=>{if(e.button!==0)return;const r=forgeBubble.getBoundingClientRect();forgeDrag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,moved:false};if(e.isTrusted)forgeBubble.setPointerCapture(e.pointerId)});
   forgeBubble.addEventListener('pointermove',e=>{if(forgeDrag?.id!==e.pointerId)return;if(Math.hypot(e.clientX-forgeDrag.x,e.clientY-forgeDrag.y)>5)forgeDrag.moved=true;if(forgeDrag.moved)forgePlace(e.clientX-forgeDrag.dx,e.clientY-forgeDrag.dy)});
   forgeBubble.addEventListener('pointerup',e=>{if(forgeDrag?.id!==e.pointerId)return;if(forgeBubble.hasPointerCapture(e.pointerId))forgeBubble.releasePointerCapture(e.pointerId);setTimeout(()=>{forgeDrag=null},0)});
   forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
