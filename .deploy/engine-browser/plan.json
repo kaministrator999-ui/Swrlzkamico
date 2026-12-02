@@ -1,10 +1,10 @@
 {
   "schema": "swrlz-browser-capture-plan-v1",
-  "name": "forge-large-source-paged-roundtrip",
+  "name": "forge-paged-replace-worker-roundtrip",
   "fixture": "startup",
   "steps": [
     {
-      "name": "wheel-opens",
+      "name": "wheel-and-studio-family",
       "actions": [
         {
           "op": "click",
@@ -13,12 +13,7 @@
         {
           "op": "visible",
           "selector": "#seModelWheel"
-        }
-      ]
-    },
-    {
-      "name": "studio-family",
-      "actions": [
+        },
         {
           "op": "click",
           "selector": "#seModelWheel [data-family=\"Studio\"]"
@@ -124,6 +119,24 @@
           "op": "text",
           "selector": "#seModelForge .se-forge-progress",
           "value": "rebuild skipped"
+        }
+      ]
+    },
+    {
+      "name": "replace-source-clears-all-pages",
+      "actions": [
+        {
+          "op": "click",
+          "selector": "#seModelForge button:has-text(\"Replace source\")"
+        },
+        {
+          "op": "hidden",
+          "selector": "#seModelForge .se-forge-pages"
+        },
+        {
+          "op": "text",
+          "selector": "#seModelForge [role=\"status\"]",
+          "value": "Paste or type the complete replacement source"
         }
       ]
     },
