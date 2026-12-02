@@ -4,7 +4,8 @@ on:
     branches: [feature/owner-approved-qa-persistent-codex]
   pull_request:
     paths:
-      - 'infra/account-storage/postgres/forge_connection_*.py'
+      - 'infra/account-storage/postgres/forge_connection*.py'
+      - 'scripts/ovh_chat_preview_deploy.py'
       - 'infra/account-storage/postgres/forge_agent_runtime.py'
       - 'infra/account-storage/postgres/forge_connections.html'
       - 'scripts/forge_codex.py'
@@ -24,7 +25,7 @@ jobs:
       - name: Compile and test isolated candidate
         working-directory: infra/account-storage/postgres
         run: |
-          python3 -m py_compile forge_connection_*.py test_forge_connection*.py forge_agent_runtime.py
+          python3 -m py_compile forge_connection*.py test_forge_connection*.py forge_agent_runtime.py ../../../scripts/ovh_chat_preview_deploy.py
           python3 -m unittest -v test_forge_connection_policy test_forge_connection_invites
       - name: Compile and exercise client regressions
         working-directory: scripts
@@ -69,4 +70,4 @@ jobs:
           done
       - name: Test existing storage and durable connections
         working-directory: infra/account-storage/postgres
-        run: python -m unittest -v test_account_store test_forge_connection_postgres test_forge_connection_runtime test_forge_agent_runtime test_station_account_adapter test_github_oauth_store
+        run: python -m unittest -v test_account_store test_forge_connection_postgres test_forge_connection_runtime test_forge_agent_runtime test_station_account_adapter test_github_oauth_store test_forge_connections_activate
