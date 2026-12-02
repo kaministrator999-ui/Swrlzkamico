@@ -182,7 +182,7 @@ const meshOps=[['extrude','Extrude'],['inset','Inset'],['subdivide','Subdivide']
 function flyoutItems(){return [...(panel()?.querySelectorAll('#se474ToolFlyout button[data-se474-kind="tool"]')||[])].map(b=>({name:b.dataset.se474Value,kind:b.dataset.se474ToolType,disabled:b.disabled||b.getAttribute('aria-disabled')==='true'})).filter(x=>x.name&&x.kind)}
 
 /* Model Forge: native document round-trip, no generated defaults or append. */
-let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeToken=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
+let forgeDialog,forgeBubble,forgeInput,forgeStatus,forgeLast=null,forgeToken=null,forgePreviousSource=null,forgePreviousButton=null,forgeMode='closed',forgeDrag=null,forgePoint=null;
 const forgeBlank={schema:'swyrl-model-atelier-v1',name:'Untitled model',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
 const forgeNative=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
 function forgeCurrent(){
@@ -204,12 +204,30 @@ function forgeBuild(raw){
  return value;
 }
 function forgeMessage(text,error=false){forgeStatus.textContent=text;forgeStatus.dataset.error=String(error)}
+function forgeAdopt(state){
+ forgeInput.value=JSON.stringify(state.document,null,2);forgeLast=forgeInput.value;forgeToken=state.token;
+ forgeDialog?.setAttribute('data-scene-token',String(state.token));
+ forgeDialog?.setAttribute('data-scene-parts',String(state.document.parts.length));
+}
+function forgeFollow(){
+ if(!forgeInput||!activeModel())return false;
+ const token=forgeNative()?.identity?.();
+ if(token==null||token===forgeToken)return false;
+ const state=forgeCurrent();
+ if(forgeLast!==null&&forgeInput.value!==forgeLast){
+  forgePreviousSource=forgeInput.value;
+  if(forgePreviousButton)forgePreviousButton.hidden=false;
+ }
+ forgeAdopt(state);
+ forgeMessage('Active model changed. Loaded '+state.document.parts.length+' native meshes.'+(forgePreviousSource!==null?' Previous unapplied source is available to export.':''));
+ return true;
+}
 function forgeLoad(initial=false){
  try{
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
   if(!initial&&forgeLast!==null&&forgeInput.value!==forgeLast&&!window.confirm('Discard unapplied source edits and load the current model?'))return;
   const state=forgeCurrent();
-  forgeInput.value=JSON.stringify(state.document,null,2);forgeLast=forgeInput.value;forgeToken=state.token;
+  forgeAdopt(state);
   forgeMessage('Loaded '+state.document.parts.length+' native meshes. Scene unchanged.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
 }
@@ -254,6 +272,7 @@ function forgePlace(x,y){
 }
 function forgeSync(){
  if(!forgeDialog)return;
+ try{forgeFollow()}catch(e){forgeMessage(e?.message||String(e),true)}
  const visible=activeModel();
  forgeDialog.hidden=!visible||forgeMode!=='open';forgeBubble.hidden=!visible||forgeMode!=='minimized'||open;
  if(!forgeBubble.hidden){const b=forgeBounds();forgePlace(forgePoint?.x??b.right-60,forgePoint?.y??b.top+(b.bottom-b.top)*.32)}
@@ -278,6 +297,7 @@ function forgeOpen(){
   btn(foot,'','Import JSON',()=>fileInput.click());
   btn(foot,'','Apply scene',forgeGenerate);
   btn(foot,'','Save source',()=>{try{const url=URL.createObjectURL(new Blob([forgeInput.value],{type:'application/json'}));const a=make('a','',doc.body);a.href=url;a.download='model-forge.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);forgeMessage('Source export requested.')}catch(e){forgeMessage(e.message,true)}});
+  forgePreviousButton=btn(foot,'','Save previous source',()=>{if(forgePreviousSource===null)return;try{const url=URL.createObjectURL(new Blob([forgePreviousSource],{type:'application/json'}));const a=make('a','',doc.body);a.href=url;a.download='previous-model-forge.json';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);forgeMessage('Previous source export requested. Active model unchanged.')}catch(e){forgeMessage(e.message,true)}});forgePreviousButton.hidden=true;
   btn(foot,'','Copy source',async()=>{try{await navigator.clipboard.writeText(forgeInput.value);forgeMessage('Source copied.')}catch(e){forgeMessage('Select the source and copy manually.',true)}});
   forgeStatus=make('div','',forgeDialog);forgeStatus.setAttribute('role','status');
   forgeBubble=btn(doc.body,'','§F',()=>{if(!forgeDrag?.moved){close(false);forgeSet('open')}});forgeBubble.id='seModelForgeBubble';forgeBubble.title='Drag or restore Model Forge';forgeBubble.setAttribute('aria-label','Restore Model Forge');forgeBubble.hidden=true;
@@ -287,8 +307,10 @@ function forgeOpen(){
   forgeBubble.addEventListener('pointerup',e=>{if(forgeDrag?.id!==e.pointerId)return;if(forgeBubble.hasPointerCapture(e.pointerId))forgeBubble.releasePointerCapture(e.pointerId);setTimeout(()=>{forgeDrag=null},0)});
   forgeBubble.addEventListener('pointercancel',()=>{forgeDrag=null});
   window.addEventListener('resize',forgeSync);
+  window.addEventListener('swyrl-forge-scene-change',forgeSync);
  }
- if(forgeLast===null||forgeInput.value===forgeLast)forgeLoad(true);
+ const switched=forgeFollow();
+ if(!switched&&(forgeLast===null||forgeInput.value===forgeLast))forgeLoad(true);
  forgeSet('open');
 }
 
