@@ -1,0 +1,66 @@
+[
+  [
+    "function renderParts(){",
+    "/* SE_ENV_VIEWPORT_START -- editor-only, no saved geometry or game environment changes */\nconst seEnvViewport={mode:\"auto\",profile:\"model\",fog:\"off\",fogNear:17,fogFar:29,fogColor:\"#11172c\",autoClip:true,lighting:\"auto\",span:0,radius:0,center:null,grid:null,world:null,lastKey:\"\",lights:null,gridSize:7,framePending:false,clip:null};\nfunction seEnvRange(span,radius,depth,aspect,mode){\n const profile=mode===\"auto\"?(span>150?\"world\":span>12?\"environment\":\"model\"):mode;\n const base=profile===\"world\"?1000:profile===\"environment\"?120:24;\n const ratio=Math.max(.15,Math.min(1,aspect||1));\n return {profile,zoom:Math.max(base,Math.min(100000,4*span/ratio)),far:Math.max(100,depth+radius+Math.max(10,radius*.25)),grid:profile===\"model\"?7:Math.max(20,Math.pow(10,Math.ceil(Math.log10(Math.max(1,span*1.2)))))};\n}\nfunction seEnvMaxZoom(){\n const v=seEnvViewport;\n return Math.max(orbit2.distance,seEnvRange(v.span,v.radius,0,camera2?.aspect,v.mode).zoom);\n}\nfunction seEnvBoundsRefresh(){\n if(!world||!modelRoot2||!camera2||se340ModelBridge.isBorrowed())return;\n const v=seEnvViewport,newWorld=v.world!==world,prior=v.profile;\n if(newWorld){v.world=world;v.lastKey=\"\";v.lights=null;v.clip=null;v.autoClip=true;}\n modelRoot2.updateWorldMatrix(true,true);\n const box=new THREE.Box3();\n for(const mesh of modelRoot2.children){\n  if(!mesh.isMesh||!mesh.userData?.atelierId||mesh.visible===false)continue;\n  const g=mesh.geometry;if(!g)continue;if(!g.boundingBox)g.computeBoundingBox();\n  if(g.boundingBox&&!g.boundingBox.isEmpty())box.union(g.boundingBox.clone().applyMatrix4(mesh.matrixWorld));\n }\n if(box.isEmpty()){v.span=0;v.radius=0;v.center=null;}\n else {const size=box.getSize(new THREE.Vector3());v.span=Math.max(size.x,size.y,size.z);v.radius=size.length()/2;v.center=box.getCenter(new THREE.Vector3());}\n v.profile=seEnvRange(v.span,v.radius,0,camera2.aspect,v.mode).profile;\n if(v.profile!==\"model\"&&(newWorld||prior!==v.profile)&&!v.framePending&&!atelierCameraInterior2){\n  v.framePending=true;const targetWorld=world;\n  queueMicrotask(()=>{v.framePending=false;if(world===targetWorld&&camera2&&modelRoot2&&!se340ModelBridge.isBorrowed()&&!atelierCameraInterior2){se430ModelCamera2.frame(\"all\",true);seEnvApply();}});\n }\n seEnvApply();\n}\nfunction seEnvApply(){\n if(!world||!camera2||!modelRoot2||se340ModelBridge.isBorrowed()||seEnvViewport.world!==world)return;\n const v=seEnvViewport,depth=v.center?camera2.position.distanceTo(v.center):orbit2.distance;\n const range=seEnvRange(v.span,v.radius,depth,camera2.aspect,v.mode);v.profile=range.profile;\n const near=orbit2.distance<.55?.018:Math.min(.5,Math.max(.1,range.far/10000));\n const far=Math.ceil(range.far);\n if(!atelierCameraInterior2&&v.autoClip&&(Math.abs(camera2.far-far)>1||Math.abs(camera2.near-near)>.0001)){\n  camera2.near=near;camera2.far=far;camera2.updateProjectionMatrix();atelierHDDirty=true;\n }\n const fnear=v.fog===\"auto\"?Math.max(17,v.span*1.3):v.fogNear;\n const ffar=v.fog===\"auto\"?Math.max(29,v.span*3,fnear+1):v.fogFar;\n const lightMode=v.lighting===\"auto\"?(v.profile===\"model\"?\"studio\":\"neutral\"):v.lighting;\n const key=[v.fog,fnear,ffar,v.fogColor,range.grid,lightMode,atelierHDEnabled].join(\"|\");\n if(v.lastKey!==key){\n  v.lastKey=key;\n  if(v.fog===\"off\")world.fog=null;\n  else if(!world.fog?.isFog)world.fog=new THREE.Fog(v.fogColor,fnear,ffar);\n  else {world.fog.color.set(v.fogColor);world.fog.near=fnear;world.fog.far=ffar;}\n  if(v.grid){v.grid.scale.setScalar(range.grid/7);v.gridSize=range.grid;}\n  // Neutral environment light reduces the overexposed studio fill without altering materials.\n  // Respect the native HD light profile when Studio is selected.\n  for(const light of world.children){\n   if(light.isHemisphereLight)light.intensity=lightMode===\"neutral\"?.85:atelierHDEnabled?1.1:2.1;\n   if(light.isDirectionalLight&&light.position.x===5)light.intensity=lightMode===\"neutral\"?1.6:3;\n   if(light.isDirectionalLight&&light.position.x===-7)light.intensity=lightMode===\"neutral\"?.65:atelierHDEnabled?1.7:2.3;\n   if(light.isDirectionalLight&&light.position.x===-1)light.intensity=lightMode===\"neutral\"?.5:atelierHDEnabled?1.2:1.45;\n  }\n  atelierHDDirty=true;\n }\n const vp=$m(\"Viewport\");if(vp){if(vp.dataset.sceneScale!==v.profile)vp.dataset.sceneScale=v.profile;if(vp.dataset.editorFog!==v.fog)vp.dataset.editorFog=v.fog;}\n const ui=panel?.querySelector(\"#seEnvViewportSettings\");\n if(ui&&ui.closest(\"details\")?.open){\n  const out=ui.querySelector(\"output\"),label=v.profile+\" | extent \"+v.span.toFixed(1)+\" | clip \"+camera2.near.toFixed(3)+\"–\"+camera2.far.toFixed(0);\n  if(out.textContent!==label)out.textContent=label;\n }\n}\nfunction seEnvInstall(){\n const host=panel?.querySelector(\"#se433CameraSettings .se433-camera-settings-body\");if(!host||host.querySelector(\"#seEnvViewportSettings\"))return;\n const ui=document.createElement(\"div\");ui.id=\"seEnvViewportSettings\";\n ui.style.cssText=\"display:grid;gap:6px;padding-top:8px;border-top:1px solid #7381a466;max-width:100%;\";\n ui.innerHTML='<strong>Editor scene visibility</strong><label>Scene scale <select data-env=\"mode\"><option value=\"auto\">Auto</option><option value=\"model\">Model</option><option value=\"environment\">Environment</option><option value=\"world\">World</option></select></label><label>Fog <select data-env=\"fog\"><option value=\"off\">Off</option><option value=\"auto\">Scale-aware</option><option value=\"manual\">Manual</option></select></label><label>Fog start <input data-env=\"fogNear\" type=\"number\" min=\"0\" step=\"1\" value=\"17\"></label><label>Fog end <input data-env=\"fogFar\" type=\"number\" min=\"1\" step=\"1\" value=\"29\"></label><label>Fog color <input data-env=\"fogColor\" type=\"color\" value=\"#11172c\"></label><label>Lighting <select data-env=\"lighting\"><option value=\"auto\">Auto</option><option value=\"studio\">Studio</option><option value=\"neutral\">Neutral</option></select></label><label><input data-env=\"autoClip\" type=\"checkbox\" checked> Adaptive camera clipping</label><button type=\"button\" data-env-frame>Frame entire scene</button><output aria-live=\"off\"></output><small>Editor only. Gameplay fog and saved geometry are unchanged.</small>';\n host.append(ui);\n const v=seEnvViewport;\n const sync=()=>{for(const input of ui.querySelectorAll(\"[data-env]\")){const k=input.dataset.env;if(input.type===\"checkbox\")input.checked=v[k];else input.value=String(v[k]);if(k===\"fogNear\"||k===\"fogFar\")input.disabled=v.fog!==\"manual\";}};\n sync();\n ui.addEventListener(\"change\",e=>{\n  const input=e.target,k=input.dataset?.env;if(!k)return;\n  if(k===\"fogNear\"||k===\"fogFar\"){\n   const a=Number(ui.querySelector('[data-env=\"fogNear\"]').value),b=Number(ui.querySelector('[data-env=\"fogFar\"]').value);\n   if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<=a||b>1000000){status2(\"Fog end must exceed start; range 0–1000000.\",true);sync();return;}\n   v.fogNear=a;v.fogFar=b;\n  }else if(k===\"autoClip\")v.autoClip=input.checked;\n  else v[k]=input.value;\n  v.lastKey=\"\";seEnvApply();sync();atelierHDDirty=true;\n });\n ui.querySelector(\"[data-env-frame]\").addEventListener(\"click\",()=>{seEnvBoundsRefresh();se430ModelCamera2.frame(\"all\");seEnvApply();});\n}\n /* SE_ENV_VIEWPORT_END */\nfunction renderParts(){"
+  ],
+  [
+    "modelRoot2.add(outline)}}}function atelierGeometryStats",
+    "modelRoot2.add(outline)}}seEnvBoundsRefresh()}function atelierGeometryStats"
+  ],
+  [
+    "world.fog=new THREE.Fog(\"#11172c\",17,29);",
+    "world.fog=null;"
+  ],
+  [
+    "orbit2.distance=THREE.MathUtils.clamp(orbit2.distance*ratio,atelierCameraMinDistance(),24)",
+    "orbit2.distance=THREE.MathUtils.clamp(orbit2.distance*ratio,atelierCameraMinDistance(),seEnvMaxZoom())"
+  ],
+  [
+    "orbit2.distance=Math.min(24,Math.max(atelierCameraMinDistance()",
+    "orbit2.distance=Math.min(seEnvMaxZoom(),Math.max(atelierCameraMinDistance()"
+  ],
+  [
+    "orbit2.distance=Math.min(22,orbit2.distance+.9)",
+    "orbit2.distance=Math.min(seEnvMaxZoom(),orbit2.distance+Math.max(.9,orbit2.distance*.12))"
+  ],
+  [
+    "se433CameraPrefs.install(panel);loop();",
+    "se433CameraPrefs.install(panel);seEnvInstall();loop();"
+  ],
+  [
+    "function loop(){if(!renderer2)return;",
+    "function loop(){if(!renderer2)return;seEnvApply();"
+  ],
+  [
+    "far>300",
+    "far>1000000"
+  ],
+  [
+    "max=\"300\" value=\"100\"",
+    "max=\"1000000\" value=\"100\""
+  ],
+  [
+    "far 4\\u2013300",
+    "far 4\\u20131000000"
+  ],
+  [
+    "camera2.near=near;camera2.far=far;camera2.updateProjectionMatrix();atelierViewportCameraInfoUpdate();return true",
+    "if(!atelierCameraInterior2){seEnvViewport.autoClip=false;const c=panel?.querySelector('#seEnvViewportSettings [data-env=\"autoClip\"]');if(c)c.checked=false;}camera2.near=near;camera2.far=far;camera2.updateProjectionMatrix();atelierViewportCameraInfoUpdate();return true"
+  ],
+  [
+    "if(se226BuildingIds.has(currentProject?.canonicalId)&&world?.fog){world.fog.near=Math.max(24,orbit2.distance*1.15);world.fog.far=Math.max(90,orbit2.distance*3)}",
+    ""
+  ],
+  [
+    "world.add(new THREE.GridHelper(7,18,5662600,2635085))",
+    "seEnvViewport.grid=new THREE.GridHelper(7,18,5662600,2635085);world.add(seEnvViewport.grid)"
+  ],
+  [
+    "orbit2={yaw:0,pitch:.08,distance:model()?.assemblies?Math.max(11.2,6.1/(2*Math.tan(camera2.fov*Math.PI/360)*camera2.aspect)):8.2};cameraUpdate2()",
+    "orbit2={yaw:0,pitch:.08,distance:model()?.assemblies?Math.max(11.2,6.1/(2*Math.tan(camera2.fov*Math.PI/360)*camera2.aspect)):8.2};cameraUpdate2();if(seEnvViewport.profile!==\"model\")se430ModelCamera2.frame(\"all\",true)"
+  ],
+  [
+    "camera2.far=Math.max(camera2.far,distance+radius*1.2+1);camera2.updateProjectionMatrix();cameraUpdate2()",
+    "if(seEnvViewport.autoClip)camera2.far=Math.max(camera2.far,distance+radius*1.2+1);camera2.updateProjectionMatrix();cameraUpdate2()"
+  ]
+]

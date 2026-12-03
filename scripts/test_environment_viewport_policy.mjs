@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const patches=JSON.parse(fs.readFileSync(new URL('./environment_viewport_replacements.json',import.meta.url),'utf8'));
+const helper=patches[0][1].split('function renderParts(){')[0];
+const ctx=vm.createContext({Math});vm.runInContext(helper+'\nthis.range=seEnvRange;',ctx);
+const r=ctx.range;
+assert.equal(r(3.3,2,10,1,'auto').profile,'model');
+assert.equal(r(36,25,65,1,'auto').profile,'environment');
+assert.equal(r(400,300,1000,.5,'auto').profile,'world');
+assert.equal(r(3,2,10,1,'world').profile,'world');
+assert.ok(r(36,25,65,.5,'auto').zoom>24);
+assert.ok(r(400,300,1000,.5,'auto').far>1300);
+assert.equal(r(3,2,8,1,'auto').grid,7);
+assert.ok(r(36,25,65,1,'auto').grid>=36);
+assert.ok(r(36,25,65,1,'auto').far>=100);
+assert.equal(r(0,0,8,1,'auto').profile,'model');
+console.log('environment viewport policy: 10 assertions passed');
