@@ -1,0 +1,29 @@
+name: Verify environment viewport candidate
+on:
+  push:
+    branches: [se-environment-viewport]
+    paths:
+      - 'scripts/environment_viewport_replacements.json'
+      - 'scripts/ovh_environment_viewport_candidate.py'
+      - 'scripts/test_environment_viewport_policy.mjs'
+      - '.github/workflows/verify-environment-viewport.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test range policy
+        run: node scripts/test_environment_viewport_policy.mjs
+      - name: Compile and package isolated QA runtime
+        run: python3 scripts/ovh_environment_viewport_candidate.py "${RUNNER_TEMP}/viewport-candidate"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: environment-viewport-qa-candidate
+          path: ${{ runner.temp }}/viewport-candidate
+          retention-days: 7
