@@ -1,7 +1,7 @@
 name: OVH Model Studio SE611 editor lighting release
 on:
   push:
-    branches: [main]
+    branches: [main, fix/model-studio-lighting-se611]
     paths: ['.github/workflows/ovh-model-studio-lighting-release.yml']
   workflow_dispatch:
 permissions: {}
@@ -22,7 +22,10 @@ jobs:
           python3 scripts/test_ovh_capture_plan.py
           node scripts/test_model_forge_import.mjs
           python3 -m py_compile scripts/ovh_model_studio_lighting.py
+          python3 scripts/ovh_model_studio_lighting.py --output "$RUNNER_TEMP/preflight-lighting.mjs"
+          node --check "$RUNNER_TEMP/preflight-lighting.mjs"
   capture:
+    if: github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 22
