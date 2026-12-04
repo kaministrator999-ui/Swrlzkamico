@@ -212,6 +212,10 @@ function forgeFormat(document,raw){
  const pretty=JSON.stringify(document,null,2);
  return forgeBytes(pretty)<=forgeSourceLimit?pretty:raw;
 }
+function forgeCanonical(document){
+ const raw=JSON.stringify(document);
+ return forgeFormat(document,raw);
+}
 function forgeBuild(raw){
  if(typeof raw!=='string'||forgeBytes(raw)>forgeSourceLimit)throw Error('Source exceeds the 128 MiB import limit.');
  const value=JSON.parse(raw);
@@ -304,7 +308,7 @@ async function forgePrepare(raw,format=true){
  if(result.error)throw Error(result.error);
  return result;
 }
-function forgeAdopt(state,formatted=JSON.stringify(state.document,null,2),write=true){
+function forgeAdopt(state,formatted=forgeCanonical(state.document),write=true){
  if(write)forgeWrite(formatted);
  forgeLast=formatted;forgeToken=state.token;
  forgeDialog?.setAttribute('data-scene-token',String(state.token));
@@ -316,7 +320,7 @@ function forgeFollow(refresh=false){
  if(token==null||(!refresh&&token===forgeToken))return false;
  const state=forgeCurrent();
  if(token===forgeToken){
-  const latest=JSON.stringify(state.document,null,2);
+  const latest=forgeCanonical(state.document);
   if(latest===forgeLast)return false;
   if(forgeSource()!==forgeLast){
    forgeMessage('Model Studio changed while source was being edited. Save or copy your source, then Load the current model before applying.',true);
@@ -361,7 +365,7 @@ async function forgeImport(file,paste=false){
   const now=forgeCurrent();
   if(now.token!==state.token||JSON.stringify(now.document)!==expected||forgeSource()!==previous)throw Error('Model or source changed during import. Try again.');
   if(paste)forgeBackupSource();
-  forgeAdopt(now,JSON.stringify(now.document,null,2),false);
+  forgeAdopt(now,forgeCanonical(now.document),false);
   forgeWrite(prepared.formatted);
   forgeMessage('Imported '+next.parts.length+' native meshes. Scene unchanged. Select Apply scene to replace it.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
@@ -393,7 +397,7 @@ async function forgeGenerate(){
   await forgePaint();
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
   const prepared=await forgePrepare(forgeSource(),false),next=prepared.document,state=forgeCurrent();
-  if(forgeLast===null||state.token!==forgeToken||JSON.stringify(state.document,null,2)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
+  if(forgeLast===null||state.token!==forgeToken||forgeCanonical(state.document)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
   const expected=JSON.stringify(state.document);
   forgePhase('2/3 · Rebuilding and verifying '+next.parts.length+' native meshes',2);
   forgeMessage('Applying '+next.parts.length+' meshes. Keep this scene open.');
