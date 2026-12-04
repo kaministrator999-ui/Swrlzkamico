@@ -74,12 +74,15 @@ def build(dest):
     for rel,meta in manifest['assets'].items():
         raw=(R/'overlay'/rel).read_bytes()
         assert rec(raw)==meta,rel
-    prior=manifest.get('modelForgeRoundtrip',{}).get('publishedSource')
-    old=subprocess.check_output(['git','show',(prior or BASE)+':projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js']).decode()
-    old_constants={}
-    if prior:
-        old_builder=subprocess.check_output(['git','show',prior+':scripts/ovh_model_forge_roundtrip_candidate.py']).decode()
-        old_constants={node.targets[0].id:ast.literal_eval(node.value) for node in ast.parse(old_builder).body if isinstance(node,ast.Assign) and isinstance(node.targets[0],ast.Name) and node.targets[0].id in ('RENDER','NATIVE')}
+    # For a limits-only update, the sealed HTML is the source of truth. Verify the
+    # embedded prior wheel against the exact reviewed main-branch blob.
+    import re
+    baseline=(R/'overlay'/'modeler.html').read_text()
+    matches=re.findall(r'<script id="seModelWheelieCandidate">(.*?)</script>',baseline,re.S)
+    assert len(matches)==1
+    old=matches[0]
+    old_bytes=old.encode()
+    assert hashlib.sha1(b'blob '+str(len(old_bytes)).encode()+b'\x00'+old_bytes).hexdigest()=='3448f88b86cb256111a7c2dc6c13aff1202efdf1'
     wheel=(ROOT/'projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js').read_text()
     assert '</script' not in wheel.lower()
     marker='<script id="seModelWheelieCandidate">'
@@ -91,20 +94,8 @@ def build(dest):
             raw=text.encode()
         elif rel=='swrlz-engine-v11.552.js':
             text=raw.decode()
-            old_blank='const blank=()=>{const base=typeof MODEL_ATELIER_CANONICAL_PROJECT!=="undefined"?structuredClone(MODEL_ATELIER_CANONICAL_PROJECT?.project?.modelAtelier||{}):{};return{...base,schema:"swyrl-model-atelier-v1",parts:[],editedAt:"local",name:"Untitled model"}};'
-            new_blank='const blank=()=>({schema:"swyrl-model-atelier-v1",name:"Untitled model",parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:"local"});'
-            if prior:
-                assert text.count(new_blank)==1
-                text=once(text,old_constants['RENDER'],RENDER)
-                text=once(text,old_constants['NATIVE'],NATIVE)
-            else:
-                text=once(text,old_blank,new_blank)
-                anchor='function modelSnapshot(){return JSON.stringify(model())}'
-                text=once(text,anchor,RENDER+anchor)
-                anchor='window.SWYRL_ENGINE_WORKSPACES=controller;'
-                text=once(text,anchor,anchor+NATIVE)
-                anchor='function renderTabs(){'
-                text=once(text,anchor,anchor+"queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));")
+            # Native roundtrip bridge already exists in the published runtime.
+            assert 'SWYRL_ENGINE_MODEL_FORGE_NATIVE' in text
             text=large_texture_runtime(text)
             raw=text.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
@@ -113,7 +104,7 @@ def build(dest):
     manifest.pop('capturePlan',None)
     manifest['qaOnly']=True
     manifest['browserReceipt']={'realStarterCard':False,'errors':['Feature-specific Chromium capture pending']}
-    manifest['modelForgeRoundtrip']={'schema':'swrlz-feature-evidence-v1','visualApproval':False}
+    manifest['largeModelImport']={'schema':'swrlz-large-model-import-v1','visualApproval':False,'sourceLimitMiB':128,'textureMaxDimension':8192}
     (dest/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 if __name__=='__main__':
     if len(sys.argv)!=2:raise SystemExit('Usage: ovh_model_forge_roundtrip_candidate.py OUTPUT_DIRECTORY')
