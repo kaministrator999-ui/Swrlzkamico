@@ -10,6 +10,26 @@ BASE='557e7256623fad54033b174492126aa9962cb551'
 def once(text,anchor,replacement):
     if text.count(anchor)!=1:raise ValueError('Unexpected source anchor: '+anchor[:100])
     return text.replace(anchor,replacement,1)
+def upgrade_large_texture_envelope(text):
+    # Modify only the active sealed runtime's established validation / import
+    # anchors. Already upgraded assets remain valid on a later roundtrip.
+    pairs=[
+        ('part.uvPaintPNG.length<=7e6','part.uvPaintPNG.length<=45*1024*1024'),
+        ('const SE472_TEXTURE_SIZES=Object.freeze([0,4096,2048,1024,512,256])','const SE472_TEXTURE_SIZES=Object.freeze([0,8192,4096,2048,1024,512,256])'),
+        ('const SE472_SOURCE_LIMIT=5e6','const SE472_SOURCE_LIMIT=32*1024*1024'),
+        ('part[key]>4096','part[key]>8192'),
+        ('Choose a PNG or JPEG up to 5 MB. No image will be silently resized.','Choose a PNG or JPEG up to 32 MiB. No image will be silently resized.'),
+        ('if(!w||!h||w>4096||h>4096)','if(!w||!h||w>8192||h>8192)'),
+        (r'This editor supports textures up to 4096 \xD7 4096.',r'This editor supports textures up to 8192 \xD7 8192.'),
+        ('if(source.length>7e6)','if(source.length>45*1024*1024)'),
+        ('<option value="4096">Up to 4096</option>','<option value="8192">Up to 8192</option><option value="4096">Up to 4096</option>'),
+    ]
+    for old,new in pairs:
+        # Some replacements include the old substring; check the new first.
+        if text.count(new)==1:
+            continue
+        text=once(text,old,new)
+    return text
 def rec(data):return {'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)}
 RENDER="""window.SWYRL_ENGINE_MODEL_FORGE_RENDER=Object.freeze({
 validate:data=>Array.isArray(data?.parts)&&data.parts.length<=MODEL_ATELIER_LIMIT&&data.parts.every(checkPart),
@@ -84,6 +104,7 @@ def build(dest):
                 text=once(text,anchor,anchor+NATIVE)
                 anchor='function renderTabs(){'
                 text=once(text,anchor,anchor+"queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));")
+            text=upgrade_large_texture_envelope(text)
             raw=text.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         manifest['assets'][rel]=rec(raw)

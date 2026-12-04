@@ -18,7 +18,7 @@ assert.equal(ctx.forgeInput.scrollLeft,0);
 assert.equal(ctx.forgeStatus.dataset.error,'false');
 assert.match(ctx.forgeStatus.textContent,/Scene unchanged/);
 assert.deepEqual(blank.parts,[]);
-for(const bad of [file('{'),file(raw,'model.txt'),file(raw,'model.json',33554433),file(JSON.stringify({...fixture,parts:[fixture.parts[0],fixture.parts[0]]})),file(JSON.stringify({...fixture,parts:[{id:'fixture-2',kind:'bad'}]}))]){
+for(const bad of [file('{'),file(raw,'model.txt'),file(raw,'model.json',128*1024*1024+1),file(JSON.stringify({...fixture,parts:[fixture.parts[0],fixture.parts[0]]})),file(JSON.stringify({...fixture,parts:[{id:'fixture-2',kind:'bad'}]}))]){
  await ctx.forgeImport(bad);assert.equal(ctx.forgeStatus.dataset.error,'true');assert.equal(ctx.forgeInput.value,formatted);
 }
 ctx.window.confirm=()=>false;
@@ -69,6 +69,18 @@ assert.equal(ctx.forgeInput.value,first);
 ctx.forgeInput.value=first.replace('Mesh 0','Revised mesh 0');
 assert.equal(JSON.parse(ctx.forgeSource()).parts[0].name,'Revised mesh 0');
 assert.equal(JSON.parse(ctx.forgeSource()).parts.length,96);
+// Exercise the old 32 MiB boundary with actual large source, not just file metadata.
+const big={...fixture,parts:[{...fixture.parts[0],uvPaintPNG:'data:image/png;base64,'+'A'.repeat(34*1024*1024),uvPaintSourceW:8192,uvPaintSourceH:8192,uvPaintSourceBytes:26738688,uvPaintMaxSize:0}]};
+const bigRaw=JSON.stringify(big);
+assert.ok(Buffer.byteLength(bigRaw)>32*1024*1024);
+await ctx.forgeImport(file(bigRaw,'large-8k.json'));
+assert.equal(ctx.forgeStatus.dataset.error,'false');
+assert.ok(ctx.forgePages.length>1);
+const bigPrepared=ctx.forgeBuild(ctx.forgeSource());
+assert.equal(bigPrepared.parts[0].uvPaintPNG,big.parts[0].uvPaintPNG);
+assert.equal(bigPrepared.parts[0].uvPaintSourceW,8192);
+assert.equal(bigPrepared.parts[0].uvPaintSourceH,8192);
+ctx.forgeWrite(full);
 const split=ctx.forgeSplit('x'.repeat(16383)+'😀'+'y'.repeat(20000));
 assert.equal(split.join(''),'x'.repeat(16383)+'😀'+'y'.repeat(20000));
 assert.equal(split[0].length,16383);

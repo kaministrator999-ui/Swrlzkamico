@@ -192,7 +192,7 @@ function forgeCurrent(){
  return state;
 }
 function forgeBuild(raw){
- if(typeof raw!=='string'||new TextEncoder().encode(raw).length>32*1024*1024)throw Error('Source exceeds the 32 MiB import limit.');
+ if(typeof raw!=='string'||raw.length>128*1024*1024||new TextEncoder().encode(raw).length>128*1024*1024)throw Error('Source exceeds the 128 MiB import limit.');
  const value=JSON.parse(raw);
  if(!value||value.schema!=='swyrl-model-atelier-v1'||!Array.isArray(value.parts))throw Error('Expected a complete native model document.');
  // Native renderer owns validation of every part type. Never normalize or manufacture values.
@@ -264,13 +264,18 @@ function forgeFullPaste(text){
  const selected=forgeInput.selectionStart===0&&forgeInput.selectionEnd===forgeInput.value.length;
  return typeof text==='string'&&text.trimStart().startsWith('{')&&(selected||!forgeInput.value);
 }
+function forgeFormat(document,raw){
+ // Keep large files editable, but never expand a valid import past its own apply limit.
+ const formatted=JSON.stringify(document,null,2);
+ return formatted.length<=128*1024*1024&&new TextEncoder().encode(formatted).length<=128*1024*1024?formatted:(raw??JSON.stringify(document));
+}
 async function forgePrepare(raw,format=true){
- const local=()=>{const document=forgeBuild(raw);return{document,formatted:format?JSON.stringify(document,null,2):null}};
+ const local=()=>{const document=forgeBuild(raw);return{document,formatted:format?forgeFormat(document,raw):null}};
  if(typeof Worker==='undefined'||typeof URL==='undefined'||typeof Blob==='undefined'||raw.length<32768)return local();
  let worker,url;
  let result;
  try{
-  url=URL.createObjectURL(new Blob([forgeBuild.toString(),'\nself.onmessage=e=>{try{const document=forgeBuild(e.data.raw);self.postMessage({document,formatted:e.data.format?JSON.stringify(document,null,2):null})}catch(error){self.postMessage({error:String(error.message||error)})}}'],{type:'text/javascript'}));
+  url=URL.createObjectURL(new Blob([forgeBuild.toString(),'\n',forgeFormat.toString(),'\nself.onmessage=e=>{try{const document=forgeBuild(e.data.raw);self.postMessage({document,formatted:e.data.format?forgeFormat(document,e.data.raw):null})}catch(error){self.postMessage({error:String(error.message||error)})}}'],{type:'text/javascript'}));
   worker=new Worker(url);
   result=await new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>reject(Error('Source worker timed out')),30000);
@@ -283,7 +288,7 @@ async function forgePrepare(raw,format=true){
  if(result.error)throw Error(result.error);
  return result;
 }
-function forgeAdopt(state,formatted=JSON.stringify(state.document,null,2),write=true){
+function forgeAdopt(state,formatted=forgeFormat(state.document),write=true){
  if(write)forgeWrite(formatted);
  forgeLast=formatted;forgeToken=state.token;
  forgeDialog?.setAttribute('data-scene-token',String(state.token));
@@ -295,7 +300,7 @@ function forgeFollow(refresh=false){
  if(token==null||(!refresh&&token===forgeToken))return false;
  const state=forgeCurrent();
  if(token===forgeToken){
-  const latest=JSON.stringify(state.document,null,2);
+  const latest=forgeFormat(state.document);
   if(latest===forgeLast)return false;
   if(forgeSource()!==forgeLast){
    forgeMessage('Model Studio changed while source was being edited. Save or copy your source, then Load the current model before applying.',true);
@@ -327,7 +332,7 @@ async function forgeImport(file,paste=false){
  if(!file||forgeBusy)return;
  try{
   if(!/\.json$/i.test(file.name))throw Error('Choose a JSON model source file.');
-  if(file.size>32*1024*1024)throw Error('JSON file exceeds 32 MiB.');
+  if(file.size>128*1024*1024)throw Error('JSON file exceeds 128 MiB.');
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
   const state=forgeCurrent(),previous=forgeSource(),expected=JSON.stringify(state.document);
   if(!paste&&forgeLast!==null&&previous!==forgeLast&&!window.confirm('Replace unapplied source edits with the imported file?'))return;
@@ -340,7 +345,7 @@ async function forgeImport(file,paste=false){
   const now=forgeCurrent();
   if(now.token!==state.token||JSON.stringify(now.document)!==expected||forgeSource()!==previous)throw Error('Model or source changed during import. Try again.');
   if(paste)forgeBackupSource();
-  forgeAdopt(now,JSON.stringify(now.document,null,2),false);
+  forgeAdopt(now,forgeFormat(now.document),false);
   forgeWrite(prepared.formatted);
   forgeMessage('Imported '+next.parts.length+' native meshes. Scene unchanged. Select Apply scene to replace it.');
  }catch(e){forgeMessage(e?.message||String(e),true)}
@@ -372,7 +377,7 @@ async function forgeGenerate(){
   await forgePaint();
   if(pending())throw Error('Apply or cancel the active modeling preview first.');
   const prepared=await forgePrepare(forgeSource(),false),next=prepared.document,state=forgeCurrent();
-  if(forgeLast===null||state.token!==forgeToken||JSON.stringify(state.document,null,2)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
+  if(forgeLast===null||state.token!==forgeToken||forgeFormat(state.document)!==forgeLast)throw Error('Scene changed since Load. Copy your edits, then Load the current model before applying.');
   const expected=JSON.stringify(state.document);
   forgePhase('2/3 · Rebuilding and verifying '+next.parts.length+' native meshes',2);
   forgeMessage('Applying '+next.parts.length+' meshes. Keep this scene open.');
