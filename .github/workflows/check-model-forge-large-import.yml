@@ -1,0 +1,30 @@
+name: Check Model Forge large JSON and native 8K candidate
+on:
+  push:
+    branches: [fix/model-forge-large-json-8k]
+  pull_request:
+    paths:
+      - 'projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js'
+      - 'scripts/ovh_model_forge_roundtrip_candidate.py'
+      - 'scripts/test_model_forge_import.mjs'
+      - '.github/workflows/check-model-forge-large-import.yml'
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check source and exercise large import regression
+        run: |
+          set -euo pipefail
+          node --check projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js
+          node scripts/test_model_forge_import.mjs
+          python3 -m py_compile scripts/ovh_model_forge_roundtrip_candidate.py
+      - name: Build isolated candidate and check native runtime syntax
+        run: |
+          set -euo pipefail
+          python3 scripts/ovh_model_forge_roundtrip_candidate.py "$RUNNER_TEMP/forge-candidate"
+          cp "$RUNNER_TEMP/forge-candidate/overlay/swrlz-engine-v11.552.js" "$RUNNER_TEMP/forge-candidate.mjs"
+          node --check "$RUNNER_TEMP/forge-candidate.mjs"
