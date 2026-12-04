@@ -47,6 +47,27 @@ replace(data,token,expected){
  }catch(e){try{install(previous)}catch(rollback){return{ok:false,reason:"Native rollback failed: "+String(rollback.message||rollback)}}return{ok:false,reason:String(e.message||e)}}
 }
 });"""
+
+# Scoped runtime overlay; retain the sealed base and all unrelated native validation.
+LARGE_TEXTURE_EDITS = [
+    ("part.uvPaintPNG.length<=7e6", "part.uvPaintPNG.length<=96*1024*1024"),
+    ("const SE472_TEXTURE_SIZES=Object.freeze([0,4096,2048,1024,512,256]);const SE472_SOURCE_LIMIT=5e6;", "const SE472_TEXTURE_SIZES=Object.freeze([0,8192,4096,2048,1024,512,256]);const SE472_SOURCE_LIMIT=64*1024*1024;"),
+    ("part[key]>4096))return false}if(part.uvPaintSourceBytes", "part[key]>8192))return false}if(part.uvPaintSourceBytes"),
+    ("Choose a PNG or JPEG up to 5 MB. No image will be silently resized.", "Choose a PNG or JPEG up to 64 MiB. No image will be silently resized."),
+    ("if(!w||!h||w>4096||h>4096)throw Error(\"This editor supports textures up to 4096", "if(!w||!h||w>8192||h>8192)throw Error(\"This editor supports textures up to 8192"),
+    ("4096. The original has not been modified.", "8192. The original has not been modified."),
+    ("if(source.length>7e6)throw Error(\"Original texture exceeds the supported save envelope.", "if(source.length>96*1024*1024)throw Error(\"Original texture exceeds the supported save envelope."),
+    ("<option value=\"0\">Original (full resolution)</option><option value=\"4096\">", "<option value=\"0\">Original (full resolution)</option><option value=\"8192\">Up to 8192</option><option value=\"4096\">"),
+]
+def large_texture_runtime(text):
+    for old,new in LARGE_TEXTURE_EDITS:
+        # A later round-trip candidate can inherit an already published limit.
+        if text.count(old)==1 and text.count(new)==0:
+            text=once(text,old,new)
+        elif text.count(old)!=0 or text.count(new)!=1:
+            raise ValueError('Unexpected large-texture source anchor: '+old[:100])
+    return text
+
 def build(dest):
     manifest=json.loads((R/'manifest.json').read_text())
     assert not manifest['qaOnly'] and manifest['browserReceipt']['realStarterCard']
@@ -84,6 +105,7 @@ def build(dest):
                 text=once(text,anchor,anchor+NATIVE)
                 anchor='function renderTabs(){'
                 text=once(text,anchor,anchor+"queueMicrotask(()=>window.dispatchEvent(new Event('swyrl-forge-scene-change')));")
+            text=large_texture_runtime(text)
             raw=text.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         manifest['assets'][rel]=rec(raw)

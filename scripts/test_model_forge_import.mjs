@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../projects/swrlz-forge-moba/runtime/model_wheelie_candidate.js',import.meta.url),'utf8');
-const start=source.indexOf('function forgeBuild('),end=source.indexOf('function forgePhase(',start);
+const start=source.indexOf('const forgeSourceLimit='),end=source.indexOf('function forgePhase(',start);
 assert(start>=0&&end>start);
 const fixture={schema:'swyrl-model-atelier-v1',name:'Import test',parts:[{id:'fixture-1',kind:'sphere'}]};
 const blank={schema:'swyrl-model-atelier-v1',name:'Blank',parts:[]};
@@ -18,7 +18,7 @@ assert.equal(ctx.forgeInput.scrollLeft,0);
 assert.equal(ctx.forgeStatus.dataset.error,'false');
 assert.match(ctx.forgeStatus.textContent,/Scene unchanged/);
 assert.deepEqual(blank.parts,[]);
-for(const bad of [file('{'),file(raw,'model.txt'),file(raw,'model.json',33554433),file(JSON.stringify({...fixture,parts:[fixture.parts[0],fixture.parts[0]]})),file(JSON.stringify({...fixture,parts:[{id:'fixture-2',kind:'bad'}]}))]){
+for(const bad of [file('{'),file(raw,'model.txt'),file(raw,'model.json',128*1024*1024+1),file(JSON.stringify({...fixture,parts:[fixture.parts[0],fixture.parts[0]]})),file(JSON.stringify({...fixture,parts:[{id:'fixture-2',kind:'bad'}]}))]){
  await ctx.forgeImport(bad);assert.equal(ctx.forgeStatus.dataset.error,'true');assert.equal(ctx.forgeInput.value,formatted);
 }
 ctx.window.confirm=()=>false;
@@ -69,6 +69,14 @@ assert.equal(ctx.forgeInput.value,first);
 ctx.forgeInput.value=first.replace('Mesh 0','Revised mesh 0');
 assert.equal(JSON.parse(ctx.forgeSource()).parts[0].name,'Revised mesh 0');
 assert.equal(JSON.parse(ctx.forgeSource()).parts.length,96);
+// Reproduce the former 32 MiB rejection, preserving the complete source and all pages.
+const bigRaw=JSON.stringify({...fixture,parts:[{...fixture.parts[0],uvPaintPNG:'data:image/png;base64,'+'A'.repeat(34*1024*1024)}]});
+await ctx.forgeImport(file(bigRaw));
+assert.equal(ctx.forgeStatus.dataset.error,'false');
+assert.equal(ctx.forgeSource(),bigRaw);
+assert.equal(ctx.forgeBuild(ctx.forgeSource()).parts[0].uvPaintPNG.length,34*1024*1024+22);
+assert.throws(()=>ctx.forgeBuild(' '.repeat(128*1024*1024+1)),/128 MiB/);
+await ctx.forgeImport(file(JSON.stringify(large)));
 const split=ctx.forgeSplit('x'.repeat(16383)+'😀'+'y'.repeat(20000));
 assert.equal(split.join(''),'x'.repeat(16383)+'😀'+'y'.repeat(20000));
 assert.equal(split[0].length,16383);
