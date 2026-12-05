@@ -1,0 +1,38 @@
+name: SC-SE model production candidate checks
+on:
+  pull_request:
+    paths:
+      - 'training/forge-modeling/**'
+      - 'scripts/ovh_chat_preview_deploy.py'
+      - '.github/workflows/sc-se-model-production-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and test shared context and validator
+        run: |
+          python3 -m py_compile training/forge-modeling/model_production_v1.py training/forge-modeling/native_preview_v1.py scripts/ovh_chat_preview_deploy.py
+          python3 training/forge-modeling/model_production_v1.py
+          python3 - <<'PY'
+          import runpy, copy
+          check=runpy.run_path("training/forge-modeling/native_preview_v1.py")["validate"]
+          part={"id":"triangle","kind":"topologyMesh","topologyMesh":{"positions":[0,0,0,1,0,0,0,1,0],"indices":[0,1,2],"uvs":[0,0,1,0,0,1]}}
+          valid={"schema":"swyrl-model-atelier-v1","parts":[part]}
+          assert check(valid)=={"parts":1,"vertices":3,"triangles":1}
+          invalid=[{"schema":"swyrl-model-atelier-v1","model":valid},dict(valid,parts=[part,part])]
+          bad=copy.deepcopy(valid);bad["parts"][0]["topologyMesh"]["indices"]=[0,1,3];invalid.append(bad)
+          bad=copy.deepcopy(valid);bad["parts"][0]["topologyMesh"]["uvs"]=[0,0];invalid.append(bad)
+          bad=copy.deepcopy(valid);bad["parts"][0]["topologyMesh"]["positions"][0]=float("nan");invalid.append(bad)
+          for doc in invalid:
+              try: check(doc)
+              except ValueError: pass
+              else: raise AssertionError("accepted invalid candidate")
+          print("SC_SE_NATIVE_VALIDATION_FIXTURES_PASS")
+          PY
