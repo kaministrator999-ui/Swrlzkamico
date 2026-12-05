@@ -841,7 +841,10 @@ def main():
     memory=PREVIEW/"chatgpt_account_memory.py"
     ui=PREVIEW/"chat/§wyrlz/index.html"
     originals={p:p.read_bytes() for p in (TARGET,memory,ui)}
-    updates={TARGET:patch_v9(originals[TARGET].decode()).encode(),
+    # Shared model-production teaching applies to regular and embedded §C.
+    import runpy
+    model_production=runpy.run_path(str(SOURCE/"training/forge-modeling/model_production_v1.py"))
+    updates={TARGET:model_production["patch_runtime"](patch_v9(originals[TARGET].decode())).encode(),
              memory:patch_memory(originals[memory].decode()).encode(),
              ui:patch_ui(originals[ui].decode()).encode()}
     for p,data in updates.items():
