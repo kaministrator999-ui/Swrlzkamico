@@ -159,7 +159,7 @@ if isinstance(_route_trace,list):
         if isinstance(_name,str) and _name in _route_names and type(_matched) is bool:
             _route_clean.append((_name,_matched))
 _route_winner=next((k for k,v in _route_clean if v and k.startswith('BRANCH_')), 'NO_INSTRUMENTED_BRANCH')
-_route_reason='Origin: user prompt / thread context; selected: '+_route_winner+'; evaluated: '+', '.join(k+'='+('true' if v else 'false') for k,v in _route_clean)
+_route_reason='Origin: user prompt / thread context; ingress branch: '+_route_winner+'; evaluated: '+', '.join(k+'='+('true' if v else 'false') for k,v in _route_clean)
 if not _route_clean:
     _route_reason='No instrumented ingress decision recorded; downstream routing may still occur.'
 event_source=__import__('itertools').chain(({'type':'STATUS','phase':'ROUTE_DECISION','reason':_route_reason},),event_source)
@@ -167,6 +167,26 @@ event_source=__import__('itertools').chain(({'type':'STATUS','phase':'ROUTE_DECI
     names=set(RULES.values())|{"BRANCH_"+str(i)+"_"+r for i in range(1,33) for r in RULES.values()}
     body=body.replace("ROUTE_RULE_NAMES",repr(sorted(names)))
     lines[n.lineno-1:n.lineno-1]=[indent+line+"\n" for line in body.splitlines()]
+    result="".join(lines);ast.parse(result);return result
+
+
+def patch_model_router(source,expected_sha=None):
+    if "SWRLZ_CODER_ROUTE_RECEIPT_V1" in source:return source
+    if expected_sha and hashlib.sha256(source.encode()).hexdigest()!=expected_sha:
+        raise ValueError("MODEL_ROUTER_RECEIPT_SOURCE_DRIFT")
+    tree=ast.parse(source)
+    fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="dispatch")
+    if not any(isinstance(n,(ast.Yield,ast.YieldFrom)) for n in ast.walk(fn)):
+        raise ValueError("ROUTER_NOT_GENERATOR")
+    matches=[n for n in ast.walk(fn) if isinstance(n,ast.If)
+             and any(isinstance(x,ast.Assign) and ast.unparse(x)=="model_id = 'coder'" for x in n.body)
+             and "intent.get('codingTask')" in ast.unparse(n.test)]
+    if len(matches)!=1:raise ValueError("CODER_AUTO_ROUTE_DRIFT")
+    assignment=next(x for x in matches[0].body if isinstance(x,ast.Assign) and ast.unparse(x)=="model_id = 'coder'")
+    lines=source.splitlines(keepends=True);indent=" "*assignment.col_offset
+    lines[assignment.lineno-1:assignment.lineno-1]=[
+        indent+"# SWRLZ_CODER_ROUTE_RECEIPT_V1\n",
+        indent+"yield {'type':'STATUS','phase':'ROUTE_DECISION','reason':'Origin: programming classifier; route: coder; rule: codingTask=true and eligible model; literal match unavailable.'}\n"]
     result="".join(lines);ast.parse(result);return result
 
 def patch_activity(source):
@@ -259,5 +279,12 @@ if __name__=="__main__":
     ev=ns["_run"]({"_swrlzRouteDecisionTrace":[{"rule":"BRANCH_6_GITHUB_TEXT_CREATION","matched":True}]})
     assert ev[0]["phase"]=="ROUTE_DECISION" and "GITHUB_TEXT_CREATION" in ev[0]["reason"] and ev[1]["text"]=="ok"
     assert 'ROUTE_DECISION:"Routing decision"' in patch_activity("      const activityLabelsV238={}")
+    router_fixture="def dispatch(model_id,payload):\n    intent=payload\n    if intent.get('codingTask') and model_id in ('700m','coder'):\n        model_id='coder'\n    yield {'type':'DELTA','text':model_id}\n"
+    router=patch_model_router(router_fixture)
+    assert patch_model_router(router)==router
+    ns={}
+    exec(compile(router,"<router fixture>","exec"),ns)
+    assert list(ns["dispatch"]("700m",{"codingTask":True}))[0]["phase"]=="ROUTE_DECISION"
+    assert list(ns["dispatch"]("700m",{"codingTask":False}))==[{"type":"DELTA","text":"700m"}]
     print("SWRLZ_ROUTE_RECEIPT_TEXT_SPAN_FIXTURE_OK")
     print("SWRLZ_ROUTE_RECEIPT_BOOLEAN_FIXTURE_OK")
