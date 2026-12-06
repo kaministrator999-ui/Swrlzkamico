@@ -189,11 +189,22 @@ if isinstance(_route_trace,list):
         if isinstance(_name,str) and _name in _route_names and type(_matched) is bool:
             _route_clean.append((_name,_matched))
 _route_winner=next((k for k,v in _route_clean if v and k.startswith('BRANCH_')), 'NO_INSTRUMENTED_BRANCH')
-_route_reason='Origin: user prompt / thread context; ingress branch: '+_route_winner+'; evaluated: '+', '.join(k+'='+('true' if v else 'false') for k,v in _route_clean)
-if not _route_clean:
-    _route_reason='No instrumented ingress decision recorded; downstream routing may still occur.'
-_route_reason+='; '+str(locals().get('_swrlz_worker_route','worker source not instrumented'))
-event_source=__import__('itertools').chain(({'type':'STATUS','phase':'ROUTE_DECISION','reason':_route_reason},),event_source)
+_route_matched=', '.join(k for k,v in _route_clean if v and not k.startswith('BRANCH_')) or 'none recorded'
+_route_worker=str(locals().get('_swrlz_worker_route','worker source not instrumented'))
+# The existing Station status projection caps reasons at 240 characters.
+# Emit the decisive evidence first and split detail across bounded events.
+_route_messages=[
+    'Ingress: '+_route_winner+'; matched: '+_route_matched,
+    _route_worker,
+]
+_route_detail=', '.join(k+'='+('true' if v else 'false') for k,v in _route_clean)
+if _route_detail:
+    _route_messages.append('Evaluated: '+_route_detail)
+_route_events=[]
+for _route_message in _route_messages:
+    for _offset in range(0,len(_route_message),180):
+        _route_events.append({'type':'STATUS','phase':'ROUTE_DECISION','reason':_route_message[_offset:_offset+180]})
+event_source=__import__('itertools').chain(_route_events,event_source)
 """
     names=set(RULES.values())|{"BRANCH_"+str(i)+"_"+r for i in range(1,33) for r in RULES.values()}
     body=body.replace("ROUTE_RULE_NAMES",repr(sorted(names)))
@@ -311,7 +322,10 @@ if __name__=="__main__":
     ns={"measured_events":lambda events:events}
     exec(compile(live_patched,"<live route fixture>","exec"),ns)
     ev=ns["_run"]({"_swrlzRouteDecisionTrace":[{"rule":"BRANCH_6_GITHUB_TEXT_CREATION","matched":True}]})
-    assert ev[0]["phase"]=="ROUTE_DECISION" and "GITHUB_TEXT_CREATION" in ev[0]["reason"] and ev[1]["text"]=="ok"
+    assert ev[0]["phase"]=="ROUTE_DECISION" and "GITHUB_TEXT_CREATION" in ev[0]["reason"] and ev[-1]["text"]=="ok"
+    assert any("worker assignment L" in e.get("reason","") for e in ev)
+    assert all(len(e.get("reason",""))<=180 for e in ev)
+    assert any("Evaluated:" in e.get("reason","") for e in ev)
     assert 'ROUTE_DECISION:"Routing decision"' in patch_activity("      const activityLabelsV238={}")
     router_fixture="def dispatch(model_id,payload):\n    intent=payload\n    if intent.get('codingTask') and model_id in ('700m','coder'):\n        model_id='coder'\n    yield {'type':'DELTA','text':model_id}\n"
     router=patch_model_router(router_fixture)
