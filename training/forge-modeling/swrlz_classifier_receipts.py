@@ -78,6 +78,20 @@ def observe_match(match, site):
         pass
     return match
 
+def observe_contains(needle, haystack, negated, site):
+    """Perform the original membership operation once, then locate its evidence."""
+    present = needle in haystack
+    scope = _TRACE.get()
+    if present and scope is not None and type(needle) is str and type(haystack) is str and needle and len(scope["matches"])<MAX_MATCHES:
+        try:
+            a=haystack.find(needle)
+            origin=scope["origin"] if haystack==scope["text"] else "derived_input"
+            scope["matches"].append(receipt(site,scope["kind"],origin,
+                evidence_kind="literal-membership",matched=not negated,span=(a,a+len(needle)),match_text=needle))
+        except Exception:
+            pass
+    return not present if negated else present
+
 def observed_call(fn, pending, kind, origin, *args, **kwargs):
     """Execute the existing classifier once and preserve its exact return value."""
     text = args[0] if args and isinstance(args[0], str) else kwargs.get("prompt", kwargs.get("text"))
@@ -89,7 +103,7 @@ def observed_call(fn, pending, kind, origin, *args, **kwargs):
         _TRACE.reset(token)
     try:
         if kind == "programming":
-            decision = value.get("codingTask") if isinstance(value, dict) else None
+            decision = value.get("codingTask") if isinstance(value, dict) and type(value.get("codingTask")) is bool else None
             source = ident(value.get("source")) if isinstance(value, dict) else "not exposed"
             pending.append("Programming: codingTask="+str(decision)+"; rule="+source+"; origin="+origin)
         elif kind == "music-policy":
@@ -107,7 +121,7 @@ def observed_call(fn, pending, kind, origin, *args, **kwargs):
             phrase = item.get("matchedText")
             # These are contributing matcher observations; not automatically
             # claimed to be the winning predicate of a composite classifier.
-            pending.append("Match "+item["rule"]+" ["+str(a)+":"+str(b)+"] "+item["origin"]+
+            pending.append(("Match " if item.get("matched",True) else "Excluded match ")+item["rule"]+" ["+str(a)+":"+str(b)+"] "+item["origin"]+
                            (" = "+repr(phrase) if phrase is not None else " (excerpt omitted)"))
     except Exception:
         pass
@@ -116,6 +130,9 @@ def observed_call(fn, pending, kind, origin, *args, **kwargs):
 def status_events(messages, phase="CLASSIFIER_EVIDENCE"):
     # Existing activity view truncates long strings. Emit short fragments.
     for message in messages[:MAX_EVENTS]:
+        if not isinstance(message,str):
+            continue
+        message=message[:320]
         for i in range(0, len(message), 112):
             yield {"type": "STATUS", "phase": phase, "reason": message[i:i+112]}
 
@@ -225,17 +242,21 @@ def _origin(call):
 
 def patch_match_sites(source, module):
     """Observe regex calls in known classifier modules, only during a scope."""
-    if MARK in source:
+    if MARK+"_MATCHES" in source:
         return source,0
     tree=ast.parse(source); raw,off,span=_layout(source); edits=[]
     parents={child:p for p in ast.walk(tree) for child in ast.iter_child_nodes(p)}
+    def is_match(node):
+        return isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute) and node.func.attr in ("search","match","fullmatch")
+    def is_member(node):
+        return isinstance(node,ast.Compare) and len(node.ops)==1 and isinstance(node.ops[0],(ast.In,ast.NotIn))
     for node in ast.walk(tree):
-        if not isinstance(node,ast.Call) or not isinstance(node.func,ast.Attribute) or node.func.attr not in ("search","match","fullmatch"):
+        if not (is_match(node) or is_member(node)):
             continue
         cur=node; fn=None; nested=False
         while cur in parents:
             cur=parents[cur]
-            if isinstance(cur,ast.Call) and isinstance(cur.func,ast.Attribute) and cur.func.attr in ("search","match","fullmatch"):
+            if is_match(cur) or is_member(cur):
                 nested=True
                 break
             if isinstance(cur,(ast.FunctionDef,ast.AsyncFunctionDef)):
@@ -245,16 +266,22 @@ def patch_match_sites(source, module):
             continue
         a,b=span(node)
         site=module+"."+fn+":"+str(node.lineno)
-        edits.append((a,b,b"_swrlz_match(("+raw[a:b]+b"), "+repr(site).encode()+b")"))
+        if is_match(node):
+            replacement=b"_swrlz_match(("+raw[a:b]+b"), "+repr(site).encode()+b")"
+        else:
+            x,y=span(node.left);u,v=span(node.comparators[0])
+            replacement=b"_swrlz_contains(("+raw[x:y]+b"), ("+raw[u:v]+b"), "+repr(isinstance(node.ops[0],ast.NotIn)).encode()+b", "+repr(site).encode()+b")"
+        edits.append((a,b,replacement))
     count=len(edits)
     if not count:
         return source,0
-    edits.append(_import(tree,off,"observe_match as _swrlz_match"))
+    a,b,data=_import(tree,off,"observe_match as _swrlz_match, observe_contains as _swrlz_contains")
+    edits.append((a,b,data.replace(MARK.encode(),(MARK+"_MATCHES").encode())))
     return _apply(source,edits),count
 
 def patch_generator(source, functions, module):
     """Instrument actual classifier assignments inside existing generators."""
-    if MARK in source:
+    if MARK+"_GENERATOR" in source:
         return source,{"calls":0,"musicBranches":0}
     tree=ast.parse(source);raw,off,span=_layout(source);edits=[];calls=music_branches=0
     for fn in tree.body:
@@ -318,11 +345,12 @@ def patch_generator(source, functions, module):
     # Insertions at a shared statement boundary must emit previous evidence
     # before resetting the next assignment's collector.
     edits.reverse()
-    edits.append(_import(tree,off,"observed_call as _swrlz_call, status_events as _swrlz_events"))
+    a,b,data=_import(tree,off,"observed_call as _swrlz_call, status_events as _swrlz_events")
+    edits.append((a,b,data.replace(MARK.encode(),(MARK+"_GENERATOR").encode())))
     return _apply(source,edits),{"calls":calls,"musicBranches":music_branches}
 
 def patch_station_bridge(source):
-    if MARK in source:
+    if MARK+"_STATION" in source:
         return source
     tree=ast.parse(source);raw,off,span=_layout(source)
     fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_run")
@@ -333,8 +361,49 @@ def patch_station_bridge(source):
         raise ValueError("STATION_EVENT_BRIDGE_DRIFT")
     node=matches[0];indent=" "*node.col_offset
     p=off[node.end_lineno]
-    return _apply(source,[_import(tree,off,"observe_events as _swrlz_observe_events"),
-        (p,p,(indent+"event_source=_swrlz_observe_events(event_source)\n").encode())])
+    a,b,data=_import(tree,off,"observe_events as _swrlz_observe_events, status_events as _swrlz_evidence_events, observed_call as _swrlz_ingress_call")
+    edits=[(a,b,data.replace(MARK.encode(),(MARK+"_STATION").encode())),
+        (p,p,(indent+"event_source=_swrlz_observe_events(event_source)\n").encode())]
+    # Existing ingress receipt patch is live. Enrich its actual classifier calls,
+    # retaining its original boolean evaluation order and payload authority.
+    send=next((n for n in tree.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="send"),None)
+    ingress_count=0
+    if send is not None:
+        reset=[n for n in ast.walk(send) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="_swrlz_route_trace" for t in n.targets)]
+        persist=[n for n in ast.walk(send) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Subscript) and isinstance(t.value,ast.Name) and t.value.id=="payload" and isinstance(t.slice,ast.Constant) and t.slice.value=="_swrlzRouteDecisionTrace" for t in n.targets)]
+        if len(reset)!=1 or len(persist)!=1:
+            raise ValueError("INGRESS_RECEIPT_ANCHOR_DRIFT")
+        lo,hi=reset[0],persist[0]
+        p0=off[lo.end_lineno];p1=off[hi.end_lineno]
+        prefix=" "*lo.col_offset
+        edits.append((p0,p0,(prefix+"_swrlz_ingress_pending=[]\n").encode()))
+        edits.append((p1,p1,(" "*hi.col_offset+"payload['_swrlzClassifierEvidence']=_swrlz_ingress_pending[:24]\n").encode()))
+        for call in ast.walk(send):
+            if not isinstance(call,ast.Call) or not lo.lineno<call.lineno<hi.lineno:
+                continue
+            name=_name(call)
+            if name not in ("is_github_conversation","is_github_command","explicit_repo_request"):
+                continue
+            x,y=span(call)
+            args=[ast.unparse(call.func),"_swrlz_ingress_pending",repr(CLASSIFIERS[name]),repr(_origin(call))]
+            args.extend(ast.unparse(v) for v in call.args)
+            args.extend((k.arg+"="+ast.unparse(k.value) if k.arg else "**"+ast.unparse(k.value)) for k in call.keywords)
+            edits.append((x,y,("_swrlz_ingress_call("+", ".join(args)+")").encode()))
+            ingress_count+=1
+        if not ingress_count:
+            raise ValueError("INGRESS_CLASSIFIER_COVERAGE_MISSING")
+        pop=next((n for n in ast.walk(fn) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="_route_trace" for t in n.targets)),None)
+        if pop is None:
+            raise ValueError("WORKER_INGRESS_RECEIPT_DRIFT")
+        p2=off[pop.end_lineno]
+        worker_indent=" "*pop.col_offset
+        edits.append((p2,p2,(worker_indent+"_swrlz_ingress_evidence=payload.pop('_swrlzClassifierEvidence',[])\n").encode()))
+        # The previous release already chains the verified ingress trace before
+        # the chosen worker. Add our own bounded receipts at that same boundary.
+        # Values are generated by the server ingress, not used for decisions.
+        p3=off[node.end_lineno]
+        edits.append((p3,p3,(indent+"event_source=__import__('itertools').chain(_swrlz_evidence_events(_swrlz_ingress_evidence if isinstance(_swrlz_ingress_evidence,list) else []),event_source)\n").encode()))
+    return _apply(source,edits)
 
 def patch_activity(source):
     if MARK in source:
@@ -385,6 +454,8 @@ def creative_music_request(prompt):
     pending=[]
     assert observed_call(fallback,pending,"search-fallback","assistant_response","I cannot search") is match
     assert any("assistant_response" in x and "'cannot search'" in x for x in pending)
+    assert observed_call(lambda prompt: observe_contains("model",prompt,False,"fixture.member:1"),pending,"model-route","user_prompt","Create model")
+    assert any("'model'" in x for x in pending)
     private=receipt("fixture","search","user_prompt",evidence_kind="regex-match",match_text="private-account-123")
     assert "matchedText" not in private
     base={"type":"CANDIDATE_ATTEMPT","attempt":{"validationStatus":"REJECT","validationReasons":["syntax_error","arbitrary private text"]}}
