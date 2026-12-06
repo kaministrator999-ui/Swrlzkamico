@@ -16,9 +16,12 @@ Map per-vertex UVs to the authored surface; use selective hero 4096 maps and sma
 verify decoded paint dimensions and byte budgets. An 8192 master is not proof of native display.
 Export root schema swyrl-model-atelier-v1 with root parts, topologyMesh positions/indices/uvs,
 transforms/materials, meshGroups, component groups and saved pose references. Never wrap in model.
-Use the available bounded worker to validate and render the exact exported candidate, not AI
-concept art. Blender coordinate conversion (x,y,z)->(x,-z,y) must also transform part matrices.
-Use consistent front, side, rear, three-quarter, close-up and cavity cameras, neutral key/fill/rim.
+Use the available bounded worker to build and validate native §E model data; render the exact
+candidate using §E Model Studio's own renderer, not AI concept art or an external DCC.
+Keep native Y-up +Z-facing coordinates, transforms, UVs, material presets and texture behavior.
+Use native front, side, rear, three-quarter, close-up and cavity cameras and studio lighting.
+The regular §C inline preview and integrated §C use the same §E render path, isolated from live edits.
+Never require Blender or convert the asset into a separate renderer's coordinate system.
 Review actual pixels: named part, defect, probable cause, smallest source change, rerender and
 check neighboring views and untouched identity hashes. Present genuine render artifacts in chat.
 Keep every revision immutable. Report actual tests, hashes, dimensions and triangle counts;
