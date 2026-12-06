@@ -20,6 +20,7 @@ jobs:
         run: |
           python3 -m py_compile training/forge-modeling/model_production_v1.py scripts/ovh_chat_preview_deploy.py
           python3 training/forge-modeling/model_production_v1.py
+          python3 training/forge-modeling/route_decision_receipts_v1.py
           node --check training/forge-modeling/native_preview_v1.cjs
           node <<'JS'
           const assert=require('node:assert/strict');
