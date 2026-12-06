@@ -747,9 +747,11 @@ def deploy_route_receipts(rev):
                 if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
                     terminal=e["type"];break
         # Observe the known failure, do not remove or bypass its authorization.
-        print("SWRLZ_ROUTE_LIVE_PROBE "+json.dumps({"phases":phases[:40],"receipt":receipt[:4],"terminal":terminal}),file=__import__("sys").stderr,flush=True)
+        print("SWRLZ_ROUTE_LIVE_PROBE "+json.dumps({"phases":phases[:40],"receipt":receipt[:20],"terminal":terminal}),file=__import__("sys").stderr,flush=True)
         if terminal not in ("COMPLETE","COMPLETED") or "GITHUB_STAGE_LOCKED" not in phases:
             raise RuntimeError("Existing GitHub lock behavior changed or unavailable")
+        if not any("Ingress:" in x and "matched:" in x for x in receipt):
+            raise RuntimeError("Ingress predicate receipt missing")
         if not any("worker assignment L" in x for x in receipt):
             raise RuntimeError("Actual worker branch receipt missing")
         with opener.open(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
