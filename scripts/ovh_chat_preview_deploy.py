@@ -696,6 +696,73 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_nat
     if first>(85 if label=="code" else 30 if label=="followup" else 45):
         raise RuntimeError("First token latency exceeded 45 seconds: "+label)
 
+def deploy_route_receipts(rev):
+    """Independent observational release. Do not install the pending model-job patch."""
+    import runpy
+    helpers=runpy.run_path(str(SOURCE/"training/forge-modeling/route_decision_receipts_v1.py"))
+    station=PREVIEW/"station.py"
+    router=PREVIEW/"model_router.py"
+    ui=PREVIEW/"chat/§wyrlz/index.html"
+    originals={p:p.read_bytes() for p in (station,router,ui)}
+    updates={
+        station:helpers["patch_station"](originals[station].decode(),expected_sha="30ae2aa4f477c7842a9b6f9ee453904adf2c1dbc6c5eddbedfe25e60e1c8df3a",live=True).encode(),
+        router:helpers["patch_model_router"](originals[router].decode(),expected_sha="d7ccb2d1e9052039abcaea2af51954b3f6c3a587ba42b8df19c32ff66d5512fe").encode(),
+        ui:helpers["patch_activity"](originals[ui].decode()).encode(),
+    }
+    for p,data in updates.items():
+        if p.suffix==".py":compile(data,str(p),"exec")
+    changed=[]
+    try:
+        for p,data in updates.items():
+            if data==originals[p]:continue
+            backup=p.with_name(p.name+".ovh-"+rev[:12]+".bak")
+            if not backup.exists():
+                with backup.open("xb") as f:f.write(originals[p])
+            write_atomic(p,data)
+            changed.append(p)
+        subprocess.run([PYTHON,"-c","from ovh_chat import app"],cwd=PREVIEW,check=True,timeout=45)
+        restart()
+        probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
+        probe("math","Hey §wyrlz, what is 2 + 2?","math")
+        import http.cookiejar,uuid,urllib.parse
+        opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        rid=str(uuid.uuid4())
+        base="http://127.0.0.1:8766"
+        payload={"modelId":"700m","prompt":"Create a native §E cube model. Give a one-sentence construction recipe only.","threadId":"ovh-route-receipt-"+str(uuid.uuid4()),"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
+        req=urllib.request.Request(base+"/api/lalm_station/send",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+        with opener.open(req,timeout=15) as r:
+            if r.status!=202:raise RuntimeError("Route probe not accepted")
+            r.read()
+        receipt=[];phases=[];terminal=None;start=time.monotonic()
+        with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=35) as r:
+            for raw in r:
+                if time.monotonic()-start>45:raise RuntimeError("Route receipt deadline")
+                try:e=json.loads(raw)
+                except ValueError:continue
+                if e.get("type")=="STATUS":
+                    phase=str(e.get("phase") or "")
+                    phases.append(phase)
+                    if phase=="ROUTE_DECISION":
+                        receipt.append(str(e.get("reason") or "")[:2200])
+                if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
+                    terminal=e["type"];break
+        # Observe the known failure, do not remove or bypass its authorization.
+        print("SWRLZ_ROUTE_LIVE_PROBE "+json.dumps({"phases":phases[:40],"receipt":receipt[:4],"terminal":terminal}),file=__import__("sys").stderr,flush=True)
+        if terminal not in ("COMPLETE","COMPLETED") or "GITHUB_STAGE_LOCKED" not in phases:
+            raise RuntimeError("Existing GitHub lock behavior changed or unavailable")
+        if not any("worker assignment L" in x for x in receipt):
+            raise RuntimeError("Actual worker branch receipt missing")
+        with opener.open(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
+            html=r.read(4*1024*1024)
+        if b"SWRLZ_ROUTE_ACTIVITY_V1" not in html:
+            raise RuntimeError("Live route activity label missing")
+        print("SWRLZ_ROUTE_RECEIPTS_LIVE_OK",flush=True)
+    except Exception:
+        for p in reversed(changed):write_atomic(p,originals[p])
+        if changed:restart()
+        raise
+    print(rev,flush=True)
+
 def main():
     if os.geteuid() == 0:
         raise RuntimeError("Run as deployment user, not root")
@@ -705,6 +772,9 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "training/forge-modeling/route_decision_receipts_v1.py" in changed_paths:
+        deploy_route_receipts(rev)
+        return
     if "scripts/ovh_native_route_inspect.py" in changed_paths:
         subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_native_route_inspect.py")],check=True,timeout=100)
         print(rev)
