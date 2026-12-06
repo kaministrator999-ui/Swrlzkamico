@@ -71,7 +71,7 @@ def public_trace(trace):
     allowed=("rule","matched","origin","span","spanUnit")
     return [{k:row[k] for k in allowed if k in row} for row in trace[:MAX_RULES]]
 
-def patch_station(source, expected_sha=None):
+def patch_station(source, expected_sha=None, live=False):
     if expected_sha and hashlib.sha256(source.encode()).hexdigest()!=expected_sha:
         raise ValueError("STATION_ROUTE_RECEIPT_SOURCE_DRIFT")
     if "# SWRLZ_ROUTE_RECEIPT_V1" in source:return source
@@ -125,7 +125,7 @@ def patch_station(source, expected_sha=None):
     start=offsets[root.lineno-1]
     end=offsets[root.end_lineno]
     edits.extend([(start,start,indent+b"# SWRLZ_ROUTE_RECEIPT_V1\n"+indent+b"_swrlz_route_trace = []\n"),
-                  (end,end,indent+b"print('SWRLZ_ROUTE_DECISION '+__import__('json').dumps({'schema':'swrlz-route-receipt-v1','decisions':_swrlz_route_trace},separators=(',',':')),flush=True)\n")])
+                  (end,end,indent+(b"payload['_swrlzRouteDecisionTrace'] = _swrlz_route_trace\n" if live else b"print('SWRLZ_ROUTE_DECISION '+__import__('json').dumps({'schema':'swrlz-route-receipt-v1','decisions':_swrlz_route_trace},separators=(',',':')),flush=True)\n"))])
     # Add helper before the actual send definition, retaining all preceding
     # module declarations. Use fixed safe metadata only, never payload text.
     # Local function definition avoids modifying the module's import contract.
@@ -134,7 +134,47 @@ def patch_station(source, expected_sha=None):
     for a,b,replacement in sorted(edits,reverse=True):raw=raw[:a]+replacement+raw[b:]
     result=raw.decode()
     ast.parse(result)
-    return result
+    return patch_station_events(result) if live else result
+
+
+def patch_station_events(source):
+    """Emit the receipt through the existing request-owned status stream."""
+    tree=ast.parse(source)
+    fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="_run")
+    anchors=[n for n in ast.walk(fn) if isinstance(n,ast.Assign)
+             and any(isinstance(t,ast.Name) and t.id=="event_source" for t in n.targets)
+             and isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name)
+             and n.value.func.id=="measured_events"]
+    if len(anchors)!=1:raise ValueError("STATION_MEASURED_EVENTS_DRIFT")
+    n=anchors[0];lines=source.splitlines(keepends=True);indent=" "*n.col_offset
+    body="""# SWRLZ_ROUTE_STATUS_V1
+_route_trace=payload.pop('_swrlzRouteDecisionTrace',[])
+_route_names=ROUTE_RULE_NAMES
+_route_clean=[]
+if isinstance(_route_trace,list):
+    for _entry in _route_trace[:64]:
+        if not isinstance(_entry,dict):continue
+        _name=_entry.get('rule')
+        _matched=_entry.get('matched')
+        if isinstance(_name,str) and _name in _route_names and type(_matched) is bool:
+            _route_clean.append((_name,_matched))
+_route_winner=next((k for k,v in _route_clean if v and k.startswith('BRANCH_')), 'NO_INSTRUMENTED_BRANCH')
+_route_reason='Origin: user prompt / thread context; selected: '+_route_winner+'; evaluated: '+', '.join(k+'='+('true' if v else 'false') for k,v in _route_clean)
+if not _route_clean:
+    _route_reason='No instrumented ingress decision recorded; downstream routing may still occur.'
+event_source=__import__('itertools').chain(({'type':'STATUS','phase':'ROUTE_DECISION','reason':_route_reason},),event_source)
+"""
+    names=set(RULES.values())|{"BRANCH_"+str(i)+"_"+r for i in range(1,33) for r in RULES.values()}
+    body=body.replace("ROUTE_RULE_NAMES",repr(sorted(names)))
+    lines[n.lineno-1:n.lineno-1]=[indent+line+"\n" for line in body.splitlines()]
+    result="".join(lines);ast.parse(result);return result
+
+def patch_activity(source):
+    """Label the existing reason-carrying status without altering its data path."""
+    if "SWRLZ_ROUTE_ACTIVITY_V1" in source:return source
+    anchor="      const activityLabelsV238={"
+    if source.count(anchor)!=1:raise ValueError("ROUTE_ACTIVITY_ANCHOR_DRIFT")
+    return source.replace(anchor,anchor+'\n        // SWRLZ_ROUTE_ACTIVITY_V1\n        ROUTE_DECISION:"Routing decision",',1)
 
 if __name__=="__main__":
     calls=[]
@@ -208,5 +248,16 @@ if __name__=="__main__":
     assert "sourceId" not in public_trace(output_trace)[0]
     assert record_text_match(None,output_trace,"OTHER",origin="assistant_response",source_id="synthetic-response-1") is None
     assert output_trace[-1]["matched"] is False
+    # Live fixture: preserve dispatch and expose the actual receipt via status.
+    live_fixture=fixture.replace("    if project_work_registry", "    payload={}\n    if project_work_registry").replace("    return selected", "    return selected,payload")
+    live_fixture+="\ndef _run(payload):\n    event_source=iter([{'type':'DELTA','text':'ok'}])\n    event_source=measured_events(event_source)\n    return list(event_source)\n"
+    live_patched=patch_station(live_fixture,live=True)
+    assert "SWRLZ_ROUTE_STATUS_V1" in live_patched
+    assert patch_station(live_patched,live=True)==live_patched
+    ns={"measured_events":lambda events:events}
+    exec(compile(live_patched,"<live route fixture>","exec"),ns)
+    ev=ns["_run"]({"_swrlzRouteDecisionTrace":[{"rule":"BRANCH_6_GITHUB_TEXT_CREATION","matched":True}]})
+    assert ev[0]["phase"]=="ROUTE_DECISION" and "GITHUB_TEXT_CREATION" in ev[0]["reason"] and ev[1]["text"]=="ok"
+    assert 'ROUTE_DECISION:"Routing decision"' in patch_activity("      const activityLabelsV238={}")
     print("SWRLZ_ROUTE_RECEIPT_TEXT_SPAN_FIXTURE_OK")
     print("SWRLZ_ROUTE_RECEIPT_BOOLEAN_FIXTURE_OK")
