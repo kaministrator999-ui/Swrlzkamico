@@ -844,11 +844,13 @@ def main():
     # Shared model-production teaching applies to regular and embedded §C.
     import runpy
     model_production=runpy.run_path(str(SOURCE/"training/forge-modeling/model_production_v1.py"))
-    updates={TARGET:model_production["patch_runtime"](patch_v9(originals[TARGET].decode())).encode(),
+    updates={TARGET:model_production["patch_runtime_v2"](model_production["patch_runtime"](patch_v9(originals[TARGET].decode()))).encode(),
              memory:patch_memory(originals[memory].decode()).encode(),
-             ui:patch_ui(originals[ui].decode()).encode()}
+             ui:model_production["patch_ui_v2"](patch_ui(originals[ui].decode())).encode()}
     for p,data in updates.items():
         if p.suffix==".py": ast.parse(data.decode())
+    assert b"SC_SE_NATIVE_ACK_V2" in updates[TARGET] and b"SC_SE_NATIVE_ACK_V2" in updates[ui]
+    print("SWRLZ_SC_SE_NATIVE_ACK_PATCH_OK",flush=True)
     changed=[]
     try:
         for p,data in updates.items():
