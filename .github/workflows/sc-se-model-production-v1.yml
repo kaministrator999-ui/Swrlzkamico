@@ -16,23 +16,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Compile and test shared context and validator
+      - name: Compile and test shared context and native capture input
         run: |
-          python3 -m py_compile training/forge-modeling/model_production_v1.py training/forge-modeling/native_preview_v1.py scripts/ovh_chat_preview_deploy.py
+          python3 -m py_compile training/forge-modeling/model_production_v1.py scripts/ovh_chat_preview_deploy.py
           python3 training/forge-modeling/model_production_v1.py
-          python3 - <<'PY'
-          import runpy, copy
-          check=runpy.run_path("training/forge-modeling/native_preview_v1.py")["validate"]
-          part={"id":"triangle","kind":"topologyMesh","topologyMesh":{"positions":[0,0,0,1,0,0,0,1,0],"indices":[0,1,2],"uvs":[0,0,1,0,0,1]}}
-          valid={"schema":"swyrl-model-atelier-v1","parts":[part]}
-          assert check(valid)=={"parts":1,"vertices":3,"triangles":1}
-          invalid=[{"schema":"swyrl-model-atelier-v1","model":valid},dict(valid,parts=[part,part])]
-          bad=copy.deepcopy(valid);bad["parts"][0]["topologyMesh"]["indices"]=[0,1,3];invalid.append(bad)
-          bad=copy.deepcopy(valid);bad["parts"][0]["topologyMesh"]["uvs"]=[0,0];invalid.append(bad)
-          bad=copy.deepcopy(valid);bad["parts"][0]["topologyMesh"]["positions"][0]=float("nan");invalid.append(bad)
-          for doc in invalid:
-              try: check(doc)
-              except ValueError: pass
-              else: raise AssertionError("accepted invalid candidate")
-          print("SC_SE_NATIVE_VALIDATION_FIXTURES_PASS")
-          PY
+          node --check training/forge-modeling/native_preview_v1.cjs
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {parseCandidate,captureNativePreview}=require('./training/forge-modeling/native_preview_v1.cjs');
+          const part={id:'fixture',kind:'sphere'};
+          const model={schema:'swyrl-model-atelier-v1',parts:[part]};
+          const encode=v=>Buffer.from(JSON.stringify(v));
+          assert.deepEqual(parseCandidate(encode(model)).ids,['fixture']);
+          for(const bad of [{schema:model.schema,model},{...model,parts:[part,part]},{...model,parts:[]}])assert.throws(()=>parseCandidate(encode(bad)));
+          (async()=>{await assert.rejects(captureNativePreview(null,encode(model),'unused'),/disposable/);console.log('SC_SE_NATIVE_CAPTURE_INPUT_PASS (no browser render)')})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
