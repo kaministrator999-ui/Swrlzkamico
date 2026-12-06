@@ -1,0 +1,33 @@
+name: SC-SE model production candidate checks
+on:
+  pull_request:
+    paths:
+      - 'training/forge-modeling/**'
+      - 'scripts/ovh_chat_preview_deploy.py'
+      - '.github/workflows/sc-se-model-production-v1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and test shared context and native capture input
+        run: |
+          python3 -m py_compile training/forge-modeling/model_production_v1.py scripts/ovh_chat_preview_deploy.py
+          python3 training/forge-modeling/model_production_v1.py
+          node --check training/forge-modeling/native_preview_v1.cjs
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const {parseCandidate,captureNativePreview}=require('./training/forge-modeling/native_preview_v1.cjs');
+          const part={id:'fixture',kind:'sphere'};
+          const model={schema:'swyrl-model-atelier-v1',parts:[part]};
+          const encode=v=>Buffer.from(JSON.stringify(v));
+          assert.deepEqual(parseCandidate(encode(model)).ids,['fixture']);
+          for(const bad of [{schema:model.schema,model},{...model,parts:[part,part]},{...model,parts:[]}])assert.throws(()=>parseCandidate(encode(bad)));
+          (async()=>{await assert.rejects(captureNativePreview(null,encode(model),'unused'),/disposable/);console.log('SC_SE_NATIVE_CAPTURE_INPUT_PASS (no browser render)')})().catch(e=>{console.error(e);process.exitCode=1});
+          JS
