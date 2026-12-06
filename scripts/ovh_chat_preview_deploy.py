@@ -616,7 +616,7 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_nat
     with opener.open(req,timeout=15) as r:
         if r.status!=202: raise RuntimeError("Probe not accepted")
         r.read()
-    first=None; parts=[]; terminal=None; tokens=None; profile=None; cache=None; progress=None; phases=[]; native_ack=None
+    first=None; parts=[]; terminal=None; tokens=None; profile=None; cache=None; progress=None; phases=[]; native_ack=None; classifier_evidence=[]
     with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=90) as r:
         for raw in r:
             if time.monotonic()-started>100: raise RuntimeError("Probe deadline")
@@ -625,6 +625,8 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_nat
             kind=event.get("type")
             if kind=="STATUS":
                 phases.append(event.get("phase"))
+                if event.get("phase")=="CLASSIFIER_EVIDENCE":
+                    classifier_evidence.append(str(event.get("reason") or "")[:160])
                 if event.get("phase")=="SC_SE_MODEL_ACK" and native_ack is None:
                     native_ack=round(time.monotonic()-started,3)
                 if progress is None and event.get("phase")=="OVH_INTENT_READY": progress=round(time.monotonic()-started,3)
@@ -695,6 +697,7 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_nat
         if not ok: raise RuntimeError("Conversational grounding failed: "+label)
     if first>(85 if label=="code" else 30 if label=="followup" else 45):
         raise RuntimeError("First token latency exceeded 45 seconds: "+label)
+    return classifier_evidence
 
 def deploy_route_receipts(rev):
     """Independent observational release. Do not install the pending model-job patch."""
@@ -765,6 +768,128 @@ def deploy_route_receipts(rev):
         raise
     print(rev,flush=True)
 
+def deploy_classifier_evidence(rev):
+    """Extend existing route receipts without changing routing policy."""
+    import hashlib,runpy,http.cookiejar,uuid,urllib.parse
+    helper_source=SOURCE/"training/forge-modeling/swrlz_classifier_receipts.py"
+    helpers=runpy.run_path(str(helper_source))
+    station=PREVIEW/"station.py"
+    ui=PREVIEW/"chat/§wyrlz/index.html"
+    module=PREVIEW/"swrlz_classifier_receipts.py"
+    original={}; updates={}; coverage={}
+    def remember(p):
+        if p not in original:
+            original[p]=p.read_bytes() if p.exists() else None
+        return original[p]
+    def stage(p,value):
+        remember(p)
+        updates[p]=value.encode() if isinstance(value,str) else value
+    # Observe regex and literal membership in existing classifier modules.
+    # Do not instrument unrelated GitHub authorization or API functions.
+    for name in ("brain_programming.py","music_structure.py","online_tools.py","github_connection.py"):
+        p=PREVIEW/name
+        if not p.is_file():
+            coverage[name]="missing"
+            continue
+        before=remember(p).decode()
+        only={"is_github_conversation","is_github_command","explicit_repo_request"} if name=="github_connection.py" else None
+        after,count=helpers["patch_match_sites"](before,p.stem,only)
+        coverage[name]={"matchSites":count}
+        stage(p,after)
+    total_calls=0;music_branches=0
+    for name,functions in (("model_router.py",{"dispatch"}),("lfm2_700m_engine.py",{"generate_events"}),("qwen_coder_engine.py",{"generate_events"})):
+        p=PREVIEW/name
+        if not p.is_file():
+            coverage[name]="missing"
+            continue
+        before=remember(p).decode()
+        after,counts=helpers["patch_generator"](before,functions,p.stem)
+        # If a classifier is local to the generator module, observe its match
+        # sites too, but never wrap unrelated model execution logic.
+        after,local_matches=helpers["patch_match_sites"](after,p.stem,set(helpers["CLASSIFIERS"]))
+        coverage[name]={**counts,"localMatchSites":local_matches}
+        total_calls+=counts["calls"];music_branches+=counts["musicBranches"]
+        stage(p,after)
+    if not total_calls or not music_branches:
+        raise RuntimeError("Actual classifier assignment / music branch not found")
+    if coverage.get("brain_programming.py")=="missing":
+        raise RuntimeError("Programming classifier source missing")
+    station_source=remember(station).decode()
+    if "SWRLZ_ROUTE_STATUS_V1" not in station_source:
+        raise RuntimeError("Previous routing receipt deployment missing")
+    stage(station,helpers["patch_station_bridge"](station_source))
+    stage(ui,helpers["patch_activity"](remember(ui).decode()))
+    stage(module,helper_source.read_bytes())
+    print("SWRLZ_CLASSIFIER_COVERAGE "+json.dumps(coverage),file=__import__("sys").stderr,flush=True)
+    for p,data in updates.items():
+        if p.suffix==".py":
+            compile(data,str(p),"exec")
+        if p.is_symlink():
+            raise RuntimeError("Unexpected symlink in classifier deployment")
+    changed=[]
+    try:
+        for p,data in updates.items():
+            if data==original[p]:
+                continue
+            if original[p] is None:
+                with p.open("xb") as out:
+                    out.write(data)
+                os.chmod(p,0o644)
+            else:
+                backup=p.with_name(p.name+".ovh-"+rev[:12]+".bak")
+                if not backup.exists():
+                    with backup.open("xb") as out:
+                        out.write(original[p])
+                write_atomic(p,data)
+            changed.append(p)
+        subprocess.run([PYTHON,"-c","from ovh_chat import app"],cwd=PREVIEW,check=True,timeout=45)
+        restart()
+        code=probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
+        math=probe("math","Hey §wyrlz, what is 2 + 2?","math")
+        receipts=code+math
+        print("SWRLZ_CLASSIFIER_LIVE_PROBE "+json.dumps({"code":code[:25],"math":math[:25]}),file=__import__("sys").stderr,flush=True)
+        if not any("Programming: codingTask=" in r for r in receipts):
+            raise RuntimeError("Programming classifier evidence missing")
+        if not any("Music policy:" in r for r in receipts):
+            raise RuntimeError("Music policy evidence missing")
+        # GitHub lock is intentionally retained; observe the original trigger.
+        opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        rid=str(uuid.uuid4());base="http://127.0.0.1:8766"
+        payload={"modelId":"700m","prompt":"Create a native §E cube model. Give a one-sentence construction recipe only.","threadId":"ovh-classifier-"+str(uuid.uuid4()),"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
+        req=urllib.request.Request(base+"/api/lalm_station/send",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+        with opener.open(req,timeout=15) as r:
+            if r.status!=202:
+                raise RuntimeError("Classifier ingress probe not accepted")
+            r.read()
+        github=[];phases=[];terminal=None
+        with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=30) as r:
+            for raw in r:
+                try:e=json.loads(raw)
+                except ValueError:continue
+                if e.get("type")=="STATUS":
+                    phases.append(e.get("phase"))
+                    if e.get("phase")=="CLASSIFIER_EVIDENCE":
+                        github.append(str(e.get("reason") or "")[:160])
+                if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
+                    terminal=e["type"];break
+        print("SWRLZ_CLASSIFIER_INGRESS_PROBE "+json.dumps({"phases":phases[:40],"evidence":github[:25],"terminal":terminal}),file=__import__("sys").stderr,flush=True)
+        if terminal not in ("COMPLETE","COMPLETED") or "GITHUB_STAGE_LOCKED" not in phases or not any("github-continuation:" in r for r in github):
+            raise RuntimeError("Existing ingress decision not preserved or not observed")
+        with opener.open(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
+            if b"SWRLZ_CLASSIFIER_EVIDENCE_V1" not in r.read(4*1024*1024):
+                raise RuntimeError("Classifier evidence activity label missing")
+        print("SWRLZ_CLASSIFIER_EVIDENCE_LIVE_OK",flush=True)
+    except Exception:
+        for p in reversed(changed):
+            if original[p] is None:
+                p.unlink(missing_ok=True)
+            else:
+                write_atomic(p,original[p])
+        if changed:
+            restart()
+        raise
+    print(rev,flush=True)
+
 def main():
     if os.geteuid() == 0:
         raise RuntimeError("Run as deployment user, not root")
@@ -774,6 +899,9 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "training/forge-modeling/swrlz_classifier_receipts.py" in changed_paths:
+        deploy_classifier_evidence(rev)
+        return
     if "training/forge-modeling/route_decision_receipts_v1.py" in changed_paths:
         deploy_route_receipts(rev)
         return
