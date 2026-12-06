@@ -147,6 +147,36 @@ def patch_station_events(source):
              and n.value.func.id=="measured_events"]
     if len(anchors)!=1:raise ValueError("STATION_MEASURED_EVENTS_DRIFT")
     n=anchors[0];lines=source.splitlines(keepends=True);indent=" "*n.col_offset
+    # Trace the worker's actual source assignment as well as ingress predicates.
+    # This includes early direct-response branches that never enter inference.
+    parent={child:p for p in ast.walk(fn) for child in ast.iter_child_nodes(p)}
+    class SafeCondition(ast.NodeTransformer):
+        def visit_Constant(self,node):
+            if isinstance(node.value,str):
+                v=node.value
+                if not (v in ("type","reason","700m","coder","stock") or
+                        __import__("re").fullmatch(r"(?:github|forge|native|model|programming|source|artifact|project|stage|lock|intent|request|prompt|coding|repo|read|write|editor|workspace)[A-Za-z0-9_]{0,55}",v,__import__("re").I)):
+                    return ast.copy_location(ast.Constant("<literal>"),node)
+            elif isinstance(node.value,bytes):
+                return ast.copy_location(ast.Constant("<literal>"),node)
+            return node
+    edits=[]
+    for a in ast.walk(fn):
+        if not isinstance(a,ast.Assign) or a.lineno>=n.lineno or not any(isinstance(t,ast.Name) and t.id=="event_source" for t in a.targets):
+            continue
+        if isinstance(a.value,ast.Call) and isinstance(a.value.func,ast.Name) and a.value.func.id in ("chain","measured_events"):
+            continue
+        cur=a;conds=[]
+        while cur in parent and parent[cur] is not fn:
+            p=parent[cur]
+            if isinstance(p,ast.If):
+                test=ast.unparse(SafeCondition().visit(ast.parse(ast.unparse(p.test),mode="eval").body))
+                conds.append(("true " if cur in p.body else "false " if cur in p.orelse else "test ")+test[:240])
+            cur=p
+            if len(conds)>=3:break
+        label="worker assignment L"+str(a.lineno)+": "+(" / ".join(conds) if conds else "unconditional")
+        edits.append((a.end_lineno," "*a.col_offset+"_swrlz_worker_route="+repr(label[:600])+"\n"))
+
     body="""# SWRLZ_ROUTE_STATUS_V1
 _route_trace=payload.pop('_swrlzRouteDecisionTrace',[])
 _route_names=ROUTE_RULE_NAMES
@@ -162,11 +192,15 @@ _route_winner=next((k for k,v in _route_clean if v and k.startswith('BRANCH_')),
 _route_reason='Origin: user prompt / thread context; ingress branch: '+_route_winner+'; evaluated: '+', '.join(k+'='+('true' if v else 'false') for k,v in _route_clean)
 if not _route_clean:
     _route_reason='No instrumented ingress decision recorded; downstream routing may still occur.'
+_route_reason+='; '+str(locals().get('_swrlz_worker_route','worker source not instrumented'))
 event_source=__import__('itertools').chain(({'type':'STATUS','phase':'ROUTE_DECISION','reason':_route_reason},),event_source)
 """
     names=set(RULES.values())|{"BRANCH_"+str(i)+"_"+r for i in range(1,33) for r in RULES.values()}
     body=body.replace("ROUTE_RULE_NAMES",repr(sorted(names)))
-    lines[n.lineno-1:n.lineno-1]=[indent+line+"\n" for line in body.splitlines()]
+    edits.append((n.lineno-1,"".join(indent+line+"\n" for line in body.splitlines())))
+    # At a shared boundary, the selected assignment receipt must precede emission.
+    for i,insert in sorted(edits,key=lambda x:x[0],reverse=True):
+        lines[i:i]=[insert]
     result="".join(lines);ast.parse(result);return result
 
 
