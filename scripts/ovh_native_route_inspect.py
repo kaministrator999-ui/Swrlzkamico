@@ -28,6 +28,56 @@ class Mask(ast.NodeTransformer):
 def emit(kind,obj):
     print("SWRLZ_NATIVE_ROUTE_"+kind+" "+json.dumps(obj,ensure_ascii=True,separators=(",",":")),flush=True)
 
+
+def inspect_stage_selector(tree):
+    # Inspect only control expressions and payload key names. Do not expose
+    # constants from unrelated branches or any runtime session contents.
+    parent={child:node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    def safe_expr(node):
+        parsed=ast.parse(ast.unparse(node),mode="eval").body
+        for c in ast.walk(parsed):
+            if isinstance(c,ast.Constant) and isinstance(c.value,str):
+                v=c.value
+                if re.fullmatch(r"(?:github|forge|native|model|programming|source|artifact|project|stage|lock|intent|request|prompt|coding|repo|read|write|editor|workspace)[A-Za-z0-9_]{0,55}",v,re.I):
+                    SAFE_STRINGS.add(v)
+        return ast.unparse(Mask().visit(parsed))[:1200]
+    keys=set()
+    for node in ast.walk(tree):
+        if not isinstance(node,ast.Constant) or node.value!="GITHUB_STAGE_LOCKED":continue
+        current=node;conditions=[];fn=None
+        while current in parent:
+            p=parent[current]
+            if isinstance(p,ast.If):
+                conditions.append({"line":p.lineno,"branch":"then" if current in p.body else "else" if current in p.orelse else "test","test":safe_expr(p.test)})
+                for n in ast.walk(p.test):
+                    if isinstance(n,ast.Constant) and isinstance(n.value,str) and n.value in SAFE_STRINGS:keys.add(n.value)
+            if isinstance(p,(ast.FunctionDef,ast.AsyncFunctionDef)):fn=p.name;break
+            current=p
+        emit("LOCK_SELECTOR",{"function":fn,"line":node.lineno,"conditions":conditions})
+    for fn in tree.body:
+        if not isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)) or fn.name!="send":continue
+        count=0
+        for n in ast.walk(fn):
+            if not isinstance(n,(ast.Assign,ast.AnnAssign)):continue
+            targets=n.targets if isinstance(n,ast.Assign) else [n.target]
+            match=False
+            for t in targets:
+                if isinstance(t,ast.Subscript) and isinstance(t.value,ast.Name) and t.value.id=="payload" and isinstance(t.slice,ast.Constant) and isinstance(t.slice.value,str):
+                    if t.slice.value in keys or re.search(r"github|forge|native|stage|intent",t.slice.value,re.I):
+                        match=True
+                        SAFE_STRINGS.add(t.slice.value)
+            if not match:continue
+            conditions=[];current=n
+            while current in parent and parent[current] is not fn:
+                p=parent[current]
+                if isinstance(p,ast.If):
+                    conditions.append({"line":p.lineno,"branch":"then" if current in p.body else "else" if current in p.orelse else "test","test":safe_expr(p.test)})
+                current=p
+                if len(conditions)>=5:break
+            emit("INGRESS_SELECTOR",{"line":n.lineno,"targets":[safe_expr(t) for t in targets],"conditions":conditions})
+            count+=1
+            if count>=35:break
+
 def inspect():
     for name in FILES:
         p=ROOT/name
@@ -37,6 +87,7 @@ def inspect():
         if len(data)>8*1024*1024:raise RuntimeError("Source inspection budget exceeded")
         tree=ast.parse(data)
         emit("SOURCE",{"file":name,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data)})
+        if name=="station.py":inspect_stage_selector(tree)
         rows=[]
         for fn in ast.walk(tree):
             if not isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
