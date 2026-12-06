@@ -138,11 +138,13 @@ def patch_ui_v2(source):
         '        ' + marker + '\n'
         '        const nativeAck=(g.status||[]).find(e=>e.phase==="SC_SE_MODEL_ACK");\n'
         '        const message=String(g.text||"").trim()?"Writing the response":nativeAck?String(nativeAck.reason||"Native model request accepted"):', 1)
-    labels = '        OVH_INTENT_READY:"Reading your request",'
-    if source.count(labels) != 1:
-        raise ValueError("SC_SE_NATIVE_LABEL_DRIFT")
-    return source.replace(labels,
-        '        SC_SE_MODEL_ACK:"Native model request accepted",SC_SE_MODEL_PREP:"Preparing native model data",\n' + labels, 1)
+    # The human-readable acknowledgment is already supplied by the server.
+    # The activity label dictionary may differ across deployed UI revisions.
+    labels = 'OVH_INTENT_READY:"Reading your request",'
+    if source.count(labels) == 1:
+        source = source.replace(labels,
+            'SC_SE_MODEL_ACK:"Native model request accepted",SC_SE_MODEL_PREP:"Preparing native model data",'+labels, 1)
+    return source
 
 def _test_v2():
     assert native_request("Create an original legendary sword with §E native geometry and render it")
@@ -162,6 +164,9 @@ def _test_v2():
     ui='        OVH_INTENT_READY:"Reading your request",\n        const message=String(g.text||"").trim()?"Writing the response":fallback;'
     assert "nativeAck.reason" in patch_ui_v2(ui)
     assert patch_ui_v2(patch_ui_v2(ui))==patch_ui_v2(ui)
+    drifted_ui=ui.replace('OVH_INTENT_READY:"Reading your request",', 'OTHER_LABEL:"Ready",')
+    assert "nativeAck.reason" in patch_ui_v2(drifted_ui)
+    assert patch_ui_v2(patch_ui_v2(drifted_ui))==patch_ui_v2(drifted_ui)
     print("SC_SE_NATIVE_ACK_V2_SMOKE_PASS")
 
 if __name__ == "__main__":

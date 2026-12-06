@@ -856,7 +856,7 @@ def main():
     for p,data in updates.items():
         if p.suffix==".py": ast.parse(data.decode())
     assert b"SC_SE_NATIVE_ACK_V2" in updates[TARGET] and b"SC_SE_NATIVE_ACK_V2" in updates[ui]
-    print("SWRLZ_SC_SE_NATIVE_ACK_PATCH_OK",flush=True)
+    print("SWRLZ_SC_SE_NATIVE_ACK_PATCH_OK",flush=True)  # Activity labels are revision-tolerant; acknowledgment remains required.
     changed=[]
     try:
         for p,data in updates.items():
