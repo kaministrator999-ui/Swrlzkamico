@@ -34,6 +34,7 @@ CLASSIFIERS = {
     "is_github_conversation": "github-continuation",
     "is_github_command": "github-command",
     "explicit_repo_request": "github-explicit",
+    "classify_online_request": "online-tools",
 }
 ORIGINS = {"user_prompt", "assistant_response", "generated_code", "tool_result",
            "history", "derived_input", "explicit_selection", "structured_context"}
@@ -111,11 +112,11 @@ def observed_call(fn, pending, kind, origin, *args, **kwargs):
         elif isinstance(value, dict):
             keys = ("creative", "requested", "active", "isMusic", "enabled", "codingTask")
             details = "; ".join(k+"="+str(value[k]) for k in keys if type(value.get(k)) is bool)
-            pending.append(kind+": "+(details or "structured result")+"; origin="+origin)
+            pending.append(kind+": "+(details or "structured result")+"; destination="+ident(value.get("kind"))+"; origin="+origin)
         else:
-            pending.append(kind+": "+("matched" if value else "not matched")+"; origin="+origin)
+            pending.append(kind+": "+("matched" if value is True else "not matched" if value is False or value is None else "non-boolean result")+"; origin="+origin)
         if not scope["matches"]:
-            pending.append(kind+": no literal regex match observed; decision may be contextual.")
+            pending.append(kind+": no literal match observed; decision may be contextual.")
         for item in scope["matches"]:
             a,b = item["span"]
             phrase = item.get("matchedText")
@@ -240,7 +241,7 @@ def _origin(call):
             return "tool_result"
     return "derived_input"
 
-def patch_match_sites(source, module):
+def patch_match_sites(source, module, only=None):
     """Observe regex calls in known classifier modules, only during a scope."""
     if MARK+"_MATCHES" in source:
         return source,0
@@ -262,7 +263,7 @@ def patch_match_sites(source, module):
             if isinstance(cur,(ast.FunctionDef,ast.AsyncFunctionDef)):
                 fn=cur.name
                 break
-        if not fn or nested:
+        if not fn or nested or (only is not None and fn not in only):
             continue
         a,b=span(node)
         site=module+"."+fn+":"+str(node.lineno)
