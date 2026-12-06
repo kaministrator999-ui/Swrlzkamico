@@ -654,6 +654,8 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_nat
         attempts=[{"status":a.get("validationStatus"),"reasons":a.get("validationReasons"),"firstMs":a.get("firstTokenLatencyMs")} for a in active.get("candidateAttempts",[])]
         print("SWRLZ_PROBE_FAILURE "+json.dumps({"case":label,"failure":failed,"attempts":attempts}),file=__import__("sys").stderr,flush=True)
         raise RuntimeError("End-to-end generation failed: "+label)
+    if expect_native_ack:
+        print("SWRLZ_NATIVE_ACK_DIAGNOSTIC "+json.dumps({"phases":phases[:40],"firstAckSec":native_ack,"profile":profile,"tokens":tokens}),file=__import__("sys").stderr,flush=True)
     if (expected is not None and (profile!=expected or not isinstance(tokens,int) or tokens>(2200 if expected=="conversation" else 1800 if label=="code" else 512))) or not isinstance(tokens,int):
         raise RuntimeError("Compact profile budget not verified: "+label)
     if label=="math" and not re.search(r"(?<!\d)4(?!\d)","".join(parts)):
@@ -703,6 +705,10 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "scripts/ovh_native_route_inspect.py" in changed_paths:
+        subprocess.run([PYTHON,"-I",str(SOURCE/"scripts/ovh_native_route_inspect.py")],check=True,timeout=100)
+        print(rev)
+        return
     if any(p.startswith("hosting/slot-8445/") for p in changed_paths) and all(p.startswith("hosting/slot-8445/") or p in ("scripts/ovh_chat_preview_deploy.py",".github/workflows/ovh-chat-preview-deploy.yml") for p in changed_paths):
         subprocess.run(["/usr/bin/python3","-I","-c","import sys;sys.path.insert(0,"+repr(str(SOURCE/"scripts"))+");from ovh_static_hosting import publish;publish(8445,"+repr(rev)+")"],check=True,timeout=150)
         print("SWRLZ_DASHBOARD_ONLY_OK",flush=True)
