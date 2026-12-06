@@ -210,7 +210,7 @@ event_source=__import__('itertools').chain(_route_events,event_source)
     body=body.replace("ROUTE_RULE_NAMES",repr(sorted(names)))
     edits.append((n.lineno-1,"".join(indent+line+"\n" for line in body.splitlines())))
     # At a shared boundary, the selected assignment receipt must precede emission.
-    for i,insert in sorted(edits,key=lambda x:x[0],reverse=True):
+    for i,insert in sorted(reversed(edits),key=lambda x:x[0],reverse=True):
         lines[i:i]=[insert]
     result="".join(lines);ast.parse(result);return result
 
