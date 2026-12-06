@@ -64,7 +64,108 @@ def patch_runtime(source):
     ast.parse(result)
     return result
 
+
+# Strong execution intent, not a generic "model" mention or a music request.
+NATIVE = re.compile(r"§e|\bswyrl-model-atelier-v1\b|\b(?:3d|model forge|model studio|model viewer|native geometry|native json|topologymesh)\b", re.I)
+OBJECT = re.compile(r"\b(?:model|mesh|geometry|asset|armor|armour|weapon|sword|character|sculpt|texture|topology|uvs?)\b", re.I)
+BUILD = re.compile(r"\b(?:creat(?:e|ing)|generat(?:e|ing)|build|construct|design|render(?:ing)?|refin(?:e|ing)|sculpt|texture|revise|make|improve|preview)\b", re.I)
+MUSIC = re.compile(r"\b(?:song|lyrics|rap|melody|music|soundtrack|verse|chorus|beat)\b", re.I)
+ACK = "I understand you want an editable native §E model. I’ll prepare the model data. The native render worker is not connected to this chat yet, so I won’t claim to have rendered it."
+
+def native_request(prompt):
+    if not isinstance(prompt, str):
+        return False
+    q = prompt[:16000]
+    return bool(NATIVE.search(q) and OBJECT.search(q) and BUILD.search(q) and not MUSIC.search(q))
+
+def patch_runtime_v2(source):
+    """Early acknowledged intent; existing validated code fallback remains authoritative."""
+    import ast
+    marker = "# SC_SE_NATIVE_ACK_V2"
+    if marker in source:
+        return source
+    entry = "def generate_events(payload):"
+    if source.count(entry) != 1:
+        raise ValueError("SC_SE_NATIVE_ENTRY_DRIFT")
+    # Preserve any original function docstring by inserting after it using AST locations.
+    tree = ast.parse(source)
+    fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "generate_events")
+    first = fn.body[0]
+    after_docstring = isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str)
+    lineno = first.end_lineno if after_docstring else first.lineno-1
+    lines = source.splitlines(keepends=True)
+    block = (
+        "    " + marker + "\n"
+        "    import re as _sc_model_re\n"
+        "    _sc_native_prompt = payload.get('prompt', '') if isinstance(payload, dict) else ''\n"
+        "    _sc_native_request = isinstance(_sc_native_prompt, str) and bool("
+        "_sc_model_re.search(" + repr(NATIVE.pattern) + ", _sc_native_prompt[:16000], _sc_model_re.I) and "
+        "_sc_model_re.search(" + repr(OBJECT.pattern) + ", _sc_native_prompt[:16000], _sc_model_re.I) and "
+        "_sc_model_re.search(" + repr(BUILD.pattern) + ", _sc_native_prompt[:16000], _sc_model_re.I) and not "
+        "_sc_model_re.search(" + repr(MUSIC.pattern) + ", _sc_native_prompt[:16000], _sc_model_re.I))\n"
+        "    if _sc_native_request:\n"
+        "        yield {'type':'STATUS','phase':'SC_SE_MODEL_ACK','reason':" + repr(ACK) + "}\n"
+    )
+    lines.insert(lineno, block)
+    result = "".join(lines)
+    # Known source anchor from the historical music transform patch. If the source
+    # differs, leave music routing untouched rather than guessing its return type.
+    music = '    music_policy="" if source_change_mode else music_model_policy(prompt)'
+    if result.count(music) == 1:
+        result = result.replace(music, '    music_policy="" if source_change_mode or _sc_native_request else music_model_policy(prompt)', 1)
+    # No mutation of guarded_turn, candidate attempts, or validation.
+    anchor = '    yield {"type":"STATUS","phase":"OVH_PREFILL_PROFILE","reason":compact_kind}'
+    if result.count(anchor) != 1:
+        raise ValueError("SC_SE_NATIVE_PREFILL_DRIFT")
+    result = result.replace(anchor,
+        "    if _sc_native_request:\n"
+        "        system += '\\nNative model request: prepare compact editable native source or a bounded construction recipe. The native render worker is not connected; do not claim actual renders or tool execution. Never switch to song or lyrics generation for this asset.'\n"
+        "        yield {'type':'STATUS','phase':'SC_SE_MODEL_PREP','reason':'Preparing native model data; existing validation remains active.'}\n"
+        + anchor, 1)
+    ast.parse(result)
+    return result
+
+def patch_ui_v2(source):
+    """Show actual server acknowledgment while the verified answer is still buffered."""
+    marker = "// SC_SE_NATIVE_ACK_V2"
+    if marker in source:
+        return source
+    anchor = '        const message=String(g.text||"").trim()?"Writing the response":'
+    if source.count(anchor) != 1:
+        raise ValueError("SC_SE_NATIVE_UI_DRIFT")
+    # The acknowledgment is an observed status, not a persisted assistant answer.
+    source = source.replace(anchor,
+        '        ' + marker + '\n'
+        '        const nativeAck=(g.status||[]).find(e=>e.phase==="SC_SE_MODEL_ACK");\n'
+        '        const message=String(g.text||"").trim()?"Writing the response":nativeAck?String(nativeAck.reason||"Native model request accepted"):', 1)
+    labels = '        OVH_INTENT_READY:"Reading your request",'
+    if source.count(labels) != 1:
+        raise ValueError("SC_SE_NATIVE_LABEL_DRIFT")
+    return source.replace(labels,
+        '        SC_SE_MODEL_ACK:"Native model request accepted",SC_SE_MODEL_PREP:"Preparing native model data",\n' + labels, 1)
+
+def _test_v2():
+    assert native_request("Create an original legendary sword with §E native geometry and render it")
+    assert native_request("Build a 3D armor mesh")
+    assert not native_request("Write a Python calculator")
+    assert not native_request("Write an original song about §E 3D models")
+    assert not native_request("Explain a 3D model")
+    fixture = 'def generate_events(payload):\n    """Existing docstring."""\n    prompt=payload.get("prompt","")\n    compact_kind="standard"\n    system=""\n    yield {"type":"STATUS","phase":"OVH_PREFILL_PROFILE","reason":compact_kind}\n    yield {"type":"DELTA","text":system}\n'
+    patched=patch_runtime_v2(patch_runtime(fixture))
+    assert patch_runtime_v2(patched)==patched
+    ns={}
+    exec(compile(patched,"<synthetic native fixture>","exec"),ns)
+    events=list(ns["generate_events"]({"prompt":"Create a §E sword model"}))
+    assert events[0]["phase"]=="SC_SE_MODEL_ACK" and "not connected" in events[0]["reason"]
+    assert events[1]["phase"]=="SC_SE_MODEL_PREP"
+    assert not any(e.get("phase","").startswith("SC_SE_") for e in ns["generate_events"]({"prompt":"Write a song"}))
+    ui='        OVH_INTENT_READY:"Reading your request",\n        const message=String(g.text||"").trim()?"Writing the response":fallback;'
+    assert "nativeAck.reason" in patch_ui_v2(ui)
+    assert patch_ui_v2(patch_ui_v2(ui))==patch_ui_v2(ui)
+    print("SC_SE_NATIVE_ACK_V2_SMOKE_PASS")
+
 if __name__ == "__main__":
+    _test_v2()
     import ast
     assert production_lesson("Generate 3D armor")
     assert production_lesson("Render the current model", True)
