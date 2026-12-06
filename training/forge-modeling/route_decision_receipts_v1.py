@@ -41,6 +41,36 @@ def summarize(trace):
     return {"schema":VERSION,"decisions":[dict(x) for x in trace[:MAX_RULES]],
             "matchedRules":[x["rule"] for x in trace[:MAX_RULES] if x["matched"]]}
 
+
+def record_text_match(match, trace, rule, *, origin, source_id, private_view=False):
+    """Observe the existing regex result, never rerun a matcher on different text.
+
+    Call at the predicate's actual match site with its original Match or None.
+    Return the identical object, retaining capture groups and caller behavior.
+    Offsets refer to the exact input passed to the original matcher (including
+    any normalization). Only an authorized, request-scoped private view may
+    include the matched words. Do not write that private view to server logs.
+    """
+    if origin not in ("user_prompt","assistant_response","history","tool_result","generated_code"):
+        raise ValueError("UNKNOWN_MATCH_ORIGIN")
+    if len(trace)>=MAX_RULES:
+        return match
+    row={"rule":rule,"matched":match is not None,"origin":origin,"sourceId":source_id}
+    if match is not None:
+        start,end=match.span()
+        row["span"]=[start,end]
+        row["spanUnit"]="unicode_codepoint"
+        if private_view:
+            row["matchedText"]=match.group(0)[:160]
+            row["truncated"]=end-start>160
+    trace.append(row)
+    return match
+
+def public_trace(trace):
+    """Log-safe projection; omit snippets and private message references."""
+    allowed=("rule","matched","origin","span","spanUnit")
+    return [{k:row[k] for k in allowed if k in row} for row in trace[:MAX_RULES]]
+
 def patch_station(source, expected_sha=None):
     if expected_sha and hashlib.sha256(source.encode()).hexdigest()!=expected_sha:
         raise ValueError("STATION_ROUTE_RECEIPT_SOURCE_DRIFT")
@@ -165,4 +195,18 @@ if __name__=="__main__":
     receipt=json.loads(observed[2].split(" ",1)[1])
     assert any(x["rule"].startswith("BRANCH_") and x["rule"].endswith("GITHUB_TEXT_CREATION") and x["matched"] for x in receipt["decisions"])
     assert not any(x["rule"]=="GITHUB_START" for x in receipt["decisions"])
+    import re
+    response="I cannot search the internet directly."
+    match=re.search(r"cannot search the internet",response)
+    output_trace=[]
+    same=record_text_match(match,output_trace,"SEARCH_FALLBACK",
+                           origin="assistant_response",source_id="synthetic-response-1",private_view=True)
+    assert same is match
+    assert response[slice(*output_trace[0]["span"])]==output_trace[0]["matchedText"]
+    assert output_trace[0]["matchedText"]=="cannot search the internet"
+    assert "matchedText" not in public_trace(output_trace)[0]
+    assert "sourceId" not in public_trace(output_trace)[0]
+    assert record_text_match(None,output_trace,"OTHER",origin="assistant_response",source_id="synthetic-response-1") is None
+    assert output_trace[-1]["matched"] is False
+    print("SWRLZ_ROUTE_RECEIPT_TEXT_SPAN_FIXTURE_OK")
     print("SWRLZ_ROUTE_RECEIPT_BOOLEAN_FIXTURE_OK")
