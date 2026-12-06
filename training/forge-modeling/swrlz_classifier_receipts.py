@@ -354,7 +354,7 @@ def patch_station_bridge(source):
     if MARK+"_STATION" in source:
         return source
     tree=ast.parse(source);raw,off,span=_layout(source)
-    fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_run")
+    fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="_run")
     matches=[n for n in ast.walk(fn) if isinstance(n,ast.Assign) and
         any(isinstance(t,ast.Name) and t.id=="event_source" for t in n.targets) and
         isinstance(n.value,ast.Call) and isinstance(n.value.func,ast.Name) and n.value.func.id=="measured_events"]
