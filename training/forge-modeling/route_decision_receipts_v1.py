@@ -58,23 +58,37 @@ def patch_station(source, expected_sha=None):
     offsets=[0]
     for line in lines:offsets.append(offsets[-1]+len(line.encode()))
     def span(n):return offsets[n.lineno-1]+n.col_offset,offsets[n.end_lineno-1]+n.end_col_offset
+    count=0
+    def wrapped(n,rule):
+        return ast.Call(func=ast.Name(id="_swrlz_route_record",ctx=ast.Load()),
+                        args=[n,ast.Name(id="_swrlz_route_trace",ctx=ast.Load()),ast.Constant(rule)],keywords=[])
     def walk_test(n):
+        nonlocal count
         if isinstance(n,ast.BoolOp):
-            for child in n.values:walk_test(child)
+            n.values=[walk_test(child) for child in n.values]
         elif isinstance(n,ast.UnaryOp) and isinstance(n.op,ast.Not):
-            walk_test(n.operand)
+            n.operand=walk_test(n.operand)
         elif isinstance(n,ast.Call):
             rule=RULES.get(ast.unparse(n.func))
             if rule:
-                a,b=span(n)
-                edits.append((a,b,b"_swrlz_route_record(("+raw[a:b]+b"), _swrlz_route_trace, "+repr(rule).encode()+b")"))
+                count+=1
+                return wrapped(n,rule)
+        return n
     current=root
+    index=0
     while True:
-        walk_test(current.test)
+        index+=1
+        a,b=span(current.test)
+        test=ast.parse(ast.unparse(current.test),mode="eval").body
+        first_rule=next((RULES[ast.unparse(n.func)] for n in ast.walk(test)
+                         if isinstance(n,ast.Call) and ast.unparse(n.func) in RULES),None)
+        if first_rule:
+            test=wrapped(walk_test(test),"BRANCH_"+str(index)+"_"+first_rule)
+            edits.append((a,b,ast.unparse(test).encode()))
         if len(current.orelse)==1 and isinstance(current.orelse[0],ast.If):
             current=current.orelse[0]
         else:break
-    if len(edits)<8:raise ValueError("ROUTE_PREDICATE_COVERAGE_DRIFT")
+    if count<8:raise ValueError("ROUTE_PREDICATE_COVERAGE_DRIFT")
     # Insert before chain and append a fixed metadata receipt after the chain.
     # The helper never changes the predicate's boolean result.
     indent=b" "*root.col_offset
@@ -102,4 +116,53 @@ if __name__=="__main__":
     assert calls==["first","second"]
     assert summarize(trace)["matchedRules"]==["SECOND"]
     assert trace==[{"rule":"FIRST","matched":False},{"rule":"SECOND","matched":True}]
+    # Compile and execute the actual patch on a representative route chain.
+    import asyncio,contextlib,io,json
+    from types import SimpleNamespace
+    fixture="""async def send(prompt):
+    if project_work_registry.is_overlap_question(prompt):
+        selected='overlap'
+    elif github_report_explain_v236.is_report_request(prompt):
+        selected='report'
+    elif github_connection.explicit_repo_request(prompt):
+        selected='explicit'
+    elif wants_direct_github_test_txt(prompt):
+        selected='test'
+    elif github_chat_files.is_file_action(prompt, None, []) or github_chat_files.has_pending(None,None) and github_chat_files.is_reply(prompt):
+        selected='file'
+    elif wants_github_text_file_creation(prompt):
+        selected='text'
+    elif github_connection.is_start_request(prompt):
+        selected='start'
+    else:
+        selected='normal'
+    return selected
+"""
+    def run(source):
+        evaluated=[]
+        def check(name,answer=False):
+            def call(*args):
+                evaluated.append(name)
+                return answer
+            return call
+        ns={
+            "project_work_registry":SimpleNamespace(is_overlap_question=check("overlap")),
+            "github_report_explain_v236":SimpleNamespace(is_report_request=check("report")),
+            "github_connection":SimpleNamespace(explicit_repo_request=check("explicit"),is_start_request=check("start")),
+            "wants_direct_github_test_txt":check("test"),
+            "github_chat_files":SimpleNamespace(is_file_action=check("file"),has_pending=check("pending",True),is_reply=check("reply")),
+            "wants_github_text_file_creation":check("text",True),
+        }
+        exec(compile(source,"<route fixture>","exec"),ns)
+        out=io.StringIO()
+        with contextlib.redirect_stdout(out):result=asyncio.run(ns["send"]("synthetic"))
+        return result,evaluated,out.getvalue()
+    patched=patch_station(fixture)
+    assert patch_station(patched)==patched
+    original=run(fixture);observed=run(patched)
+    assert original[:2]==observed[:2]
+    assert observed[0]=="text"
+    receipt=json.loads(observed[2].split(" ",1)[1])
+    assert any(x["rule"].startswith("BRANCH_") and x["rule"].endswith("GITHUB_TEXT_CREATION") and x["matched"] for x in receipt["decisions"])
+    assert not any(x["rule"]=="GITHUB_START" for x in receipt["decisions"])
     print("SWRLZ_ROUTE_RECEIPT_BOOLEAN_FIXTURE_OK")
