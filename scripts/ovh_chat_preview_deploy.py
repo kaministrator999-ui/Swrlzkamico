@@ -601,7 +601,7 @@ def restart():
     raise RuntimeError("Preview health failed")
 
 
-def probe(label,prompt,expected,session=None,check=None,min_history=0):
+def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_native_ack=False):
     import http.cookiejar
     import urllib.parse
     import uuid
@@ -616,7 +616,7 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0):
     with opener.open(req,timeout=15) as r:
         if r.status!=202: raise RuntimeError("Probe not accepted")
         r.read()
-    first=None; parts=[]; terminal=None; tokens=None; profile=None; cache=None; progress=None; phases=[]
+    first=None; parts=[]; terminal=None; tokens=None; profile=None; cache=None; progress=None; phases=[]; native_ack=None
     with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=90) as r:
         for raw in r:
             if time.monotonic()-started>100: raise RuntimeError("Probe deadline")
@@ -625,6 +625,8 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0):
             kind=event.get("type")
             if kind=="STATUS":
                 phases.append(event.get("phase"))
+                if event.get("phase")=="SC_SE_MODEL_ACK" and native_ack is None:
+                    native_ack=round(time.monotonic()-started,3)
                 if progress is None and event.get("phase")=="OVH_INTENT_READY": progress=round(time.monotonic()-started,3)
             if kind=="STATUS" and event.get("phase")=="OVH_PREFILL_PROFILE":
                 profile=event.get("reason")
@@ -675,6 +677,10 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0):
         if ast.dump(value) not in accepted:
             raise RuntimeError("Generated code arithmetic failed")
         print("SWRLZ_CODE_STATIC_ACCEPTANCE_OK",file=__import__("sys").stderr,flush=True)
+    if expect_native_ack:
+        if native_ack is None or native_ack>5 or "SC_SE_MODEL_PREP" not in phases:
+            raise RuntimeError("Native model acknowledgement missing or late")
+        print("SWRLZ_NATIVE_ACK_RECEIPT "+json.dumps({"firstAckSec":native_ack,"firstAnswerSec":first,"renderWorkerConnected":False}),flush=True)
     if progress is None or "OVH_MODEL_PREFILL" not in phases:
         raise RuntimeError("Missing real progress events: "+label)
     kept=(active.get("contextBudget") or {}).get("historyMessagesKept",0)
@@ -865,6 +871,7 @@ def main():
         restart()
         probe('code','Write a Python function double(x) that returns x multiplied by 2. Return only code.','code')
         probe('math','Hey §wyrlz, what is 2 + 2?','math')
+        probe('native_model_ack','Create a native §E cube model. Give a one-sentence construction recipe only.',None,expect_native_ack=True)
         import http.cookiejar,uuid
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())), 'ovh-conversation-'+str(uuid.uuid4()))
         probe('social','Hello §wyrlz!','social',session)
