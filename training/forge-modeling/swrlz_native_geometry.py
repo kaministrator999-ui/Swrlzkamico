@@ -137,6 +137,11 @@ def sword():
     return document("Eclipse Sovereign — procedural first pass",p)
 
 def document(name,parts):
+    # Native studio has a ground plane at Y=0. Keep every generated surface
+    # above it, retaining local topology and relative component placement.
+    low=min(p["topologyMesh"]["positions"][i] for p in parts for i in range(1,len(p["topologyMesh"]["positions"]),3))
+    lift=rnd(max(0,-low)+.045)
+    for p in parts:p["position"][1]=lift
     groups={}
     for p in parts:groups.setdefault(p["group"],[]).append(p["id"])
     return {"schema":SCHEMA,"name":name,"parts":parts,
@@ -151,6 +156,7 @@ def validate(doc):
         m=p["topologyMesh"];v=m["positions"];u=m["uvs"];i=m["indices"]
         assert len(v)%3==0 and len(u)==len(v)//3*2 and len(i)%3==0
         assert all(math.isfinite(x) for x in v+u)
+        assert min(v[1::3])+p["position"][1]>=.04, "Mesh below studio floor"
         assert all(type(x) is int and 0<=x<len(v)//3 for x in i)
         for a,b,c in zip(i[::3],i[1::3],i[2::3]):
             pa,pb,pc=[v[x*3:x*3+3] for x in (a,b,c)]
