@@ -7,6 +7,7 @@ on:
       - 'scripts/ovh_chat_preview_deploy.py'
       - 'training/forge-modeling/route_decision_receipts_v1.py'
       - 'training/forge-modeling/swrlz_classifier_receipts.py'
+      - 'training/forge-modeling/swrlz_native_route.py'
       - 'scripts/ovh_native_route_inspect.py'
       - 'scripts/ovh_wheely_deploy.py'
       - 'scripts/ovh_vision_stage.py'
@@ -100,6 +101,11 @@ jobs:
           grep -Eq '^SWRLZ_PINNED_RESTORE_OK [0-9a-f]{40}$' "$d/build-result"
           grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/build-result"
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq training/forge-modeling/swrlz_native_route.py; then
+            grep -Fxq SWRLZ_NATIVE_ROUTE_CORRECTION_LIVE_OK "$d/build-result"
+            grep '^SWRLZ_NATIVE_ROUTE_CORRECTION_LIVE_OK' "$d/build-result"
+            exit 0
+          fi
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq training/forge-modeling/swrlz_classifier_receipts.py; then
             grep -Fxq SWRLZ_CLASSIFIER_EVIDENCE_LIVE_OK "$d/build-result"
             grep '^SWRLZ_CLASSIFIER_EVIDENCE_LIVE_OK' "$d/build-result"
