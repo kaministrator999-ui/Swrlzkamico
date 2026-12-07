@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Run the published §E renderer in an isolated, unauthenticated Chromium session.
+
+No production scene writes, external requests, credentials or alternate 3D
+renderer. Geometry is constructed by the bounded native geometry worker.
+The resulting packet includes the exact native JSON and actual viewport pixels.
+"""
+import base64
+import gzip
+import hashlib
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import sys
+from urllib.parse import urlsplit, unquote
+
+from swrlz_native_geometry import build
+
+LIVE=Path("/var/www/swrlz-engine")
+ORIGIN="https://native-model.invalid"
+RUNTIME="swrlz-engine-v11.552.js"
+MAX_ASSET=16*1024*1024
+MAX_PACKET=110000
+
+def require(ok,reason):
+    if not ok:raise RuntimeError(reason)
+def sha(data):return hashlib.sha256(data).hexdigest()
+
+def render(doc,stats):
+    from playwright.sync_api import sync_playwright
+    require(os.geteuid()!=0,"Browser worker must not run as root")
+    receipt_path=LIVE/".swrlz-starter-receipt.json"
+    if not receipt_path.is_file():receipt_path=LIVE/"SOURCE.json"
+    manifest=json.loads(receipt_path.read_text())
+    served={};missing=[];errors=[]
+    def read(rel):
+        p=LIVE/rel
+        require(p.resolve().is_relative_to(LIVE.resolve()) and p.is_file(),"Asset unavailable")
+        require(p.stat().st_size<=MAX_ASSET,"Asset budget exceeded")
+        data=p.read_bytes()
+        if rel in manifest.get("assets",{}):
+            rec=manifest["assets"][rel]
+            require(sha(data)==rec["sha256"] and len(data)==rec["bytes"],"Published asset integrity mismatch")
+        return data
+    for rel in ("modeler.html",RUNTIME):
+        require(rel in manifest.get("assets",{}),"Native renderer not sealed")
+        read(rel)
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,
+            chromium_sandbox=True,proxy={"server":"http://127.0.0.1:9","bypass":""},
+            args=["--proxy-bypass-list=<-loopback>","--disable-dev-shm-usage","--use-angle=swiftshader",
+                  "--enable-unsafe-swiftshader","--disable-background-networking"],timeout=20000)
+        context=browser.new_context(viewport={"width":1080,"height":900},
+            device_scale_factor=1,service_workers="block",accept_downloads=False)
+        context.set_default_timeout(15000)
+        def route(r):
+            u=urlsplit(r.request.url)
+            if u.scheme+"://"+u.netloc!=ORIGIN or r.request.method!="GET":
+                r.abort();return
+            rel=unquote(u.path).lstrip("/") or "modeler.html"
+            if not re.fullmatch(r"[A-Za-z0-9_. /§-]+",rel) or ".." in rel.split("/") or rel.startswith("."):
+                r.abort();return
+            try:data=read(rel)
+            except (OSError,RuntimeError):
+                missing.append(rel);r.fulfill(status=404,body="Not found");return
+            served[rel]=sha(data)
+            mime={".js":"text/javascript",".mjs":"text/javascript",".glb":"model/gltf-binary"}.get(Path(rel).suffix,mimetypes.guess_type(rel)[0] or "application/octet-stream")
+            r.fulfill(status=200,body=data,headers={"Content-Type":mime,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+        context.route("**/*",route)
+        context.route_web_socket("**/*",lambda ws:ws.close())
+        page=context.new_page()
+        page.on("pageerror",lambda e:errors.append(str(e)[:160]))
+        page.on("popup",lambda p:p.close())
+        page.on("dialog",lambda d:d.dismiss())
+        try:
+            nav=page.goto(ORIGIN+"/modeler.html",wait_until="domcontentloaded",timeout=45000)
+            require(nav.status==200 and sha(nav.body())==sha(read("modeler.html")),"Native entry hash mismatch")
+            page.wait_for_function("!!window.SWRLZ_FORGE_BUILD?.version && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready",timeout=45000)
+            require(page.locator("#seChatFrame").count()==0,"Unexpected chat iframe in isolated renderer")
+            if page.locator("#se476StartupGate").is_visible():page.locator("#se476ContinueLocal").click()
+            page.wait_for_function("document.getElementById('se476StartupGate')?.hidden===true && document.documentElement.classList.contains('se127-editor-ready')",timeout=35000)
+            if page.locator("#seReleaseNotesDialog[open]").count():page.locator("#seReleaseNotesClose").click()
+            # Existing native modeler route creates an isolated scratch document.
+            install=page.evaluate("""doc=>{
+              const ws=window.SWYRL_ENGINE_WORKSPACES,r=window.SWYRL_ENGINE_MODEL_FORGE_RENDER,n=window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
+              if(!ws?.modelerActive?.()||!ws.loadStandaloneModel||!r?.validate||!n?.snapshot)throw Error('Native Model Studio API unavailable');
+              const blank={schema:'swyrl-model-atelier-v1',name:'Production scratch',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
+              if(!ws.loadStandaloneModel(blank)||ws.scratchModel()?.parts?.length!==0)throw Error('Native scratch blank failed');
+              if(!r.validate(doc))throw Error('Native validator rejected generated geometry');
+              if(!ws.loadStandaloneModel(doc))throw Error('Native loader rejected generated geometry');
+              document.getElementById('projectHub')?.classList.remove('show');
+              const actual=n.snapshot()?.document;
+              const ids=r.ids().sort(),expected=doc.parts.map(p=>p.id).sort();
+              if(JSON.stringify(ids)!==JSON.stringify(expected)||!actual||actual.parts.length!==doc.parts.length)throw Error('Native part IDs differ');
+              for(const part of doc.parts){
+                const got=actual.parts.find(p=>p.id===part.id);
+                for(const key of ['kind','position','rotation','scale','color','material','topologyMesh']){
+                  if(JSON.stringify(got?.[key])!==JSON.stringify(part[key]))throw Error('Native source changed '+part.id+'.'+key);
+                }
+              }
+              return {build:String(window.SWRLZ_FORGE_BUILD.version),ids};
+            }""",doc)
+            require(install["build"] and len(install["ids"])==stats["parts"],"Native load receipt missing")
+            frames=[];views=[]
+            canvas=page.locator("#viewport")
+            canvas.wait_for(state="visible")
+            for label,preset in (("Front","front"),("Side","right"),("Rear","back"),("Three-quarter","three")):
+                page.evaluate("""preset=>{
+                  const camera=window.SWYRL_ENGINE_MODEL_CAMERA,view=window.SWYRL_ENGINE_MODEL_VIEW;
+                  if(!camera?.inspect?.()?.ready||!view?.inspect?.()?.available)throw Error('Native camera unavailable');
+                  if(!view.setMode('shaded')||!camera.setView(preset)||!camera.frame('all',true))throw Error('Native camera rejected view '+preset);
+                }""",preset)
+                page.wait_for_function("preset=>window.SWYRL_ENGINE_MODEL_CAMERA?.inspect?.()?.view===preset",arg=preset)
+                page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+                page.wait_for_timeout(180)
+                raw=canvas.screenshot(type="jpeg",quality=72,timeout=12000,scale="css")
+                require(raw[:2]==b"\xff\xd8" and len(raw)>500,"Native viewport JPEG missing")
+                frames.append(base64.b64encode(raw).decode())
+                views.append({"view":label,"sha256":sha(raw)})
+            require(len({v["sha256"] for v in views})>=3,"Native views did not change")
+            # Compose only captured native viewport pixels; no 3D scene is rendered here.
+            result=page.evaluate("""frames=>Promise.all(frames.map(src=>new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src='data:image/jpeg;base64,'+src;}))).then(images=>{
+              const c=document.createElement('canvas');c.width=768;c.height=664;const ctx=c.getContext('2d',{willReadFrequently:true});
+              const names=['FRONT','SIDE','REAR','THREE-QUARTER'];const measurements=[];
+              images.forEach((im,i)=>{const x=(i%2)*384,y=Math.floor(i/2)*332;ctx.fillStyle='#141827';ctx.fillRect(x,y,384,332);const s=Math.min(384/im.width,306/im.height),w=im.width*s,h=im.height*s;ctx.drawImage(im,x+(384-w)/2,y+24+(306-h)/2,w,h);const p=ctx.getImageData(x,y+24,384,306).data;let min=255,max=0;for(let j=0;j<p.length;j+=16){const v=(p[j]+p[j+1]+p[j+2])/3;min=Math.min(min,v);max=Math.max(max,v)}measurements.push(max-min);ctx.fillStyle='#e5e7ef';ctx.font='13px sans-serif';ctx.fillText(names[i],x+10,y+17);});
+              let data='';for(const q of [.72,.60,.45,.32,.22]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<42000)break}
+              return {jpeg:data,measurements};
+            })""",frames)
+            require(min(result["measurements"])>12,"Blank native viewport pixels")
+            image=base64.b64decode(result["jpeg"],validate=True)
+            require(image[:2]==b"\xff\xd8" and len(image)<=45000,"Preview byte budget exceeded")
+            return {"renderer":"§E","build":install["build"],"viewReceipts":views,
+                    "previewSha256":sha(image),"previewJpeg":result["jpeg"],
+                    "visualReview":"pixel-presence-and-view-change-only",
+                    "activeProjectApply":"not_run","rendererSourceSha256":served.get(RUNTIME,""),
+                    "pageErrorCount":len(errors),"missingAssetCount":len(missing)}
+        finally:
+            context.close();browser.close()
+
+def run(kind):
+    doc,stats,raw=build(kind)
+    render_result=render(doc,stats)
+    packet={"schema":"swrlz-native-production-packet-v1","name":doc["name"],"family":kind,
+            "modelEncoding":"gzip+base64","modelGzip":base64.b64encode(gzip.compress(raw,mtime=0)).decode(),
+            "geometry":stats,**render_result}
+    encoded=json.dumps(packet,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+    require(len(encoded.encode())<=MAX_PACKET,"Native chat packet exceeds budget")
+    return encoded
+
+if __name__=="__main__":
+    try:
+        require(len(sys.argv)==2 and sys.argv[1] in ("cube","sword"),"Unsupported native worker input")
+        print(run(sys.argv[1]),flush=True)
+    except Exception as exc:
+        # Emit bounded failure text only, never a false render receipt.
+        print(json.dumps({"error":type(exc).__name__,"reason":str(exc)[:200]}),flush=True)
+        sys.exit(1)
