@@ -6,6 +6,7 @@ Explicit code/repository requests keep their existing authority and validators.
 """
 import ast
 import re
+from swrlz_classifier_receipts import observe_match, receipt
 
 MARK="SWRLZ_NATIVE_ROUTE_V3"
 NATIVE=re.compile(r"§e|\bswyrl-model-atelier-v1\b|\b(?:3d|native\s+(?:model|geometry|json)|model\s+(?:forge|studio|viewer))\b",re.I)
@@ -34,9 +35,9 @@ def native_intent(prompt):
     if not isinstance(prompt,str):
         return None
     prompt=prompt[:16000]
-    asset=ASSET_REQUEST.search(prompt)
-    native=NATIVE.search(prompt)
-    music=MUSIC_TARGET.search(prompt)
+    asset=observe_match(ASSET_REQUEST.search(prompt),"native-route.asset")
+    native=observe_match(NATIVE.search(prompt),"native-route.format")
+    music=observe_match(MUSIC_TARGET.search(prompt),"native-route.music-target")
     if not asset or not native or CODE_DELIVERABLE.search(prompt):
         return None
     if music and music.end()<=asset.end():
@@ -50,8 +51,8 @@ def excludes_music(prompt):
     if not isinstance(prompt,str):
         return False
     text=prompt[:16000]
-    target=NONMUSIC_TARGET.search(text)
-    music=MUSIC_TARGET.search(text)
+    target=observe_match(NONMUSIC_TARGET.search(text),"music-gate.nonmusic-target")
+    music=observe_match(MUSIC_TARGET.search(text),"music-gate.music-target")
     if not target:
         return False
     if music and music.end()<=target.end():
@@ -65,6 +66,10 @@ def native_events(prompt, match):
     # No unconnected renderer, tool invocation, or production job is implied.
     yield {"type":"STATUS","phase":"NATIVE_MODEL_ROUTE","reason":"Native asset request: explicit model creation + native §E format; not ordinary code or music."}
     yield {"type":"STATUS","phase":"CLASSIFIER_EVIDENCE","reason":"Native route: asset span "+str(list(match["assetSpan"]))+"; native-format span "+str(list(match["nativeSpan"]))}
+    for field, span in (("asset","assetSpan"),("native","nativeSpan")):
+        evidence=receipt("native-route."+field,"native-model","user_prompt",evidence_kind="regex-match",matched=True,span=match[span],match_text=match[field])
+        if "matchedText" in evidence:
+            yield {"type":"STATUS","phase":"CLASSIFIER_EVIDENCE","reason":"Native "+field+" trigger: "+repr(evidence["matchedText"])}
     if RECIPE_ONLY.search(prompt):
         if re.search(r"\bcube\b",prompt,re.I):
             answer="Construct an indexed cube mesh with six UV-mapped faces, an editable root part and native Y-up transforms."
