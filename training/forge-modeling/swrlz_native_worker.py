@@ -19,7 +19,7 @@ from urllib.parse import urlsplit, unquote
 from swrlz_native_geometry import build
 
 LIVE=Path("/var/www/swrlz-engine")
-ORIGIN="https://native-model.invalid"
+ORIGIN="https://40.160.61.231"
 RUNTIME="swrlz-engine-v11.552.js"
 MAX_ASSET=16*1024*1024
 MAX_PACKET=110000
@@ -75,7 +75,7 @@ def render(doc,stats):
         page.on("popup",lambda p:p.close())
         page.on("dialog",lambda d:d.dismiss())
         try:
-            nav=page.goto(ORIGIN+"/modeler.html",wait_until="domcontentloaded",timeout=45000)
+            nav=page.goto(ORIGIN+"/modeler.html?serverqa=1",wait_until="domcontentloaded",timeout=45000)
             require(nav.status==200 and sha(nav.body())==sha(read("modeler.html")),"Native entry hash mismatch")
             page.wait_for_function("!!window.SWRLZ_FORGE_BUILD?.version && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready",timeout=45000)
             require(page.locator("#seChatFrame").count()==0,"Unexpected chat iframe in isolated renderer")
@@ -120,6 +120,7 @@ def render(doc,stats):
                 frames.append(base64.b64encode(raw).decode())
                 views.append({"view":label,"sha256":sha(raw)})
             require(len({v["sha256"] for v in views})>=3,"Native views did not change")
+            require(served.get(RUNTIME)==manifest["assets"][RUNTIME]["sha256"],"Native renderer was not loaded from sealed source")
             # Compose only captured native viewport pixels; no 3D scene is rendered here.
             result=page.evaluate("""frames=>Promise.all(frames.map(src=>new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src='data:image/jpeg;base64,'+src;}))).then(images=>{
               const c=document.createElement('canvas');c.width=768;c.height=664;const ctx=c.getContext('2d',{willReadFrequently:true});
