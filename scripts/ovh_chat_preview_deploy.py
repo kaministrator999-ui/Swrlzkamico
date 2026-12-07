@@ -996,6 +996,132 @@ print('SWRLZ_NATIVE_ACTUAL_CLASSIFIER_OK')
         raise
     print(rev,flush=True)
 
+def deploy_native_worker(rev):
+    """Install a bounded, native-only production worker and verify end-to-end delivery."""
+    import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
+    helper_dir=SOURCE/"training/forge-modeling"
+    sys.path.insert(0,str(helper_dir))
+    route_helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
+    job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
+    geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
+    for family in ("cube","sword"):
+        doc,stats,raw=geometry["build"](family)
+        print("SWRLZ_NATIVE_GEOMETRY_READY "+json.dumps({"family":family,**stats}),flush=True)
+    ui=PREVIEW/"chat/§wyrlz/index.html"
+    router=PREVIEW/"model_router.py"
+    updates={}
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py"):
+        updates[PREVIEW/name]=(helper_dir/name).read_bytes()
+    router_before=router.read_text()
+    if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
+        raise RuntimeError("Live native route missing")
+    updates[router]=route_helpers["patch_router_history"](router_before).encode()
+    before=ui.read_text()
+    script=(helper_dir/"native_packet_ui_v1.js").read_text()
+    if "</script" in script.lower() or "SWRLZ_NATIVE_PACKET_UI_V1" not in script:
+        raise RuntimeError("Invalid packet UI source")
+    if "SWRLZ_NATIVE_PACKET_UI_V1" not in before:
+        position=before.lower().rfind("</body>")
+        if position<0:raise RuntimeError("Chat UI closing body missing")
+        before=before[:position]+"\n<script>\n"+script+"\n</script>\n"+before[position:]
+    updates[ui]=before.encode()
+    originals={p:p.read_bytes() if p.exists() else None for p in updates}
+    for p,data in updates.items():
+        if p.is_symlink():raise RuntimeError("Unexpected native worker symlink")
+        if p.suffix==".py":compile(data,str(p),"exec")
+    changed=[]
+    try:
+        for p,data in updates.items():
+            if data==originals[p]:continue
+            if originals[p] is None:
+                with p.open("xb") as out:out.write(data)
+                os.chmod(p,0o644)
+            else:
+                backup=p.with_name(p.name+".ovh-"+rev[:12]+".bak")
+                if not backup.exists():
+                    with backup.open("xb") as out:out.write(originals[p])
+                write_atomic(p,data)
+            changed.append(p)
+        subprocess.run([PYTHON,"-c","from ovh_chat import app"],cwd=PREVIEW,check=True,timeout=45)
+        restart()
+        probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
+        probe("math","Hey §wyrlz, what is 2 + 2?","math")
+        base="http://127.0.0.1:8766"
+        def native_probe(label,prompt,family):
+            opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            rid=str(uuid.uuid4());tid="ovh-native-worker-"+str(uuid.uuid4())
+            payload={"modelId":"700m","prompt":prompt,"threadId":tid,"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
+            start=time.monotonic()
+            req=urllib.request.Request(base+"/api/lalm_station/send",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+            with opener.open(req,timeout=15) as r:
+                if r.status!=202:raise RuntimeError("Native job not admitted")
+                r.read()
+            phases=[];parts=[];first=None;terminal=None
+            with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=115) as r:
+                for raw in r:
+                    if time.monotonic()-start>125:raise RuntimeError("Native job deadline")
+                    try:e=json.loads(raw)
+                    except ValueError:continue
+                    if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
+                    if e.get("type")=="DELTA":
+                        piece=str(e.get("text") or "")
+                        if piece and first is None:first=round(time.monotonic()-start,3)
+                        parts.append(piece)
+                    if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
+                        terminal=e["type"];break
+            answer="".join(parts)
+            flags=[x[0] for x in phases]
+            print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":phases[-24:],"textChars":len(answer)}),file=sys.stderr,flush=True)
+            if terminal not in ("COMPLETE","COMPLETED") or first is None or first>5 or "NATIVE_MODEL_READY" not in flags:
+                raise RuntimeError("Native production did not complete: "+label)
+            if any(x in flags for x in ("GITHUB_STAGE_LOCKED","CREATIVE_MUSIC_STARTED","CODER_AUTO_ROUTE","NATIVE_MODEL_FAILED")):
+                raise RuntimeError("Unwanted route or production failure: "+label)
+            opening=job["PACKET_START"];closing=job["PACKET_END"]
+            if opening not in answer:raise RuntimeError("Native packet missing in stream")
+            raw_packet=answer.split(opening,1)[1].split(closing,1)[0]
+            packet=job["packet_from_output"](raw_packet.encode())
+            if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
+            # Check the same data survives the existing session/thread projection.
+            found=False
+            for attempt in range(12):
+                with opener.open(base+"/api/lalm_station/sync",timeout=10) as r:
+                    data=json.load(r)
+                candidates=[]
+                active=data.get("activeGeneration") or {}
+                if active.get("requestId")==rid:candidates.append(str(active.get("text") or ""))
+                threads=data.get("threads") or (data.get("state") or {}).get("threads") or []
+                for thread in threads:
+                    if thread.get("id")!=tid:continue
+                    for msg in thread.get("messages",[]):
+                        if msg.get("role")=="assistant" and (msg.get("meta") or {}).get("requestId")==rid:
+                            candidates.append(str(msg.get("text") or msg.get("content") or ""))
+                if any(raw_packet in x for x in candidates):
+                    found=True
+                    break
+                time.sleep(.35)
+            if not found:raise RuntimeError("Native packet missing from Station readback: "+label)
+            receipt={k:packet[k] for k in ("name","family","geometry","renderer","build","viewReceipts","previewSha256","visualReview","activeProjectApply")}
+            print("SWRLZ_NATIVE_WORKER_RENDER_OK "+json.dumps(receipt,ensure_ascii=False),file=sys.stderr,flush=True)
+            # Only synthetic test preview pixels are exposed in the deployment log.
+            if family=="sword":
+                print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
+            return packet
+        cube=native_probe("cube","Create a native §E cube model and render it.", "cube")
+        sword=native_probe("eclipse","Create an original legendary weapon called Eclipse Sovereign, a two-handed fantasy sword with curved obsidian blades, polished silver edges, engraved gold ornamentation and a glowing purple crystal. Use native §E geometry and rendering. Preserve the final model as editable §E native JSON. Render front, side, rear and three-quarter views. Do not use Blender.", "sword")
+        with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
+            if b"SWRLZ_NATIVE_PACKET_UI_V1" not in r.read(8*1024*1024):
+                raise RuntimeError("Native packet UI not served")
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js")],
+            input=json.dumps(sword,ensure_ascii=False).encode(),check=True,timeout=70)
+        print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
+    except Exception:
+        for p in reversed(changed):
+            if originals[p] is None:p.unlink(missing_ok=True)
+            else:write_atomic(p,originals[p])
+        if changed:restart()
+        raise
+    print(rev,flush=True)
+
 def main():
     if os.geteuid() == 0:
         raise RuntimeError("Run as deployment user, not root")
@@ -1005,6 +1131,9 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths:
+        deploy_native_worker(rev)
+        return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
         deploy_native_route_correction(rev)
         return
