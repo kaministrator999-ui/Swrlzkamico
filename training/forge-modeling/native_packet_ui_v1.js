@@ -58,7 +58,7 @@ function render(code){
  const name=p.family==="sword"?"eclipse-sovereign.model.json":"native-cube.model.json";
  download.onclick=async()=>{download.disabled=true;try{save(new Blob([await modelBytes(p)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
  preview.onclick=()=>save(new Blob([jpg],{type:"image/jpeg"}),p.family+"-native-views.jpg");
- host.insertBefore(panel,pre);pre.hidden=true;
+ pre.parentElement.insertBefore(panel,pre);pre.hidden=true;
  const head=host.querySelector(".code-head");if(head)head.hidden=true;
  Promise.all([hash(jpg),modelBytes(p)]).then(([digest])=>{
   if(digest!==p.previewSha256)throw Error("Native preview hash mismatch");
