@@ -79,9 +79,9 @@ def native_events(prompt, match):
         yield {"type":"COMPLETE"}
         return
     yield {"type":"DELTA","text":"I understand that you want an editable native §E model and previews of its actual geometry.\n\n"}
-    yield {"type":"STATUS","phase":"NATIVE_MODEL_WORKER_UNAVAILABLE","reason":"Native model-production/render worker is not connected; no asset or render was produced."}
-    yield {"type":"DELTA","text":"The dedicated native production route is available, but its geometry and rendering worker is not connected to this chat deployment yet. I have not created or rendered the model. No external renderer or generic code-generation fallback was used."}
-    yield {"type":"COMPLETE"}
+    from swrlz_native_job import produce
+    yield from produce(prompt,match)
+
 
 def _insert(source, function, block, import_name, marker):
     if marker in source:
@@ -152,6 +152,11 @@ if _native_match and not any(payload.get(k) for k in ('githubAction','githubStar
     return _insert(source,"dispatch",block,
         "native_intent as _swrlz_native_intent, native_events as _swrlz_native_events",MARK+"_ROUTER")
 
+def patch_router_history(source):
+    return _insert(source,"dispatch",
+        "if isinstance(payload,dict):\n    payload=dict(payload)\n    _swrlz_clean_history(payload)",
+        "clean_history as _swrlz_clean_history","SWRLZ_NATIVE_WORKER_HISTORY_V1")
+
 def patch_ui(source):
     marker=MARK+"_UI"
     if marker in source:return source
@@ -184,10 +189,18 @@ def selftest():
     router="def dispatch(model_id,payload):\n    yield {'type':'DELTA','text':'existing'}\n"
     candidate=patch_router(router)
     assert patch_router(candidate)==candidate
+    from types import SimpleNamespace
+    prior_job=sys.modules.get("swrlz_native_job")
+    def fake_produce(prompt,match):
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_TEST_WORKER","reason":"offline fixture only"}
+        yield {"type":"COMPLETE"}
+    sys.modules["swrlz_native_job"]=SimpleNamespace(produce=fake_produce)
     ns={};exec(candidate,ns)
     events=list(ns["dispatch"]("700m",{"prompt":sword}))
+    if prior_job is not None:sys.modules["swrlz_native_job"]=prior_job
+    else:sys.modules.pop("swrlz_native_job",None)
     assert events[0]["phase"]=="NATIVE_MODEL_ROUTE"
-    assert any(e.get("phase")=="NATIVE_MODEL_WORKER_UNAVAILABLE" for e in events)
+    assert any(e.get("phase")=="NATIVE_MODEL_TEST_WORKER" for e in events)
     assert events[-1]["type"]=="COMPLETE"
     assert not any("existing" in e.get("text","") for e in events)
     assert list(ns["dispatch"]("700m",{"prompt":sword,"githubAction":True}))==[{"type":"DELTA","text":"existing"}]
