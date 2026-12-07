@@ -31,7 +31,7 @@ def strips(key,name,group,rings,color,material="matte",cap=True):
             a=j*(n+1)+i;b=a+1;c=a+n+1;d=c+1
             idx.extend((a,c,b,b,c,d))
     if cap:
-        for row,reverse in ((rings[0],True),(rings[-1],False)):
+        for row,reverse in ((rings[0],False),(rings[-1],True)):
             start=len(pos)//3
             center=tuple(sum(v[k] for v in row)/n for k in range(3))
             pos.extend(center);uv.extend((.5,.5))
@@ -105,7 +105,7 @@ def blade(side):
                 a=base+2*j;ix.extend((a,a+2,a+1,a+1,a+2,a+3))
         # Small caps close each blade, without an overlapping internal solid.
         if label=="silver-edge":
-            for row,rev in ((rings[0],True),(rings[-1],False)):
+            for row,rev in ((rings[0],False),(rings[-1],True)):
                 a=len(pos)//3
                 pos.extend(tuple(sum(v[k] for v in row)/8 for k in range(3)));uv.extend((.5,.5))
                 for i,v in enumerate(row):
