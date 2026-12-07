@@ -890,6 +890,112 @@ def deploy_classifier_evidence(rev):
         raise
     print(rev,flush=True)
 
+def deploy_native_route_correction(rev):
+    """Correct asset routing without claiming unconnected model-worker capability."""
+    import sys,runpy,http.cookiejar,uuid,urllib.parse
+    helper_dir=SOURCE/"training/forge-modeling"
+    sys.path.insert(0,str(helper_dir))
+    helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
+    station=PREVIEW/"station.py"
+    ui=PREVIEW/"chat/§wyrlz/index.html"
+    module=PREVIEW/"swrlz_native_route.py"
+    evidence=PREVIEW/"swrlz_classifier_receipts.py"
+    music=PREVIEW/"music_structure.py"
+    router=PREVIEW/"model_router.py"
+    github=PREVIEW/"github_connection.py"
+    originals={p:p.read_bytes() if p.exists() else None for p in (ui,module,evidence,music,router,github)}
+    if b"SWRLZ_ROUTE_STATUS_V1" not in station.read_bytes() or originals[evidence] is None:
+        raise RuntimeError("Existing live route diagnostics unavailable")
+    updates={
+        module:(helper_dir/"swrlz_native_route.py").read_bytes(),
+        evidence:(helper_dir/"swrlz_classifier_receipts.py").read_bytes(),
+        music:helpers["patch_music"](originals[music].decode()).encode(),
+        github:helpers["patch_github"](originals[github].decode()).encode(),
+        router:helpers["patch_router"](originals[router].decode()).encode(),
+        ui:helpers["patch_ui"](originals[ui].decode()).encode(),
+    }
+    for p,data in updates.items():
+        if p.is_symlink():
+            raise RuntimeError("Unexpected symlink")
+        if p.suffix==".py":compile(data,str(p),"exec")
+    changed=[]
+    try:
+        for p,data in updates.items():
+            if data==originals[p]:continue
+            if originals[p] is None:
+                with p.open("xb") as out:out.write(data)
+                os.chmod(p,0o644)
+            else:
+                backup=p.with_name(p.name+".ovh-"+rev[:12]+".bak")
+                if not backup.exists():
+                    with backup.open("xb") as out:out.write(originals[p])
+                write_atomic(p,data)
+            changed.append(p)
+        # Test actual imported music classifier and continuation gate, not mocks.
+        smoke="""from music_structure import creative_music_transform_request as music
+from github_connection import is_github_conversation as github
+from swrlz_native_route import native_intent
+p='Create an original legendary weapon called Eclipse Sovereign. Use native §E geometry and render editable JSON.'
+assert native_intent(p)
+assert not music(p)
+assert not github(p)
+assert music('Create an original song with a chorus')
+assert not native_intent('Write a Python script to create a 3D model')
+print('SWRLZ_NATIVE_ACTUAL_CLASSIFIER_OK')
+"""
+        subprocess.run([PYTHON,"-c",smoke],cwd=PREVIEW,check=True,timeout=45)
+        subprocess.run([PYTHON,"-c","from ovh_chat import app"],cwd=PREVIEW,check=True,timeout=45)
+        restart()
+        probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
+        probe("math","Hey §wyrlz, what is 2 + 2?","math")
+        base="http://127.0.0.1:8766"
+        def native_probe(label,prompt,required):
+            opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            rid=str(uuid.uuid4())
+            payload={"modelId":"700m","prompt":prompt,"threadId":"ovh-native-route-"+str(uuid.uuid4()),"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
+            started=time.monotonic()
+            req=urllib.request.Request(base+"/api/lalm_station/send",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
+            with opener.open(req,timeout=15) as r:
+                if r.status!=202:raise RuntimeError("Native probe not accepted")
+                r.read()
+            phases=[];parts=[];first=None;terminal=None;matches=[]
+            with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=30) as r:
+                for raw in r:
+                    if time.monotonic()-started>40:raise RuntimeError("Native route probe deadline")
+                    try:e=json.loads(raw)
+                    except ValueError:continue
+                    if e.get("type")=="STATUS":
+                        phases.append(e.get("phase"))
+                        if e.get("phase")=="CLASSIFIER_EVIDENCE" and str(e.get("reason","")).startswith("Native "):
+                            matches.append(str(e["reason"])[:160])
+                    if e.get("type")=="DELTA":
+                        piece=str(e.get("text") or "")
+                        if piece and first is None:first=round(time.monotonic()-started,3)
+                        parts.append(piece)
+                    if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
+                        terminal=e["type"];break
+            answer="".join(parts)
+            print("SWRLZ_NATIVE_ROUTE_LIVE "+json.dumps({"case":label,"phases":phases[:55],"firstTextSec":first,"terminal":terminal,"matchedEvidence":matches,"outputChars":len(answer)}),file=sys.stderr,flush=True)
+            if terminal not in ("COMPLETE","COMPLETED") or first is None or first>5:
+                raise RuntimeError("Native route did not promptly complete: "+label)
+            if "NATIVE_MODEL_ROUTE" not in phases or any(x in phases for x in ("GITHUB_STAGE_LOCKED","CREATIVE_MUSIC_STARTED","CODER_AUTO_ROUTE","OVH_GUARDED_GENERATION")):
+                raise RuntimeError("Wrong model route: "+label)
+            if not all(x in answer for x in required):
+                raise RuntimeError("Native route answer contract failed: "+label)
+        native_probe("cube-recipe","Create a native §E cube model. Give a one-sentence construction recipe only.",["cube mesh"])
+        native_probe("eclipse","Create an original legendary weapon called Eclipse Sovereign, a two-handed fantasy sword with curved obsidian blades. Use our native §E model-production format and rendering capabilities. Construct actual custom 3D geometry with UV textures. Render the actual generated model directly inside this chat. Preserve the final model as valid, editable §E native JSON. Do not use Blender or external rendering engines. Execute the production workflow.",["I understand","not connected","not created or rendered"])
+        with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
+            if b"SWRLZ_NATIVE_ROUTE_V3_UI" not in r.read(4*1024*1024):
+                raise RuntimeError("Live native activity label missing")
+        print("SWRLZ_NATIVE_ROUTE_CORRECTION_LIVE_OK",flush=True)
+    except Exception:
+        for p in reversed(changed):
+            if originals[p] is None:p.unlink(missing_ok=True)
+            else:write_atomic(p,originals[p])
+        if changed:restart()
+        raise
+    print(rev,flush=True)
+
 def main():
     if os.geteuid() == 0:
         raise RuntimeError("Run as deployment user, not root")
@@ -899,6 +1005,9 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
+        deploy_native_route_correction(rev)
+        return
     if "training/forge-modeling/swrlz_classifier_receipts.py" in changed_paths:
         deploy_classifier_evidence(rev)
         return
