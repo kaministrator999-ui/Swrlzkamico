@@ -21,6 +21,7 @@ import time
 HERE=Path(__file__).resolve().parent
 BROWSER_PYTHON=Path("/srv/swrlz/browser-venv/bin/python")
 MAX_PACKET=110000
+# Keep the existing packet budget; regression coverage includes router imports.
 WORKER_DEADLINE=100
 PACKET_START="\n\n"+chr(96)*3+"swrlz-native-packet\n"
 PACKET_END="\n"+chr(96)*3+"\n"
