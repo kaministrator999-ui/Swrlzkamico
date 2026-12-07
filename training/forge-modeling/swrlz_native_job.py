@@ -1,0 +1,189 @@
+"""Request-owned subprocess bridge for bounded native asset production.
+
+The acknowledgment and status events are streamed before and during the
+isolated render job. The worker executes reviewed source, never model output.
+One renderer process at a time; no mutation of an active user project.
+"""
+import base64
+import fcntl
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import stat
+import subprocess
+import tempfile
+import time
+
+HERE=Path(__file__).resolve().parent
+BROWSER_PYTHON=Path("/srv/swrlz/browser-venv/bin/python")
+MAX_PACKET=110000
+WORKER_DEADLINE=100
+PACKET_START="\n\n"+chr(96)*3+"swrlz-native-packet\n"
+PACKET_END="\n"+chr(96)*3+"\n"
+
+def supported_family(prompt,match):
+    target=match.get("asset","")
+    if re.search(r"\b(?:cube)\b",target,re.I):
+        return "cube"
+    if re.search(r"\b(?:sword|weapon)\b",target,re.I) and re.search(r"\b(?:sword|Eclipse Sovereign)\b",prompt,re.I):
+        return "sword"
+    return None
+
+def packet_from_output(raw):
+    if len(raw)>MAX_PACKET+1024:
+        raise ValueError("Native worker output exceeds budget")
+    packet=json.loads(raw)
+    if packet.get("schema")!="swrlz-native-production-packet-v1" or packet.get("renderer")!="§E":
+        raise ValueError("Native worker returned no verified production packet")
+    if packet.get("activeProjectApply")!="not_run" or len(packet.get("viewReceipts",[]))!=4:
+        raise ValueError("Native render receipt incomplete")
+    if not re.fullmatch("[a-f0-9]{64}",packet.get("rendererSourceSha256","")):
+        raise ValueError("Native renderer source receipt missing")
+    compressed=base64.b64decode(packet["modelGzip"],validate=True)
+    # Limit decompression using an explicit bounded read.
+    import io
+    with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as z:
+        model=z.read(200001)
+    if len(model)>200000 or hashlib.sha256(model).hexdigest()!=packet["geometry"]["sha256"]:
+        raise ValueError("Native model source hash mismatch")
+    data=json.loads(model)
+    if data.get("schema")!="swyrl-model-atelier-v1" or "model" in data or len(data.get("parts",[]))!=packet["geometry"]["parts"]:
+        raise ValueError("Native document mismatch")
+    jpg=base64.b64decode(packet["previewJpeg"],validate=True)
+    if not jpg.startswith(b"\xff\xd8") or hashlib.sha256(jpg).hexdigest()!=packet["previewSha256"]:
+        raise ValueError("Native preview hash mismatch")
+    return packet
+
+def acquire_worker():
+    path=Path(tempfile.gettempdir())/("swrlz-native-render-"+str(os.getuid()))
+    try:path.mkdir(mode=0o700)
+    except FileExistsError:pass
+    info=path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode&0o077:
+        raise RuntimeError("Native worker lock directory unsafe")
+    fd=os.open(path/"worker.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BaseException:os.close(fd);raise
+    return fd
+
+def status(phase,reason):
+    return {"type":"STATUS","phase":phase,"reason":reason}
+
+def stop(proc):
+    if proc is not None and proc.poll() is None:
+        try:os.killpg(proc.pid,signal.SIGTERM)
+        except ProcessLookupError:pass
+        try:proc.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            try:os.killpg(proc.pid,signal.SIGKILL)
+            except ProcessLookupError:pass
+            proc.wait(timeout=4)
+
+def produce(prompt,match):
+    family=supported_family(prompt,match)
+    if family is None:
+        yield {"type":"DELTA","text":"The connected native worker currently supports cube and sword geometry only. I have not generated an unsupported asset."}
+        yield {"type":"COMPLETE"}
+        return
+    try:lock=acquire_worker()
+    except BlockingIOError:
+        yield status("NATIVE_MODEL_BUSY","The bounded native renderer is processing another request.")
+        yield {"type":"DELTA","text":"The native renderer is currently busy. No new model has been generated."}
+        yield {"type":"COMPLETE"}
+        return
+    except Exception:
+        yield status("NATIVE_MODEL_FAILED","Native worker admission failed.")
+        yield {"type":"DELTA","text":"The native render worker could not start. No render was produced."}
+        yield {"type":"COMPLETE"}
+        return
+    proc=None
+    try:
+        yield status("NATIVE_MODEL_BUILD","Building indexed native geometry and UV coordinates.")
+        if not BROWSER_PYTHON.is_file() or not (HERE/"swrlz_native_worker.py").is_file():
+            raise RuntimeError("Native worker installation missing")
+        with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
+            # Inherit only essential process environment; no provider tokens.
+            env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","LANG","LC_ALL","XDG_RUNTIME_DIR","TMPDIR")}
+            proc=subprocess.Popen([str(BROWSER_PYTHON),str(HERE/"swrlz_native_worker.py"),family],
+                cwd=str(HERE),stdin=subprocess.DEVNULL,stdout=out,stderr=err,
+                env=env,start_new_session=True)
+            started=time.monotonic()
+            yield status("NATIVE_MODEL_RENDER","Isolated §E native render process started.")
+            next_report=started+4
+            while proc.poll() is None:
+                now=time.monotonic()
+                if now-started>WORKER_DEADLINE:raise TimeoutError("Native worker deadline")
+                if now>=next_report:
+                    yield status("NATIVE_MODEL_RENDER","Native renderer is still working; elapsed "+str(round(now-started))+" seconds.")
+                    next_report=now+4
+                time.sleep(.25)
+            out.seek(0)
+            raw=out.read(MAX_PACKET+1025)
+            if proc.returncode!=0:
+                # Fixed safe error category, not arbitrary subprocess stderr.
+                try:failure=json.loads(raw);reason=str(failure.get("reason",""))[:100]
+                except Exception:reason="Worker exited unsuccessfully"
+                yield status("NATIVE_MODEL_FAILED","Native renderer failed: "+reason)
+                raise RuntimeError("Native worker failed")
+            packet=packet_from_output(raw)
+            g=packet["geometry"]
+            yield status("NATIVE_MODEL_READY","Native source and four viewport captures verified; "+str(g["parts"])+" editable parts.")
+            summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
+                str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
+                "The four previews were captured from the native renderer. "
+                "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. "
+                "No active project was changed.")
+            yield {"type":"DELTA","text":summary}
+            # Persist the exact data in the existing owner-scoped chat message.
+            # Chunk transport; the client does not render partial packet text.
+            body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
+            for i in range(0,len(body),1800):
+                yield {"type":"DELTA","text":body[i:i+1800]}
+            yield {"type":"COMPLETE"}
+    except Exception:
+        yield status("NATIVE_MODEL_FAILED","Native production did not return a verified model and preview.")
+        yield {"type":"DELTA","text":"Native production failed before a verified artifact could be delivered. No successful render is claimed."}
+        yield {"type":"COMPLETE"}
+    finally:
+        stop(proc)
+        os.close(lock)
+
+def strip_previous_packet(value):
+    if not isinstance(value,str):return value
+    start=value.find(PACKET_START)
+    if start<0:return value
+    end=value.find(PACKET_END,start+len(PACKET_START))
+    if end<0:return value
+    return value[:start]+"\n[Native model and render attached to this earlier message.]"+value[end+len(PACKET_END):]
+
+def clean_history(payload):
+    # Keep immutable persisted messages unchanged; remove binary payload only
+    # from the local inference copy of previous assistant messages.
+    h=payload.get("history")
+    if not isinstance(h,list):return
+    next_history=[]
+    changed=False
+    for item in h:
+        if isinstance(item,dict) and item.get("role")=="assistant":
+            copy=dict(item)
+            for key in ("text","content"):
+                if key in copy:
+                    after=strip_previous_packet(copy[key])
+                    if after!=copy[key]:copy[key]=after;changed=True
+            next_history.append(copy)
+        else:next_history.append(item)
+    if changed:payload["history"]=next_history
+
+if __name__=="__main__":
+    assert supported_family("Create a native §E cube model",{"asset":"Create a native §E cube"})=="cube"
+    assert supported_family("Create an original legendary weapon called Eclipse Sovereign",{"asset":"Create an original legendary weapon"})=="sword"
+    assert not supported_family("Create a native §E model of a bear",{"asset":"Create a native §E model"})
+    p={"history":[{"role":"assistant","text":"hello"+PACKET_START+"{}"+PACKET_END},{"role":"user","text":PACKET_START+"{}"+PACKET_END}]}
+    before=p["history"][0]
+    clean_history(p)
+    assert "attached" in p["history"][0]["text"] and "{}" in p["history"][1]["text"] and "{}" in before["text"]
+    print("SWRLZ_NATIVE_JOB_FIXTURES_OK")
