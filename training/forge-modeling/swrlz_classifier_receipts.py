@@ -25,7 +25,12 @@ soundtrack original creative write writing make making compose composition
 cannot can not unable search web internet directly no access lookup browse
 new existing continue continuation prompt response user assistant tool
 please a an the of to for in on with as and or from into it this that
-swyrlz e c §e §c""".split())
+swyrlz e c §e §c actual custom legendary requirements requirement construct preserve
+provide production workflow execute inspect identify correct rerender refinement
+editable valid format capabilities component components layered detail detailed
+artifact artifacts request requested final output outputs complete return only
+original generating generated directly external rendering engines
+""".split())
 CLASSIFIERS = {
     "programming_intent": "programming",
     "music_model_policy": "music-policy",
