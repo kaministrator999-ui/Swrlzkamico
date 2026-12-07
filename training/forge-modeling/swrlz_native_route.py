@@ -83,7 +83,7 @@ def native_events(prompt, match):
     yield from produce(prompt,match)
 
 
-def _insert(source, function, block, import_name, marker):
+def _insert(source, function, block, import_name, marker, module="swrlz_native_route"):
     if marker in source:
         return source
     tree=ast.parse(source)
@@ -98,7 +98,7 @@ def _insert(source, function, block, import_name, marker):
     indent=" "*(first.col_offset if not doc else fn.col_offset+4)
     if not indent or len(indent)>16:
         raise ValueError("NATIVE_FUNCTION_INDENT_DRIFT:"+function)
-    lines[position:position]=[indent+"# "+marker+"\n",indent+"from swrlz_native_route import "+import_name+"\n"]+[indent+l+"\n" for l in block.splitlines()]
+    lines[position:position]=[indent+"# "+marker+"\n",indent+"from "+module+" import "+import_name+"\n"]+[indent+l+"\n" for l in block.splitlines()]
     result="".join(lines)
     compile(result,"<native route patch>","exec")
     return result
@@ -155,7 +155,7 @@ if _native_match and not any(payload.get(k) for k in ('githubAction','githubStar
 def patch_router_history(source):
     return _insert(source,"dispatch",
         "if isinstance(payload,dict):\n    payload=dict(payload)\n    _swrlz_clean_history(payload)",
-        "clean_history as _swrlz_clean_history","SWRLZ_NATIVE_WORKER_HISTORY_V1")
+        "clean_history as _swrlz_clean_history","SWRLZ_NATIVE_WORKER_HISTORY_V1",module="swrlz_native_job")
 
 def patch_ui(source):
     marker=MARK+"_UI"
@@ -207,6 +207,21 @@ def selftest():
     assert list(ns["dispatch"]("700m",{"prompt":"Write a Python function"}))==[{"type":"DELTA","text":"existing"}]
     assert "cube mesh" in list(ns["dispatch"]("700m",{"prompt":cube}))[-2]["text"]
     assert "NATIVE_MODEL_ROUTE" in patch_ui("      const activityLabelsV238={}")
+    # Exercise the exact composed live router patch on a normal request,
+    # with the real history module (not the simulated production worker).
+    from swrlz_native_job import PACKET_START, PACKET_END
+    combined=patch_router_history(candidate)
+    assert patch_router_history(combined)==combined
+    assert "from swrlz_native_job import clean_history" in combined
+    history_router="def dispatch(model_id,payload):\n    yield {'type':'DELTA','text':payload['history'][0]['text']}\n"
+    composed=patch_router_history(patch_router(history_router))
+    ns={};exec(compile(composed,"<composed runtime fixture>","exec"),ns)
+    payload={"prompt":"Write a Python function","history":[{"role":"assistant","text":"Earlier"+PACKET_START+"{}"+PACKET_END}]}
+    actual=list(ns["dispatch"]("700m",payload))
+    assert len(actual)==1 and "attached" in actual[0]["text"]
+    assert "{}" in payload["history"][0]["text"]
+    assert list((exec(compile(combined,"<live router fixture>","exec"),ns) or ns["dispatch"]("700m",{"prompt":"2+2"})))==[{"type":"DELTA","text":"existing"}]
+    print("SWRLZ_NATIVE_ROUTER_COMPOSITION_OK")
     print("SWRLZ_NATIVE_ROUTE_V3_FIXTURES_OK")
 
 if __name__=="__main__":
