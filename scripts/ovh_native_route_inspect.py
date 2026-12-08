@@ -149,7 +149,46 @@ def guest_probe():
     }.items()}
     emit("GUEST",{"terminal":terminal,"seconds":round(time.monotonic()-start,3),"phases":events,"answerChars":len(answer),"answerFlags":flags})
 
+
+def inspect_handoff_contract():
+    # Read-only source contract: fixed files, no runtime state or account data.
+    pattern=re.compile(r"authorize_generation|forgeLeaseId|forge_context|forgeContext|FORGE_BATCH_READY|forwardBatch|beforeSend|native_events|create_native_model_batch|invalidate_generation|account_only|context_request_matches|_ovh_forge")
+    for name in ("station.py","model_router.py","forge_embed_runtime.py","forge_embed_client.js","chat/§wyrlz/index.html"):
+        p=ROOT/name
+        if not p.is_file():
+            emit("HANDOFF_SOURCE",{"file":name,"available":False});continue
+        data=p.read_bytes()
+        if len(data)>8*1024*1024:raise RuntimeError("Handoff inspection budget exceeded")
+        text=data.decode("utf-8")
+        rows=[]
+        if name.endswith(".py"):
+            tree=ast.parse(text)
+            for fn in ast.walk(tree):
+                if not isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+                for node in ast.walk(fn):
+                    if not isinstance(node,(ast.Call,ast.Assign,ast.AnnAssign,ast.YieldFrom,ast.If)):continue
+                    if isinstance(node,ast.If):node=node.test
+                    raw=ast.unparse(node)
+                    if not pattern.search(raw):continue
+                    masked=ast.unparse(Mask().visit(ast.parse(raw).body[0]))
+                    rows.append({"function":fn.name,"line":node.lineno,"source":masked[:600]})
+                    if len(rows)>=45:break
+                if len(rows)>=45:break
+            if name=="station.py":
+                for node in tree.body:
+                    if isinstance(node,ast.Expr) and isinstance(node.value,ast.Call) and pattern.search(ast.unparse(node)):
+                        rows.append({"line":node.lineno,"source":ast.unparse(Mask().visit(ast.parse(ast.unparse(node)).body[0]))[:600]})
+        else:
+            for i,line in enumerate(text.splitlines(),1):
+                for match in pattern.finditer(line):
+                    rows.append({"line":i,"marker":match.group(0)})
+                    if len(rows)>=45:break
+                if len(rows)>=45:break
+        emit("HANDOFF_SOURCE",{"file":name,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data),"matches":rows})
+    print("SWRLZ_NATIVE_ROUTE_HANDOFF_CONTRACT_OK",flush=True)
+
 if __name__=="__main__":
+    inspect_handoff_contract()
     inspect()
     guest_probe()
     print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
