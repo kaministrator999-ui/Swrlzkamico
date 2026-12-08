@@ -12,35 +12,44 @@ COMPACT_SYSTEM="""You author native 3D geometry. Return ONE JSON modeling progra
 box: center:[x,y,z],size:[w,h,d]; ellipsoid: center,radii:[rx,ry,rz]; lathe: center,profile:[[y,radius],...],sides (6-24); tube: points:[[x,y,z],...],radius,sides; rings: rings:[[[x,y,z],...],...],cap:true/false; mesh: flat positions,uvs,indices (triangles). Lathe y strictly increasing, radius positive. Use distinct IDs and coherent multi-part silhouettes. 32 operations max; 32 curve points max; compact source.
 For revisions use exact existing IDs: {"op":"recolor","target":"id","color":"#ff0000"}, translate (target,offset), resize (target,factor:[x,y,z]), material (target,material), remove (target), or new geometry using same id and replace:true. Preserve every unrequested part. Use ops:[] only for unchanged render. No Python, no tools, no code outside the JSON. Use sensible positive dimensions."""
 def resident_model_events(payload):
-    """Call only the installed coder's model and its existing serialization lock."""
+    """Use the already-running, loopback-only llama-server; never load another model.
+    Station's existing measured_events owns the shared CPU admission for this request.
+    """
     import time
-    import qwen_coder_engine as engine
-    yield {"type":"STATUS","phase":"NATIVE_MODEL_LOADING","reason":"Obtaining the resident coder model."}
-    model=engine.load()
+    import urllib.request
+    origin="http://127.0.0.1:16947"
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_LOADING","reason":"Checking the existing resident coder service."}
+    with opener.open(origin+"/v1/models",timeout=5) as response:
+        listed=json.loads(response.read(65536))
+    model=listed["data"][0]["id"]
+    if not isinstance(model,str) or not model:raise ValueError("AUTHORING_MODEL_UNAVAILABLE")
     messages=[{"role":"system","content":COMPACT_SYSTEM},{"role":"user","content":payload["prompt"]}]
-    used=engine._token_count(model,messages)
-    cap=min(896,engine.CONTEXT_TOKENS-engine.CONTEXT_SAFETY_TOKENS-used)
-    if cap<128:raise ValueError("AUTHORING_CONTEXT_BUDGET")
-    yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Compact native authoring context: "+str(used)+" input tokens; "+str(cap)+" output-token ceiling."}
-    with engine._lock:
-        started=time.monotonic();last=started;count=0;finish=None
-        stream=model.create_chat_completion(messages=messages,max_tokens=cap,temperature=.15,stream=True,response_format={"type":"json_object"})
-        try:
-            for item in stream:
-                if time.monotonic()-started>90:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
-                for choice in item.get("choices",[]):
-                    finish=choice.get("finish_reason") or finish
-                    piece=choice.get("delta",{}).get("content")
-                    if isinstance(piece,str) and piece:
-                        count+=len(piece)
-                        yield {"type":"DELTA","text":piece}
-                now=time.monotonic()
-                if now-last>=2:
-                    yield {"type":"STATUS","phase":"NATIVE_MODEL_DECODING","reason":"Authoring geometry program; "+str(count)+" characters generated."}
-                    last=now
-        finally:
-            if hasattr(stream,"close"):stream.close()
+    body={"model":model,"messages":messages,"max_tokens":896,"temperature":0.15,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":True}
+    req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a compact JSON modeling task directly to the resident coder."}
+    started=time.monotonic();last=started;count=0;finish=None;done=False
+    with opener.open(req,timeout=35) as response:
+        for line in response:
+            if time.monotonic()-started>90:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
+            if not line.startswith(b"data:"):continue
+            raw=line[5:].strip()
+            if raw==b"[DONE]":done=True;break
+            if len(raw)>65536:raise ValueError("AUTHORING_EVENT_BUDGET")
+            item=json.loads(raw)
+            if item.get("error"):raise ValueError("AUTHORING_SERVER_ERROR")
+            for choice in item.get("choices",[]):
+                finish=choice.get("finish_reason") or finish
+                piece=choice.get("delta",{}).get("content")
+                if isinstance(piece,str) and piece:
+                    count+=len(piece)
+                    yield {"type":"DELTA","text":piece}
+            now=time.monotonic()
+            if now-last>=2:
+                yield {"type":"STATUS","phase":"NATIVE_MODEL_DECODING","reason":"Authoring geometry program; "+str(count)+" characters generated."}
+                last=now
     if finish=="length":raise ValueError("AUTHORING_OUTPUT_TRUNCATED")
+    if not done and finish!="stop":raise ValueError("AUTHORING_INFERENCE_INCOMPLETE")
     if count==0:raise ValueError("AUTHORING_EMPTY")
     yield {"type":"COMPLETE"}
 
