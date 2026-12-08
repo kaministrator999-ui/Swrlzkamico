@@ -194,12 +194,18 @@ def selftest():
     assert patch_router(candidate)==candidate
     from types import SimpleNamespace
     prior_job=sys.modules.get("swrlz_native_job")
-    def fake_produce(prompt,match):
+    fixture_context=object()
+    seen_contexts=[]
+    def fake_produce(prompt,match,*,forge_context=None):
+        seen_contexts.append(forge_context)
         yield {"type":"STATUS","phase":"NATIVE_MODEL_TEST_WORKER","reason":"offline fixture only"}
         yield {"type":"COMPLETE"}
     sys.modules["swrlz_native_job"]=SimpleNamespace(produce=fake_produce)
     ns={};exec(candidate,ns)
     events=list(ns["dispatch"]("700m",{"prompt":sword}))
+    assert seen_contexts==[None]
+    list(native_events(sword,native_intent(sword),forge_context=fixture_context))
+    assert seen_contexts==[None,fixture_context]
     if prior_job is not None:sys.modules["swrlz_native_job"]=prior_job
     else:sys.modules.pop("swrlz_native_job",None)
     assert events[0]["phase"]=="NATIVE_MODEL_ROUTE"
