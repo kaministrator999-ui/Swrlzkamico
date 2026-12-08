@@ -4,9 +4,9 @@ const sandbox=vm.createContext({crypto:webcrypto,Blob,TextEncoder,TextDecoder,De
 vm.runInContext(fs.readFileSync(path.join(__dirname,"native_handoff_host_v1.js"),"utf8"),sandbox);
 const doc={schema:"swyrl-model-atelier-v1",parts:[{id:"cube"}]};
 const raw=Buffer.from(JSON.stringify(doc));
-const state={schema:"swrlz-native-handoff-v1",token:1,empty:true,clean:true,busy:false,preview:false};
+const state={schema:"swrlz-native-handoff-v1",documentIdentity:1,empty:true,clean:true,busy:false,preview:false};
 const ctx={nativeModelHandoff:state,workspace:"model-atelier",mode:"edit",dirty:false,totalMeshes:0,totalActors:0};
-const op={op:"native_model.place_empty",token:1,artifactSha256:createHash("sha256").update(raw).digest("hex"),modelGzip:gzipSync(raw).toString("base64"),partIds:["cube"]};
+const op={op:"native_model.place_empty",documentIdentity:1,artifactSha256:createHash("sha256").update(raw).digest("hex"),modelGzip:gzipSync(raw).toString("base64"),partIds:["cube"]};
 let writes=0,ids=[];
 const apis={SWYRL_ENGINE_MODEL_FORGE_NATIVE:{handoffState:()=>state,snapshot:()=>({token:1,document:{parts:[]}}),replace:(value,token,expected)=>{assert.equal(token,1);assert.equal(expected,'{"parts":[]}');assert.equal(value.parts[0].id,"cube");writes++;ids=value.parts.map(p=>p.id);return {ok:true}}},SWYRL_ENGINE_MODEL_FORGE_RENDER:{validate:()=>true,ids:()=>ids}};
 (async()=>{
@@ -18,7 +18,7 @@ const apis={SWYRL_ENGINE_MODEL_FORGE_NATIVE:{handoffState:()=>state,snapshot:()=
   await assert.rejects(apply(op,{...ctx,dirty:true}),/NOT_EMPTY_CLEAN/);
   await assert.rejects(apply(op,{...ctx,nativeModelHandoff:{...state,preview:true}}),/NOT_EMPTY_CLEAN/);
   let checks=0;await assert.rejects(apply(op,ctx,()=>++checks===1),/CONTEXT_CHANGED/);
-  state.token=2;await assert.rejects(apply(),/OPERATION_INVALID/);state.token=1;
+  state.documentIdentity=2;await assert.rejects(apply(),/OPERATION_INVALID/);state.documentIdentity=1;
   assert.equal(writes,1);
   console.log("SWRLZ_NATIVE_HANDOFF_HOST_FIXTURES_OK");
 })().catch(e=>{console.error(e);process.exitCode=1});
