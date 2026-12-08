@@ -4,7 +4,7 @@ No caller-provided execution callback, source path, program or artifact authorit
 import ast
 import json
 import re
-from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES
+from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
@@ -100,16 +100,24 @@ def collect_output(generate,payload):
     if not terminal:raise ValueError("AUTHORING_INFERENCE_INCOMPLETE")
     return "".join(chunks)
 
-def planned_new_program(generate,prompt,repair=None):
+def planned_new_program(generate,prompt,repair=None,state=None):
     instruction="User request: "+json.dumps(prompt[:4000],ensure_ascii=False)
     required=palette_requirements(prompt)
     if required:instruction+="\nExplicit required palette words: "+", ".join(required)+". Include each in the component plan."
+    spatial=spatial_requirements(prompt)
+    if spatial:instruction+="\nSpatial requirements: "+spatial
     if repair:instruction+="\nPrevious construction failed: "+repair+". Correct this while keeping the requested design."
-    yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"Planning the world-space component layout, proportions and materials."}
-    plan_payload={"stage":"design","prompt":instruction,"grammar":design_grammar(),"max_tokens":680}
-    design=json.loads((yield from collect_output(generate,plan_payload)))
-    validate_design(design,prompt)
-    yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":"Planned "+str(len(design["parts"]))+" components; named palette checked."}
+    state={} if state is None else state
+    design=state.get("design")
+    if design is None:
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"Planning the world-space component layout, proportions and materials."}
+        plan_payload={"stage":"design","prompt":instruction,"grammar":design_grammar(),"max_tokens":680}
+        design=json.loads((yield from collect_output(generate,plan_payload)))
+        validate_design(design,prompt)
+        state["design"]=design
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":"Validated "+str(len(design["parts"]))+" spatial components and requested palette."}
+    else:
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":"Preserving the validated component layout while repairing local geometry."}
     signatures=[{"id":row[0],"shape":row[1],"args":list(LOCAL_SIGNATURES[row[1]])} for row in design["parts"]]
     yield {"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"Constructing local geometry fitted to the planned component bounds."}
     parameter_prompt=instruction+"\nOrdered plan: "+json.dumps(design,ensure_ascii=False,separators=(",",":"))+"\nOrdered parameter signatures: "+json.dumps(signatures,separators=(",",":"))
@@ -145,12 +153,12 @@ def author_events(prompt,prior,generate):
         if rerender:
             program={"ops":[]}
         else:
-            reason=None
+            reason=None;design_state={}
             for attempt in range(2):
                 yield status("NATIVE_MODEL_INFERENCE" if attempt==0 else "NATIVE_MODEL_REPAIR","Generating a compact modeling program." if attempt==0 else "Repairing rejected modeling program: "+reason)
                 try:
                     if old is None:
-                        program=yield from planned_new_program(generate,prompt,reason)
+                        program=yield from planned_new_program(generate,prompt,reason,design_state)
                     else:
                         program=yield from inference_program(generate,prompt,old,reason)
                     if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
