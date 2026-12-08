@@ -1,12 +1,12 @@
 /* Insert into the existing sealed editor host closure, not a new transport. */
 function seNativeHandoffValidate(op,ctx){
   const state=ctx?.nativeModelHandoff;
-  if(!state||state.schema!=="swrlz-native-handoff-v1"||!Number.isSafeInteger(state.token)||state.token<=0||
+  if(!state||state.schema!=="swrlz-native-handoff-v1"||!Number.isSafeInteger(state.documentIdentity)||state.documentIdentity<=0||
      state.empty!==true||state.clean!==true||state.busy!==false||state.preview!==false||
      ctx.workspace!=="model-atelier"||ctx.mode!=="edit"||ctx.dirty!==false||ctx.totalMeshes!==0||ctx.totalActors!==0)
     throw Error("NATIVE_MODEL_TARGET_NOT_EMPTY_CLEAN");
-  if(!op||Object.keys(op).sort().join(",")!=="artifactSha256,modelGzip,op,partIds,token"||
-     op.op!=="native_model.place_empty"||op.token!==state.token||
+  if(!op||Object.keys(op).sort().join(",")!=="artifactSha256,documentIdentity,modelGzip,op,partIds"||
+     op.op!=="native_model.place_empty"||op.documentIdentity!==state.documentIdentity||
      typeof op.artifactSha256!=="string"||!/^[a-f0-9]{64}$/.test(op.artifactSha256)||
      typeof op.modelGzip!=="string"||!/^[A-Za-z0-9+/]+={0,2}$/.test(op.modelGzip)||
      !Array.isArray(op.partIds)||op.partIds.length<1||op.partIds.length>64||
@@ -39,7 +39,7 @@ async function seNativeHandoffApply(op,before,guard,apis=window){
   // native target before the synchronous, rollback-capable Forge replacement.
   if(!guard())throw Error("NATIVE_MODEL_CONTEXT_CHANGED");
   const state=native.handoffState(),previous=native.snapshot();
-  if(!state||!previous||previous.token!==op.token||state.token!==op.token||
+  if(!state||!previous||previous.token!==op.documentIdentity||state.documentIdentity!==op.documentIdentity||
      state.empty!==true||state.clean!==true||state.busy!==false||state.preview!==false)
     throw Error("NATIVE_MODEL_CONTEXT_CHANGED");
   const result=native.replace(doc,previous.token,JSON.stringify(previous.document));
