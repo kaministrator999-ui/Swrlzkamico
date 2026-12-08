@@ -1002,6 +1002,7 @@ def deploy_native_worker(rev):
     helper_dir=SOURCE/"training/forge-modeling"
     sys.path.insert(0,str(helper_dir))
     route_helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
+    revision_helpers=runpy.run_path(str(helper_dir/"native_revision_v1.py"))
     job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
     geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
     for family in ("cube","sword"):
@@ -1010,12 +1011,14 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
         raise RuntimeError("Live native route missing")
-    updates[router]=route_helpers["patch_router_history"](router_before).encode()
+    updates[router]=revision_helpers["patch_router"](route_helpers["patch_router_history"](router_before)).encode()
+    station=PREVIEW/"station.py"
+    updates[station]=revision_helpers["patch_station"](station.read_text()).encode()
     before=ui.read_text()
     script=(helper_dir/"native_packet_ui_v1.js").read_text()
     if "</script" in script.lower() or "SWRLZ_NATIVE_PACKET_UI_V1" not in script:
@@ -1047,9 +1050,9 @@ def deploy_native_worker(rev):
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
-        def native_probe(label,prompt,family):
-            opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-            rid=str(uuid.uuid4());tid="ovh-native-worker-"+str(uuid.uuid4())
+        def native_probe(label,prompt,family,session=None,parent=None):
+            opener,tid=session if session is not None else (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-worker-"+str(uuid.uuid4()))
+            rid=str(uuid.uuid4())
             payload={"modelId":"700m","prompt":prompt,"threadId":tid,"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
             start=time.monotonic()
             req=urllib.request.Request(base+"/api/lalm_station/send",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
@@ -1081,6 +1084,11 @@ def deploy_native_worker(rev):
             raw_packet=answer.split(opening,1)[1].split(closing,1)[0]
             packet=job["packet_from_output"](raw_packet.encode())
             if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
+            if parent is not None:
+                lineage=packet.get("lineage",{})
+                if lineage.get("parentSha256")!=parent["geometry"]["sha256"] or lineage.get("revision")!=parent.get("lineage",{}).get("revision",1)+1 or "NATIVE_MODEL_REVISION" not in flags:
+                    raise RuntimeError("Native revision lineage failed")
+                print("SWRLZ_NATIVE_WORKER_REVISION_OK "+json.dumps(lineage),flush=True)
             # Check the same data survives the existing session/thread projection.
             found=False
             for attempt in range(12):
@@ -1107,7 +1115,12 @@ def deploy_native_worker(rev):
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
             return packet
         cube=native_probe("cube","Create a native §E cube model and render it.", "cube")
-        sword=native_probe("eclipse","Create an original legendary weapon called Eclipse Sovereign, a two-handed fantasy sword with curved obsidian blades, polished silver edges, engraved gold ornamentation and a glowing purple crystal. Use native §E geometry and rendering. Preserve the final model as editable §E native JSON. Render front, side, rear and three-quarter views. Do not use Blender.", "sword")
+        session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-revision-"+str(uuid.uuid4()))
+        sword=native_probe("eclipse","Create an original legendary weapon called Eclipse Sovereign, a two-handed fantasy sword with curved obsidian blades, polished silver edges, engraved gold ornamentation and a glowing purple crystal. Use native §E geometry and rendering. Preserve the final model as editable §E native JSON. Render front, side, rear and three-quarter views. Do not use Blender.", "sword",session=session)
+        widened=native_probe("revision-2","Make the blades 40% wider","sword",session=session,parent=sword)
+        recolored=native_probe("revision-3","Make the crystal red","sword",session=session,parent=widened)
+        if recolored["lineage"]["changedPartIds"]!=["crystal"] or widened["lineage"]["preservedParts"]<1:
+            raise RuntimeError("Native revision changed unexpected parts")
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
             if b"SWRLZ_NATIVE_PACKET_UI_V1" not in r.read(8*1024*1024):
                 raise RuntimeError("Native packet UI not served")

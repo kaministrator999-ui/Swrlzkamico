@@ -16,7 +16,7 @@ import re
 import sys
 from urllib.parse import urlsplit, unquote
 
-from swrlz_native_geometry import build
+from swrlz_native_geometry import build, validate
 
 LIVE=Path("/var/www/swrlz-engine")
 ORIGIN="https://40.160.61.231"
@@ -140,8 +140,15 @@ def render(doc,stats):
         finally:
             context.close();browser.close()
 
-def run(kind):
-    doc,stats,raw=build(kind)
+def run(kind,revision=False):
+    if revision:
+        original=sys.stdin.buffer.read(200001)
+        require(len(original)<=200000,'Revision input exceeds budget')
+        doc=json.loads(original)
+        stats,raw=validate(doc)
+        require(raw==original,'Revision source bytes changed')
+    else:
+        doc,stats,raw=build(kind)
     render_result=render(doc,stats)
     packet={"schema":"swrlz-native-production-packet-v1","name":doc["name"],"family":kind,
             "modelEncoding":"gzip+base64","modelGzip":base64.b64encode(gzip.compress(raw,mtime=0)).decode(),
@@ -152,8 +159,8 @@ def run(kind):
 
 if __name__=="__main__":
     try:
-        require(len(sys.argv)==2 and sys.argv[1] in ("cube","sword"),"Unsupported native worker input")
-        print(run(sys.argv[1]),flush=True)
+        require(len(sys.argv) in (2,3) and sys.argv[1] in ("cube","sword") and (len(sys.argv)==2 or sys.argv[2]=="--revision-stdin"),"Unsupported native worker input")
+        print(run(sys.argv[1],len(sys.argv)==3),flush=True)
     except Exception as exc:
         # Emit bounded failure text only, never a false render receipt.
         print(json.dumps({"error":type(exc).__name__,"reason":str(exc)[:200]}),flush=True)
