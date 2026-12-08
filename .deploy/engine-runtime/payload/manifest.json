@@ -12,8 +12,8 @@
       "bytes": 780860
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "3c713ae625867e50d0edaee3c7d911f3404317dec0e7197b670213865ccda31f",
-      "bytes": 12849073
+      "sha256": "021d72c2a3102c69c3054223d80af9c3772ac0c936d9a4e8a539858928f608a1",
+      "bytes": 12853824
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "e5a05b74f9e324c18c67831f3d5f0e3705fb88e21917d2e0232147ad6698836d",
@@ -76,14 +76,32 @@
         "isMobile": true,
         "hasTouch": true,
         "evidenceSchema": "swrlz-browser-capture-plan-v1",
-        "planName": "runtime-release-smoke",
-        "planSha256": "f29e194eb12bdb3eead961bb15f41928b2d006fde39afd79f07106b80516c77e",
+        "planName": "texture-queue-smoke",
+        "planSha256": "1eeee2d0d53ef052e268a2aa856cd16ee4492d787b59709689508714a5566fed",
         "featureEvidence": [
           {
             "feature": "native-model-open",
             "status": "SUCCESS",
             "reason": "",
             "screenshot": "01-SUCCESS-native-model-open.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "material-mode",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "02-SUCCESS-material-mode.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "solid-mode",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "03-SUCCESS-solid-mode.jpg",
             "captureError": null,
             "visualReview": "PENDING",
             "observations": []
@@ -108,14 +126,16 @@
         "missing": [],
         "served": {
           "modeler.html": "e42dff94b1fd96ea7ba819b785b8addc427bd07f1fdacd476c99fe664c822c68",
-          "swrlz-engine-v11.552.js": "985a82910f161c67b8b52eabf0636a9c3d52713b8a60be4ce13a27ce56c9a998",
+          "swrlz-engine-v11.552.js": "3c713ae625867e50d0edaee3c7d911f3404317dec0e7197b670213865ccda31f",
           "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
           "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
         },
-        "durationMs": 19020,
+        "durationMs": 19713,
         "screenshots": {
           "starter-library.jpg": "b53196251ca3c38c33e4ce1e84c05d32b71546670023f87e5da2deeea768160a",
-          "01-SUCCESS-native-model-open.jpg": "22e66d6637c9388c1e94f8eaecee24a96aea0bb62a574f02cc2b7af8f1a558cf"
+          "01-SUCCESS-native-model-open.jpg": "84b700c690d692f0dbf92e36cbf23d1eaf7319797f74978c7ccac85665d5bcd7",
+          "02-SUCCESS-material-mode.jpg": "84b700c690d692f0dbf92e36cbf23d1eaf7319797f74978c7ccac85665d5bcd7",
+          "03-SUCCESS-solid-mode.jpg": "619628eef5a9138078213781dbf95b1decf55424e3cc601104893457ed887519"
         }
       }
     }
@@ -127,7 +147,7 @@
     ]
   },
   "uvSourceCommit": "d49eec1d29fc2cc3202ce497111147fcaa05fb37",
-  "qaOnly": false,
+  "qaOnly": true,
   "functionalVerification": {
     "run": 46114660276,
     "job": 140886104995,
@@ -227,90 +247,10 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "evidenceSchema": "swrlz-browser-capture-plan-v1",
-        "planName": "texture-queue-smoke",
-        "planSha256": "1eeee2d0d53ef052e268a2aa856cd16ee4492d787b59709689508714a5566fed",
-        "featureEvidence": [
-          {
-            "feature": "native-model-open",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "01-SUCCESS-native-model-open.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "material-mode",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "02-SUCCESS-material-mode.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "solid-mode",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "03-SUCCESS-solid-mode.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          }
-        ],
-        "visualApproval": false,
-        "chromiumVersion": "156.0.8078.129",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "e42dff94b1fd96ea7ba819b785b8addc427bd07f1fdacd476c99fe664c822c68",
-          "swrlz-engine-v11.552.js": "3c713ae625867e50d0edaee3c7d911f3404317dec0e7197b670213865ccda31f",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 19713,
-        "screenshots": {
-          "starter-library.jpg": "b53196251ca3c38c33e4ce1e84c05d32b71546670023f87e5da2deeea768160a",
-          "01-SUCCESS-native-model-open.jpg": "84b700c690d692f0dbf92e36cbf23d1eaf7319797f74978c7ccac85665d5bcd7",
-          "02-SUCCESS-material-mode.jpg": "84b700c690d692f0dbf92e36cbf23d1eaf7319797f74978c7ccac85665d5bcd7",
-          "03-SUCCESS-solid-mode.jpg": "619628eef5a9138078213781dbf95b1decf55424e3cc601104893457ed887519"
-        }
-      }
-    }
+    "realStarterCard": false,
+    "errors": [
+      "Browser verification pending"
+    ]
   },
   "textureSourceSha256": "fbbc10d49ae9480d2c354627f19aa8f57934c4a1eef805d9afb5300258560ddb",
   "texturePngSha256": "e7a8ad70d424eab06c74d3eede8a5f99d5159fd8e802475ffdf0f0c7dbd6776a",
@@ -1352,5 +1292,73 @@
     "visualApproval": false,
     "publishedSource": "d6e0aa895baa1af83cf3a4b53dcfd318a6e84d0a",
     "releaseMode": "live-development-smoke-tested"
+  },
+  "textureDiagnostics": {
+    "schema": "swrlz-texture-diagnostics-v1",
+    "build": "SE614",
+    "freshGpuStorage": true,
+    "uploadCallback": true,
+    "visualApproval": false
+  },
+  "capturePlan": {
+    "schema": "swrlz-browser-capture-plan-v1",
+    "name": "texture-diagnostics-smoke",
+    "fixture": "clean-topology-humanoid",
+    "steps": [
+      {
+        "name": "native-model-open",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelWheelLaunch"
+          }
+        ]
+      },
+      {
+        "name": "material-mode",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#se455ViewButton"
+          },
+          {
+            "op": "click",
+            "selector": "#se455ViewMenu [data-se455-mode=\"shaded\"]"
+          },
+          {
+            "op": "text",
+            "selector": "#se455ViewButton",
+            "value": "Material"
+          }
+        ]
+      },
+      {
+        "name": "texture-upload",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#se614TextureStatus[data-se614-state=\"uploaded\"]"
+          }
+        ]
+      },
+      {
+        "name": "solid-mode",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "#se455ViewButton"
+          },
+          {
+            "op": "click",
+            "selector": "#se455ViewMenu [data-se455-mode=\"solid\"]"
+          },
+          {
+            "op": "text",
+            "selector": "#se455ViewButton",
+            "value": "Solid"
+          }
+        ]
+      }
+    ]
   }
 }
