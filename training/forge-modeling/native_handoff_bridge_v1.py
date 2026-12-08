@@ -26,7 +26,7 @@ def empty_target(snapshot):
     native = snapshot.get("nativeModelHandoff")
     return (isinstance(native, dict)
             and native.get("schema") == "swrlz-native-handoff-v1"
-            and type(native.get("token")) is int and native["token"] > 0
+            and type(native.get("documentIdentity")) is int and native["documentIdentity"] > 0
             and native.get("empty") is True and native.get("clean") is True
             and native.get("busy") is False and native.get("preview") is False
             and snapshot.get("workspace") == "model-atelier"
@@ -38,9 +38,9 @@ def empty_target(snapshot):
 def validate_operation(snapshot, op):
     if not empty_target(snapshot):
         raise ValueError("NATIVE_MODEL_TARGET_NOT_EMPTY_CLEAN")
-    if not isinstance(op, dict) or set(op) != {"op","modelGzip","artifactSha256","partIds","token"}:
+    if not isinstance(op, dict) or set(op) != {"op","modelGzip","artifactSha256","partIds","documentIdentity"}:
         raise ValueError("NATIVE_MODEL_OPERATION_SHAPE")
-    if op["op"] != "native_model.place_empty" or type(op["token"]) is not int or op["token"] != snapshot["nativeModelHandoff"]["token"]:
+    if op["op"] != "native_model.place_empty" or type(op["documentIdentity"]) is not int or op["documentIdentity"] != snapshot["nativeModelHandoff"]["documentIdentity"]:
         raise ValueError("NATIVE_MODEL_TARGET_CHANGED")
     if not isinstance(op["artifactSha256"],str) or not HEX.fullmatch(op["artifactSha256"]):
         raise ValueError("NATIVE_MODEL_DIGEST")
@@ -72,7 +72,7 @@ def operation_from_packet(packet, snapshot):
     op={"op":"native_model.place_empty","modelGzip":packet["modelGzip"],
         "artifactSha256":packet["geometry"]["sha256"],
         "partIds":sorted(p["id"] for p in doc["parts"]),
-        "token":snapshot["nativeModelHandoff"]["token"]}
+        "documentIdentity":snapshot["nativeModelHandoff"]["documentIdentity"]}
     return validate_operation(snapshot,op)
 
 def register_verified_packet(runtime, context, packet):
@@ -127,8 +127,25 @@ def _create_batch(context, operations, *, native_model):"""
 def selftest():
     from swrlz_native_geometry import build
     from copy import deepcopy
+    import ast
+    import copy
+    import math
+    from pathlib import Path
+    # Execute the actual transport sanitizer, without importing its web/storage dependencies.
+    source = Path(__file__).resolve().parents[2]/"infra/account-storage/postgres/forge_embed_runtime.py"
+    tree = ast.parse(source.read_text(encoding="utf-8"))
+    names = {"MAX_CONTEXT_BYTES", "_SENSITIVE_KEYS"}
+    nodes = [n for n in tree.body if (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in names for t in n.targets)) or (isinstance(n, ast.FunctionDef) and n.name == "_safe_json")]
+    def transport_error(status, reason):
+        raise ValueError(reason)
+    scope = {"_error": transport_error, "math": math, "copy": copy, "json": json, "hashlib": hashlib}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), "exec"), scope)
+    safe_json = scope["_safe_json"]
+    try: safe_json({"nested": {"token": 1}})
+    except ValueError as exc: assert str(exc) == "FORGE_CONTEXT_CREDENTIAL_OR_PROTOTYPE_FIELD"
+    else: raise AssertionError("credential filter was weakened")
     snap={"workspace":"model-atelier","mode":"edit","dirty":False,"totalMeshes":0,"totalActors":0,
-          "nativeModelHandoff":{"schema":"swrlz-native-handoff-v1","token":1,"empty":True,"clean":True,"busy":False,"preview":False}}
+          "nativeModelHandoff":{"schema":"swrlz-native-handoff-v1","documentIdentity":1,"empty":True,"clean":True,"busy":False,"preview":False}}
     for family in ("cube","sword"):
         doc,stats,raw=build(family)
         jpg=bytes((255,216))+b"fixture"
@@ -139,9 +156,11 @@ def selftest():
         op=operation_from_packet(packet,snap)
         assert op["artifactSha256"]==hashlib.sha256(raw).hexdigest()
         assert validate_operation(snap,op)==op
+        assert safe_json(snap)[0] == snap
+        assert safe_json([op], 65536)[0] == [op]
         for change in ({"totalMeshes":1},{"totalActors":1},{"dirty":True},{"mode":"play"}):
             assert operation_from_packet(packet,{**snap,**change}) is None
-        changed=deepcopy(snap);changed["nativeModelHandoff"]["token"]=2
+        changed=deepcopy(snap);changed["nativeModelHandoff"]["documentIdentity"]=2
         try:validate_operation(changed,op)
         except ValueError:pass
         else:raise AssertionError("stale target accepted")
