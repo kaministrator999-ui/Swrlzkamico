@@ -8,9 +8,16 @@ from native_authoring_v1 import parse,apply,context,MAX_PROGRAM
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
-COMPACT_SYSTEM="""You author native 3D geometry. Return ONE JSON modeling program, no markdown or prose. Root {"name":"title","ops":[...]}. Y up, +Z forward. Keep mesh above floor. New ops require op,id,group,color (#RRGGBB),material (matte,metal,silk,gloss,emissive). Optional name. Fields by op:
-box: center:[x,y,z],size:[w,h,d]; ellipsoid: center,radii:[rx,ry,rz]; lathe: center,profile:[[y,radius],...],sides (6-24); tube: points:[[x,y,z],...],radius,sides; rings: rings:[[[x,y,z],...],...],cap:true/false; mesh: flat positions,uvs,indices (triangles). Lathe y strictly increasing, radius positive. Use distinct IDs and coherent multi-part silhouettes. 32 operations max; 32 curve points max; compact source.
-For revisions use exact existing IDs: {"op":"recolor","target":"id","color":"#ff0000"}, translate (target,offset), resize (target,factor:[x,y,z]), material (target,material), remove (target), or new geometry using same id and replace:true. Preserve every unrequested part. Use ops:[] only for unchanged render. No Python, no tools, no code outside the JSON. Use sensible positive dimensions."""
+COMPACT_SYSTEM="""Generate editable native 3D models as ONE JSON object {"name":"title","ops":[...]}. No prose. Use compact arrays, NOT verbose object keys. Y up, +Z front. Units reasonable. Every shape has unique ID, hex color, material (matte,metal,silk,gloss,emissive).
+Allowed arrays (examples illustrate syntax only):
+["box","id","#aa8844","metal",[0,1,0],[1,0.2,0.4]]
+["ellipsoid","id","#22cc44","gloss",[0,1,0],[0.3,0.4,0.3]]
+["lathe","id","#aa8844","metal",[0,0,0],[[0.1,0.2],[1,0.12]],8]
+["tube","id","#aa8844","metal",[[0,1,0],[0.5,1.2,0]],0.04,8]
+["plate","id","#202020","metal",[[0,1],[0.6,0.8],[0.8,1.5],[0,1.3]],0.12,0]
+["helix","id","#aa8844","metal",[0,0.2,0],1,0.15,2,0.025]
+box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise, 4-9 purposeful parts for a complex first pass. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
+
 def resident_model_events(payload):
     """Use the already-running, loopback-only llama-server; never load another model.
     Station's existing measured_events owns the shared CPU admission for this request.
@@ -25,13 +32,13 @@ def resident_model_events(payload):
     model=listed["data"][0]["id"]
     if not isinstance(model,str) or not model:raise ValueError("AUTHORING_MODEL_UNAVAILABLE")
     messages=[{"role":"system","content":COMPACT_SYSTEM},{"role":"user","content":payload["prompt"]}]
-    body={"model":model,"messages":messages,"max_tokens":896,"temperature":0.15,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":True}
+    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",680)),"temperature":0.15,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":True}
     req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
     yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a compact JSON modeling task directly to the resident coder."}
     started=time.monotonic();last=started;count=0;finish=None;done=False
     with opener.open(req,timeout=35) as response:
         for line in response:
-            if time.monotonic()-started>90:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
+            if time.monotonic()-started>110:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
             if not line.startswith(b"data:"):continue
             raw=line[5:].strip()
             if raw==b"[DONE]":done=True;break
@@ -53,11 +60,14 @@ def resident_model_events(payload):
     if count==0:raise ValueError("AUTHORING_EMPTY")
     yield {"type":"COMPLETE"}
 
-def inference_program(generate,prompt,prior):
+def inference_program(generate,prompt,prior,repair=None):
     """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
     instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
     payload={"prompt":instruction,"history":[]}
+    if repair:
+        payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
+        payload["max_tokens"]=540
     events=generate(payload)
     if not hasattr(events,"__iter__"):raise ValueError("AUTHORING_INFERENCE_EVENTS")
     chunks=[];count=0;terminal=False
@@ -82,6 +92,15 @@ def inference_program(generate,prompt,prior):
     if not terminal:raise ValueError("AUTHORING_INFERENCE_INCOMPLETE")
     return parse("".join(chunks))
 
+def error_reason(exc):
+    if isinstance(exc,json.JSONDecodeError):return "INVALID_JSON"
+    if isinstance(exc,TimeoutError):return "INFERENCE_TIMEOUT"
+    if isinstance(exc,ValueError) and re.fullmatch(r"[A-Z_]{1,80}",str(exc)):return str(exc)
+    if isinstance(exc,KeyError):return "MISSING_FIELD"
+    if isinstance(exc,(TypeError,IndexError)):return "INVALID_FIELD_TYPE"
+    if isinstance(exc,AssertionError):return "INVALID_GEOMETRY"
+    return type(exc).__name__.upper()
+
 def author_events(prompt,prior,generate):
     from swrlz_native_job import produce,status
     from native_revision_v1 import source_document
@@ -101,10 +120,24 @@ def author_events(prompt,prior,generate):
         if rerender:
             program={"ops":[]}
         else:
-            yield status("NATIVE_MODEL_INFERENCE","Generating a compact modeling program with the existing inference model.")
-            program=yield from inference_program(generate,prompt,old)
-            if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
-        doc,stats,raw,changes=apply(program,old)
+            reason=None
+            for attempt in range(2):
+                yield status("NATIVE_MODEL_INFERENCE" if attempt==0 else "NATIVE_MODEL_REPAIR","Generating a compact modeling program." if attempt==0 else "Repairing rejected modeling program: "+reason)
+                try:
+                    program=yield from inference_program(generate,prompt,old,reason)
+                    if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
+                    doc,stats,raw,changes=apply(program,old)
+                    if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
+                    # Preflight the actual inline packet source budget; keep room for its preview.
+                    import gzip,base64
+                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>63000:raise ValueError("CHAT_PACKET_BUDGET")
+                    break
+                except (ValueError,TypeError,KeyError,IndexError,AssertionError,TimeoutError) as exc:
+                    reason=error_reason(exc)
+                    yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Attempt "+str(attempt+1)+": "+reason)
+                    if attempt==1:raise ValueError(reason) from exc
+        if rerender:
+            doc,stats,raw,changes=apply(program,old)
         lineage=None
         if old is not None:
             if not rerender and not (changes["changedPartIds"] or changes["addedPartIds"] or changes["removedPartIds"]):raise ValueError("NO_EFFECT")
@@ -113,9 +146,9 @@ def author_events(prompt,prior,generate):
             lineage={"revision":previous+1,"parentSha256":prior["geometry"]["sha256"],"operation":{"op":"inference_program" if not rerender else "rerender"},**changes}
         yield status("NATIVE_MODEL_PROGRAM_OK","Modeling program compiled to validated native indexed geometry.")
     except Exception as exc:
-        reason=str(exc) if isinstance(exc,ValueError) and re.fullmatch(r"[A-Z_]{1,80}",str(exc)) else type(exc).__name__
+        reason=error_reason(exc)
         yield status("NATIVE_MODEL_FAILED","Native modeling program rejected: "+reason)
-        yield {"type":"DELTA","text":"The modeling program did not produce a valid native model within the current geometry limits. "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
+        yield {"type":"DELTA","text":"The modeling program could not be completed ("+reason+"). "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
         yield {"type":"COMPLETE"};return
     yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
 
