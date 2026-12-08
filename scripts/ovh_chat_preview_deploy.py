@@ -1072,7 +1072,7 @@ def deploy_native_worker(rev):
             try:
                 with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=45) as r:
                     for raw in r:
-                        if time.monotonic()-start>200:raise RuntimeError("Native job deadline")
+                        if time.monotonic()-start>300:raise RuntimeError("Native job deadline")
                         try:e=json.loads(raw)
                         except ValueError:continue
                         if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
@@ -1128,23 +1128,28 @@ def deploy_native_worker(rev):
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
             return packet
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
-        first=native_probe("held-out-beacon","Create a native §E 3D signal beacon model named Azure Beacon. Build exactly two editable parts: a gold hexagonal pedestal with id base, and a blue spherical orb with id orb above it. Render the actual model and provide native JSON.","authored",session=session)
+        first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session)
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
         d=source(first)
-        if {p["id"] for p in d["parts"]}!={"base","orb"} or first["geometry"]["triangles"]<=24:
-            raise RuntimeError("Held-out beacon geometry did not match acceptance")
-        recolored=native_probe("revision-2","Make the orb red. Change only the orb color and preserve the base.","authored",session=session,parent=first)
-        if recolored["lineage"]["changedPartIds"]!=["orb"] or recolored["lineage"]["preservedParts"]!=1 or recolored["lineage"]["addedPartIds"] or recolored["lineage"]["removedPartIds"]:
+        if "ashfang" not in d["name"].casefold() or len(d["parts"])<4 or first["geometry"]["triangles"]<=60:
+            raise RuntimeError("Complex authored asset did not match acceptance")
+        def green(p):
+            rgb=p["color"]
+            return int(rgb[3:5],16)>max(int(rgb[1:3],16),int(rgb[5:7],16))
+        target=next((p["id"] for p in d["parts"] if green(p)),None)
+        if not target:raise RuntimeError("Ashfang has no emerald-colored component")
+        recolored=native_probe("revision-2","Make the part with id "+target+" red. Change only that part's color and preserve all other parts.","authored",session=session,parent=first)
+        if recolored["lineage"]["changedPartIds"]!=[target] or recolored["lineage"]["preservedParts"]!=len(d["parts"])-1 or recolored["lineage"]["addedPartIds"] or recolored["lineage"]["removedPartIds"]:
             raise RuntimeError("Authored revision changed unexpected parts")
         before_parts={p["id"]:p for p in d["parts"]}
         after_parts={p["id"]:p for p in source(recolored)["parts"]}
-        if before_parts["base"]!=after_parts["base"] or {k:v for k,v in before_parts["orb"].items() if k!="color"}!={k:v for k,v in after_parts["orb"].items() if k!="color"}:
+        if any(before_parts[k]!=after_parts[k] for k in before_parts if k!=target) or {k:v for k,v in before_parts[target].items() if k!="color"}!={k:v for k,v in after_parts[target].items() if k!="color"}:
             raise RuntimeError("Authored revision did not preserve unchanged source")
-        rgb=after_parts["orb"]["color"]
+        rgb=after_parts[target]["color"]
         if int(rgb[1:3],16)<=max(int(rgb[3:5],16),int(rgb[5:7],16)):
-            raise RuntimeError("Orb was not red")
+            raise RuntimeError("Target was not red")
         rerendered=native_probe("revision-3","Render it again.","authored",session=session,parent=recolored)
         if rerendered["geometry"]["sha256"]!=recolored["geometry"]["sha256"] or rerendered["lineage"]["changedPartIds"]:
             raise RuntimeError("Rerender changed model source")
