@@ -16,6 +16,7 @@ ASSET_REQUEST=re.compile(
     r"^\s*(?:(?:please|can you|could you|would you)\s+)*"
     r"(?:create|generate|build|construct|design|make|render|sculpt|texture|refine|model|preview|improve)\b"
     r"(?:(?![.!?\n]).){0,140}?\b(?:weapon|sword|axe|staff|shield|armor|armour|mesh|geometry|character|creature|dragon|building|prop|environment|terrain|asset|cube|sphere|model|sculpture)\b",re.I)
+EXPLICIT_NATIVE_ASSET=re.compile(r"^\s*(?:(?:please|can you|could you|would you)\s+)*(?:create|generate|build|construct|design|make|render|sculpt)\b[^\n.!?]{0,140}?(?:\b3d\b|native\s+§e|§e\s+native)",re.I)
 CODE_DELIVERABLE=re.compile(
     r"\b(?:write|implement|create|generate|build|fix|edit|modify|patch|update)\s+"
     r"(?:(?:a|an|the|our|my|new|existing|native|§e|python|javascript|typescript|c\+\+|rust|java|shell|server|client)\s+){0,6}"
@@ -35,7 +36,7 @@ def native_intent(prompt):
     if not isinstance(prompt,str):
         return None
     prompt=prompt[:16000]
-    asset=observe_match(ASSET_REQUEST.search(prompt),"native-route.asset")
+    asset=observe_match(ASSET_REQUEST.search(prompt) or EXPLICIT_NATIVE_ASSET.search(prompt),"native-route.asset")
     native=observe_match(NATIVE.search(prompt),"native-route.format")
     music=observe_match(MUSIC_TARGET.search(prompt),"native-route.music-target")
     if not asset or not native or CODE_DELIVERABLE.search(prompt):
@@ -51,7 +52,7 @@ def excludes_music(prompt):
     if not isinstance(prompt,str):
         return False
     text=prompt[:16000]
-    target=observe_match(NONMUSIC_TARGET.search(text),"music-gate.nonmusic-target")
+    target=observe_match(NONMUSIC_TARGET.search(text) or EXPLICIT_NATIVE_ASSET.search(text),"music-gate.nonmusic-target")
     music=observe_match(MUSIC_TARGET.search(text),"music-gate.music-target")
     if not target:
         return False
@@ -169,7 +170,7 @@ def selftest():
     sys.modules["swrlz_native_route"]=sys.modules[__name__]
     sword="Create an original legendary weapon called Eclipse Sovereign. Use our native §E model-production format. Preserve the final model as editable native JSON. Render the actual generated model."
     cube="Create a native §E cube model. Give a one-sentence construction recipe only."
-    for prompt in (sword,cube,"Build a 3D armor mesh","Render the model in §E"):
+    for prompt in (sword,cube,"Build a 3D armor mesh","Render the model in §E","Create a 3D lantern","Make a native §E griffin"):
         assert native_intent(prompt),prompt
         assert excludes_music(prompt),prompt
     for prompt in ("Write a Python function double(x)","Create a Python script to generate a 3D model","Create an original song about §E 3D models","Fix the GitHub importer for native §E models","Explain a 3D model","Create a §E 3D model and compose a song"):
