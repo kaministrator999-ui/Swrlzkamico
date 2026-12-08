@@ -25,6 +25,9 @@ jobs:
           python3 training/forge-modeling/swrlz_native_route.py
           python3 training/forge-modeling/swrlz_native_geometry.py
           python3 training/forge-modeling/native_handoff_policy_v1.py
+          python3 training/forge-modeling/native_handoff_bridge_v1.py
+          python3 training/forge-modeling/native_handoff_host_overlay_v1.py
+          node training/forge-modeling/test_native_handoff_host_v1.cjs
           python3 training/forge-modeling/swrlz_native_job.py
           python3 -m py_compile training/forge-modeling/swrlz_native_worker.py training/forge-modeling/native_packet_ui_qa.py
           node --check training/forge-modeling/native_packet_ui_v1.js

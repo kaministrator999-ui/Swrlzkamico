@@ -84,7 +84,7 @@ def stop(proc):
             except ProcessLookupError:pass
             proc.wait(timeout=4)
 
-def produce(prompt,match):
+def produce(prompt,match,*,forge_context=None):
     family=supported_family(prompt,match)
     if family is None:
         yield {"type":"DELTA","text":"The connected native worker currently supports cube and sword geometry only. I have not generated an unsupported asset."}
@@ -136,14 +136,21 @@ def produce(prompt,match):
             summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
                 str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
                 "The four previews were captured from the native renderer. "
-                "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. "
-                "No active project was changed.")
+                "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. " +
+                ("No active project was changed." if forge_context is None else "The verified model is attached below."))
             yield {"type":"DELTA","text":summary}
             # Persist the exact data in the existing owner-scoped chat message.
             # Chunk transport; the client does not render partial packet text.
             body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
             for i in range(0,len(body),1800):
                 yield {"type":"DELTA","text":body[i:i+1800]}
+            if forge_context is not None:
+                try:
+                    import forge_embed_runtime
+                    from native_handoff_bridge_v1 import handoff_events
+                    yield from handoff_events(forge_embed_runtime,forge_context,packet)
+                except Exception:
+                    yield {"type":"DELTA","text":"\n\nEditor placement is unavailable. The verified model remains attached in chat."}
             yield {"type":"COMPLETE"}
     except Exception:
         yield status("NATIVE_MODEL_FAILED","Native production did not return a verified model and preview.")

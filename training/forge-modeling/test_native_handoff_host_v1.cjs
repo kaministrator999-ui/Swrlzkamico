@@ -1,0 +1,24 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),{gzipSync}=require("node:zlib"),{createHash,webcrypto}=require("node:crypto");
+const path=require("node:path");
+const sandbox=vm.createContext({crypto:webcrypto,Blob,TextEncoder,TextDecoder,DecompressionStream,Uint8Array,atob});
+vm.runInContext(fs.readFileSync(path.join(__dirname,"native_handoff_host_v1.js"),"utf8"),sandbox);
+const doc={schema:"swyrl-model-atelier-v1",parts:[{id:"cube"}]};
+const raw=Buffer.from(JSON.stringify(doc));
+const state={schema:"swrlz-native-handoff-v1",documentIdentity:1,empty:true,clean:true,busy:false,preview:false};
+const ctx={nativeModelHandoff:state,workspace:"model-atelier",mode:"edit",dirty:false,totalMeshes:0,totalActors:0};
+const op={op:"native_model.place_empty",documentIdentity:1,artifactSha256:createHash("sha256").update(raw).digest("hex"),modelGzip:gzipSync(raw).toString("base64"),partIds:["cube"]};
+let writes=0,ids=[];
+const apis={SWYRL_ENGINE_MODEL_FORGE_NATIVE:{handoffState:()=>state,snapshot:()=>({token:1,document:{parts:[]}}),replace:(value,token,expected)=>{assert.equal(token,1);assert.equal(expected,'{"parts":[]}');assert.equal(value.parts[0].id,"cube");writes++;ids=value.parts.map(p=>p.id);return {ok:true}}},SWYRL_ENGINE_MODEL_FORGE_RENDER:{validate:()=>true,ids:()=>ids}};
+(async()=>{
+  const apply=(candidate=op,target=ctx,guard=()=>true)=>sandbox.seNativeHandoffApply(candidate,target,guard,apis);
+  const result=await apply();assert.equal(result.artifactSha256,op.artifactSha256);assert.equal(writes,1);
+  await assert.rejects(apply({...op,artifactSha256:"f".repeat(64)}),/SOURCE_MISMATCH/);
+  await assert.rejects(apply(op,{...ctx,totalMeshes:2}),/NOT_EMPTY_CLEAN/);
+  await assert.rejects(apply(op,{...ctx,mode:"play"}),/NOT_EMPTY_CLEAN/);
+  await assert.rejects(apply(op,{...ctx,dirty:true}),/NOT_EMPTY_CLEAN/);
+  await assert.rejects(apply(op,{...ctx,nativeModelHandoff:{...state,preview:true}}),/NOT_EMPTY_CLEAN/);
+  let checks=0;await assert.rejects(apply(op,ctx,()=>++checks===1),/CONTEXT_CHANGED/);
+  state.documentIdentity=2;await assert.rejects(apply(),/OPERATION_INVALID/);state.documentIdentity=1;
+  assert.equal(writes,1);
+  console.log("SWRLZ_NATIVE_HANDOFF_HOST_FIXTURES_OK");
+})().catch(e=>{console.error(e);process.exitCode=1});

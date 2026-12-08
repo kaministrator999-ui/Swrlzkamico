@@ -61,7 +61,7 @@ def excludes_music(prompt):
         return False
     return True
 
-def native_events(prompt, match):
+def native_events(prompt, match, *, forge_context=None):
     # Send actual visible text immediately, not a silent queued status.
     # No unconnected renderer, tool invocation, or production job is implied.
     yield {"type":"STATUS","phase":"NATIVE_MODEL_ROUTE","reason":"Native asset request: explicit model creation + native §E format; not ordinary code or music."}
@@ -80,7 +80,10 @@ def native_events(prompt, match):
         return
     yield {"type":"DELTA","text":"I understand that you want an editable native §E model and previews of its actual geometry.\n\n"}
     from swrlz_native_job import produce
-    yield from produce(prompt,match)
+    if forge_context is None:
+        yield from produce(prompt,match)
+    else:
+        yield from produce(prompt,match,forge_context=forge_context)
 
 
 def _insert(source, function, block, import_name, marker, module="swrlz_native_route"):
@@ -191,12 +194,18 @@ def selftest():
     assert patch_router(candidate)==candidate
     from types import SimpleNamespace
     prior_job=sys.modules.get("swrlz_native_job")
-    def fake_produce(prompt,match):
+    fixture_context=object()
+    seen_contexts=[]
+    def fake_produce(prompt,match,*,forge_context=None):
+        seen_contexts.append(forge_context)
         yield {"type":"STATUS","phase":"NATIVE_MODEL_TEST_WORKER","reason":"offline fixture only"}
         yield {"type":"COMPLETE"}
     sys.modules["swrlz_native_job"]=SimpleNamespace(produce=fake_produce)
     ns={};exec(candidate,ns)
     events=list(ns["dispatch"]("700m",{"prompt":sword}))
+    assert seen_contexts==[None]
+    list(native_events(sword,native_intent(sword),forge_context=fixture_context))
+    assert seen_contexts==[None,fixture_context]
     if prior_job is not None:sys.modules["swrlz_native_job"]=prior_job
     else:sys.modules.pop("swrlz_native_job",None)
     assert events[0]["phase"]=="NATIVE_MODEL_ROUTE"
