@@ -10,6 +10,8 @@ on:
       - 'training/forge-modeling/swrlz_native_route.py'
       - 'training/forge-modeling/swrlz_native_worker.py'
       - 'training/forge-modeling/native_revision_v1.py'
+      - 'training/forge-modeling/native_authoring_v1.py'
+      - 'training/forge-modeling/native_authoring_job_v1.py'
       - 'training/forge-modeling/swrlz_native_job.py'
       - 'training/forge-modeling/swrlz_native_geometry.py'
       - 'training/forge-modeling/native_packet_ui_v1.js'
@@ -109,6 +111,8 @@ jobs:
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py)$'; then
             grep -Fxq SWRLZ_NATIVE_WORKER_LIVE_OK "$d/build-result"
+            grep -Fxq SWRLZ_NATIVE_AUTHORING_LIVE_OK "$d/build-result"
+            grep "^SWRLZ_NATIVE_AUTHORING_LIVE_OK" "$d/build-result"
             if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq training/forge-modeling/native_revision_v1.py; then
               test "$(grep -c '^SWRLZ_NATIVE_WORKER_REVISION_OK ' "$d/build-result")" -eq 2
               grep '^SWRLZ_NATIVE_WORKER_REVISION_OK ' "$d/build-result"
