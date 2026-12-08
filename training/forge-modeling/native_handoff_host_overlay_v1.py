@@ -23,7 +23,7 @@ def patch_host(source):
  const doc=seForgeActive();if(!doc)return null;
  const allowed=new Set(["schema","name","parts","meshGroups","references","poseFrames","poseNeutral","editedAt"]);
  const workshop=window.SWYRL_ENGINE_MODEL_WORKSHOP?.inspect?.();
- return {schema:"swrlz-native-handoff-v1",token:seForgeToken(doc),
+ return {schema:"swrlz-native-handoff-v1",documentIdentity:seForgeToken(doc),
  empty:doc.schema==="swyrl-model-atelier-v1"&&Array.isArray(doc.parts)&&doc.parts.length===0&&
  Object.keys(doc).every(k=>allowed.has(k))&&["meshGroups","references","poseFrames"].every(k=>Array.isArray(doc[k])&&doc[k].length===0)&&
  !!doc.poseNeutral&&Object.keys(doc.poseNeutral).length===0,
@@ -42,7 +42,7 @@ def patch_host(source):
     anchor='op.op==="project.create"?await se175Create(op,active,before):execute(op)'
     source=once(source,anchor,'op.op==="native_model.place_empty"?await seNativeHandoffApply(op,before,()=>isVisible()&&lease===active&&Date.now()<deadline&&JSON.stringify(context())===JSON.stringify(before)):op.op==="project.create"?await se175Create(op,active,before):execute(op)')
     anchor='if(!failed&&taken.operations[0]?.op==="project.create"){'
-    source=once(source,anchor,'if(!failed&&taken.operations[0]?.op==="native_model.place_empty"){revoke("Model placed. Reconnect on your next message.");setStatus("Native model placed and verified. Save explicitly to retain project changes.")}else '+anchor)
+    source=once(source,anchor,'if(!failed&&taken.operations[0]?.op==="native_model.place_empty"){setStatus("Native model placed and verified. Save explicitly to retain project changes.")}else '+anchor)
     return source
 
 def selftest():
