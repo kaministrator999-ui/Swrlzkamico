@@ -101,25 +101,81 @@ def sequence(v,minn=2,maxn=MAX_POINTS):
     if not isinstance(v,list) or not minn<=len(v)<=maxn:fail("SEQUENCE")
     return v
 # Compact positional syntax reduces repeated JSON key tokens.
+# One signature table drives both argument decoding and the token grammar.
+# Native source validation is independent of grammar enforcement by the server.
+GEOMETRY_SIGNATURES={
+    "box":(("center","vec3"),("size","pos3")),
+    "ellipsoid":(("center","vec3"),("radii","pos3")),
+    "lathe":(("center","vec3"),("profile","profile"),("sides","sides")),
+    "tube":(("points","path3"),("radius","positive"),("sides","sides")),
+    "plate":(("outline","outline"),("depth","positive"),("z","number")),
+    "helix":(("center","vec3"),("height","positive"),("radius","positive"),("turns","positive"),("wire","positive")),
+    # Available to the interpreter; not offered in the bounded inference grammar.
+    "rings":(("rings","rings"),("cap","boolean")),
+    "mesh":(("positions","floats"),("uvs","floats"),("indices","integers")),
+}
+EDIT_SIGNATURES={
+    "recolor":(("target","id"),("color","color")),
+    "translate":(("target","id"),("offset","vec3")),
+    "resize":(("target","id"),("factor","pos3")),
+    "material":(("target","id"),("material","material")),
+    "remove":(("target","id"),),
+}
+BASE_SIGNATURE=(("id","id"),("color","color"),("material","material"))
+INFERRED_SHAPES=("box","ellipsoid","lathe","tube","plate","helix")
 def expand(op):
     if isinstance(op,dict):return op
     if not isinstance(op,list) or not op or not isinstance(op[0],str):fail("OP_SHAPE")
     kind=op[0]
-    edit_fields={"recolor":("target","color"),"translate":("target","offset"),"resize":("target","factor"),"material":("target","material"),"remove":("target",)}
-    if kind in edit_fields:
-        keys=edit_fields[kind]
-        if len(op)!=len(keys)+1:fail("COMPACT_EDIT_ARITY")
+    if kind in EDIT_SIGNATURES:
+        keys=[k for k,_ in EDIT_SIGNATURES[kind]]
+        if len(op)!=len(keys)+1:fail("COMPACT_EDIT_ARITY_"+kind.upper())
         return {"op":kind,**dict(zip(keys,op[1:]))}
-    fields={"box":("center","size"),"ellipsoid":("center","radii"),"lathe":("center","profile","sides"),"tube":("points","radius","sides"),"rings":("rings","cap"),"mesh":("positions","uvs","indices"),"plate":("outline","depth","z"),"helix":("center","height","radius","turns","wire")}
     replace=kind.startswith("replace:")
     if replace:kind=kind[len("replace:"):]
-    if kind not in fields:fail("UNKNOWN_OP")
-    keys=("id","color","material")+fields[kind]
-    if len(op)!=len(keys)+1:fail("COMPACT_GEOMETRY_ARITY")
+    if kind not in GEOMETRY_SIGNATURES:fail("UNKNOWN_OP")
+    keys=[k for k,_ in BASE_SIGNATURE+GEOMETRY_SIGNATURES[kind]]
+    if len(op)!=len(keys)+1:fail("COMPACT_GEOMETRY_ARITY_"+kind.upper())
     d={"op":kind,**dict(zip(keys,op[1:]))}
     d["group"]=d["id"]
     if replace:d["replace"]=True
     return d
+
+def modeling_grammar(revision=False):
+    """GBNF constrains the existing llama-server at decode time.
+    Derive every operation's arity from the exact interpreter signature.
+    Numeric and topological semantics are still checked by apply().
+    """
+    def lit(v):return json.dumps(json.dumps(v,ensure_ascii=True))
+    def rule(name,kind,sig):
+        return name+' ::= "[" ws '+lit(kind)+' ws'+''.join(' "," ws '+typ for _,typ in sig)+' "]" ws'
+    defs=[];names=[]
+    for kind in INFERRED_SHAPES:
+        sig=BASE_SIGNATURE+GEOMETRY_SIGNATURES[kind]
+        name="shape-"+kind;names.append(name);defs.append(rule(name,kind,sig))
+        if revision:
+            name="replace-"+kind;names.append(name);defs.append(rule(name,"replace:"+kind,sig))
+    if revision:
+        for kind,sig in EDIT_SIGNATURES.items():
+            name="edit-"+kind;names.append(name);defs.append(rule(name,kind,sig))
+    prefix=r'''root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"ops\"" ws ":" ws "[" ws op ("," ws op){0,8} "]" ws "}" ws
+ws ::= [ \t\r\n]?
+title ::= "\"" [^"\\\x00-\x1f]{1,80} "\"" ws
+id ::= "\"" [A-Za-z0-9_-]{1,40} "\"" ws
+color ::= "\"#" [0-9a-fA-F]{6} "\"" ws
+material ::= ("\"matte\"" | "\"metal\"" | "\"silk\"" | "\"gloss\"" | "\"emissive\"") ws
+number ::= "-"? ("0" | [1-9] [0-9]?) ("." [0-9]{1,3})? ws
+positive ::= ("0" "." [0-9]{1,3} | [1-9] [0-9]? ("." [0-9]{1,3})?) ws
+sides ::= ([6-9] | "1" [0-9] | "2" [0-4]) ws
+vec3 ::= "[" ws number "," ws number "," ws number "]" ws
+pos3 ::= "[" ws positive "," ws positive "," ws positive "]" ws
+vec2 ::= "[" ws number "," ws number "]" ws
+profilepair ::= "[" ws number "," ws positive "]" ws
+profile ::= "[" ws profilepair "," ws profilepair ("," ws profilepair){0,6} "]" ws
+path3 ::= "[" ws vec3 "," ws vec3 ("," ws vec3){0,8} "]" ws
+outline ::= "[" ws vec2 "," ws vec2 "," ws vec2 ("," ws vec2){0,9} "]" ws
+'''
+    return prefix+"op ::= "+" | ".join(names)+"\n"+"\n".join(defs)+"\n"
 
 def mesh_plate(outline,depth,z):
     # Ear-clipped simple XY polygon, closed front/back and side walls.
@@ -299,5 +355,14 @@ def selftest():
     try:mesh_plate([[0,0],[1,1],[1,0],[0,1]],.1,0)
     except ValueError as exc:assert str(exc)=="PLATE_SELF_INTERSECTION"
     else:raise AssertionError("self intersecting outline accepted")
+    for is_revision in (False,True):
+        grammar=modeling_grammar(is_revision)
+        assert grammar.startswith("root ::=")
+        assert next(line for line in grammar.splitlines() if line.startswith("shape-helix ::=")).count('"," ws')==len(BASE_SIGNATURE+GEOMETRY_SIGNATURES["helix"])
+        assert ("edit-recolor ::=" in grammar)==is_revision
+        assert ("replace-plate ::=" in grammar)==is_revision
+    try:expand(["helix","coil","#ff0000","metal",[0,0,0],1,.2,2])
+    except ValueError as exc:assert str(exc)=="COMPACT_GEOMETRY_ARITY_HELIX"
+    else:raise AssertionError("invalid helix arity accepted")
     print("SWRLZ_NATIVE_AUTHORING_PROGRAM_FIXTURES_OK")
 if __name__=="__main__":selftest()
