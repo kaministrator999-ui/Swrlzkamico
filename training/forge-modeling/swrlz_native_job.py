@@ -136,7 +136,7 @@ def produce(prompt,match,*,forge_context=None):
             summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
                 str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
                 "The four previews were captured from the native renderer. "
-                "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. "
+                "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. " +
                 ("No active project was changed." if forge_context is None else "The verified model is attached below."))
             yield {"type":"DELTA","text":summary}
             # Persist the exact data in the existing owner-scoped chat message.
