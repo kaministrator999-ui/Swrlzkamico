@@ -212,6 +212,40 @@ def design_grammar():
     lines.append('component ::= "[" ws id "," ws shape "," ws palette "," ws material "," ws vec3 "," ws pos3 "]" ws')
     return "\n".join(lines)+"\n"
 
+def spatial_requirements(prompt):
+    # These are shape/placement hints for explicit modeling terminology, not
+    # prebuilt assets. Do not impose planar semantics on arbitrary character heads.
+    text=prompt.casefold()
+    if re.search(r"\b(?:axe|hatchet)\s+heads?\b|\b(?:cutting|axe|sword|curved|obsidian)\s+blades?\b",text):
+        return "Cutting surfaces must be broad, thin, custom plate profiles. Named left/right cutting components extend in negative/positive X, respectively, rather than opposite Z. Attach them near the working end of the handle."
+    return ""
+
+def validate_spatial_design(rows,prompt):
+    extent=max(r[4][1]+r[5][1]/2 for r in rows)-min(r[4][1]-r[5][1]/2 for r in rows)
+    # Shape classification is based on the explicit request and inferred IDs.
+    # No coordinates, component count, or mesh profile are supplied by this check.
+    if spatial_requirements(prompt):
+        heads=[r for r in rows if re.search(r"blade|head|cutting",r[0],re.I) and not re.search(r"ornament|trim|cap|pommel|decor",r[0],re.I)]
+        if not heads:fail("DESIGN_CUTTING_COMPONENT_MISSING")
+        for r in heads:
+            w,h,d=r[5]
+            if r[1]!="plate":fail("DESIGN_CUTTING_NEEDS_PLATE")
+            if min(w,h)<extent*.12 or d>=min(w,h)*.6:fail("DESIGN_CUTTING_NEEDS_BROAD_THIN_PROFILE")
+    groups={}
+    for r in rows:
+        m=re.fullmatch(r"(.+?)[_-](left|right|l|r)",r[0],re.I)
+        if not m:continue
+        side="l" if m.group(2).casefold() in ("l","left") else "r"
+        groups.setdefault(m.group(1).casefold(),{})[side]=r
+    for pair in groups.values():
+        if set(pair)!={"l","r"}:continue
+        l,r=pair["l"],pair["r"]
+        if l[1]!=r[1]:continue
+        # Named left/right pieces must actually occupy distinct X positions.
+        # Asymmetric sizes or offsets are allowed.
+        if l[4][0]>=r[4][0] or r[4][0]-l[4][0]<.05*min(l[5][0],r[5][0]):
+            fail("DESIGN_LEFT_RIGHT_REQUIRES_X_SEPARATION")
+
 def validate_design(design,prompt):
     if not isinstance(design,dict) or set(design)!={"name","parts"}:fail("DESIGN_SHAPE")
     label(design["name"],80)
@@ -231,6 +265,7 @@ def validate_design(design,prompt):
             palette.update(k for k,v in PALETTE.items() if v.casefold()==shade.casefold())
     missing=[c for c in palette_requirements(prompt) if c not in palette]
     if missing:fail("DESIGN_MISSING_PALETTE_"+"_".join(c.upper() for c in missing))
+    validate_spatial_design(rows,prompt)
     return design
 
 # Shape-local parameters exclude global dimensions and translations.
@@ -492,5 +527,9 @@ def selftest():
     try:validate_design(design,"Make a crimson trim")
     except ValueError as exc:assert str(exc)=="DESIGN_MISSING_PALETTE_CRIMSON"
     else:raise AssertionError("missing explicit palette accepted")
+    bad=[["panel_l","plate","gold","metal",[0,1,-1],[1,1,.1]],["panel_r","plate","gold","metal",[0,1,1],[1,1,.1]]]
+    try:validate_spatial_design(bad,"two decorative panels")
+    except ValueError as exc:assert str(exc)=="DESIGN_LEFT_RIGHT_REQUIRES_X_SEPARATION"
+    else:raise AssertionError("Z-axis separation accepted as left/right")
     print("SWRLZ_NATIVE_AUTHORING_PROGRAM_FIXTURES_OK")
 if __name__=="__main__":selftest()
