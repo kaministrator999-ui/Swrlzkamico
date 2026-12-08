@@ -209,7 +209,7 @@ def design_grammar():
     lines[0]=r'root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"parts\"" ws ":" ws "[" ws component ("," ws component){0,7} "]" ws "}" ws'
     lines.append('shape ::= ('+' | '.join(_grammar_literal(x) for x in INFERRED_SHAPES)+') ws')
     lines.append('palette ::= color | ('+' | '.join(_grammar_literal(x) for x in PALETTE)+') ws')
-    lines.append('component ::= "[" ws id "," ws shape "," ws palette "," ws material "]" ws')
+    lines.append('component ::= "[" ws id "," ws shape "," ws palette "," ws material "," ws vec3 "," ws pos3 "]" ws')
     return "\n".join(lines)+"\n"
 
 def validate_design(design,prompt):
@@ -218,8 +218,9 @@ def validate_design(design,prompt):
     rows=sequence(design["parts"],1,8)
     ids=set();palette=set()
     for row in rows:
-        if not isinstance(row,list) or len(row)!=4:fail("DESIGN_COMPONENT_SHAPE")
-        ident,shape,shade,mat=row
+        if not isinstance(row,list) or len(row)!=6:fail("DESIGN_COMPONENT_SHAPE")
+        ident,shape,shade,mat,center,size=row
+        vec(center);vec(size,True)
         key(ident);material(mat)
         if ident in ids:fail("DESIGN_DUPLICATE_ID")
         ids.add(ident)
@@ -232,26 +233,54 @@ def validate_design(design,prompt):
     if missing:fail("DESIGN_MISSING_PALETTE_"+"_".join(c.upper() for c in missing))
     return design
 
+# Shape-local parameters exclude global dimensions and translations.
+# The component layout owns world-space bounds; geometry is fitted to it.
+LOCAL_SIGNATURES={
+    "box":(),"ellipsoid":(),
+    "lathe":("profile","sides"),
+    "tube":("path3","positive","sides"),
+    "plate":("outline",),
+    "helix":("positive",),
+}
 def parameter_grammar(design):
-    # One exact ordered argument list per planned component. Names, shapes and
-    # materials come from the plan, not from another round of guessing.
-    base=modeling_grammar(False).split("op ::= ",1)[0]
-    lines=base.splitlines()
+    lines=modeling_grammar(False).split("op ::= ",1)[0].splitlines()
     rows=design["parts"]
     lines[0]=r'root ::= "{" ws "\"params\"" ws ":" ws "[" ws '+ ' "," ws '.join("part-"+str(i) for i in range(len(rows)))+' "]" ws "}" ws'
     for i,row in enumerate(rows):
-        sig=GEOMETRY_SIGNATURES[row[1]]
-        lines.append("part-"+str(i)+' ::= "[" ws '+ ' "," ws '.join(typ for _,typ in sig)+' "]" ws')
+        sig=LOCAL_SIGNATURES[row[1]]
+        lines.append("part-"+str(i)+' ::= "[" ws '+ ' "," ws '.join(sig)+' "]" ws')
     return "\n".join(lines)+"\n"
+
+def fitted_geometry(row,args):
+    ident,shape,shade,mat,center,size=row
+    center=vec(center);size=vec(size,True)
+    if not isinstance(args,list) or len(args)!=len(LOCAL_SIGNATURES[shape]):fail("PARAMETER_ARITY_"+shape.upper())
+    local={
+        "box":lambda:[[0,0,0],[1,1,1]],
+        "ellipsoid":lambda:[[0,0,0],[.5,.5,.5]],
+        "lathe":lambda:[[0,0,0],*args],
+        "tube":lambda:args,
+        "plate":lambda:[args[0],.1,0],
+        "helix":lambda:[[0,0,0],1,.2,args[0],.025],
+    }[shape]()
+    p=geometry(expand([shape,ident,PALETTE.get(shade,shade),mat,*local]))
+    xyz=p["topologyMesh"]["positions"]
+    for axis in range(3):
+        lo=min(xyz[axis::3]);hi=max(xyz[axis::3])
+        if hi-lo<1e-6:fail("LOCAL_ZERO_EXTENT")
+        for i in range(axis,len(xyz),3):
+            xyz[i]=round(center[axis]+size[axis]*((xyz[i]-lo)/(hi-lo)-.5),5)
+    return p
 
 def assemble_design(design,parameters):
     if not isinstance(parameters,dict) or set(parameters)!={"params"}:fail("PARAMETER_SHAPE")
     rows=parameters["params"]
     if not isinstance(rows,list) or len(rows)!=len(design["parts"]):fail("PARAMETER_COUNT")
     ops=[]
-    for (ident,shape,shade,mat),args in zip(design["parts"],rows):
-        if not isinstance(args,list) or len(args)!=len(GEOMETRY_SIGNATURES[shape]):fail("PARAMETER_ARITY_"+shape.upper())
-        ops.append([shape,ident,PALETTE.get(shade,shade),mat,*args])
+    for row,args in zip(design["parts"],rows):
+        p=fitted_geometry(row,args)
+        # This is trusted interpreter output, not a model-supplied native mesh.
+        ops.append({"op":"fitted","part":p})
     return {"name":design["name"],"ops":ops}
 
 def mesh_plate(outline,depth,z):
@@ -349,12 +378,18 @@ def parse(text):
     p=json.loads(text,object_pairs_hook=unique,parse_constant=lambda _:fail("NONFINITE"))
     if not isinstance(p,dict) or set(p)-{"name","ops"} or not isinstance(p.get("ops"),list) or len(p["ops"])>MAX_PARTS:fail("PROGRAM_SHAPE")
     return p
-def apply(program,prior=None):
+def apply(program,prior=None,*,trusted_fitted=False):
     if prior is None and (not program.get("name") or not program["ops"]):fail("EMPTY_NEW")
     model=copy.deepcopy(prior) if prior else None
     parts={p["id"]:p for p in model["parts"]} if model else {}
     original=copy.deepcopy(parts)
     for op in program["ops"]:
+        if trusted_fitted and isinstance(op,dict) and set(op)=={"op","part"} and op["op"]=="fitted":
+            if prior is not None:fail("FITTED_NEW_ONLY")
+            p=copy.deepcopy(op["part"])
+            if p["id"] in parts:fail("EXISTING_ID")
+            parts[p["id"]]=p
+            continue
         op=expand(op)
         if not isinstance(op,dict):fail("OP_SHAPE")
         typ=op.get("op")
@@ -441,14 +476,19 @@ def selftest():
     try:expand(["helix","coil","#ff0000","metal",[0,0,0],1,.2,2])
     except ValueError as exc:assert str(exc)=="COMPACT_GEOMETRY_ARITY_HELIX"
     else:raise AssertionError("invalid helix arity accepted")
-    design={"name":"Garden lamp","parts":[["post","lathe","gold","metal"],["light","ellipsoid","emerald","emissive"]]}
+    design={"name":"Garden lamp","parts":[["post","lathe","gold","metal",[0,.5,0],[.2,1,.2]],["light","ellipsoid","emerald","emissive",[0,1.2,0],[.4,.4,.4]]]}
     validate_design(design,"Make a golden post with an emerald light")
     assert "component ::=" in design_grammar()
     pg=parameter_grammar(design)
     assert "part-0 ::= " in pg and "part-1 ::= " in pg
-    program=assemble_design(design,{"params":[[[0,0,0],[[.1,.1],[.8,.1]],8],[[0,1,0],[.2,.2,.2]]]})
-    d,_,_,_=apply(program)
+    program=assemble_design(design,{"params":[[[[.1,.1],[.8,.1]],8],[]]})
+    d,_,_,_=apply(program,trusted_fitted=True)
     assert d["parts"][1]["color"]==PALETTE["emerald"]
+    p=d["parts"][1]["topologyMesh"]["positions"]
+    assert abs(max(p[::3])-min(p[::3])-.4)<1e-5
+    try:apply(program)
+    except ValueError:pass
+    else:raise AssertionError("untrusted fitted geometry accepted")
     try:validate_design(design,"Make a crimson trim")
     except ValueError as exc:assert str(exc)=="DESIGN_MISSING_PALETTE_CRIMSON"
     else:raise AssertionError("missing explicit palette accepted")
