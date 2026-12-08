@@ -1083,11 +1083,11 @@ def deploy_native_worker(rev):
                         if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
                             terminal=e["type"];break
             except Exception as exc:
-                print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"error":type(exc).__name__,"phases":phases[-24:],"durationSec":round(time.monotonic()-start,2),"firstTextSec":first}),file=sys.stderr,flush=True)
+                print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"error":type(exc).__name__,"phases":([p for p in phases if p[0].startswith("NATIVE_MODEL_") and p[0]!="NATIVE_MODEL_DECODING"][-32:]+[p for p in phases if p[0]=="NATIVE_MODEL_DECODING"][-3:]),"durationSec":round(time.monotonic()-start,2),"firstTextSec":first}),file=sys.stderr,flush=True)
                 raise
             answer="".join(parts)
             flags=[x[0] for x in phases]
-            print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":phases[-24:],"textChars":len(answer)}),file=sys.stderr,flush=True)
+            print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":([p for p in phases if p[0].startswith("NATIVE_MODEL_") and p[0]!="NATIVE_MODEL_DECODING"][-32:]+[p for p in phases if p[0]=="NATIVE_MODEL_DECODING"][-3:]),"textChars":len(answer)}),file=sys.stderr,flush=True)
             if terminal not in ("COMPLETE","COMPLETED") or first is None or first>5 or "NATIVE_MODEL_READY" not in flags:
                 raise RuntimeError("Native production did not complete: "+label)
             if any(x in flags for x in ("GITHUB_STAGE_LOCKED","CREATIVE_MUSIC_STARTED","CODER_AUTO_ROUTE","NATIVE_MODEL_FAILED")):
