@@ -13,7 +13,7 @@ import re
 from swrlz_native_geometry import validate
 
 REFERENCE=re.compile(r"\b(?:it|this|that|same|previous|current|existing|blade[s]?|sword|cube|crystal|model|render|grip|guard|pommel|eclipse sovereign)\b",re.I)
-ACTION=re.compile(r"^\s*(?:please\s+)?(?:can you\s+)?(?:now\s+)?(?:make|widen|broaden|thicken|change|recolor|colour|color|improve|refine|revise|adjust|render|rerender|re-render|continue|keep working|try again|fix)\b",re.I)
+ACTION=re.compile(r"^\s*(?:please\s+)?(?:can you\s+)?(?:now\s+)?(?:make|add|remove|extend|shorten|enlarge|shrink|move|rotate|replace|widen|broaden|thicken|change|recolor|colour|color|improve|refine|revise|adjust|render|rerender|re-render|continue|keep working|try again|fix)\b",re.I)
 NEW=re.compile(r"\b(?:new|another|different|from scratch|start over)\b",re.I)
 UNRELATED=re.compile(r"\b(?:github|repository|deploy|code|script|function|api|website|song|lyrics|music)\b",re.I)
 COLORS={"red":"#b83039","blue":"#416bd9","purple":"#9746e8","green":"#2aab73","gold":"#c7a050","silver":"#c4d0e2","black":"#171822","white":"#e9e6df"}
@@ -124,7 +124,14 @@ def prepare(packet,prompt):
 
 
 def select_prior(thread,prompt):
-    if not revision_request(prompt) or not isinstance(thread,dict):return None
+    if not isinstance(thread,dict):return None
+    if not revision_request(prompt):
+        # Implicit named edits are only accepted immediately after a model reply.
+        if not isinstance(prompt,str) or len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt) or not ACTION.search(prompt):return None
+        rows=thread.get("messages",[])
+        last=next((m for m in reversed(rows) if isinstance(m,dict) and m.get("role")=="assistant"),None)
+        try:return last_packet([last])
+        except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
     history=thread.get("messages")
     if not isinstance(history,list):return None
     # Unqualified "continue" applies only to an immediately preceding model reply.
