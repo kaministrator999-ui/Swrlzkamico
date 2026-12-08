@@ -100,9 +100,74 @@ def tube_rings(points,radius,n):
 def sequence(v,minn=2,maxn=MAX_POINTS):
     if not isinstance(v,list) or not minn<=len(v)<=maxn:fail("SEQUENCE")
     return v
+# Compact positional syntax reduces repeated JSON key tokens.
+def expand(op):
+    if isinstance(op,dict):return op
+    if not isinstance(op,list) or not op or not isinstance(op[0],str):fail("OP_SHAPE")
+    kind=op[0]
+    edit_fields={"recolor":("target","color"),"translate":("target","offset"),"resize":("target","factor"),"material":("target","material"),"remove":("target",)}
+    if kind in edit_fields:
+        keys=edit_fields[kind]
+        if len(op)!=len(keys)+1:fail("COMPACT_EDIT_ARITY")
+        return {"op":kind,**dict(zip(keys,op[1:]))}
+    fields={"box":("center","size"),"ellipsoid":("center","radii"),"lathe":("center","profile","sides"),"tube":("points","radius","sides"),"rings":("rings","cap"),"mesh":("positions","uvs","indices"),"plate":("outline","depth","z"),"helix":("center","height","radius","turns","wire")}
+    replace=kind.startswith("replace:")
+    if replace:kind=kind[len("replace:"):]
+    if kind not in fields:fail("UNKNOWN_OP")
+    keys=("id","color","material")+fields[kind]
+    if len(op)!=len(keys)+1:fail("COMPACT_GEOMETRY_ARITY")
+    d={"op":kind,**dict(zip(keys,op[1:]))}
+    d["group"]=d["id"]
+    if replace:d["replace"]=True
+    return d
+
+def mesh_plate(outline,depth,z):
+    # Ear-clipped simple XY polygon, closed front/back and side walls.
+    pts=[]
+    for v in sequence(outline,3,24):
+        if not isinstance(v,list) or len(v)!=2:fail("PLATE_POINT")
+        pts.append([scalar(v[0]),scalar(v[1])])
+    if len({tuple(v) for v in pts})!=len(pts):fail("PLATE_DUPLICATE_POINT")
+    def cross2(a,b,c):return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    def between(a,b,c):return min(a[0],b[0])-1e-9<=c[0]<=max(a[0],b[0])+1e-9 and min(a[1],b[1])-1e-9<=c[1]<=max(a[1],b[1])+1e-9
+    def intersects(a,b,c,d):
+        u,v,w,x=cross2(a,b,c),cross2(a,b,d),cross2(c,d,a),cross2(c,d,b)
+        if u*v<0 and w*x<0:return True
+        return any(abs(k)<1e-9 and between(l,m,n) for k,l,m,n in ((u,a,b,c),(v,a,b,d),(w,c,d,a),(x,c,d,b)))
+    n=len(pts)
+    for i in range(n):
+        for j in range(i+1,n):
+            if j==i+1 or (i==0 and j==n-1):continue
+            if intersects(pts[i],pts[(i+1)%n],pts[j],pts[(j+1)%n]):fail("PLATE_SELF_INTERSECTION")
+    area=sum(a[0]*b[1]-a[1]*b[0] for a,b in zip(pts,pts[1:]+pts[:1]))
+    if abs(area)<1e-7:fail("PLATE_AREA")
+    if area<0:pts.reverse()
+    left=list(range(n));tris=[]
+    def inside(p,a,b,c):
+        return min(cross2(a,b,p),cross2(b,c,p),cross2(c,a,p))>=-1e-9
+    while len(left)>3:
+        for j,b in enumerate(left):
+            a=left[j-1];c=left[(j+1)%len(left)]
+            if cross2(pts[a],pts[b],pts[c])<=1e-8:continue
+            if any(inside(pts[k],pts[a],pts[b],pts[c]) for k in left if k not in (a,b,c)):continue
+            tris.append((a,b,c));del left[j];break
+        else:fail("PLATE_TRIANGULATION")
+    tris.append(tuple(left))
+    xmin=min(p[0] for p in pts);ymin=min(p[1] for p in pts)
+    w=max(p[0] for p in pts)-xmin;h=max(p[1] for p in pts)-ymin
+    pos=[];uv=[];ix=[]
+    for zz in (z+depth/2,z-depth/2):
+        for x,y in pts:pos.extend((x,y,zz));uv.extend(((x-xmin)/w,(y-ymin)/h))
+    for a,b,c in tris:ix.extend((a,b,c,n+a,n+c,n+b))
+    for i in range(n):
+        a=pts[i];b=pts[(i+1)%n];k=len(pos)//3
+        pos.extend((*a,z+depth/2,*a,z-depth/2,*b,z-depth/2,*b,z+depth/2))
+        uv.extend((0,0,0,1,1,1,1,0));ix.extend((k,k+1,k+2,k,k+2,k+3))
+    return pos,uv,ix
+
 def geometry(op):
     typ=op["op"];base={"op","id","group","color","material"};opt={"name","replace"}
-    fields={"box":{"center","size"},"ellipsoid":{"center","radii"},"lathe":{"center","profile","sides"},"tube":{"points","radius","sides"},"rings":{"rings","cap"},"mesh":{"positions","uvs","indices"}}
+    fields={"box":{"center","size"},"ellipsoid":{"center","radii"},"lathe":{"center","profile","sides"},"tube":{"points","radius","sides"},"rings":{"rings","cap"},"mesh":{"positions","uvs","indices"},"plate":{"outline","depth","z"},"helix":{"center","height","radius","turns","wire"}}
     exact(op,base|fields[typ],opt)
     id=key(op["id"]);name=label(op.get("name",id));group=label(op["group"]);col=color(op["color"]);mat=material(op["material"])
     args=(id,name,group)
@@ -120,6 +185,12 @@ def geometry(op):
     elif typ=="tube":
         pts=[vec(x) for x in sequence(op["points"])]
         p=strips(*args,tube_rings(pts,scalar(op["radius"],.002,2),sides(op["sides"])),col,mat)
+    elif typ=="plate":p=part(*args,*mesh_plate(op["outline"],scalar(op["depth"],.005,5),scalar(op["z"])),col,mat)
+    elif typ=="helix":
+        center=vec(op["center"]);height=scalar(op["height"],.05,15);radius=scalar(op["radius"],.01,3);turns=scalar(op["turns"],.25,8);wire=scalar(op["wire"],.005,.5)
+        if wire>=radius or height/turns<=2*wire:fail("HELIX_SPACING")
+        samples=max(12,math.ceil(turns*12));pts=[[center[0]+radius*math.cos(2*math.pi*turns*i/samples),center[1]+height*i/samples,center[2]+radius*math.sin(2*math.pi*turns*i/samples)] for i in range(samples+1)]
+        p=strips(*args,tube_rings(pts,wire,8),col,mat)
     elif typ=="rings":
         rings=[[vec(v) for v in sequence(row,3,24)] for row in sequence(op["rings"])]
         if type(op["cap"]) is not bool or len({len(r) for r in rings})!=1:fail("RINGS")
@@ -151,9 +222,10 @@ def apply(program,prior=None):
     parts={p["id"]:p for p in model["parts"]} if model else {}
     original=copy.deepcopy(parts)
     for op in program["ops"]:
+        op=expand(op)
         if not isinstance(op,dict):fail("OP_SHAPE")
         typ=op.get("op")
-        if typ in ("box","ellipsoid","lathe","tube","rings","mesh"):
+        if typ in ("box","ellipsoid","lathe","tube","rings","mesh","plate","helix"):
             p=geometry(op);id=p["id"]
             if id in parts and op.get("replace") is not True:fail("EXISTING_ID")
             if id not in parts and "replace" in op:fail("REPLACEMENT_TARGET")
@@ -191,7 +263,14 @@ def apply(program,prior=None):
         prior_groups={g["name"]:g for g in model.get("meshGroups",[])}
         model["meshGroups"]=[{**prior_groups.get(k,{"id":"group-"+hashlib.sha256(k.encode()).hexdigest()[:16],"name":k}),"members":v} for k,v in groups.items()]
     else:model=document(label(program["name"]),list(parts.values()))
-    stats,raw=validate(model)
+    try:stats,raw=validate(model)
+    except AssertionError as exc:
+        if exc.args and isinstance(exc.args[0],tuple) and exc.args[0][0]=="degenerate triangle":fail("DEGENERATE_TRIANGLE")
+        if exc.args and exc.args[0]=="Mesh below studio floor":fail("BELOW_STUDIO_FLOOR")
+        if len(model["parts"])>64:fail("PART_BUDGET")
+        if sum(len(p["topologyMesh"]["positions"])//3 for p in model["parts"])>10000:fail("VERTEX_BUDGET")
+        if len(json.dumps(model,ensure_ascii=False,separators=(",",":")).encode())>=200000:fail("NATIVE_JSON_BUDGET")
+        fail("INVALID_NATIVE_TOPOLOGY")
     changed=sorted(k for k in original.keys()&parts.keys() if original[k]!=parts[k])
     return model,stats,raw,{"changedPartIds":changed,"addedPartIds":sorted(parts.keys()-original.keys()),"removedPartIds":sorted(original.keys()-parts.keys()),"preservedParts":len(original.keys()&parts.keys())-len(changed)}
 def context(prior):
@@ -212,5 +291,13 @@ def selftest():
         try:apply(parse(bad),doc)
         except (ValueError,AssertionError):pass
         else:raise AssertionError("unsafe operation accepted")
+    compact={"name":"Concave panel and coil","ops":[["plate","panel","#121212","metal",[[0,.2],[1,.2],[1,.9],[.5,.6],[0,1]],.1,0],["helix","coil","#ccaa55","metal",[0,.2,0],1,.18,2,.025]]}
+    cdoc,cstats,craw,_=apply(parse(json.dumps(compact)))
+    assert cstats["parts"]==2 and cstats["triangles"]>40
+    revised,_,_,receipt=apply({"ops":[["recolor","coil","#ff0000"]]},cdoc)
+    assert receipt["changedPartIds"]==["coil"] and revised["parts"][0]==cdoc["parts"][0]
+    try:mesh_plate([[0,0],[1,1],[1,0],[0,1]],.1,0)
+    except ValueError as exc:assert str(exc)=="PLATE_SELF_INTERSECTION"
+    else:raise AssertionError("self intersecting outline accepted")
     print("SWRLZ_NATIVE_AUTHORING_PROGRAM_FIXTURES_OK")
 if __name__=="__main__":selftest()
