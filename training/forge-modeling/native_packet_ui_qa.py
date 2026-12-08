@@ -19,7 +19,7 @@ def main():
         ctx=b.new_context(viewport={"width":412,"height":915},accept_downloads=True,service_workers="block")
         def route(r):
             if r.request.url==origin+"/":
-                r.fulfill(status=200,content_type="text/html",body="<html><body><section class='code-block'><div class='code-head'>Code</div><pre><code></code></pre></section><script>"+script+"</script></body></html>")
+                r.fulfill(status=200,content_type="text/html; charset=utf-8",body="<!doctype html><html><head><meta charset='utf-8'></head><body><section class='code-block'><div class='code-head'>Code</div><pre><code></code></pre></section><script>"+script+"</script></body></html>")
             else:r.abort()
         ctx.route("**/*",route)
         page=ctx.new_page()
@@ -27,6 +27,7 @@ def main():
         page.on("pageerror",lambda e:errors.append(str(e)[:300]))
         try:
             page.goto(origin+"/",wait_until="domcontentloaded")
+            assert page.evaluate("document.characterSet")=="UTF-8", "Native packet fixture must decode UTF-8"
             page.locator("pre code").evaluate("(n,t)=>n.textContent=t",json.dumps(packet,ensure_ascii=False,separators=(",",":")))
             page.wait_for_function("""()=>{const p=document.querySelector("[data-native-packet]");return p?.dataset.verified==="true"||p?.dataset.verified==="false"||!!document.querySelector("pre code")?.dataset.nativeError}""",timeout=12000)
             assert page.locator("[data-native-packet][data-verified='true']").count()==1, "Native packet verification failed"
@@ -40,12 +41,12 @@ def main():
             print("SWRLZ_NATIVE_PACKET_UI_QA_OK",flush=True)
         except Exception:
             try:
-                state=page.evaluate("""()=>({secure:isSecureContext,subtle:!!globalThis.crypto?.subtle,decompress:typeof DecompressionStream,card:document.querySelector('[data-native-packet]')?.dataset.verified||null,reason:document.querySelector('[data-native-packet] small')?.textContent||null,scanError:document.querySelector('pre code')?.dataset.nativeError||null,packetLength:document.querySelector('pre code')?.textContent.length||0})""")
-                print("SWRLZ_NATIVE_PACKET_UI_FAILURE "+json.dumps({"state":state,"pageErrors":errors[:5]}),flush=True)
+                state=page.evaluate("""()=>({encoding:document.characterSet,secure:isSecureContext,subtle:!!globalThis.crypto?.subtle,decompress:typeof DecompressionStream,card:document.querySelector('[data-native-packet]')?.dataset.verified||null,reason:document.querySelector('[data-native-packet] small')?.textContent||null,scanError:document.querySelector('pre code')?.dataset.nativeError||null,packetLength:document.querySelector('pre code')?.textContent.length||0})""")
+                print("SWRLZ_NATIVE_PACKET_UI_FAILURE "+json.dumps({"state":state,"pageErrors":errors[:5]}),file=sys.stderr,flush=True)
                 data=page.screenshot(type="jpeg",quality=50,timeout=5000)
-                if len(data)<120000:print("SWRLZ_NATIVE_PACKET_UI_FAILURE_JPEG "+base64.b64encode(data).decode(),flush=True)
+                if len(data)<120000:print("SWRLZ_NATIVE_PACKET_UI_FAILURE_JPEG "+base64.b64encode(data).decode(),file=sys.stderr,flush=True)
             except Exception as exc:
-                print("SWRLZ_NATIVE_PACKET_UI_DIAGNOSTIC_FAILED "+type(exc).__name__,flush=True)
+                print("SWRLZ_NATIVE_PACKET_UI_DIAGNOSTIC_FAILED "+type(exc).__name__,file=sys.stderr,flush=True)
             raise
         finally:
             ctx.close();b.close()
