@@ -1069,18 +1069,22 @@ def deploy_native_worker(rev):
                 if r.status!=202:raise RuntimeError("Native job not admitted")
                 r.read()
             phases=[];parts=[];first=None;terminal=None
-            with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=115) as r:
-                for raw in r:
-                    if time.monotonic()-start>125:raise RuntimeError("Native job deadline")
-                    try:e=json.loads(raw)
-                    except ValueError:continue
-                    if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
-                    if e.get("type")=="DELTA":
-                        piece=str(e.get("text") or "")
-                        if piece and first is None:first=round(time.monotonic()-start,3)
-                        parts.append(piece)
-                    if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
-                        terminal=e["type"];break
+            try:
+                with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=45) as r:
+                    for raw in r:
+                        if time.monotonic()-start>200:raise RuntimeError("Native job deadline")
+                        try:e=json.loads(raw)
+                        except ValueError:continue
+                        if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
+                        if e.get("type")=="DELTA":
+                            piece=str(e.get("text") or "")
+                            if piece and first is None:first=round(time.monotonic()-start,3)
+                            parts.append(piece)
+                        if e.get("type") in ("COMPLETE","COMPLETED","FAILED","CANCELLED"):
+                            terminal=e["type"];break
+            except Exception as exc:
+                print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"error":type(exc).__name__,"phases":phases[-24:],"durationSec":round(time.monotonic()-start,2),"firstTextSec":first}),file=sys.stderr,flush=True)
+                raise
             answer="".join(parts)
             flags=[x[0] for x in phases]
             print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":phases[-24:],"textChars":len(answer)}),file=sys.stderr,flush=True)
@@ -1168,7 +1172,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths:
+    if "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
