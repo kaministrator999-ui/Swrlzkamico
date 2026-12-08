@@ -61,7 +61,7 @@ function render(code){
  if(raw.length>MAX||!raw.startsWith("{")||!raw.slice(0,300).includes(SCHEMA))return;
  let p;try{p=JSON.parse(raw);}catch(_){return;}
  if(p.schema!==SCHEMA)return;
- if(p.renderer!=="\u00a7E"||!["cube","sword"].includes(p.family)||p.modelEncoding!=="gzip+base64"||!p.geometry||!Array.isArray(p.viewReceipts)||p.viewReceipts.length!==4){
+ if(p.renderer!=="\u00a7E"||!["cube","sword","authored"].includes(p.family)||p.modelEncoding!=="gzip+base64"||!p.geometry||!Array.isArray(p.viewReceipts)||p.viewReceipts.length!==4){
   code.dataset.nativeError="Invalid native packet metadata";return;
  }
  if(!/^[a-f0-9]{64}$/.test(p.previewSha256)||!/^[a-f0-9]{64}$/.test(p.geometry.sha256)||!Number.isInteger(p.geometry.parts)||p.geometry.parts<1||p.geometry.parts>64){code.dataset.nativeError="Invalid native packet digest or part count";return;}
@@ -80,9 +80,10 @@ function render(code){
  const download=el("button","Download editable §E JSON");download.type="button";download.disabled=true;
  const preview=el("button","Save render views");preview.type="button";preview.disabled=true;
  const state=el("small","Verifying the model and preview…");actions.append(download,preview);panel.append(actions,state);
- const name=p.family==="sword"?"eclipse-sovereign.model.json":"native-cube.model.json";
+ const slug=String(p.name||"native-model").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"native-model";
+ const name=slug+(Number.isInteger(p.lineage?.revision)?"-v"+p.lineage.revision:"")+".model.json";
  download.onclick=async()=>{download.disabled=true;try{save(new Blob([await modelBytes(p)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
- preview.onclick=()=>save(new Blob([jpg],{type:"image/jpeg"}),p.family+"-native-views.jpg");
+ preview.onclick=()=>save(new Blob([jpg],{type:"image/jpeg"}),slug+"-native-views.jpg");
  pre.parentElement.insertBefore(panel,pre);pre.hidden=true;
  const head=host.querySelector(".code-head");if(head)head.hidden=true;
  Promise.all([hash(jpg),modelBytes(p)]).then(([digest])=>{

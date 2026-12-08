@@ -138,7 +138,7 @@ def produce(prompt,match,*,revision=None):
             g=packet["geometry"]
             if revision is not None:
                 if g!=revision["stats"] or packet["family"]!=family:raise ValueError("Revision renderer returned different geometry")
-                packet["lineage"]=revision["lineage"]
+                if revision["lineage"] is not None:packet["lineage"]=revision["lineage"]
                 if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Revision packet budget")
             yield status("NATIVE_MODEL_READY","Native source and four viewport captures verified; "+str(g["parts"])+" editable parts.")
             summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
@@ -146,9 +146,11 @@ def produce(prompt,match,*,revision=None):
                 "The four previews were captured from the native renderer. "
                 "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. "
                 "No active project was changed.")
-            if revision is not None:
+            if revision is not None and revision["lineage"] is not None:
                 info=revision["lineage"]
-                summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
+                summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved; "+str(len(info.get("addedPartIds",[])))+" added; "+str(len(info.get("removedPartIds",[])))+" removed. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
+            elif family=="authored":
+                summary=("Inference-authored native §E model: "+str(g["parts"])+" editable parts, "+str(g["vertices"])+" vertices and "+str(g["triangles"])+" triangles. Four actual native captures and editable JSON. No active project was changed.")
             yield {"type":"DELTA","text":summary}
             # Persist the exact data in the existing owner-scoped chat message.
             # Chunk transport; the client does not render partial packet text.

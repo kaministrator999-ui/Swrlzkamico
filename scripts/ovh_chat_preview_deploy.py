@@ -1003,6 +1003,7 @@ def deploy_native_worker(rev):
     sys.path.insert(0,str(helper_dir))
     route_helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
     revision_helpers=runpy.run_path(str(helper_dir/"native_revision_v1.py"))
+    author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
     job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
     geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
     for family in ("cube","sword"):
@@ -1011,12 +1012,12 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
         raise RuntimeError("Live native route missing")
-    updates[router]=revision_helpers["patch_router"](route_helpers["patch_router_history"](router_before)).encode()
+    updates[router]=author_helpers["patch_router"](revision_helpers["patch_router"](route_helpers["patch_router_history"](router_before))).encode()
     station=PREVIEW/"station.py"
     updates[station]=revision_helpers["patch_station"](station.read_text()).encode()
     before=ui.read_text()
@@ -1027,6 +1028,14 @@ def deploy_native_worker(rev):
         position=before.lower().rfind("</body>")
         if position<0:raise RuntimeError("Chat UI closing body missing")
         before=before[:position]+"\n<script>\n"+script+"\n</script>\n"+before[position:]
+    else:
+        # Replace the existing independent packet script instead of leaving stale UI.
+        marker=before.index("/* SWRLZ_NATIVE_PACKET_UI_V1")
+        start=before.rfind("<script>",0,marker)
+        end=before.index("</script>",marker)+len("</script>")
+        if start<0 or before[start+len("<script>"):marker].strip():
+            raise RuntimeError("Native packet UI script boundary drift")
+        before=before[:start]+"<script>\n"+script+"\n</script>"+before[end:]
     updates[ui]=before.encode()
     originals={p:p.read_bytes() if p.exists() else None for p in updates}
     for p,data in updates.items():
@@ -1111,21 +1120,36 @@ def deploy_native_worker(rev):
             receipt={k:packet[k] for k in ("name","family","geometry","renderer","build","viewReceipts","previewSha256","visualReview","activeProjectApply")}
             print("SWRLZ_NATIVE_WORKER_RENDER_OK "+json.dumps(receipt,ensure_ascii=False),file=sys.stderr,flush=True)
             # Only synthetic test preview pixels are exposed in the deployment log.
-            if family=="sword":
+            if family=="authored":
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
             return packet
-        cube=native_probe("cube","Create a native §E cube model and render it.", "cube")
-        session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-revision-"+str(uuid.uuid4()))
-        sword=native_probe("eclipse","Create an original legendary weapon called Eclipse Sovereign, a two-handed fantasy sword with curved obsidian blades, polished silver edges, engraved gold ornamentation and a glowing purple crystal. Use native §E geometry and rendering. Preserve the final model as editable §E native JSON. Render front, side, rear and three-quarter views. Do not use Blender.", "sword",session=session)
-        widened=native_probe("revision-2","Make the blades 40% wider","sword",session=session,parent=sword)
-        recolored=native_probe("revision-3","Make the crystal red","sword",session=session,parent=widened)
-        if recolored["lineage"]["changedPartIds"]!=["crystal"] or widened["lineage"]["preservedParts"]<1:
-            raise RuntimeError("Native revision changed unexpected parts")
+        session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
+        first=native_probe("held-out-beacon","Create a native §E 3D signal beacon model named Azure Beacon. Build exactly two editable parts: a gold hexagonal pedestal with id base, and a blue spherical orb with id orb above it. Render the actual model and provide native JSON.","authored",session=session)
+        def source(packet):
+            import gzip
+            return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
+        d=source(first)
+        if {p["id"] for p in d["parts"]}!={"base","orb"} or first["geometry"]["triangles"]<=24:
+            raise RuntimeError("Held-out beacon geometry did not match acceptance")
+        recolored=native_probe("revision-2","Make the orb red. Change only the orb color and preserve the base.","authored",session=session,parent=first)
+        if recolored["lineage"]["changedPartIds"]!=["orb"] or recolored["lineage"]["preservedParts"]!=1 or recolored["lineage"]["addedPartIds"] or recolored["lineage"]["removedPartIds"]:
+            raise RuntimeError("Authored revision changed unexpected parts")
+        before_parts={p["id"]:p for p in d["parts"]}
+        after_parts={p["id"]:p for p in source(recolored)["parts"]}
+        if before_parts["base"]!=after_parts["base"] or {k:v for k,v in before_parts["orb"].items() if k!="color"}!={k:v for k,v in after_parts["orb"].items() if k!="color"}:
+            raise RuntimeError("Authored revision did not preserve unchanged source")
+        rgb=after_parts["orb"]["color"]
+        if int(rgb[1:3],16)<=max(int(rgb[3:5],16),int(rgb[5:7],16)):
+            raise RuntimeError("Orb was not red")
+        rerendered=native_probe("revision-3","Render it again.","authored",session=session,parent=recolored)
+        if rerendered["geometry"]["sha256"]!=recolored["geometry"]["sha256"] or rerendered["lineage"]["changedPartIds"]:
+            raise RuntimeError("Rerender changed model source")
+        print("SWRLZ_NATIVE_AUTHORING_LIVE_OK",flush=True)
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
             if b"SWRLZ_NATIVE_PACKET_UI_V1" not in r.read(8*1024*1024):
                 raise RuntimeError("Native packet UI not served")
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js")],
-            input=json.dumps(sword,ensure_ascii=False).encode(),check=True,timeout=70)
+            input=json.dumps(recolored,ensure_ascii=False).encode(),check=True,timeout=70)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
     except Exception:
         for p in reversed(changed):
@@ -1144,7 +1168,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths:
+    if "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
