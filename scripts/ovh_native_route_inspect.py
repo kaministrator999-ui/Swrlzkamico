@@ -187,7 +187,78 @@ def inspect_handoff_contract():
         emit("HANDOFF_SOURCE",{"file":name,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data),"matches":rows})
     print("SWRLZ_NATIVE_ROUTE_HANDOFF_CONTRACT_OK",flush=True)
 
+
+def live_chat_visual_qa():
+    import base64
+    from playwright.sync_api import sync_playwright
+    base="http://127.0.0.1:8766"
+    prompt="Create an original legendary weapon called Eclipse Sovereign, a two-handed fantasy sword with curved obsidian blades, polished silver edges, engraved gold ornamentation and a glowing purple crystal. Use native §E geometry and rendering. Preserve the final model as editable §E native JSON. Render front, side, rear and three-quarter views. Do not use Blender."
+    def capture(page,kind,profile,locator=None):
+        raw=(locator or page).screenshot(type="jpeg",quality=72,timeout=10000)
+        if len(raw)>240000:raise RuntimeError("Screenshot exceeds evidence budget")
+        print("SWRLZ_NATIVE_ROUTE_VISUAL_JPEG",kind,profile,base64.b64encode(raw).decode(),flush=True)
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,chromium_sandbox=True,args=["--disable-dev-shm-usage","--disable-background-networking"])
+        try:
+            # A new guest browser: no user account, persisted personal history or injected reply.
+            ctx=browser.new_context(viewport={"width":1440,"height":1000},device_scale_factor=1,accept_downloads=True,service_workers="block")
+            ctx.route("**/*",lambda route: route.continue_() if route.request.url.startswith(base+"/") else route.abort())
+            page=ctx.new_page()
+            errors=[]
+            page.on("pageerror",lambda err:errors.append(type(err).__name__))
+            phase="open"
+            try:
+                page.goto(base+"/",wait_until="domcontentloaded",timeout=30000)
+                page.locator("#prompt").wait_for(state="visible",timeout=20000)
+                phase="send"
+                page.locator("#prompt").fill(prompt)
+                started=time.monotonic()
+                page.locator("#sendButton").click(timeout=15000)
+                phase="render"
+                card=page.locator(".assistant-body [data-native-packet][data-verified='true']").last
+                card.wait_for(state="visible",timeout=125000)
+                page.wait_for_function("()=>Array.from(document.querySelectorAll('[data-native-packet] img')).some(i=>i.naturalWidth>0&&i.naturalHeight>0)",timeout=12000)
+                phase="desktop"
+                card.scroll_into_view_if_needed()
+                evidence=card.evaluate("""e=>{const i=e.querySelector('img'),r=e.getBoundingClientRect(),a=e.closest('.assistant-body');return {verified:e.dataset.verified,image:[i.naturalWidth,i.naturalHeight],cardWidth:r.width,overflow:e.scrollWidth>e.clientWidth+2,buttons:Array.from(e.querySelectorAll('button')).map(b=>({text:b.textContent,disabled:b.disabled})),rawVisible:!!a&&Array.from(a.querySelectorAll('pre')).some(p=>!p.hidden&&p.innerText.includes('modelGzip')),responseChars:a?.innerText.length||0,notes:e.querySelector('small')?.textContent}}""")
+                assert evidence["verified"]=="true" and not evidence["overflow"] and not evidence["rawVisible"]
+                assert all(not b["disabled"] for b in evidence["buttons"])
+                capture(page,"response","desktop")
+                capture(page,"card","desktop",card)
+                emit("VISUAL_RESULT",{"profile":"desktop","seconds":round(time.monotonic()-started,2),**evidence})
+                phase="download"
+                with page.expect_download(timeout=15000) as event:
+                    card.get_by_role("button",name="Download editable §E JSON").click()
+                model=json.loads(Path(event.value.path()).read_text())
+                assert model.get("schema")=="swyrl-model-atelier-v1" and len(model.get("parts",[]))>0
+                emit("VISUAL_DOWNLOAD",{"parts":len(model["parts"]),"sha256":hashlib.sha256(Path(event.value.path()).read_bytes()).hexdigest()})
+                phase="mobile"
+                # Resize the actual same live response; do not regenerate or inject content.
+                page.set_viewport_size({"width":412,"height":915})
+                card.scroll_into_view_if_needed()
+                page.wait_for_timeout(350)
+                bounds=card.evaluate("""e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img').getBoundingClientRect();return {cardWidth:r.width,imageWidth:i.width,viewport:innerWidth,overflow:e.scrollWidth>e.clientWidth+2||r.left<0||r.right>innerWidth+2,imageClipped:i.left<r.left-1||i.right>r.right+1}}""")
+                assert not bounds["overflow"] and not bounds["imageClipped"]
+                capture(page,"response","mobile")
+                capture(page,"card","mobile",card)
+                emit("VISUAL_RESULT",{"profile":"mobile-resize",**bounds})
+                print("SWRLZ_NATIVE_ROUTE_LIVE_CHAT_VISUAL_OK",flush=True)
+            except Exception as exc:
+                emit("VISUAL_FAILURE",{"phase":phase,"errorType":type(exc).__name__,"pageErrors":errors[:8],"cardCount":page.locator("[data-native-packet]").count(),"verifiedCount":page.locator("[data-native-packet][data-verified='true']").count()})
+                try:capture(page,"failure",phase)
+                except Exception:pass
+                raise
+            finally:ctx.close()
+        finally:browser.close()
+
 if __name__=="__main__":
+    import sys,subprocess
+    if "--live-visual-child" in sys.argv:
+        live_chat_visual_qa()
+        sys.exit(0)
+    subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(Path(__file__).resolve()),"--live-visual-child"],check=True,timeout=180)
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+    sys.exit(0)
     inspect_handoff_contract()
     inspect()
     guest_probe()
