@@ -97,6 +97,31 @@ def receipt_matches(receipt, op):
             and rows[0].get("artifactSha256")==op["artifactSha256"]
             and rows[0].get("partIds")==op["partIds"])
 
+
+def handoff_events(runtime, context, packet):
+    """Private generation hook. Only public batch correlation leaves the server."""
+    if context is None:
+        return
+    try:
+        result = register_verified_packet(runtime, context, packet)
+        if result["status"] != "registered":
+            if result["status"] == "confirmation_required":
+                yield {"type":"DELTA","text":"\n\nYour active §E workspace contains existing or unsaved work. I preserved it. The generated model remains attached in chat; placement needs your explicit choice."}
+            else:
+                yield {"type":"DELTA","text":"\n\nThe editor is not ready for automatic placement. The generated model remains attached in chat."}
+            return
+        batch = result["batchId"]
+        if not isinstance(batch, str) or not re.fullmatch(r"[a-f0-9]{32}", batch):
+            raise ValueError("NATIVE_INVALID_BATCH")
+        yield {"type":"FORGE_BATCH_READY","batchId":batch,**context.public_binding()}
+        receipt = runtime.wait_batch(context,batch,timeout=30)
+        if isinstance(receipt,dict) and receipt.get("batchId")==batch and receipt_matches(receipt,result["operation"]):
+            yield {"type":"DELTA","text":"\n\n§E confirmed placement of the exact generated model in your empty workspace. Save explicitly to retain the project."}
+        else:
+            yield {"type":"DELTA","text":"\n\n§E placement was not confirmed. The verified model is still attached in chat; inspect the editor before retrying."}
+    except Exception:
+        yield {"type":"DELTA","text":"\n\nThe editor connection could not confirm placement. The verified model remains attached in chat."}
+
 def patch_embed_runtime(source):
     """Candidate source overlay. Does not change account_only or expose a new route."""
     anchor="def create_batch(context, operations):"
@@ -172,6 +197,31 @@ def selftest():
         assert receipt_matches(result,op)
         assert not receipt_matches({**result,"status":"timeout"},op)
         assert register_verified_packet(None,None,packet)=={"status":"chat_only"}
+
+        from types import SimpleNamespace
+        binding={"leaseId":"lease","threadId":"thread","generationId":"generation","projectId":"project"}
+        ctx=SimpleNamespace(model_context=lambda:snap,public_binding=lambda:binding)
+        batch="1"*32
+        registrations=[]
+        def register(context, operation):
+            assert context is ctx
+            assert operation==op
+            registrations.append(operation)
+            return batch
+        runtime=SimpleNamespace(revalidate=lambda context,require_snapshot: None,
+            create_native_model_batch=register,
+            wait_batch=lambda context,batchId,timeout: {"batchId":batch,**result})
+        stream=handoff_events(runtime,ctx,packet)
+        ready=next(stream)
+        assert ready=={"type":"FORGE_BATCH_READY","batchId":batch,**binding}
+        assert "confirmed placement" in next(stream)["text"]
+        assert len(registrations)==1
+        assert list(handoff_events(runtime,None,packet))==[]
+        occupied=SimpleNamespace(model_context=lambda:{**snap,"totalMeshes":1},public_binding=lambda:binding)
+        assert "preserved" in list(handoff_events(runtime,occupied,packet))[0]["text"]
+        assert len(registrations)==1
+        runtime.wait_batch=lambda *args,**kwargs: {"batchId":"2"*32,**result}
+        assert "not confirmed" in list(handoff_events(runtime,ctx,packet))[-1]["text"]
         print("SWRLZ_NATIVE_HANDOFF_PACKET_OK",family,len(_json(op)))
     print("SWRLZ_NATIVE_HANDOFF_BRIDGE_FIXTURES_OK")
 
