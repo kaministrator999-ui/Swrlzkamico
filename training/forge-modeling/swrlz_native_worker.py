@@ -159,7 +159,7 @@ def run(kind,revision=False):
 
 if __name__=="__main__":
     try:
-        require(len(sys.argv) in (2,3) and sys.argv[1] in ("cube","sword") and (len(sys.argv)==2 or sys.argv[2]=="--revision-stdin"),"Unsupported native worker input")
+        require(len(sys.argv) in (2,3) and sys.argv[1] in ("cube","sword","authored") and (len(sys.argv)==2 or sys.argv[2]=="--revision-stdin") and (sys.argv[1]!="authored" or len(sys.argv)==3),"Unsupported native worker input")
         print(run(sys.argv[1],len(sys.argv)==3),flush=True)
     except Exception as exc:
         # Emit bounded failure text only, never a false render receipt.
