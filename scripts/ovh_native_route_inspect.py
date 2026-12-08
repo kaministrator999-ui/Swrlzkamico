@@ -293,5 +293,24 @@ def inspect_authoring_inference():
                 if len(rows)>=45:break
             if rows:emit("AUTHORING_INFERENCE",{"file":name,"function":fn.name,"args":ast.unparse(fn.args),"rows":rows})
     print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+def inspect_authoring_details():
+    # Fixed source-only allowlist of relevant functions, mask literal contents.
+    for name in ("station.py","model_router.py","qwen_coder_engine.py","ovh_chat.py","runtime_scheduler.py","inference_scheduler.py","runtime_perf.py"):
+        p=ROOT/name
+        if not p.is_file():continue
+        tree=ast.parse(p.read_text())
+        emit("DETAIL_FILE",{"file":name,"functions":[n.name for n in tree.body if isinstance(n,ast.FunctionDef)]})
+        for n in tree.body:
+            if not isinstance(n,ast.FunctionDef):continue
+            if name=="qwen_coder_engine.py" and n.name=="generate_events":
+                selected=[s for s in n.body if getattr(s,"lineno",0)>=480]
+                for s in selected:
+                    safe=ast.unparse(Mask().visit(ast.parse(ast.unparse(s)).body[0]))
+                    emit("DETAIL",{"file":name,"function":n.name,"line":s.lineno,"source":safe[:4500]})
+            elif (name=="station.py" and n.name=="_run") or (name=="model_router.py" and n.name=="dispatch"):
+                for s in ast.walk(n):
+                    if isinstance(s,(ast.Assign,ast.YieldFrom,ast.Call)) and re.search(r"\bdispatch\(|\bmeasured_events\(|\bcoder_generate\(",ast.unparse(s)):
+                        emit("DETAIL",{"file":name,"function":n.name,"line":s.lineno,"source":ast.unparse(Mask().visit(ast.parse(ast.unparse(s)).body[0]))[:2000]})
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
 if __name__=="__main__":
-    inspect_authoring_inference()
+    inspect_authoring_details()
