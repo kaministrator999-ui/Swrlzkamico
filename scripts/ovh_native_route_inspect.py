@@ -251,7 +251,30 @@ def live_chat_visual_qa():
             finally:ctx.close()
         finally:browser.close()
 
+
+def inspect_revision_history():
+    p=ROOT/"station.py"
+    tree=ast.parse(p.read_text(encoding="utf-8"))
+    SAFE_STRINGS.update({"history","threadId","requestId","messages","role","assistant","text","content","meta"})
+    for fn in tree.body:
+        if not isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+        if fn.name not in ("send","_run") and not re.search(r"history|thread|payload",fn.name,re.I):continue
+        rows=[]
+        for n in ast.walk(fn):
+            if not isinstance(n,(ast.Assign,ast.AnnAssign,ast.Call,ast.Return)):continue
+            raw=ast.unparse(n)
+            if not re.search(r"history|thread_messages|messages",raw,re.I):continue
+            if isinstance(n,ast.Call) and len(raw)>1600:continue
+            safe=ast.unparse(Mask().visit(ast.parse(raw).body[0]))
+            rows.append({"line":n.lineno,"source":safe[:650]})
+            if len(rows)>=45:break
+        if rows:emit("REVISION_HISTORY",{"function":fn.name,"matches":rows})
+    print("SWRLZ_NATIVE_ROUTE_REVISION_HISTORY_OK",flush=True)
+
 if __name__=="__main__":
+    inspect_revision_history()
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+    raise SystemExit(0)
     import sys,subprocess
     if "--live-visual-child" in sys.argv:
         live_chat_visual_qa()
