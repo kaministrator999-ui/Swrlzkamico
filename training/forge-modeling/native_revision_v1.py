@@ -122,6 +122,45 @@ def prepare(packet,prompt):
     lineage={"revision":revision+1,"parentSha256":parent,"operation":edit,"changedPartIds":changed,"preservedParts":len(doc["parts"])-len(changed)}
     return raw,stats,lineage
 
+
+def select_prior(thread,prompt):
+    if not revision_request(prompt) or not isinstance(thread,dict):return None
+    history=thread.get("messages")
+    if not isinstance(history,list):return None
+    # Unqualified "continue" applies only to an immediately preceding model reply.
+    if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I):
+        assistant=next((m for m in reversed(history) if isinstance(m,dict) and m.get("role")=="assistant"),None)
+        history=[assistant] if assistant else []
+    try:return last_packet(history)
+    except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
+
+def patch_station(source):
+    """Use full owner-scoped thread before its bounded inference projection."""
+    import ast
+    marker="# SWRLZ_NATIVE_REVISION_STATION_V1"
+    if marker in source:return source
+    tree=ast.parse(source)
+    fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="send")
+    hist=[n for n in ast.walk(fn) if isinstance(n,ast.Assign) and ast.unparse(n)=="history = _history_projection(t)"]
+    payload=[n for n in ast.walk(fn) if isinstance(n,ast.Assign) and len(n.targets)==1 and isinstance(n.targets[0],ast.Name) and n.targets[0].id=="payload" and isinstance(n.value,ast.Dict) and {"requestId","threadId","prompt","history"}<=set(k.value for k in n.value.keys if isinstance(k,ast.Constant))]
+    if len(hist)!=1 or len(payload)!=1 or hist[0].lineno>=payload[0].lineno:raise ValueError("REVISION_STATION_SOURCE_DRIFT")
+    lines=source.splitlines(keepends=True)
+    ind=" "*payload[0].col_offset
+    lines[payload[0].end_lineno:payload[0].end_lineno]=[ind+marker+"\n",ind+"if _native_prior is not None:\n",ind+"    payload['_native_revision_packet_v1'] = _native_prior\n"]
+    ind=" "*hist[0].col_offset
+    lines[hist[0].lineno-1:hist[0].lineno-1]=[ind+"from native_revision_v1 import select_prior as _select_native_prior\n",ind+"_native_prior = _select_native_prior(t,prompt)\n"]
+    result="".join(lines);compile(result,"station.py","exec")
+    return result
+
+def patch_router(source):
+    from swrlz_native_route import _insert
+    return _insert(source,"dispatch", """if isinstance(payload,dict):
+    payload=dict(payload)
+    _prior=payload.pop('_native_revision_packet_v1',None)
+    if _prior is not None and not any(payload.get(k) for k in ('githubAction','githubStart','githubSourceChangeTask','sourceChangeIdentity','githubChatFileAction','githubDirectTestTxt')):
+        yield from _native_revise(payload.get('prompt',''),_prior)
+        return""","revise_events as _native_revise","SWRLZ_NATIVE_REVISION_ROUTER_V1",module="swrlz_native_job")
+
 def selftest():
     from swrlz_native_geometry import build
     doc,stats,raw=build("sword")
@@ -142,6 +181,13 @@ def selftest():
     try:prepare(p2,"Improve it")
     except ValueError:pass
     else:raise AssertionError("Unsupported edit must not fabricate a revision")
+    station="def send():\n    history = _history_projection(t)\n    payload = {'requestId':rid,'threadId':tid,'prompt':prompt,'history':history}\n    return payload\n"
+    patched=patch_station(station)
+    assert patch_station(patched)==patched and "_select_native_prior(t,prompt)" in patched
+    router="def dispatch(model_id,payload):\n    yield {'type':'DELTA','text':'ordinary'}\n"
+    patched=patch_router(router)
+    assert patch_router(patched)==patched
+    assert "payload.pop('_native_revision_packet_v1',None)" in patched
     print("SWRLZ_NATIVE_REVISION_FIXTURES_OK")
 
 if __name__=="__main__":selftest()
