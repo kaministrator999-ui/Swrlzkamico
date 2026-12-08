@@ -38,7 +38,7 @@ def resident_model_events(payload):
     started=time.monotonic();last=started;count=0;finish=None;done=False
     with opener.open(req,timeout=35) as response:
         for line in response:
-            if time.monotonic()-started>110:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
+            if time.monotonic()-started>(110 if payload.get("max_tokens") else 150):raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
             if not line.startswith(b"data:"):continue
             raw=line[5:].strip()
             if raw==b"[DONE]":done=True;break
@@ -197,5 +197,26 @@ def selftest():
     else:raise AssertionError("missing parsed program")
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
+    # A malformed candidate must be repaired against the original user request.
+    import sys
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    calls=[]
+    def bad_then_good(payload):
+        calls.append(payload["prompt"])
+        text='{"name":"Test","ops":[["bad","oops"]]}' if len(calls)==1 else fixture
+        yield {"type":"DELTA","text":text}
+        yield {"type":"COMPLETE"}
+    def fake_produce(prompt,match,revision=None):
+        assert revision["stats"]["parts"]==1
+        yield {"type":"STATUS","phase":"FIXTURE_RENDERED"}
+        yield {"type":"COMPLETE"}
+    import swrlz_native_job
+    with patch.object(swrlz_native_job,"produce",fake_produce):
+        result=list(author_events("Build a beacon",None,bad_then_good))
+    assert len(calls)==2 and "UNKNOWN_OP" in calls[1]
+    assert any(e.get("phase")=="NATIVE_MODEL_REPAIR" for e in result)
+    assert any(e.get("phase")=="FIXTURE_RENDERED" for e in result)
+    assert not any(e.get("phase")=="NATIVE_MODEL_FAILED" for e in result)
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
