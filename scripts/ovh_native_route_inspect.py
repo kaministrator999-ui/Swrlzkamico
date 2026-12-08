@@ -271,18 +271,27 @@ def inspect_revision_history():
         if rows:emit("REVISION_HISTORY",{"function":fn.name,"matches":rows})
     print("SWRLZ_NATIVE_ROUTE_REVISION_HISTORY_OK",flush=True)
 
+def inspect_authoring_inference():
+    # Fixed live source files, source-only; no account state or configuration.
+    import ast
+    for name in ("station.py","model_router.py","ovh_chat.py","qwen_coder_engine.py","lfm2_700m_engine.py"):
+        p=ROOT/name
+        if not p.is_file():continue
+        tree=ast.parse(p.read_text())
+        for fn in ast.walk(tree):
+            if not isinstance(fn,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+            if not re.search(r"dispatch|generate_events|coder_generate|_run|scheduler|inference|event_source",fn.name,re.I):continue
+            rows=[]
+            for node in ast.walk(fn):
+                if not isinstance(node,(ast.Assign,ast.AnnAssign,ast.Call,ast.With,ast.YieldFrom,ast.If)):continue
+                target=node.test if isinstance(node,ast.If) else node
+                raw=ast.unparse(target)
+                if not re.search(r"coder_generate|dispatch\(|scheduler|acquire|release|generate_events|event_source|payload.get|_generate|stream|lock|requestId|request_id|generationId|token_budget",raw,re.I):continue
+                if len(raw)>1800 or isinstance(node,ast.With):continue
+                masked=ast.unparse(Mask().visit(ast.parse(raw).body[0]))
+                rows.append({"line":node.lineno,"source":masked[:600]})
+                if len(rows)>=45:break
+            if rows:emit("AUTHORING_INFERENCE",{"file":name,"function":fn.name,"args":ast.unparse(fn.args),"rows":rows})
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
 if __name__=="__main__":
-    inspect_revision_history()
-    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
-    raise SystemExit(0)
-    import sys,subprocess
-    if "--live-visual-child" in sys.argv:
-        live_chat_visual_qa()
-        sys.exit(0)
-    subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(Path(__file__).resolve()),"--live-visual-child"],check=True,timeout=180)
-    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
-    sys.exit(0)
-    inspect_handoff_contract()
-    inspect()
-    guest_probe()
-    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+    inspect_authoring_inference()
