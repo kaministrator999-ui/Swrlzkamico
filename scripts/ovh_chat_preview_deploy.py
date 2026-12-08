@@ -1072,7 +1072,7 @@ def deploy_native_worker(rev):
             try:
                 with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=45) as r:
                     for raw in r:
-                        if time.monotonic()-start>300:raise RuntimeError("Native job deadline")
+                        if time.monotonic()-start>360:raise RuntimeError("Native job deadline")
                         try:e=json.loads(raw)
                         except ValueError:continue
                         if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
@@ -1138,8 +1138,22 @@ def deploy_native_worker(rev):
         def green(p):
             rgb=p["color"]
             return int(rgb[3:5],16)>max(int(rgb[1:3],16),int(rgb[5:7],16))
-        target=next((p["id"] for p in d["parts"] if green(p)),None)
-        if not target:raise RuntimeError("Ashfang has no emerald-colored component")
+        # Evaluate the actual requested cutting silhouette and glow, not just
+        # the presence of a syntactically valid document or a green object.
+        def bounds(part):
+            xyz=part["topologyMesh"]["positions"]
+            pos=part["position"]
+            return [[min(xyz[k::3])+pos[k],max(xyz[k::3])+pos[k]] for k in range(3)]
+        rows=[{"id":p["id"],"color":p["color"],"material":p["material"],"bounds":bounds(p)} for p in d["parts"]]
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"ashfang-components","parts":rows},separators=(",",":")),file=sys.stderr,flush=True)
+        target=next((p["id"] for p in d["parts"] if green(p) and p["material"]=="emissive"),None)
+        if not target:raise RuntimeError("Ashfang has no glowing emerald-colored component")
+        full_height=max(r["bounds"][1][1] for r in rows)-min(r["bounds"][1][0] for r in rows)
+        def cutting_profile(row):
+            x,y,z=(b[1]-b[0] for b in row["bounds"])
+            return re.search(r"blade|head|axe",row["id"],re.I) and x>=full_height*.12 and y>=full_height*.12 and z<min(x,y)*.6
+        if not any(cutting_profile(row) for row in rows):
+            raise RuntimeError("Ashfang has no broad thin cutting profile")
         recolored=native_probe("revision-2","Make the part with id "+target+" red. Change only that part's color and preserve all other parts.","authored",session=session,parent=first)
         if recolored["lineage"]["changedPartIds"]!=[target] or recolored["lineage"]["preservedParts"]!=len(d["parts"])-1 or recolored["lineage"]["addedPartIds"] or recolored["lineage"]["removedPartIds"]:
             raise RuntimeError("Authored revision changed unexpected parts")

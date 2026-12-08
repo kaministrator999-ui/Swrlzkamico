@@ -177,6 +177,83 @@ outline ::= "[" ws vec2 "," ws vec2 "," ws vec2 ("," ws vec2){0,9} "]" ws
 '''
     return prefix+"op ::= "+" | ".join(names)+"\n"+"\n".join(defs)+"\n"
 
+# Design first, geometry second. Palette words carry a stable meaning through
+# both stages; the geometry decoder cannot accidentally change a planned color.
+PALETTE={
+    "obsidian":"#20232C","black":"#171822","white":"#ECE8E0",
+    "silver":"#C4D0E2","gold":"#C7A050","crimson":"#B82038",
+    "red":"#D33138","emerald":"#18C969","green":"#36A95C",
+    "blue":"#387BE8","cyan":"#33BCD4","purple":"#9746E8",
+    "orange":"#E57932","yellow":"#F2CE43","brown":"#75472C",
+    "gray":"#858892","pink":"#D96D9F","teal":"#269F99",
+}
+def palette_requirements(prompt):
+    # Extract explicit adjective cues from affirmative requests, not filenames,
+    # negated directions, alternatives, or all possible mentions of a color.
+    if re.search(r"\b(?:not|without|avoid|instead|rather than|except|either|or)\b",prompt,re.I):
+        return []
+    aliases={"golden":"gold","grey":"gray","emerald-green":"emerald"}
+    names=sorted(set(PALETTE)|set(aliases),key=len,reverse=True)
+    result=[]
+    for m in re.finditer(r"\b("+"|".join(names)+r")\b(?=\s+(?:[a-z][a-z-]*\s+){0,2}[a-z][a-z-]*)",prompt,re.I):
+        name=aliases.get(m.group(1).lower(),m.group(1).lower())
+        if name not in result:result.append(name)
+    return result
+
+def _grammar_literal(v):return json.dumps(json.dumps(v,ensure_ascii=True))
+
+def design_grammar():
+    base=modeling_grammar(False).split("op ::= ",1)[0]
+    lines=base.splitlines()
+    # Use only shared lexical rules, replace the root.
+    lines[0]=r'root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"parts\"" ws ":" ws "[" ws component ("," ws component){0,7} "]" ws "}" ws'
+    lines.append('shape ::= ('+' | '.join(_grammar_literal(x) for x in INFERRED_SHAPES)+') ws')
+    lines.append('palette ::= color | ('+' | '.join(_grammar_literal(x) for x in PALETTE)+') ws')
+    lines.append('component ::= "[" ws id "," ws shape "," ws palette "," ws material "]" ws')
+    return "\n".join(lines)+"\n"
+
+def validate_design(design,prompt):
+    if not isinstance(design,dict) or set(design)!={"name","parts"}:fail("DESIGN_SHAPE")
+    label(design["name"],80)
+    rows=sequence(design["parts"],1,8)
+    ids=set();palette=set()
+    for row in rows:
+        if not isinstance(row,list) or len(row)!=4:fail("DESIGN_COMPONENT_SHAPE")
+        ident,shape,shade,mat=row
+        key(ident);material(mat)
+        if ident in ids:fail("DESIGN_DUPLICATE_ID")
+        ids.add(ident)
+        if shape not in INFERRED_SHAPES:fail("DESIGN_UNKNOWN_SHAPE")
+        if shade in PALETTE:palette.add(shade)
+        else:
+            color(shade)
+            palette.update(k for k,v in PALETTE.items() if v.casefold()==shade.casefold())
+    missing=[c for c in palette_requirements(prompt) if c not in palette]
+    if missing:fail("DESIGN_MISSING_PALETTE_"+"_".join(c.upper() for c in missing))
+    return design
+
+def parameter_grammar(design):
+    # One exact ordered argument list per planned component. Names, shapes and
+    # materials come from the plan, not from another round of guessing.
+    base=modeling_grammar(False).split("op ::= ",1)[0]
+    lines=base.splitlines()
+    rows=design["parts"]
+    lines[0]=r'root ::= "{" ws "\"params\"" ws ":" ws "[" ws '+ ' "," ws '.join("part-"+str(i) for i in range(len(rows)))+' "]" ws "}" ws'
+    for i,row in enumerate(rows):
+        sig=GEOMETRY_SIGNATURES[row[1]]
+        lines.append("part-"+str(i)+' ::= "[" ws '+ ' "," ws '.join(typ for _,typ in sig)+' "]" ws')
+    return "\n".join(lines)+"\n"
+
+def assemble_design(design,parameters):
+    if not isinstance(parameters,dict) or set(parameters)!={"params"}:fail("PARAMETER_SHAPE")
+    rows=parameters["params"]
+    if not isinstance(rows,list) or len(rows)!=len(design["parts"]):fail("PARAMETER_COUNT")
+    ops=[]
+    for (ident,shape,shade,mat),args in zip(design["parts"],rows):
+        if not isinstance(args,list) or len(args)!=len(GEOMETRY_SIGNATURES[shape]):fail("PARAMETER_ARITY_"+shape.upper())
+        ops.append([shape,ident,PALETTE.get(shade,shade),mat,*args])
+    return {"name":design["name"],"ops":ops}
+
 def mesh_plate(outline,depth,z):
     # Ear-clipped simple XY polygon, closed front/back and side walls.
     pts=[]
@@ -364,5 +441,16 @@ def selftest():
     try:expand(["helix","coil","#ff0000","metal",[0,0,0],1,.2,2])
     except ValueError as exc:assert str(exc)=="COMPACT_GEOMETRY_ARITY_HELIX"
     else:raise AssertionError("invalid helix arity accepted")
+    design={"name":"Garden lamp","parts":[["post","lathe","gold","metal"],["light","ellipsoid","emerald","emissive"]]}
+    validate_design(design,"Make a golden post with an emerald light")
+    assert "component ::=" in design_grammar()
+    pg=parameter_grammar(design)
+    assert "part-0 ::= " in pg and "part-1 ::= " in pg
+    program=assemble_design(design,{"params":[[[0,0,0],[[.1,.1],[.8,.1]],8],[[0,1,0],[.2,.2,.2]]]})
+    d,_,_,_=apply(program)
+    assert d["parts"][1]["color"]==PALETTE["emerald"]
+    try:validate_design(design,"Make a crimson trim")
+    except ValueError as exc:assert str(exc)=="DESIGN_MISSING_PALETTE_CRIMSON"
+    else:raise AssertionError("missing explicit palette accepted")
     print("SWRLZ_NATIVE_AUTHORING_PROGRAM_FIXTURES_OK")
 if __name__=="__main__":selftest()
