@@ -15,7 +15,7 @@ NATIVE=re.compile(r"§e|\bswyrl-model-atelier-v1\b|\b(?:3d|native\s+(?:model|geo
 ASSET_REQUEST=re.compile(
     r"^\s*(?:(?:please|can you|could you|would you)\s+)*"
     r"(?:create|generate|build|construct|design|make|render|sculpt|texture|refine|model|preview|improve)\b"
-    r"(?:(?![.!?\n]).){0,140}?\b(?:weapon|sword|armor|armour|mesh|geometry|character|asset|cube|sphere|model|sculpture)\b",re.I)
+    r"(?:(?![.!?\n]).){0,140}?\b(?:weapon|sword|axe|staff|shield|armor|armour|mesh|geometry|character|creature|dragon|building|prop|environment|terrain|asset|cube|sphere|model|sculpture)\b",re.I)
 CODE_DELIVERABLE=re.compile(
     r"\b(?:write|implement|create|generate|build|fix|edit|modify|patch|update)\s+"
     r"(?:(?:a|an|the|our|my|new|existing|native|§e|python|javascript|typescript|c\+\+|rust|java|shell|server|client)\s+){0,6}"
@@ -28,7 +28,7 @@ MUSIC_TARGET=re.compile(
 NONMUSIC_TARGET=re.compile(
     r"^\s*(?:(?:please|can you|could you|would you)\s+)*"
     r"(?:write|create|generate|make|compose|produce|design|build|render|construct|sculpt)\b"
-    r"(?:(?![.!?\n]).){0,70}?\b(?:weapon|sword|armor|armour|mesh|geometry|character|asset|cube|sphere|model|sculpture|story|novel|painting|logo|diagram|website|game|recipe|function|script|program|document|email|report|article|poem|poster)\b",re.I)
+    r"(?:(?![.!?\n]).){0,70}?\b(?:weapon|sword|axe|staff|shield|armor|armour|mesh|geometry|character|creature|dragon|building|prop|environment|terrain|asset|cube|sphere|model|sculpture|story|novel|painting|logo|diagram|website|game|recipe|function|script|program|document|email|report|article|poem|poster)\b",re.I)
 RECIPE_ONLY=re.compile(r"\b(?:one[- ]sentence\s+)?(?:construction\s+)?recipe\s+only\b|\b(?:only|just)\s+(?:a\s+)?(?:construction\s+)?recipe\b",re.I)
 
 def native_intent(prompt):
