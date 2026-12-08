@@ -38,3 +38,17 @@ Integrated §C: use existing authenticated host MessagePort/presence infrastruct
 7. No release until source, test, deployment and live receipts exist. Do not alter sealed engine versions for this teaching-only candidate.
 
 The Ashen Solstice reference illustrates the target art direction: coherent ivory/crimson/violet armor, layered feather shoulders and cape, open-cage reliquary focus and a matching phoenix. Teach the technique and module coherence, not copying this silhouette into every generated asset.
+
+
+## Native production placement policy (2026-12-07)
+
+The same actual generated native model and capture receipt serve both surfaces.
+- Standalone §C: render inline, provide exact JSON, no live editor access or mutation.
+- Embedded §C: render the same artifact inline, then stage it for §E using the existing authenticated host lease and typed native operation. The isolated render scratch is not the user's active project.
+- A new model may be placed automatically only when the authenticated, visible, bound model workspace is actually empty, clean, in Edit, has no active preview or transaction, and its state still matches the request snapshot.
+- Occupied or dirty workspace: ask whether to create a separate workspace, append or replace; show current project/model and part counts. Cancel leaves everything unchanged. Append requires stable collision-free part/group identifiers and native transaction/undo; replacement requires a committed recovery snapshot. Do not substitute a whole-project load for model-only placement.
+- Existing-model revisions require an explicitly identified native target and a review of the proposed changes; never treat a fresh asset as a revision. Approval is bound to the artifact SHA-256, account, thread, generation, lease, project/workspace identity and current native revision. Revalidate after approval and consume approval once.
+- Closed/detached host, changed target, expired lease, play/simulate, active edit preview, failed recovery, or stale revision: keep the chat artifact, pause editor mutation, report the reason, and request fresh context if the user wants to proceed.
+- Report editor placement only after native transaction success and actual host receipt. Chat render success is not an editor-apply receipt.
+
+Reference decision fixtures: `native_handoff_policy_v1.py`. The pure policy is not an authority or deployed editor operation. OVH's published account-only install blocks editor operations; integration must enable the existing server-owned generation/lease protocol through reviewed §C and §E releases, add the bounded exact-model operation to both allowlists, and verify it in authenticated host tests. Do not bypass account-only mode, pass raw code to the host, or infer capabilities from a URL/iframe flag.
