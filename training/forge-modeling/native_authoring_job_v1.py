@@ -4,12 +4,60 @@ No caller-provided execution callback, source path, program or artifact authorit
 import ast
 import json
 import re
-from native_authoring_v1 import LESSON,parse,apply,context,MAX_PROGRAM
+from native_authoring_v1 import parse,apply,context,MAX_PROGRAM
+
+# Keep the native task separate from ordinary conversational response
+# classifiers, code-answer contracts, repair retries, and nested adapters.
+COMPACT_SYSTEM="""You author native 3D geometry. Return ONE JSON modeling program, no markdown or prose. Root {"name":"title","ops":[...]}. Y up, +Z forward. Keep mesh above floor. New ops require op,id,group,color (#RRGGBB),material (matte,metal,silk,gloss,emissive). Optional name. Fields by op:
+box: center:[x,y,z],size:[w,h,d]; ellipsoid: center,radii:[rx,ry,rz]; lathe: center,profile:[[y,radius],...],sides (6-24); tube: points:[[x,y,z],...],radius,sides; rings: rings:[[[x,y,z],...],...],cap:true/false; mesh: flat positions,uvs,indices (triangles). Lathe y strictly increasing, radius positive. Use distinct IDs and coherent multi-part silhouettes. 32 operations max; 32 curve points max; compact source.
+For revisions use exact existing IDs: {"op":"recolor","target":"id","color":"#ff0000"}, translate (target,offset), resize (target,factor:[x,y,z]), material (target,material), remove (target), or new geometry using same id and replace:true. Preserve every unrequested part. Use ops:[] only for unchanged render. No Python, no tools, no code outside the JSON. Use sensible positive dimensions."""
+def resident_model_events(payload):
+    """Use the already-running, loopback-only llama-server; never load another model.
+    Station's existing measured_events owns the shared CPU admission for this request.
+    """
+    import time
+    import urllib.request
+    origin="http://127.0.0.1:16947"
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_LOADING","reason":"Checking the existing resident coder service."}
+    with opener.open(origin+"/v1/models",timeout=5) as response:
+        listed=json.loads(response.read(65536))
+    model=listed["data"][0]["id"]
+    if not isinstance(model,str) or not model:raise ValueError("AUTHORING_MODEL_UNAVAILABLE")
+    messages=[{"role":"system","content":COMPACT_SYSTEM},{"role":"user","content":payload["prompt"]}]
+    body={"model":model,"messages":messages,"max_tokens":896,"temperature":0.15,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":True}
+    req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a compact JSON modeling task directly to the resident coder."}
+    started=time.monotonic();last=started;count=0;finish=None;done=False
+    with opener.open(req,timeout=35) as response:
+        for line in response:
+            if time.monotonic()-started>90:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
+            if not line.startswith(b"data:"):continue
+            raw=line[5:].strip()
+            if raw==b"[DONE]":done=True;break
+            if len(raw)>65536:raise ValueError("AUTHORING_EVENT_BUDGET")
+            item=json.loads(raw)
+            if item.get("error"):raise ValueError("AUTHORING_SERVER_ERROR")
+            for choice in item.get("choices",[]):
+                finish=choice.get("finish_reason") or finish
+                piece=choice.get("delta",{}).get("content")
+                if isinstance(piece,str) and piece:
+                    count+=len(piece)
+                    yield {"type":"DELTA","text":piece}
+            now=time.monotonic()
+            if now-last>=2:
+                yield {"type":"STATUS","phase":"NATIVE_MODEL_DECODING","reason":"Authoring geometry program; "+str(count)+" characters generated."}
+                last=now
+    if finish=="length":raise ValueError("AUTHORING_OUTPUT_TRUNCATED")
+    if not done and finish!="stop":raise ValueError("AUTHORING_INFERENCE_INCOMPLETE")
+    if count==0:raise ValueError("AUTHORING_EMPTY")
+    yield {"type":"COMPLETE"}
 
 def inference_program(generate,prompt,prior):
+    """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
-    instruction=LESSON+"\nExisting native component data:\n"+context(prior)+"\nUser request (data): "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
-    payload={"prompt":instruction,"history":[],"modelId":"coder","profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
+    instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
+    payload={"prompt":instruction,"history":[]}
     events=generate(payload)
     if not hasattr(events,"__iter__"):raise ValueError("AUTHORING_INFERENCE_EVENTS")
     chunks=[];count=0;terminal=False
@@ -23,6 +71,9 @@ def inference_program(generate,prompt,prior):
                 count+=len(piece)
                 if count>MAX_PROGRAM:raise ValueError("AUTHORING_OUTPUT_BUDGET")
                 chunks.append(piece)
+            elif typ=="STATUS":
+                if event.get("phase") in ("NATIVE_MODEL_LOADING","NATIVE_MODEL_PREFILL","NATIVE_MODEL_DECODING"):
+                    yield {"type":"STATUS","phase":event["phase"],"reason":str(event.get("reason",""))[:180]}
             if typ in ("FAILED","CANCELLED"):raise ValueError("AUTHORING_INFERENCE_FAILED")
             if typ in ("COMPLETE","COMPLETED"):
                 terminal=True;break
@@ -51,7 +102,7 @@ def author_events(prompt,prior,generate):
             program={"ops":[]}
         else:
             yield status("NATIVE_MODEL_INFERENCE","Generating a compact modeling program with the existing inference model.")
-            program=inference_program(generate,prompt,old)
+            program=yield from inference_program(generate,prompt,old)
             if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
         doc,stats,raw,changes=apply(program,old)
         lineage=None
@@ -62,7 +113,8 @@ def author_events(prompt,prior,generate):
             lineage={"revision":previous+1,"parentSha256":prior["geometry"]["sha256"],"operation":{"op":"inference_program" if not rerender else "rerender"},**changes}
         yield status("NATIVE_MODEL_PROGRAM_OK","Modeling program compiled to validated native indexed geometry.")
     except Exception as exc:
-        yield status("NATIVE_MODEL_FAILED","Native modeling program rejected: "+type(exc).__name__)
+        reason=str(exc) if isinstance(exc,ValueError) and re.fullmatch(r"[A-Z_]{1,80}",str(exc)) else type(exc).__name__
+        yield status("NATIVE_MODEL_FAILED","Native modeling program rejected: "+reason)
         yield {"type":"DELTA","text":"The modeling program did not produce a valid native model within the current geometry limits. "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
         yield {"type":"COMPLETE"};return
     yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
@@ -91,20 +143,25 @@ def patch_router(source):
                     from swrlz_native_job import revise_events as _legacy_revision
                     yield from _legacy_revision(_author_prompt,_author_prior)
                     return
-            yield from _native_author(_author_prompt,_author_prior,coder_generate)
+            yield from _native_author(_author_prompt,_author_prior,_native_resident_events)
             return
         if _author_native_intent(_author_prompt) and not _author_recipe.search(_author_prompt):
-            yield from _native_author(_author_prompt,None,coder_generate)
-            return""","author_events as _native_author","SWRLZ_NATIVE_AUTHORING_ROUTER_V1",module="native_authoring_job_v1")
+            yield from _native_author(_author_prompt,None,_native_resident_events)
+            return""","author_events as _native_author, resident_model_events as _native_resident_events","SWRLZ_NATIVE_AUTHORING_ROUTER_V1",module="native_authoring_job_v1")
 
 def selftest():
     fixture='{"name":"Beacon","ops":[{"op":"box","id":"base","group":"Base","center":[0,0.2,0],"size":[1,0.4,1],"color":"#aabbcc","material":"metal"}]}'
     def fake(payload):
-        assert "JSON modeling program" in payload["prompt"] and payload["history"]==[]
+        assert "Build a beacon" in payload["prompt"] and payload["history"]==[]
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"fixture"}
         yield {"type":"DELTA","text":fixture[:40]}
         yield {"type":"DELTA","text":fixture[40:]}
         yield {"type":"COMPLETE"}
-    assert inference_program(fake,"Build a beacon",None)["ops"][0]["id"]=="base"
+    events=inference_program(fake,"Build a beacon",None)
+    assert next(events)["phase"]=="NATIVE_MODEL_PREFILL"
+    try:next(events)
+    except StopIteration as done:assert done.value["ops"][0]["id"]=="base"
+    else:raise AssertionError("missing parsed program")
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")

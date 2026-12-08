@@ -101,6 +101,7 @@ jobs:
             grep -E '^SWRLZ_BOOT_ADMIN_[A-Z_]+( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_FORGE_ACCOUNT_[A-Z_]+( |$)' "$d/build-result" || true
             grep -E '^SWRLZ_FORGE_(PROJECT|AGENT)_[A-Z_]+( |$)' "$d/build-result" || true
+            grep -E '^SWRLZ_NATIVE_(WORKER_TRACE|WORKER_REVISION_OK|AUTHORING_LIVE_OK|WORKER_LIVE_OK)( |$)' "$d/build-result" || true
             echo 'Chat preview deployment failed.' >&2
             exit 1
           fi
@@ -109,14 +110,12 @@ jobs:
           grep -Eq '^SWRLZ_PINNED_RESTORE_OK [0-9a-f]{40}$' "$d/build-result"
           grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/build-result"
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
-          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py)$'; then
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py)$'; then
             grep -Fxq SWRLZ_NATIVE_WORKER_LIVE_OK "$d/build-result"
             grep -Fxq SWRLZ_NATIVE_AUTHORING_LIVE_OK "$d/build-result"
             grep "^SWRLZ_NATIVE_AUTHORING_LIVE_OK" "$d/build-result"
-            if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq training/forge-modeling/native_revision_v1.py; then
-              test "$(grep -c '^SWRLZ_NATIVE_WORKER_REVISION_OK ' "$d/build-result")" -eq 2
-              grep '^SWRLZ_NATIVE_WORKER_REVISION_OK ' "$d/build-result"
-            fi
+            test "$(grep -c '^SWRLZ_NATIVE_WORKER_REVISION_OK ' "$d/build-result")" -eq 2
+            grep '^SWRLZ_NATIVE_WORKER_REVISION_OK ' "$d/build-result"
             grep '^SWRLZ_NATIVE_WORKER_LIVE_OK' "$d/build-result"
             exit 0
           fi
