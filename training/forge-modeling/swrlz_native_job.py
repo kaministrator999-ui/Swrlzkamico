@@ -84,8 +84,8 @@ def stop(proc):
             except ProcessLookupError:pass
             proc.wait(timeout=4)
 
-def produce(prompt,match):
-    family=supported_family(prompt,match)
+def produce(prompt,match,*,revision=None):
+    family=revision['family'] if revision is not None else supported_family(prompt,match)
     if family is None:
         yield {"type":"DELTA","text":"The connected native worker currently supports cube and sword geometry only. I have not generated an unsupported asset."}
         yield {"type":"COMPLETE"}
@@ -103,14 +103,18 @@ def produce(prompt,match):
         return
     proc=None
     try:
-        yield status("NATIVE_MODEL_BUILD","Building indexed native geometry and UV coordinates.")
+        yield status("NATIVE_MODEL_BUILD","Applying a bounded revision to the previous verified artifact." if revision is not None else "Building indexed native geometry and UV coordinates.")
         if not BROWSER_PYTHON.is_file() or not (HERE/"swrlz_native_worker.py").is_file():
             raise RuntimeError("Native worker installation missing")
-        with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err:
+        with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err,tempfile.TemporaryFile() as model_input:
             # Inherit only essential process environment; no provider tokens.
             env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","LANG","LC_ALL","XDG_RUNTIME_DIR","TMPDIR")}
-            proc=subprocess.Popen([str(BROWSER_PYTHON),str(HERE/"swrlz_native_worker.py"),family],
-                cwd=str(HERE),stdin=subprocess.DEVNULL,stdout=out,stderr=err,
+            command=[str(BROWSER_PYTHON),str(HERE/"swrlz_native_worker.py"),family]
+            if revision is not None:
+                model_input.write(revision["raw"]);model_input.seek(0)
+                command.append("--revision-stdin")
+            proc=subprocess.Popen(command,
+                cwd=str(HERE),stdin=model_input if revision is not None else subprocess.DEVNULL,stdout=out,stderr=err,
                 env=env,start_new_session=True)
             started=time.monotonic()
             yield status("NATIVE_MODEL_RENDER","Isolated §E native render process started.")
@@ -132,12 +136,19 @@ def produce(prompt,match):
                 raise RuntimeError("Native worker failed")
             packet=packet_from_output(raw)
             g=packet["geometry"]
+            if revision is not None:
+                if g!=revision["stats"] or packet["family"]!=family:raise ValueError("Revision renderer returned different geometry")
+                packet["lineage"]=revision["lineage"]
+                if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Revision packet budget")
             yield status("NATIVE_MODEL_READY","Native source and four viewport captures verified; "+str(g["parts"])+" editable parts.")
             summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
                 str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
                 "The four previews were captured from the native renderer. "
                 "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. "
                 "No active project was changed.")
+            if revision is not None:
+                info=revision["lineage"]
+                summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
             yield {"type":"DELTA","text":summary}
             # Persist the exact data in the existing owner-scoped chat message.
             # Chunk transport; the client does not render partial packet text.
@@ -152,6 +163,23 @@ def produce(prompt,match):
     finally:
         stop(proc)
         os.close(lock)
+
+
+def revise_events(prompt,prior):
+    """Only invoked with the previous packet from Station's owner-scoped thread."""
+    try:
+        from native_revision_v1 import prepare
+        if prior.get("invalidPrior"):raise ValueError("PRIOR_ARTIFACT_INCOMPLETE")
+        family=prior["family"]
+        if family not in ("cube","sword"):raise ValueError("UNSUPPORTED_FAMILY")
+        raw,stats,lineage=prepare(prior,prompt)
+    except (ValueError,KeyError,TypeError,AssertionError,OSError):
+        yield {"type":"DELTA","text":"I preserved the previous model. This revision worker currently supports widening sword blades, recoloring a named component group, or rendering the same model again. I did not generate a replacement."}
+        yield {"type":"COMPLETE"}
+        return
+    yield status("NATIVE_MODEL_REVISION","Reusing the previous verified model source "+lineage["parentSha256"][:12]+".")
+    yield {"type":"DELTA","text":"I am continuing from the previous native model, not starting over.\n\n"}
+    yield from produce(prompt,{},revision={"family":family,"raw":raw,"stats":stats,"lineage":lineage})
 
 def strip_previous_packet(value):
     if not isinstance(value,str):return value
