@@ -218,5 +218,25 @@ def selftest():
     assert any(e.get("phase")=="NATIVE_MODEL_REPAIR" for e in result)
     assert any(e.get("phase")=="FIXTURE_RENDERED" for e in result)
     assert not any(e.get("phase")=="NATIVE_MODEL_FAILED" for e in result)
+    # Exercise the actual request construction, not merely the generator mock.
+    import urllib.request
+    class FakeResponse:
+        def __init__(self,model=False):self.model=model
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def read(self,*args):return b'{"data":[{"id":"fixture-model"}]}'
+        def __iter__(self):
+            yield b'data: {"choices":[{"delta":{"content":"{}"},"finish_reason":"stop"}]}\n'
+            yield b'data: [DONE]\n'
+    class FakeOpener:
+        def open(self,req,timeout=0):
+            if isinstance(req,str):return FakeResponse(True)
+            body=json.loads(req.data)
+            assert "response_format" not in body and body["grammar"]==modeling_grammar(True)
+            assert req.full_url=="http://127.0.0.1:16947/v1/chat/completions"
+            return FakeResponse()
+    with patch.object(urllib.request,"build_opener",return_value=FakeOpener()):
+        e=list(resident_model_events({"prompt":"fixture","revision":True}))
+    assert e[-1]["type"]=="COMPLETE" and any(x.get("phase")=="NATIVE_MODEL_PREFILL" for x in e)
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
