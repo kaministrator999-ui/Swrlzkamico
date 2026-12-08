@@ -4,7 +4,7 @@ No caller-provided execution callback, source path, program or artifact authorit
 import ast
 import json
 import re
-from native_authoring_v1 import parse,apply,context,MAX_PROGRAM
+from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
@@ -16,7 +16,7 @@ Allowed arrays (examples illustrate syntax only):
 ["tube","id","#aa8844","metal",[[0,1,0],[0.5,1.2,0]],0.04,8]
 ["plate","id","#202020","metal",[[0,1],[0.6,0.8],[0.8,1.5],[0,1.3]],0.12,0]
 ["helix","id","#aa8844","metal",[0,0.2,0],1,0.15,2,0.025]
-box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise, 4-9 purposeful parts for a complex first pass. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
+box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise: 4-8 purposeful parts for a complex first pass, with at most 8 points per custom profile. Prioritize a complete program over excessive detail. For a single edit use one operation. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
 
 def resident_model_events(payload):
     """Use the already-running, loopback-only llama-server; never load another model.
@@ -32,13 +32,13 @@ def resident_model_events(payload):
     model=listed["data"][0]["id"]
     if not isinstance(model,str) or not model:raise ValueError("AUTHORING_MODEL_UNAVAILABLE")
     messages=[{"role":"system","content":COMPACT_SYSTEM},{"role":"user","content":payload["prompt"]}]
-    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",680)),"temperature":0.15,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":True}
+    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",860)),"temperature":0.15,"stream":True,"grammar":modeling_grammar(bool(payload.get("revision"))),"cache_prompt":True}
     req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
-    yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a compact JSON modeling task directly to the resident coder."}
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a signature-constrained modeling task to the resident coder."}
     started=time.monotonic();last=started;count=0;finish=None;done=False
     with opener.open(req,timeout=35) as response:
         for line in response:
-            if time.monotonic()-started>(110 if payload.get("max_tokens") else 150):raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
+            if time.monotonic()-started>(140 if payload.get("max_tokens") else 175):raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
             if not line.startswith(b"data:"):continue
             raw=line[5:].strip()
             if raw==b"[DONE]":done=True;break
@@ -64,10 +64,10 @@ def inference_program(generate,prompt,prior,repair=None):
     """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
     instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
-    payload={"prompt":instruction,"history":[]}
+    payload={"prompt":instruction,"history":[],"revision":prior is not None}
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
-        payload["max_tokens"]=540
+        payload["max_tokens"]=740
     events=generate(payload)
     if not hasattr(events,"__iter__"):raise ValueError("AUTHORING_INFERENCE_EVENTS")
     chunks=[];count=0;terminal=False
@@ -218,5 +218,25 @@ def selftest():
     assert any(e.get("phase")=="NATIVE_MODEL_REPAIR" for e in result)
     assert any(e.get("phase")=="FIXTURE_RENDERED" for e in result)
     assert not any(e.get("phase")=="NATIVE_MODEL_FAILED" for e in result)
+    # Exercise the actual request construction, not merely the generator mock.
+    import urllib.request
+    class FakeResponse:
+        def __init__(self,model=False):self.model=model
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def read(self,*args):return b'{"data":[{"id":"fixture-model"}]}'
+        def __iter__(self):
+            yield b'data: {"choices":[{"delta":{"content":"{}"},"finish_reason":"stop"}]}\n'
+            yield b'data: [DONE]\n'
+    class FakeOpener:
+        def open(self,req,timeout=0):
+            if isinstance(req,str):return FakeResponse(True)
+            body=json.loads(req.data)
+            assert "response_format" not in body and body["grammar"]==modeling_grammar(True)
+            assert req.full_url=="http://127.0.0.1:16947/v1/chat/completions"
+            return FakeResponse()
+    with patch.object(urllib.request,"build_opener",return_value=FakeOpener()):
+        e=list(resident_model_events({"prompt":"fixture","revision":True}))
+    assert e[-1]["type"]=="COMPLETE" and any(x.get("phase")=="NATIVE_MODEL_PREFILL" for x in e)
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
