@@ -4,7 +4,7 @@ No caller-provided execution callback, source path, program or artifact authorit
 import ast
 import json
 import re
-from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar
+from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
@@ -17,6 +17,10 @@ Allowed arrays (examples illustrate syntax only):
 ["plate","id","#202020","metal",[[0,1],[0.6,0.8],[0.8,1.5],[0,1.3]],0.12,0]
 ["helix","id","#aa8844","metal",[0,0.2,0],1,0.15,2,0.025]
 box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise: 4-8 purposeful parts for a complex first pass, with at most 8 points per custom profile. Prioritize a complete program over excessive detail. For a single edit use one operation. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
+
+DESIGN_SYSTEM="""You are the art director for an editable 3D asset. Plan the recognizable silhouette BEFORE the details. Output {"name":"requested name","parts":[["semantic-id","shape","palette","material"],...]}. Use 1-8 parts. IDs explain function, placement and left/right as appropriate. Shapes: box, ellipsoid, lathe, tube, plate, helix. A plate is a custom solid extruded XY outline: choose it for flat irregular silhouettes and cutting surfaces rather than rounded primitive substitutes. Lathe is a radial profile about Y, tube is a bent 3D path, helix is a coil, ellipsoid is a smooth rounded volume. Each major requested component must be represented. Palette names: obsidian, black, white, silver, gold, crimson, red, emerald, green, blue, cyan, purple, orange, yellow, brown, gray, pink, teal, or #RRGGBB. Materials: matte,metal,silk,gloss,emissive. Use emissive for requested glowing parts. Do not omit requested colors. Balance silhouette, functional proportions, symmetry where requested, then trim and ornament. Example garden lamp: {"name":"Lamp","parts":[["post","lathe","gold","metal"],["light","ellipsoid","emerald","emissive"]]}. The example is NOT the requested asset. Return only JSON."""
+PARAMETER_SYSTEM="""You are the geometric construction specialist. The component plan is authoritative; output exactly one parameter array for each component in the same order, {"params":[...]} with no metadata. Native Y up and +Z front, consistent units across all parts. Construct the actual recognizable silhouette: position major pieces relative to each other, attach ornaments to surfaces, make broad flat custom shapes from ordered perimeter points, not small rounded substitutes. Use balanced left/right coordinates for paired components. Geometry signatures:
+box: [center xyz,size xyz]; ellipsoid: [center xyz,radii xyz]; lathe: [center xyz,[[y,radius],...],sides], y strictly ascending; tube: [[[x,y,z],...],radius,sides]; plate: [[[x,y],...],depth,z center], simple perimeter ordered clockwise or counterclockwise, no repeated endpoints or crossings; helix: [bottom center xyz,height,radius,turns,wire radius]. Keep 4-8 points per profile. Dimensions positive, wire radius smaller than pitch/2, 6-24 sides. Example single lathe and ellipsoid: {"params":[[[0,0,0],[[0.1,0.1],[1,0.1]],8],[[0,1.15,0],[0.2,0.2,0.2]]]}. Example is syntax only. Return complete valid JSON."""
 
 def resident_model_events(payload):
     """Use the already-running, loopback-only llama-server; never load another model.
@@ -31,8 +35,10 @@ def resident_model_events(payload):
         listed=json.loads(response.read(65536))
     model=listed["data"][0]["id"]
     if not isinstance(model,str) or not model:raise ValueError("AUTHORING_MODEL_UNAVAILABLE")
-    messages=[{"role":"system","content":COMPACT_SYSTEM},{"role":"user","content":payload["prompt"]}]
-    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",860)),"temperature":0.15,"stream":True,"grammar":modeling_grammar(bool(payload.get("revision"))),"cache_prompt":True}
+    stage=payload.get("stage","program")
+    system={"design":DESIGN_SYSTEM,"parameters":PARAMETER_SYSTEM,"program":COMPACT_SYSTEM}[stage]
+    messages=[{"role":"system","content":system},{"role":"user","content":payload["prompt"]}]
+    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",860)),"temperature":0.15,"stream":True,"grammar":payload["grammar"] if stage in ("design","parameters") else modeling_grammar(bool(payload.get("revision"))),"cache_prompt":True}
     req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
     yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a signature-constrained modeling task to the resident coder."}
     started=time.monotonic();last=started;count=0;finish=None;done=False
@@ -68,6 +74,9 @@ def inference_program(generate,prompt,prior,repair=None):
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
         payload["max_tokens"]=740
+    return parse((yield from collect_output(generate,payload)))
+
+def collect_output(generate,payload):
     events=generate(payload)
     if not hasattr(events,"__iter__"):raise ValueError("AUTHORING_INFERENCE_EVENTS")
     chunks=[];count=0;terminal=False
@@ -90,7 +99,24 @@ def inference_program(generate,prompt,prior,repair=None):
     finally:
         if hasattr(events,"close"):events.close()
     if not terminal:raise ValueError("AUTHORING_INFERENCE_INCOMPLETE")
-    return parse("".join(chunks))
+    return "".join(chunks)
+
+def planned_new_program(generate,prompt,repair=None):
+    instruction="User request: "+json.dumps(prompt[:4000],ensure_ascii=False)
+    required=palette_requirements(prompt)
+    if required:instruction+="\nExplicit required palette words: "+", ".join(required)+". Include each in the component plan."
+    if repair:instruction+="\nPrevious construction failed: "+repair+". Correct this while keeping the requested design."
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"Planning component silhouettes and requested materials."}
+    plan_payload={"stage":"design","prompt":instruction,"grammar":design_grammar(),"max_tokens":340}
+    design=json.loads((yield from collect_output(generate,plan_payload)))
+    validate_design(design,prompt)
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":"Planned "+str(len(design["parts"]))+" components; named palette checked."}
+    signatures=[{"id":row[0],"shape":row[1],"args":[k for k,_ in GEOMETRY_SIGNATURES[row[1]]]} for row in design["parts"]]
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"Constructing parameters for the fixed component plan."}
+    parameter_prompt=instruction+"\nOrdered plan: "+json.dumps(design,ensure_ascii=False,separators=(",",":"))+"\nOrdered parameter signatures: "+json.dumps(signatures,separators=(",",":"))
+    parameter_payload={"stage":"parameters","prompt":parameter_prompt,"grammar":parameter_grammar(design),"max_tokens":700}
+    params=json.loads((yield from collect_output(generate,parameter_payload)))
+    return assemble_design(design,params)
 
 def error_reason(exc):
     if isinstance(exc,json.JSONDecodeError):return "INVALID_JSON"
@@ -124,7 +150,10 @@ def author_events(prompt,prior,generate):
             for attempt in range(2):
                 yield status("NATIVE_MODEL_INFERENCE" if attempt==0 else "NATIVE_MODEL_REPAIR","Generating a compact modeling program." if attempt==0 else "Repairing rejected modeling program: "+reason)
                 try:
-                    program=yield from inference_program(generate,prompt,old,reason)
+                    if old is None:
+                        program=yield from planned_new_program(generate,prompt,reason)
+                    else:
+                        program=yield from inference_program(generate,prompt,old,reason)
                     if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
                     doc,stats,raw,changes=apply(program,old)
                     if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
@@ -204,7 +233,9 @@ def selftest():
     calls=[]
     def bad_then_good(payload):
         calls.append(payload["prompt"])
-        text='{"name":"Test","ops":[["bad","oops"]]}' if len(calls)==1 else fixture
+        if payload["stage"]=="design":
+            text='{"name":"Beacon","parts":[["base","bad","gold","metal"]]}' if len(calls)==1 else '{"name":"Beacon","parts":[["base","box","gold","metal"]]}'
+        else:text='{"params":[[[0,0.2,0],[1,0.4,1]]]}'
         yield {"type":"DELTA","text":text}
         yield {"type":"COMPLETE"}
     def fake_produce(prompt,match,revision=None):
@@ -214,7 +245,7 @@ def selftest():
     import swrlz_native_job
     with patch.object(swrlz_native_job,"produce",fake_produce):
         result=list(author_events("Build a beacon",None,bad_then_good))
-    assert len(calls)==2 and "UNKNOWN_OP" in calls[1]
+    assert len(calls)==3 and "DESIGN_UNKNOWN_SHAPE" in calls[1]
     assert any(e.get("phase")=="NATIVE_MODEL_REPAIR" for e in result)
     assert any(e.get("phase")=="FIXTURE_RENDERED" for e in result)
     assert not any(e.get("phase")=="NATIVE_MODEL_FAILED" for e in result)
@@ -238,5 +269,22 @@ def selftest():
     with patch.object(urllib.request,"build_opener",return_value=FakeOpener()):
         e=list(resident_model_events({"prompt":"fixture","revision":True}))
     assert e[-1]["type"]=="COMPLETE" and any(x.get("phase")=="NATIVE_MODEL_PREFILL" for x in e)
+    stage_calls=[]
+    def fake_planner(payload):
+        stage_calls.append(payload["stage"])
+        if payload["stage"]=="design":
+            assert "emerald" in payload["prompt"] and "component ::=" in payload["grammar"]
+            result={"name":"Lamp","parts":[["base","box","gold","metal"],["orb","ellipsoid","emerald","emissive"]]}
+        else:
+            assert "part-0 ::=" in payload["grammar"] and "part-1 ::=" in payload["grammar"]
+            result={"params":[[[0,.2,0],[1,.4,1]],[[0,1,0],[.2,.2,.2]]]}
+        yield {"type":"DELTA","text":json.dumps(result)}
+        yield {"type":"COMPLETE"}
+    gen=planned_new_program(fake_planner,"A golden base with an emerald orb")
+    try:
+        while True:next(gen)
+    except StopIteration as done:planned=done.value
+    doc,_,_,_=apply(planned)
+    assert stage_calls==["design","parameters"] and doc["parts"][1]["color"]=="#18C969"
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
