@@ -57,6 +57,13 @@ def packet_from_output(raw):
     jpg=base64.b64decode(packet["previewJpeg"],validate=True)
     if not jpg.startswith(b"\xff\xd8") or hashlib.sha256(jpg).hexdigest()!=packet["previewSha256"]:
         raise ValueError("Native preview hash mismatch")
+    if "wireframeJpeg" in packet:
+        wire=base64.b64decode(packet["wireframeJpeg"],validate=True)
+        if len(wire)>15000 or not wire.startswith(b"\xff\xd8") or hashlib.sha256(wire).hexdigest()!=packet.get("wireframeSha256"):raise ValueError("Native wireframe hash mismatch")
+        receipt=packet.get("textureReceipt",{})
+        expected=sum(bool(p.get("uvPaintPNG")) for p in data["parts"])
+        if receipt.get("parts")!=expected:raise ValueError("Native texture receipt mismatch")
+        if expected and (not receipt.get("activeGroups") or receipt.get("activeGroups")!=receipt.get("activeUploaded")):raise ValueError("Native texture upload incomplete")
     return packet
 
 def acquire_worker():
@@ -103,7 +110,7 @@ def produce(prompt,match,*,revision=None):
         return
     proc=None
     try:
-        yield status("NATIVE_MODEL_BUILD","Applying a bounded revision to the previous verified artifact." if revision is not None else "Building indexed native geometry and UV coordinates.")
+        yield status("NATIVE_MODEL_BUILD","Rendering the verified native model source." if revision is not None else "Building indexed native geometry and UV coordinates.")
         if not BROWSER_PYTHON.is_file() or not (HERE/"swrlz_native_worker.py").is_file():
             raise RuntimeError("Native worker installation missing")
         with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err,tempfile.TemporaryFile() as model_input:
@@ -117,7 +124,7 @@ def produce(prompt,match,*,revision=None):
                 cwd=str(HERE),stdin=model_input if revision is not None else subprocess.DEVNULL,stdout=out,stderr=err,
                 env=env,start_new_session=True)
             started=time.monotonic()
-            yield status("NATIVE_MODEL_RENDER","Isolated §E native render process started.")
+            yield status("NATIVE_MODEL_RENDER","Capturing native geometry in wireframe, then rendering finished materials.")
             next_report=started+4
             while proc.poll() is None:
                 now=time.monotonic()
@@ -135,22 +142,23 @@ def produce(prompt,match,*,revision=None):
                 yield status("NATIVE_MODEL_FAILED","Native renderer failed: "+reason)
                 raise RuntimeError("Native worker failed")
             packet=packet_from_output(raw)
+            if not packet.get("wireframeJpeg"):raise ValueError("Native wireframe capture missing")
             g=packet["geometry"]
             if revision is not None:
                 if g!=revision["stats"] or packet["family"]!=family:raise ValueError("Revision renderer returned different geometry")
                 if revision["lineage"] is not None:packet["lineage"]=revision["lineage"]
                 if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Revision packet budget")
-            yield status("NATIVE_MODEL_READY","Native source and four viewport captures verified; "+str(g["parts"])+" editable parts.")
+            yield status("NATIVE_MODEL_READY","Native source, wireframe and four material captures verified; "+str(g["parts"])+" editable parts.")
             summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
                 str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
-                "The four previews were captured from the native renderer. "
-                "UV coordinates are present; custom 4K painted textures and AI-driven visual refinement are not implemented in this first worker. "
+                "The wireframe and four finished views were captured from the native renderer. "
+                "UV coordinates are present; high-resolution custom painting and AI visual critique are not implemented. "
                 "No active project was changed.")
             if revision is not None and revision["lineage"] is not None:
                 info=revision["lineage"]
                 summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved; "+str(len(info.get("addedPartIds",[])))+" added; "+str(len(info.get("removedPartIds",[])))+" removed. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
             elif family=="authored":
-                summary=("Inference-authored native §E model: "+str(g["parts"])+" editable parts, "+str(g["vertices"])+" vertices and "+str(g["triangles"])+" triangles. Four actual native captures and editable JSON. No active project was changed.")
+                summary=("Inference-authored native §E model: "+str(g["parts"])+" editable parts, "+str(g["vertices"])+" vertices and "+str(g["triangles"])+" triangles. Actual native wireframe and four material captures; editable JSON. No active project was changed.")
             yield {"type":"DELTA","text":summary}
             # Persist the exact data in the existing owner-scoped chat message.
             # Chunk transport; the client does not render partial packet text.

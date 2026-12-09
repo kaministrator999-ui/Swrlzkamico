@@ -220,6 +220,48 @@ def spatial_requirements(prompt):
         return "Cutting surfaces must be broad, thin, custom plate profiles. Named left/right cutting components extend in negative/positive X, respectively, rather than opposite Z. Attach them near the working end of the handle."
     return ""
 
+def resolve_spatial_design(rows,prompt):
+    """Correct explicit dimensional constraints, not generate asset templates.
+    Only the plan's inferred components are used. Keep the same IDs/materials.
+    """
+    if not spatial_requirements(prompt):return False
+    heads=[r for r in rows if re.search(r"blade|head|cutting",r[0],re.I) and not re.search(r"ornament|trim|cap|pommel|decor",r[0],re.I)]
+    handles=[r for r in rows if re.search(r"handle|haft|shaft|grip",r[0],re.I) and not re.search(r"trim|wrap|ornament",r[0],re.I)]
+    if not heads:return False
+    extent=max(r[4][1]+r[5][1]/2 for r in rows)-min(r[4][1]-r[5][1]/2 for r in rows)
+    axis=max(handles,key=lambda r:r[5][1],default=None)
+    changed=False
+    for row in heads:
+        before=copy.deepcopy(row)
+        row[1]="plate"
+        w,h,d=row[5]
+        span=max(.16*extent,min(20, max(w,h)*.45),.025)
+        w=max(w,span);h=max(h,span)
+        row[5]=[round(w,5),round(h,5),round(max(.005,min(d,.22*min(w,h))),5)]
+        if axis and re.search(r"head|axe",row[0],re.I):
+            # Anchor a working head to the existing inferred handle's upper end.
+            row[4][1]=round(axis[4][1]+axis[5][1]/2-.28*h,5)
+            row[4][2]=axis[4][2]
+            side=re.search(r"(?:^|[_-])(left|right|l|r)$",row[0],re.I)
+            if side:
+                sign=-1 if side.group(1).casefold() in ("l","left") else 1
+                row[4][0]=round(axis[4][0]+sign*(w*.46+axis[5][0]*.2),5)
+        changed|=row!=before
+    # Paired details should not be stacked on top of one another. Reflect
+    # explicitly named paired components about their inferred assembly center.
+    groups={}
+    for row in rows:
+        m=re.fullmatch(r"(.+?)[_-](left|right|l|r)",row[0],re.I)
+        if m:groups.setdefault(m.group(1).casefold(),{})["l" if m.group(2).casefold() in ("l","left") else "r"]=row
+    center=axis[4][0] if axis else 0
+    for pair in groups.values():
+        if set(pair)!={"l","r"}:continue
+        l,r=pair["l"],pair["r"]
+        if l[1]!=r[1] or l[4][0]<r[4][0]-.05*min(l[5][0],r[5][0]):continue
+        delta=max(abs(l[4][0]-center),abs(r[4][0]-center),min(l[5][0],r[5][0])*.38)
+        l[4][0]=round(center-delta,5);r[4][0]=round(center+delta,5);changed=True
+    return changed
+
 def validate_spatial_design(rows,prompt):
     extent=max(r[4][1]+r[5][1]/2 for r in rows)-min(r[4][1]-r[5][1]/2 for r in rows)
     # Shape classification is based on the explicit request and inferred IDs.
@@ -265,6 +307,7 @@ def validate_design(design,prompt):
             palette.update(k for k,v in PALETTE.items() if v.casefold()==shade.casefold())
     missing=[c for c in palette_requirements(prompt) if c not in palette]
     if missing:fail("DESIGN_MISSING_PALETTE_"+"_".join(c.upper() for c in missing))
+    resolve_spatial_design(rows,prompt)
     validate_spatial_design(rows,prompt)
     return design
 
@@ -476,6 +519,59 @@ def apply(program,prior=None,*,trusted_fitted=False):
         fail("INVALID_NATIVE_TOPOLOGY")
     changed=sorted(k for k in original.keys()&parts.keys() if original[k]!=parts[k])
     return model,stats,raw,{"changedPartIds":changed,"addedPartIds":sorted(parts.keys()-original.keys()),"removedPartIds":sorted(original.keys()-parts.keys()),"preservedParts":len(original.keys()&parts.keys())-len(changed)}
+# Bounded procedural UV paint, not generated image files or PBR claims.
+# Indexed PNGs keep native chat source small; color is baked because the
+# native renderer uses white material tint when a UV paint map is present.
+PAINT_KEYS=("uvPaintPNG","uvPaintSourceW","uvPaintSourceH","uvPaintSourceBytes","uvPaintOffset")
+def procedural_paint(part):
+    import struct,zlib,base64
+    n=48
+    rgb=tuple(int(part["color"][i:i+2],16) for i in (1,3,5))
+    mat=part["material"]
+    ident=part["id"].casefold()
+    if mat=="emissive":return {}
+    def chunk(tag,data):
+        return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+    levels=[.66,.76,.84,.91,.97,1.03,1.12,1.24]
+    colors=bytes(max(0,min(255,round(v*f))) for f in levels for v in rgb)
+    scan=bytearray()
+    for y in range(n):
+        scan.append(0)
+        for x in range(n):
+            u=x/n;v=y/n
+            if re.search(r"grip|leather|handle|haft|wood",ident):
+                # Fine directional grain plus restrained bands.
+                f=.92+.08*math.sin(2*math.pi*(u*5+ .15*math.sin(v*12)))+.07*math.cos(2*math.pi*v*8)
+            elif mat=="metal":
+                f=.98+.10*math.sin(2*math.pi*u)+.04*math.cos(2*math.pi*v*12)+.04*math.sin(2*math.pi*(u+v)*4)
+            elif mat=="silk":
+                f=.94+.08*math.sin(2*math.pi*u*12)*math.cos(2*math.pi*v*12)+.05*math.sin(2*math.pi*v)
+            else:
+                f=.96+.06*math.cos(2*math.pi*u*4)*math.cos(2*math.pi*v*4)+.04*math.sin(2*math.pi*v)
+            scan.append(min(range(len(levels)),key=lambda i:abs(levels[i]-f)))
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",n,n,8,3,0,0,0))+chunk(b"PLTE",colors)+chunk(b"IDAT",zlib.compress(bytes(scan),9))+chunk(b"IEND",b"")
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),"uvPaintSourceW":n,"uvPaintSourceH":n,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+def finish_materials(doc,prior=None):
+    """Finish new parts, or repaint only an edited *owned procedural* map.
+    Preserve imported/hand-painted textures and exact no-op revisions.
+    """
+    old={p["id"]:p for p in prior["parts"]} if prior else {}
+    for p in doc["parts"]:
+        before=old.get(p["id"])
+        if before is None:
+            if not p.get("uvPaintPNG"):p.update(procedural_paint(p))
+            continue
+        if p.get("color")==before.get("color") and p.get("material")==before.get("material"):continue
+        owned=procedural_paint(before)
+        if before.get("uvPaintPNG") and (not owned or before["uvPaintPNG"]!=owned["uvPaintPNG"]):continue
+        # Don't silently change the appearance of historical material-only assets.
+        if not owned or not before.get("uvPaintPNG"):continue
+        for k in PAINT_KEYS:p.pop(k,None)
+        p.update(procedural_paint(p))
+    stats,raw=validate(doc)
+    return stats,raw
+
 def context(prior):
     if prior is None:return "No existing model. Build a new asset."
     rows=[]
@@ -531,5 +627,19 @@ def selftest():
     try:validate_spatial_design(bad,"two decorative panels")
     except ValueError as exc:assert str(exc)=="DESIGN_LEFT_RIGHT_REQUIRES_X_SEPARATION"
     else:raise AssertionError("Z-axis separation accepted as left/right")
+    layout=[["handle","lathe","brown","matte",[0,1,0],[.12,2,.12]],["head_l","lathe","obsidian","metal",[0,1,-.4],[.1,.1,.2]],["head_r","lathe","obsidian","metal",[0,1,.4],[.1,.1,.2]]]
+    assert resolve_spatial_design(layout,"Create 3D axe heads")
+    validate_spatial_design(layout,"Create 3D axe heads")
+    assert layout[1][1]=="plate" and layout[1][4][0]<0<layout[2][4][0]
+    assert layout[1][5][2]<min(layout[1][5][:2])*.6
+    # Real native UV maps are bounded and deterministic; geometry remains exact.
+    base=copy.deepcopy(cdoc)
+    g,raw=finish_materials(cdoc)
+    assert all(p["uvPaintPNG"].startswith("data:image/png;base64,") for p in cdoc["parts"])
+    assert all(p["topologyMesh"]==q["topologyMesh"] for p,q in zip(cdoc["parts"],base["parts"]))
+    assert finish_materials(copy.deepcopy(cdoc),cdoc)[1]==raw
+    repaint,_,_,_=apply({"ops":[["recolor","coil","#ff0000"]]},cdoc)
+    finish_materials(repaint,cdoc)
+    assert repaint["parts"][0]==cdoc["parts"][0] and repaint["parts"][1]["uvPaintPNG"]!=cdoc["parts"][1]["uvPaintPNG"]
     print("SWRLZ_NATIVE_AUTHORING_PROGRAM_FIXTURES_OK")
 if __name__=="__main__":selftest()

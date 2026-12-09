@@ -31,7 +31,14 @@ def main():
             page.locator("pre code").evaluate("(n,t)=>n.textContent=t",json.dumps(packet,ensure_ascii=False,separators=(",",":")))
             page.wait_for_function("""()=>{const p=document.querySelector("[data-native-packet]");return p?.dataset.verified==="true"||p?.dataset.verified==="false"||!!document.querySelector("pre code")?.dataset.nativeError}""",timeout=12000)
             assert page.locator("[data-native-packet][data-verified='true']").count()==1, "Native packet verification failed"
-            page.wait_for_function("document.querySelector('[data-native-packet] img')?.naturalWidth>0")
+            page.wait_for_function("document.querySelector('[data-native-packet] img[data-native-view=material]')?.naturalWidth>0")
+            assert packet.get("wireframeJpeg"), "Live worker must supply actual wireframe"
+            page.wait_for_function("document.querySelector('[data-native-packet] img[data-native-view=wireframe]')?.naturalWidth>0")
+            assert page.locator("[data-native-packet] img").count()==2
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            with page.expect_download(timeout=15000) as wire_event:
+                page.get_by_role("button",name="Save wireframe").click()
+            assert hashlib.sha256(Path(wire_event.value.path()).read_bytes()).hexdigest()==packet["wireframeSha256"]
             with page.expect_download(timeout=15000) as event:
                 page.get_by_role("button",name="Download editable §E JSON").click()
             file=Path(event.value.path())
@@ -39,6 +46,8 @@ def main():
             assert json.loads(file.read_text())["schema"]=="swyrl-model-atelier-v1"
             assert page.locator("pre").is_hidden()
             print("SWRLZ_NATIVE_PACKET_UI_QA_OK",flush=True)
+            screen=page.screenshot(type="jpeg",quality=60,timeout=5000,full_page=True)
+            if len(screen)<120000:print("SWRLZ_NATIVE_PACKET_UI_QA_JPEG "+base64.b64encode(screen).decode(),file=sys.stderr,flush=True)
         except Exception:
             try:
                 state=page.evaluate("""()=>({encoding:document.characterSet,secure:isSecureContext,subtle:!!globalThis.crypto?.subtle,decompress:typeof DecompressionStream,card:document.querySelector('[data-native-packet]')?.dataset.verified||null,reason:document.querySelector('[data-native-packet] small')?.textContent||null,scanError:document.querySelector('pre code')?.dataset.nativeError||null,packetLength:document.querySelector('pre code')?.textContent.length||0})""")

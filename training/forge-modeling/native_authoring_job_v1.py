@@ -4,7 +4,7 @@ No caller-provided execution callback, source path, program or artifact authorit
 import ast
 import json
 import re
-from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements
+from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements,finish_materials
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
@@ -163,10 +163,11 @@ def author_events(prompt,prior,generate):
                         program=yield from inference_program(generate,prompt,old,reason)
                     if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
                     doc,stats,raw,changes=apply(program,old,trusted_fitted=old is None)
+                    stats,raw=finish_materials(doc,old)
                     if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
                     # Preflight the actual inline packet source budget; keep room for its preview.
                     import gzip,base64
-                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>63000:raise ValueError("CHAT_PACKET_BUDGET")
+                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
                     break
                 except (ValueError,TypeError,KeyError,IndexError,AssertionError,TimeoutError) as exc:
                     reason=error_reason(exc)
@@ -181,6 +182,7 @@ def author_events(prompt,prior,generate):
             if type(previous) is not int or not 1<=previous<10000:raise ValueError("REVISION_NUMBER")
             lineage={"revision":previous+1,"parentSha256":prior["geometry"]["sha256"],"operation":{"op":"inference_program" if not rerender else "rerender"},**changes}
         yield status("NATIVE_MODEL_PROGRAM_OK","Modeling program compiled to validated native indexed geometry.")
+        if not rerender:yield status("NATIVE_MODEL_MATERIALS","Procedural UV maps and material presets prepared; geometry preserved.")
     except Exception as exc:
         reason=error_reason(exc)
         yield status("NATIVE_MODEL_FAILED","Native modeling program rejected: "+reason)
