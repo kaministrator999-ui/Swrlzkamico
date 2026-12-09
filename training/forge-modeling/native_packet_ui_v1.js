@@ -98,7 +98,9 @@ function render(code){
   if(wire){const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(source));const count=doc.parts.filter(part=>!!part.uvPaintPNG).length;const r=p.textureReceipt;if(!r||r.parts!==count||(count>0&&(!r.activeGroups||r.activeGroups!==r.activeUploaded)))throw Error("Native texture receipt mismatch");wireImg.src="data:image/jpeg;base64,"+p.wireframeJpeg;panel._enableWire?.();}
   // A data URL is created solely from verified JPEG bytes, never arbitrary URI.
   img.src="data:image/jpeg;base64,"+p.previewJpeg;download.disabled=false;preview.disabled=false;
-  state.textContent=wire?("Source, wireframe and material captures verified · "+p.textureReceipt.parts+" UV-painted parts · visual quality review pending"):"Source and preview hashes verified · visual quality review pending";
+  const q=p.qualityReview;
+  const quality=q?.correction==="captured"?"initial draft reviewed; refinement captured (not re-reviewed)":q?.verdict==="revise"?"Vision recommends further refinement":q?.verdict==="acceptable"?"first-pass Vision review completed":q?.verdict==="unavailable"?"Vision review unavailable":"visual quality review pending";
+  state.textContent=wire?("Source, wireframe and material captures verified · "+p.textureReceipt.parts+" UV-painted parts · "+quality):"Source and preview hashes verified · "+quality;
   panel.dataset.verified="true";
  }).catch(e=>{state.textContent="Artifact verification failed: "+String(e.message||e);pre.hidden=false;if(head)head.hidden=false;panel.dataset.verified="false";});
 }

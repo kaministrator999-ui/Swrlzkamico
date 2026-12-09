@@ -91,89 +91,111 @@ def stop(proc):
             except ProcessLookupError:pass
             proc.wait(timeout=4)
 
-def produce(prompt,match,*,revision=None):
-    family=revision['family'] if revision is not None else supported_family(prompt,match)
-    if family is None:
-        yield {"type":"DELTA","text":"The connected native worker currently supports cube and sword geometry only. I have not generated an unsupported asset."}
-        yield {"type":"COMPLETE"}
-        return
-    try:lock=acquire_worker()
-    except BlockingIOError:
-        yield status("NATIVE_MODEL_BUSY","The bounded native renderer is processing another request.")
-        yield {"type":"DELTA","text":"The native renderer is currently busy. No new model has been generated."}
-        yield {"type":"COMPLETE"}
-        return
-    except Exception:
-        yield status("NATIVE_MODEL_FAILED","Native worker admission failed.")
-        yield {"type":"DELTA","text":"The native render worker could not start. No render was produced."}
-        yield {"type":"COMPLETE"}
-        return
+def capture_native_packet(family,revision):
+    """Own one renderer admission; release it before any further inference."""
+    lock=acquire_worker()
     proc=None
     try:
-        yield status("NATIVE_MODEL_BUILD","Rendering the verified native model source." if revision is not None else "Building indexed native geometry and UV coordinates.")
+        yield status("NATIVE_MODEL_BUILD","Opening the isolated native renderer.")
         if not BROWSER_PYTHON.is_file() or not (HERE/"swrlz_native_worker.py").is_file():
             raise RuntimeError("Native worker installation missing")
         with tempfile.TemporaryFile() as out,tempfile.TemporaryFile() as err,tempfile.TemporaryFile() as model_input:
-            # Inherit only essential process environment; no provider tokens.
             env={k:v for k,v in os.environ.items() if k in ("PATH","HOME","LANG","LC_ALL","XDG_RUNTIME_DIR","TMPDIR")}
             command=[str(BROWSER_PYTHON),str(HERE/"swrlz_native_worker.py"),family]
             if revision is not None:
                 model_input.write(revision["raw"]);model_input.seek(0)
                 command.append("--revision-stdin")
-            proc=subprocess.Popen(command,
-                cwd=str(HERE),stdin=model_input if revision is not None else subprocess.DEVNULL,stdout=out,stderr=err,
-                env=env,start_new_session=True)
-            started=time.monotonic()
+            proc=subprocess.Popen(command,cwd=str(HERE),stdin=model_input if revision is not None else subprocess.DEVNULL,stdout=out,stderr=err,env=env,start_new_session=True)
+            started=time.monotonic();next_report=started+4
             yield status("NATIVE_MODEL_RENDER","Capturing native geometry in wireframe, then rendering finished materials.")
-            next_report=started+4
-            while proc.poll() is None:
+            offset=0;pending=b"";seen=set()
+            marks={b"WIREFRAME_READY":("NATIVE_MODEL_WIREFRAME_READY","Actual wireframe captured and verified."),b"MATERIAL_UPLOAD":("NATIVE_MODEL_TEXTURE_UPLOAD","Loading the finished UV material maps."),b"MATERIAL_VIEWS":("NATIVE_MODEL_MATERIAL_VIEWS","Capturing four finished material views.")}
+            while True:
+                # pread never changes the child process's shared stderr offset.
+                chunk=os.pread(err.fileno(),16384,offset);offset+=len(chunk)
+                if chunk:
+                    pending+=chunk
+                    lines=pending.split(b"\n");pending=lines.pop()[-256:]
+                    for line in lines:
+                        prefix=b"SWRLZ_NATIVE_STAGE "
+                        if line.startswith(prefix) and line[len(prefix):] in marks and line not in seen:
+                            seen.add(line);yield status(*marks[line[len(prefix):]])
+                if proc.poll() is not None and not chunk:break
                 now=time.monotonic()
                 if now-started>WORKER_DEADLINE:raise TimeoutError("Native worker deadline")
                 if now>=next_report:
                     yield status("NATIVE_MODEL_RENDER","Native renderer is still working; elapsed "+str(round(now-started))+" seconds.")
                     next_report=now+4
                 time.sleep(.25)
-            out.seek(0)
-            raw=out.read(MAX_PACKET+1025)
+            out.seek(0);raw=out.read(MAX_PACKET+1025)
             if proc.returncode!=0:
-                # Fixed safe error category, not arbitrary subprocess stderr.
                 try:failure=json.loads(raw);reason=str(failure.get("reason",""))[:100]
                 except Exception:reason="Worker exited unsuccessfully"
-                yield status("NATIVE_MODEL_FAILED","Native renderer failed: "+reason)
+                yield status("NATIVE_MODEL_RENDER_REJECTED","Native renderer rejected candidate: "+reason)
                 raise RuntimeError("Native worker failed")
             packet=packet_from_output(raw)
             if not packet.get("wireframeJpeg"):raise ValueError("Native wireframe capture missing")
-            g=packet["geometry"]
             if revision is not None:
-                if g!=revision["stats"] or packet["family"]!=family:raise ValueError("Revision renderer returned different geometry")
+                if packet["geometry"]!=revision["stats"] or packet["family"]!=family:raise ValueError("Revision renderer returned different geometry")
                 if revision["lineage"] is not None:packet["lineage"]=revision["lineage"]
-                if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Revision packet budget")
-            yield status("NATIVE_MODEL_READY","Native source, wireframe and four material captures verified; "+str(g["parts"])+" editable parts.")
-            summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
-                str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
-                "The wireframe and four finished views were captured from the native renderer. "
-                "UV coordinates are present; high-resolution custom painting and AI visual critique are not implemented. "
-                "No active project was changed.")
-            if revision is not None and revision["lineage"] is not None:
-                info=revision["lineage"]
-                summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved; "+str(len(info.get("addedPartIds",[])))+" added; "+str(len(info.get("removedPartIds",[])))+" removed. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
-            elif family=="authored":
-                summary=("Inference-authored native §E model: "+str(g["parts"])+" editable parts, "+str(g["vertices"])+" vertices and "+str(g["triangles"])+" triangles. Actual native wireframe and four material captures; editable JSON. No active project was changed.")
-            yield {"type":"DELTA","text":summary}
-            # Persist the exact data in the existing owner-scoped chat message.
-            # Chunk transport; the client does not render partial packet text.
-            body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
-            for i in range(0,len(body),1800):
-                yield {"type":"DELTA","text":body[i:i+1800]}
-            yield {"type":"COMPLETE"}
-    except Exception:
-        yield status("NATIVE_MODEL_FAILED","Native production did not return a verified model and preview.")
-        yield {"type":"DELTA","text":"Native production failed before a verified artifact could be delivered. No successful render is claimed."}
-        yield {"type":"COMPLETE"}
+            return packet
     finally:
         stop(proc)
         os.close(lock)
 
+def produce(prompt,match,*,revision=None,quality=None):
+    family=revision['family'] if revision is not None else supported_family(prompt,match)
+    if family is None:
+        yield {"type":"DELTA","text":"The connected native worker currently supports cube and sword geometry only. I have not generated an unsupported asset."}
+        yield {"type":"COMPLETE"};return
+    try:
+        packet=yield from capture_native_packet(family,revision)
+        if quality is not None and family=="authored" and revision is not None and revision["lineage"] is None:
+            # The candidate is unpublished scratch geometry. Never edit a saved
+            # model or emit its artifact before this bounded quality pass.
+            review,replacement=yield from quality(packet)
+            if replacement is not None:
+                try:
+                    yield status("NATIVE_MODEL_CORRECTED_RENDER","Rendering the validated corrected candidate.")
+                    improved=yield from capture_native_packet(family,replacement)
+                    packet=improved
+                    review["correction"]="captured"
+                except Exception:
+                    review["correction"]="failed-kept-initial"
+                    yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","Refinement could not be rendered; keeping the initial verified draft.")
+            packet["qualityReview"]=review
+            packet["visualReview"]="vision-"+review["verdict"]
+        g=packet["geometry"]
+        if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Native packet budget")
+        yield status("NATIVE_MODEL_READY","Native source, wireframe and four material captures verified; "+str(g["parts"])+" editable parts.")
+        summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
+            str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
+            "The wireframe and four finished views were captured from the native renderer. "
+            "UV coordinates are present; high-resolution custom painting and AI visual critique are not implemented. "
+            "No active project was changed.")
+        if revision is not None and revision["lineage"] is not None:
+            info=revision["lineage"]
+            summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved; "+str(len(info.get("addedPartIds",[])))+" added; "+str(len(info.get("removedPartIds",[])))+" removed. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
+        elif family=="authored":
+            summary=("Inference-authored native §E model: "+str(g["parts"])+" editable parts, "+str(g["vertices"])+" vertices and "+str(g["triangles"])+" triangles. Actual native wireframe and four material captures; editable JSON. No active project was changed.")
+        if packet.get("qualityReview"):
+            q=packet["qualityReview"]
+            summary+=" Visual review: "+("initial draft reviewed; revised geometry captured, not independently re-reviewed." if q.get("correction")=="captured" else ("draft requires further refinement." if q["verdict"]=="revise" else ("first-pass visual review completed." if q["verdict"]=="acceptable" else "unavailable; quality unverified.")))
+        yield {"type":"DELTA","text":summary}
+        # Persist the exact data in the existing owner-scoped chat message.
+        # Chunk transport; the client does not render partial packet text.
+        body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
+        for i in range(0,len(body),1800):
+            yield {"type":"DELTA","text":body[i:i+1800]}
+        yield {"type":"COMPLETE"}
+    except BlockingIOError:
+        yield status("NATIVE_MODEL_BUSY","The bounded native renderer is processing another request.")
+        yield {"type":"DELTA","text":"The native renderer is currently busy. No new model has been generated."}
+        yield {"type":"COMPLETE"}
+    except Exception:
+        yield status("NATIVE_MODEL_FAILED","Native production did not return a verified model and preview.")
+        yield {"type":"DELTA","text":"Native production failed before a verified artifact could be delivered. No successful render is claimed."}
+        yield {"type":"COMPLETE"}
 
 def revise_events(prompt,prior):
     """Only invoked with the previous packet from Station's owner-scoped thread."""

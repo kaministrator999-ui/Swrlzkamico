@@ -133,6 +133,7 @@ def render(doc,stats):
             require(wire["contrast"]>12 and len(wire["jpeg"])<18000,"Wireframe preview is blank or exceeds budget")
             wire_bytes=base64.b64decode(wire["jpeg"],validate=True)
             require(wire_bytes[:2]==b"\xff\xd8","Wireframe JPEG missing")
+            print("SWRLZ_NATIVE_STAGE WIREFRAME_READY",file=sys.stderr,flush=True)
             # Phase 2: load the finished document, verify exact topology and UV
             # maps in the native snapshot, then wait for actual GPU upload.
             install=install_model(doc)
@@ -140,11 +141,13 @@ def render(doc,stats):
             texture_count=sum(bool(p.get("uvPaintPNG")) for p in doc["parts"])
             page.evaluate("()=>{if(!window.SWYRL_ENGINE_MODEL_VIEW?.setMode('shaded'))throw Error('Material view unavailable')}")
             texture_receipt={"parts":texture_count,"activeGroups":0,"activeUploaded":0}
+            print("SWRLZ_NATIVE_STAGE MATERIAL_UPLOAD",file=sys.stderr,flush=True)
             if texture_count:
                 page.wait_for_function("""()=>{const q=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
                 q=page.evaluate("()=>window.SWYRL_ENGINE_TEXTURE_QUEUE.inspect()")
                 require(q["activeUploaded"]==q["activeGroups"] and q["activeGroups"]>0,"Native texture upload receipt incomplete")
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
+            print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             frames=[];views=[]
             canvas=page.locator("#viewport")
             canvas.wait_for(state="visible")

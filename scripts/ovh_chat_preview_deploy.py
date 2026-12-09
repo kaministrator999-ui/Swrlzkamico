@@ -1072,7 +1072,7 @@ def deploy_native_worker(rev):
             try:
                 with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=45) as r:
                     for raw in r:
-                        if time.monotonic()-start>360:raise RuntimeError("Native job deadline")
+                        if time.monotonic()-start>420:raise RuntimeError("Native job deadline")
                         try:e=json.loads(raw)
                         except ValueError:continue
                         if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
@@ -1094,9 +1094,19 @@ def deploy_native_worker(rev):
                 raise RuntimeError("Unwanted route or production failure: "+label)
             opening=job["PACKET_START"];closing=job["PACKET_END"]
             if opening not in answer:raise RuntimeError("Native packet missing in stream")
+            visible=answer.split(opening,1)[0]
+            for step in ("Modeling activity","Wireframe captured","Upload procedural textures","Render finished material views"):
+                if step not in visible:raise RuntimeError("Visible native activity missing: "+step)
+            for phase in ("NATIVE_MODEL_WIREFRAME_READY","NATIVE_MODEL_TEXTURE_UPLOAD","NATIVE_MODEL_MATERIAL_VIEWS"):
+                if phase not in flags:raise RuntimeError("Native renderer phase missing: "+phase)
+            if not flags.index("NATIVE_MODEL_WIREFRAME_READY")<flags.index("NATIVE_MODEL_TEXTURE_UPLOAD")<flags.index("NATIVE_MODEL_MATERIAL_VIEWS")<flags.index("NATIVE_MODEL_READY"):raise RuntimeError("Native stage order invalid")
             raw_packet=answer.split(opening,1)[1].split(closing,1)[0]
             packet=job["packet_from_output"](raw_packet.encode())
             if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
+            if parent is None and family=="authored":
+                quality=packet.get("qualityReview",{})
+                if quality.get("verdict") not in ("acceptable","revise","unavailable"):raise RuntimeError("Missing quality review state")
+                if quality["verdict"]!="unavailable" and ("NATIVE_MODEL_VISION_RESULT" not in flags or not re.fullmatch(r"[a-f0-9]{64}",quality.get("reviewedWireframeSha256",""))):raise RuntimeError("Missing actual visual review receipt")
             if not packet.get("wireframeJpeg") or packet.get("wireframeSha256")==packet.get("previewSha256"):raise RuntimeError("Missing distinct native geometry capture")
             if packet.get("textureReceipt",{}).get("parts",0)<1:raise RuntimeError("Native material stage has no UV-painted component")
             if parent is not None:
@@ -1138,6 +1148,10 @@ def deploy_native_worker(rev):
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
+        if all(x.get("qualityReview",{}).get("verdict")=="unavailable" for x in (simple,first)):
+            raise RuntimeError("No real resident Vision review completed")
+        print("SWRLZ_NATIVE_VISIBLE_ACTIVITY_LIVE_OK",flush=True)
+        print("SWRLZ_NATIVE_VISUAL_REVIEW_LIVE_OK",flush=True)
         d=source(first)
         if "ashfang" not in d["name"].casefold() or len(d["parts"])<4 or first["geometry"]["triangles"]<=60:
             raise RuntimeError("Complex authored asset did not match acceptance")
