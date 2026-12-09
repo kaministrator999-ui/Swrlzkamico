@@ -131,7 +131,7 @@ def capture_native_packet(family,revision):
             if proc.returncode!=0:
                 try:failure=json.loads(raw);reason=str(failure.get("reason",""))[:100]
                 except Exception:reason="Worker exited unsuccessfully"
-                yield status("NATIVE_MODEL_FAILED","Native renderer failed: "+reason)
+                yield status("NATIVE_MODEL_RENDER_REJECTED","Native renderer rejected candidate: "+reason)
                 raise RuntimeError("Native worker failed")
             packet=packet_from_output(raw)
             if not packet.get("wireframeJpeg"):raise ValueError("Native wireframe capture missing")
@@ -156,12 +156,13 @@ def produce(prompt,match,*,revision=None,quality=None):
             review,replacement=yield from quality(packet)
             if replacement is not None:
                 try:
+                    yield status("NATIVE_MODEL_CORRECTED_RENDER","Rendering the validated corrected candidate.")
                     improved=yield from capture_native_packet(family,replacement)
                     packet=improved
                     review["correction"]="captured"
                 except Exception:
                     review["correction"]="failed-kept-initial"
-                    yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Refinement could not be rendered; keeping the initial verified draft.")
+                    yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","Refinement could not be rendered; keeping the initial verified draft.")
             packet["qualityReview"]=review
             packet["visualReview"]="vision-"+review["verdict"]
         g=packet["geometry"]
