@@ -65,7 +65,7 @@ function render(code){
   code.dataset.nativeError="Invalid native packet metadata";return;
  }
  if(!/^[a-f0-9]{64}$/.test(p.previewSha256)||!/^[a-f0-9]{64}$/.test(p.geometry.sha256)||!Number.isInteger(p.geometry.parts)||p.geometry.parts<1||p.geometry.parts>64){code.dataset.nativeError="Invalid native packet digest or part count";return;}
- let jpg;try{jpg=bytes(p.previewJpeg,45000);if(jpg[0]!==255||jpg[1]!==216)throw Error("Invalid preview JPEG signature");}catch(e){code.dataset.nativeError=String(e.message||e).slice(0,160);return;}
+ let jpg,wire=null;try{jpg=bytes(p.previewJpeg,45000);if(jpg[0]!==255||jpg[1]!==216)throw Error("Invalid preview JPEG signature");if(p.wireframeJpeg!==undefined){if(!/^[a-f0-9]{64}$/.test(p.wireframeSha256))throw Error("Invalid wireframe digest");wire=bytes(p.wireframeJpeg,15000);if(wire[0]!==255||wire[1]!==216)throw Error("Invalid wireframe JPEG signature");}}catch(e){code.dataset.nativeError=String(e.message||e).slice(0,160);return;}
  const pre=code.closest("pre"),host=pre?.closest(".code-block")||pre?.parentElement;
  if(!host||!pre){code.dataset.nativeError="Missing native packet display container";return;}
  seen.add(code);
@@ -74,23 +74,31 @@ function render(code){
  const title=el("strong",String(p.name||"Native §E model").slice(0,120));panel.append(title);
  const note=el("div",p.geometry.parts+" editable parts · "+p.geometry.triangles+" triangles · native §E capture");
  note.style.fontSize=".85em";panel.append(note);
- const img=el("img");img.alt="Four captured native §E viewport views: front, side, rear, and three-quarter.";
+ const wireLabel=el("strong","1 · Geometry / wireframe");
+ wireLabel.style.fontSize=".9em";
+ const wireImg=el("img");wireImg.alt="Actual §E wireframe capture of the editable model before surface finishing.";wireImg.dataset.nativeView="wireframe";
+ Object.assign(wireImg.style,{display:"block",width:"100%",maxWidth:"420px",height:"auto",borderRadius:"8px",margin:"0 auto"});
+ if(wire){panel.append(wireLabel,wireImg);}
+ const finishLabel=el("strong",wire?"2 · Finished materials":"Native render");finishLabel.style.fontSize=".9em";panel.append(finishLabel);
+ const img=el("img");img.alt="Four captured native §E viewport views: front, side, rear, and three-quarter.";img.dataset.nativeView="material";
  Object.assign(img.style,{display:"block",width:"100%",height:"auto",borderRadius:"8px"});panel.append(img);
  const actions=el("div");Object.assign(actions.style,{display:"flex",flexWrap:"wrap",gap:"8px"});
  const download=el("button","Download editable §E JSON");download.type="button";download.disabled=true;
  const preview=el("button","Save render views");preview.type="button";preview.disabled=true;
- const state=el("small","Verifying the model and preview…");actions.append(download,preview);panel.append(actions,state);
+ const state=el("small","Verifying source and native captures…");actions.append(download,preview);if(wire){const saveWire=el("button","Save wireframe");saveWire.type="button";saveWire.disabled=true;saveWire.onclick=()=>save(new Blob([wire],{type:"image/jpeg"}),slug+"-wireframe.jpg");actions.append(saveWire);panel._enableWire=()=>{saveWire.disabled=false;};}panel.append(actions,state);
  const slug=String(p.name||"native-model").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"native-model";
  const name=slug+(Number.isInteger(p.lineage?.revision)?"-v"+p.lineage.revision:"")+".model.json";
  download.onclick=async()=>{download.disabled=true;try{save(new Blob([await modelBytes(p)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
  preview.onclick=()=>save(new Blob([jpg],{type:"image/jpeg"}),slug+"-native-views.jpg");
  pre.parentElement.insertBefore(panel,pre);pre.hidden=true;
  const head=host.querySelector(".code-head");if(head)head.hidden=true;
- Promise.all([hash(jpg),modelBytes(p)]).then(([digest])=>{
+ Promise.all([hash(jpg),modelBytes(p),wire?hash(wire):Promise.resolve(null)]).then(([digest,source,wireDigest])=>{
   if(digest!==p.previewSha256)throw Error("Native preview hash mismatch");
+  if(wire&&wireDigest!==p.wireframeSha256)throw Error("Native wireframe hash mismatch");
+  if(wire){const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(source));const count=doc.parts.filter(part=>!!part.uvPaintPNG).length;const r=p.textureReceipt;if(!r||r.parts!==count||(count>0&&(!r.activeGroups||r.activeGroups!==r.activeUploaded)))throw Error("Native texture receipt mismatch");wireImg.src="data:image/jpeg;base64,"+p.wireframeJpeg;panel._enableWire?.();}
   // A data URL is created solely from verified JPEG bytes, never arbitrary URI.
   img.src="data:image/jpeg;base64,"+p.previewJpeg;download.disabled=false;preview.disabled=false;
-  state.textContent="Source and preview hashes verified · visual quality review pending";
+  state.textContent=wire?("Source, wireframe and material captures verified · "+p.textureReceipt.parts+" UV-painted parts · visual quality review pending"):"Source and preview hashes verified · visual quality review pending";
   panel.dataset.verified="true";
  }).catch(e=>{state.textContent="Artifact verification failed: "+String(e.message||e);pre.hidden=false;if(head)head.hidden=false;panel.dataset.verified="false";});
 }
