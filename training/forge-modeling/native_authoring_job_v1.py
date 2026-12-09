@@ -222,7 +222,7 @@ def visual_quality_pass(prompt,doc,generate,packet):
         return review,{"family":"authored","raw":raw,"stats":stats,"lineage":None}
     except Exception:
         review["correction"]="failed-kept-initial"
-        yield status("NATIVE_MODEL_VISION_UNAVAILABLE","The suggested correction could not be validated; keeping the initial draft.")
+        yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","The suggested correction could not be validated; keeping the initial draft.")
         return review,None
 
 def _author_events(prompt,prior,generate):
@@ -301,6 +301,8 @@ def visible_steps(events):
         "NATIVE_MODEL_MATERIAL_VIEWS":"Render finished material views",
         "NATIVE_MODEL_VISION_REVIEW":"Inspect geometry with Vision",
         "NATIVE_MODEL_VISION_REPAIR":"Refine geometry from visual feedback",
+        "NATIVE_MODEL_CORRECTED_RENDER":"Render corrected geometry",
+        "NATIVE_MODEL_VISION_REPAIR_SKIPPED":"Keep initial draft; correction not validated",
         "NATIVE_MODEL_VISION_RESULT":"Visual review completed",
         "NATIVE_MODEL_VISION_UNAVAILABLE":"Visual review unavailable",
         "NATIVE_MODEL_REPAIR":"Repair rejected candidate",
