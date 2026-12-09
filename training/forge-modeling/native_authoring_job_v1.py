@@ -18,7 +18,7 @@ Allowed arrays (examples illustrate syntax only):
 ["helix","id","#aa8844","metal",[0,0.2,0],1,0.15,2,0.025]
 box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise: 4-8 purposeful parts for a complex first pass, with at most 8 points per custom profile. Prioritize a complete program over excessive detail. For a single edit use one operation. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
 
-DESIGN_SYSTEM="""Design a recognizable editable 3D object in world space. Output {"name":"title","parts":[["id","shape","palette","material",[cx,cy,cz],[width,height,depth]],...]}. All parts share ONE coordinate frame: X left/right (negative left, positive right), Y vertical (floor 0), Z front/back. The last vector is full size, not radius. FIRST plan the main silhouette and dimensions; THEN fit details to it. Parts named left/right should have opposite X centers, matching Y/Z and sizes when symmetrical. For a long handheld object, the grip is long in Y and the working head sits near its upper end, not in front of or behind it. Flat irregular surfaces and cutting edges use plate, not lathe, box or ellipsoid. A plate has broad X/Y dimensions and much smaller Z depth. Choose lathe for radial profiles, tube for bent paths, helix for coils, ellipsoid for rounded solids, box for rectangular volumes. Every requested major component and color should be represented. Material matte,metal,silk,gloss,emissive. Use emissive for a glowing part. Palette obsidian,black,white,silver,gold,crimson,red,emerald,green,blue,cyan,purple,orange,yellow,brown,gray,pink,teal or #RRGGBB. 1-8 distinct components, compact numbers. Example of a signpost (syntax only): {"name":"Sign","parts":[["post","lathe","brown","matte",[0,1,0],[0.15,2,0.15]],["board","plate","gold","metal",[0,1.9,0],[1.2,0.55,0.08]]]}. Return ONLY the requested object's JSON."""
+DESIGN_SYSTEM="""Design a recognizable editable 3D object in world space. Output {"name":"title","parts":[["id","shape","palette","material",[cx,cy,cz],[width,height,depth]],...]}. All parts share ONE coordinate frame: X left/right (negative left, positive right), Y vertical (floor 0), Z front/back. The last vector is full size, not radius. FIRST plan the main silhouette and dimensions; THEN fit details to it. Parts named left/right should have opposite X centers, matching Y/Z and sizes when symmetrical. For a long handheld object, the grip is long in Y and the working head sits near its upper end, not in front of or behind it. Flat irregular surfaces and cutting edges use plate, not lathe, box or ellipsoid. A plate has broad X/Y dimensions and much smaller Z depth. Choose lathe for radial profiles, tube for bent paths, helix for coils, ellipsoid for rounded solids, box for rectangular volumes. Every requested major component and color should be represented. Material matte,metal,silk,gloss,emissive. Use emissive for a glowing part. Palette obsidian,black,white,silver,gold,crimson,red,emerald,green,blue,cyan,purple,orange,yellow,brown,gray,pink,teal or #RRGGBB. 1-12 distinct components, compact numbers. Use curved volumes, tapered paths and connected anatomy for organic subjects; do not substitute rectangular blocks for organic bodies. Plan connected joints and a recognizable silhouette before decorative features. Example of a signpost (syntax only): {"name":"Sign","parts":[["post","lathe","brown","matte",[0,1,0],[0.15,2,0.15]],["board","plate","gold","metal",[0,1.9,0],[1.2,0.55,0.08]]]}. Return ONLY the requested object's JSON."""
 PARAMETER_SYSTEM="""Create LOCAL shape details for a fixed spatial component plan. The interpreter fits every result to its planned world-space center and full width/height/depth, so DO NOT include positions or sizes again. Output {"params":[...]} in the exact order of the components. Each parameter array: box []; ellipsoid []; lathe [[radius0,radius1,...],sides] with 2-8 positive radial samples ordered bottom to top; the compiler generates evenly spaced heights; tube [[[x,y,z],...],radius,sides]; plate [[[x,y],...]] perimeter in clockwise or counterclockwise order, no crossings or repeated endpoints; helix [turns] (1-4). For plate use 4-8 meaningful outline vertices, not generic rectangles if curved or irregular. Shape coordinates are local and normalized by the compiler. Use 6-16 sides, small decimal numbers. Example post and board: {"params":[[[0.1,0.1],8],[[[-1,-0.5],[1,-0.5],[1,0.5],[-1,0.5]]]]}. This is syntax only. Return the complete requested JSON."""
 
 def resident_model_events(payload):
@@ -104,7 +104,7 @@ def planned_new_program(generate,prompt,repair=None,state=None):
     instruction="User request: "+json.dumps(prompt[:4000],ensure_ascii=False)
     required=palette_requirements(prompt)
     if required:instruction+="\nExplicit required palette words: "+", ".join(required)+". Include each in the component plan."
-    if len(prompt.split())<=8:instruction+="\nFor this simple request, prefer 2-5 purposeful components (one if the object is naturally a single solid). Give the object a recognizable silhouette. Name each component uniquely. Avoid unnecessary decorative parts."
+    if len(prompt.split())<=8:instruction+="\nA short prompt does not imply low-detail geometry. Infer the recognizable anatomy or functional construction. Use as many purposeful components as needed within the budget. For organic objects prefer curved tapered volumes, bent tubes and irregular outlines; avoid box bodies unless requested. Attach limbs, neck, tail and other features to their parent surfaces. A statue normally has a coherent pose and stone-like material unless specified otherwise."
     spatial=spatial_requirements(prompt)
     if spatial:instruction+="\nSpatial requirements: "+spatial
     if repair:instruction+="\nPrevious construction failed: "+repair+". Correct this while keeping the requested design."
@@ -112,7 +112,7 @@ def planned_new_program(generate,prompt,repair=None,state=None):
     design=state.get("design")
     if design is None:
         yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"Planning the world-space component layout, proportions and materials."}
-        plan_payload={"stage":"design","prompt":instruction,"grammar":design_grammar(),"max_tokens":680}
+        plan_payload={"stage":"design","prompt":instruction,"grammar":design_grammar(),"max_tokens":1020}
         design=json.loads((yield from collect_output(generate,plan_payload)))
         validate_design(design,prompt)
         state["design"]=design
@@ -122,7 +122,7 @@ def planned_new_program(generate,prompt,repair=None,state=None):
     signatures=[{"id":row[0],"shape":row[1],"args":list(LOCAL_SIGNATURES[row[1]])} for row in design["parts"]]
     yield {"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"Constructing local geometry fitted to the planned component bounds."}
     parameter_prompt=instruction+"\nOrdered plan: "+json.dumps(design,ensure_ascii=False,separators=(",",":"))+"\nOrdered parameter signatures: "+json.dumps(signatures,separators=(",",":"))
-    parameter_payload={"stage":"parameters","prompt":parameter_prompt,"grammar":parameter_grammar(design),"max_tokens":540}
+    parameter_payload={"stage":"parameters","prompt":parameter_prompt,"grammar":parameter_grammar(design),"max_tokens":760}
     params=json.loads((yield from collect_output(generate,parameter_payload)))
     return assemble_design(design,params)
 
@@ -135,7 +135,7 @@ def error_reason(exc):
     if isinstance(exc,AssertionError):return "INVALID_GEOMETRY"
     return type(exc).__name__.upper()
 
-def author_events(prompt,prior,generate):
+def _author_events(prompt,prior,generate):
     from swrlz_native_job import produce,status
     from native_revision_v1 import source_document
     old=None
@@ -190,6 +190,50 @@ def author_events(prompt,prior,generate):
         yield {"type":"DELTA","text":"The modeling program could not be completed ("+reason+"). "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
         yield {"type":"COMPLETE"};return
     yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
+
+# Stream real execution milestones into the existing assistant message. These
+# are public workflow events, not model reasoning or fabricated tool calls.
+def author_events(prompt,prior,generate):
+    yield from visible_steps(_author_events(prompt,prior,generate))
+
+def visible_steps(events):
+    labels={
+        "NATIVE_MODEL_DESIGN":"Plan component layout",
+        "NATIVE_MODEL_DESIGN_OK":"Component layout validated",
+        "NATIVE_MODEL_CONSTRUCTION":"Construct native geometry",
+        "NATIVE_MODEL_PROGRAM_OK":"Validate editable mesh",
+        "NATIVE_MODEL_MATERIALS":"Prepare UV materials",
+        "NATIVE_MODEL_BUILD":"Open isolated native renderer",
+        "NATIVE_MODEL_RENDER":"Capture wireframe and material views",
+        "NATIVE_MODEL_WIREFRAME_READY":"Wireframe captured",
+        "NATIVE_MODEL_VISION_REVIEW":"Inspect geometry with Vision",
+        "NATIVE_MODEL_VISION_REPAIR":"Refine geometry from visual feedback",
+        "NATIVE_MODEL_VISION_RESULT":"Visual review completed",
+        "NATIVE_MODEL_VISION_UNAVAILABLE":"Visual review unavailable",
+        "NATIVE_MODEL_REPAIR":"Repair rejected candidate",
+        "NATIVE_MODEL_READY":"Verify native source and captures",
+        "NATIVE_MODEL_FAILED":"Modeling stage failed",
+        "NATIVE_MODEL_REVISION":"Load previous native model",
+    }
+    seen=set();started=False
+    try:
+        for event in events:
+            if event.get("type")=="STATUS":
+                phase=event.get("phase")
+                if phase in labels and phase not in seen:
+                    seen.add(phase)
+                    if not started:
+                        yield {"type":"DELTA","text":"**Modeling activity**\n\n"}
+                        started=True
+                    yield {"type":"DELTA","text":"- "+labels[phase]+"\n"}
+            if event.get("type")=="DELTA" and started:
+                # Keep final prose/packet outside the streamed Markdown list.
+                if not event["text"].startswith("\n") and event["text"] and not event["text"].startswith("I am "):
+                    yield {"type":"DELTA","text":"\n"}
+                    started=False
+            yield event
+    finally:
+        if hasattr(events,"close"):events.close()
 
 def patch_router(source):
     from swrlz_native_route import _insert
@@ -296,5 +340,8 @@ def selftest():
     except StopIteration as done:planned=done.value
     doc,_,_,_=apply(planned,trusted_fitted=True)
     assert stage_calls==["design","parameters"] and doc["parts"][1]["color"]=="#18C969"
+    progress=list(visible_steps(iter([{"type":"DELTA","text":"Starting.\n\n"},{"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"fixture"},{"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"duplicate"},{"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"fixture"},{"type":"DELTA","text":"Finished."},{"type":"COMPLETE"}])))
+    visible="".join(e.get("text","") for e in progress)
+    assert visible.count("Plan component layout")==1 and "- Construct native geometry" in visible and "\n\nFinished." in visible
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
