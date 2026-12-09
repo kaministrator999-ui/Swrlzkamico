@@ -6,6 +6,7 @@ renderer. Geometry is constructed by the bounded native geometry worker.
 The resulting packet includes the exact native JSON and actual viewport pixels.
 """
 import base64
+import copy
 import gzip
 import hashlib
 import json
@@ -83,7 +84,8 @@ def render(doc,stats):
             page.wait_for_function("document.getElementById('se476StartupGate')?.hidden===true && document.documentElement.classList.contains('se127-editor-ready')",timeout=35000)
             if page.locator("#seReleaseNotesDialog[open]").count():page.locator("#seReleaseNotesClose").click()
             # Existing native modeler route creates an isolated scratch document.
-            install=page.evaluate("""doc=>{
+            def install_model(source):
+                return page.evaluate("""doc=>{
               const ws=window.SWYRL_ENGINE_WORKSPACES,r=window.SWYRL_ENGINE_MODEL_FORGE_RENDER,n=window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
               if(!ws?.modelerActive?.()||!ws.loadStandaloneModel||!r?.validate||!n?.snapshot)throw Error('Native Model Studio API unavailable');
               const blank={schema:'swyrl-model-atelier-v1',name:'Production scratch',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
@@ -96,13 +98,52 @@ def render(doc,stats):
               if(JSON.stringify(ids)!==JSON.stringify(expected)||!actual||actual.parts.length!==doc.parts.length)throw Error('Native part IDs differ');
               for(const part of doc.parts){
                 const got=actual.parts.find(p=>p.id===part.id);
-                for(const key of ['kind','position','rotation','scale','color','material','topologyMesh']){
+                for(const key of ['kind','position','rotation','scale','color','material','topologyMesh',...['uvPaintPNG','uvPaintSourceW','uvPaintSourceH','uvPaintSourceBytes','uvPaintOffset'].filter(k=>Object.hasOwn(part,k))]){
                   if(JSON.stringify(got?.[key])!==JSON.stringify(part[key]))throw Error('Native source changed '+part.id+'.'+key);
                 }
               }
               return {build:String(window.SWRLZ_FORGE_BUILD.version),ids};
-            }""",doc)
+            }""",source)
+            # Phase 1: exact same geometry in a material-free scratch document.
+            bare=copy.deepcopy(doc)
+            for p in bare["parts"]:
+                for key in list(p):
+                    if key.startswith("uvPaint") or key=="pbrSurface":p.pop(key,None)
+            install=install_model(bare)
+            require(install["build"] and len(install["ids"])==stats["parts"],"Native geometry load receipt missing")
+            canvas=page.locator("#viewport")
+            canvas.wait_for(state="visible")
+            page.evaluate("""()=>{
+                const c=window.SWYRL_ENGINE_MODEL_CAMERA,v=window.SWYRL_ENGINE_MODEL_VIEW;
+                if(!v?.setMode('wireframe')||!c?.setView('three')||!c?.frame('all',true))throw Error('Wireframe capture failed');
+            }""")
+            page.wait_for_function("window.SWYRL_ENGINE_MODEL_VIEW?.inspect?.()?.mode==='wireframe'")
+            page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
+            page.wait_for_timeout(180)
+            wire_raw=canvas.screenshot(type="jpeg",quality=65,timeout=12000,scale="css")
+            wire=page.evaluate("""src=>new Promise((ok,bad)=>{
+                const im=new Image();im.onerror=bad;im.onload=()=>{
+                    const c=document.createElement('canvas');c.width=420;c.height=Math.max(1,Math.round(im.height*420/im.width));
+                    const ctx=c.getContext('2d');ctx.drawImage(im,0,0,c.width,c.height);
+                    const p=ctx.getImageData(0,0,c.width,c.height).data;let lo=255,hi=0;for(let i=0;i<p.length;i+=16){let x=(p[i]+p[i+1]+p[i+2])/3;lo=Math.min(lo,x);hi=Math.max(hi,x)}
+                    let data='';for(const q of [.68,.52,.38,.25,.16]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<14000)break}
+                    ok({jpeg:data,contrast:hi-lo});
+                };im.src='data:image/jpeg;base64,'+src;
+            })""",base64.b64encode(wire_raw).decode())
+            require(wire["contrast"]>12 and len(wire["jpeg"])<18000,"Wireframe preview is blank or exceeds budget")
+            wire_bytes=base64.b64decode(wire["jpeg"],validate=True)
+            require(wire_bytes[:2]==b"\xff\xd8","Wireframe JPEG missing")
+            # Phase 2: load the finished document, verify exact topology and UV
+            # maps in the native snapshot, then wait for actual GPU upload.
+            install=install_model(doc)
             require(install["build"] and len(install["ids"])==stats["parts"],"Native load receipt missing")
+            texture_count=sum(bool(p.get("uvPaintPNG")) for p in doc["parts"])
+            page.evaluate("()=>{if(!window.SWYRL_ENGINE_MODEL_VIEW?.setMode('shaded'))throw Error('Material view unavailable')}")
+            texture_receipt={"parts":texture_count,"activeGroups":0,"activeUploaded":0}
+            if texture_count:
+                page.wait_for_function("""()=>{const q=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
+                q=page.evaluate("()=>window.SWYRL_ENGINE_TEXTURE_QUEUE.inspect()")
+                texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             frames=[];views=[]
             canvas=page.locator("#viewport")
             canvas.wait_for(state="visible")
@@ -126,7 +167,7 @@ def render(doc,stats):
               const c=document.createElement('canvas');c.width=768;c.height=664;const ctx=c.getContext('2d',{willReadFrequently:true});
               const names=['FRONT','SIDE','REAR','THREE-QUARTER'];const measurements=[];
               images.forEach((im,i)=>{const x=(i%2)*384,y=Math.floor(i/2)*332;ctx.fillStyle='#141827';ctx.fillRect(x,y,384,332);const s=Math.min(384/im.width,306/im.height),w=im.width*s,h=im.height*s;ctx.drawImage(im,x+(384-w)/2,y+24+(306-h)/2,w,h);const p=ctx.getImageData(x,y+24,384,306).data;let min=255,max=0;for(let j=0;j<p.length;j+=16){const v=(p[j]+p[j+1]+p[j+2])/3;min=Math.min(min,v);max=Math.max(max,v)}measurements.push(max-min);ctx.fillStyle='#e5e7ef';ctx.font='13px sans-serif';ctx.fillText(names[i],x+10,y+17);});
-              let data='';for(const q of [.72,.60,.45,.32,.22]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<42000)break}
+              let data='';for(const q of [.72,.60,.45,.32,.22]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<32000)break}
               return {jpeg:data,measurements};
             })""",frames)
             require(min(result["measurements"])>12,"Blank native viewport pixels")
@@ -134,7 +175,8 @@ def render(doc,stats):
             require(image[:2]==b"\xff\xd8" and len(image)<=45000,"Preview byte budget exceeded")
             return {"renderer":"§E","build":install["build"],"viewReceipts":views,
                     "previewSha256":sha(image),"previewJpeg":result["jpeg"],
-                    "visualReview":"pixel-presence-and-view-change-only",
+                    "wireframeSha256":sha(wire_bytes),"wireframeJpeg":wire["jpeg"],"textureReceipt":texture_receipt,
+                    "visualReview":"wireframe-and-material-capture-only",
                     "activeProjectApply":"not_run","rendererSourceSha256":served.get(RUNTIME,""),
                     "pageErrorCount":len(errors),"missingAssetCount":len(missing)}
         finally:
