@@ -143,6 +143,7 @@ def render(doc,stats):
             if texture_count:
                 page.wait_for_function("""()=>{const q=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
                 q=page.evaluate("()=>window.SWYRL_ENGINE_TEXTURE_QUEUE.inspect()")
+                require(q["activeUploaded"]==q["activeGroups"] and q["activeGroups"]>0,"Native texture upload receipt incomplete")
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             frames=[];views=[]
             canvas=page.locator("#viewport")
