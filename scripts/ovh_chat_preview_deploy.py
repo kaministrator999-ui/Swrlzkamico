@@ -1097,6 +1097,8 @@ def deploy_native_worker(rev):
             raw_packet=answer.split(opening,1)[1].split(closing,1)[0]
             packet=job["packet_from_output"](raw_packet.encode())
             if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
+            if not packet.get("wireframeJpeg") or packet.get("wireframeSha256")==packet.get("previewSha256"):raise RuntimeError("Missing distinct native geometry capture")
+            if packet.get("textureReceipt",{}).get("parts",0)<1:raise RuntimeError("Native material stage has no UV-painted component")
             if parent is not None:
                 lineage=packet.get("lineage",{})
                 if lineage.get("parentSha256")!=parent["geometry"]["sha256"] or lineage.get("revision")!=parent.get("lineage",{}).get("revision",1)+1 or "NATIVE_MODEL_REVISION" not in flags:
@@ -1121,12 +1123,16 @@ def deploy_native_worker(rev):
                     break
                 time.sleep(.35)
             if not found:raise RuntimeError("Native packet missing from Station readback: "+label)
-            receipt={k:packet[k] for k in ("name","family","geometry","renderer","build","viewReceipts","previewSha256","visualReview","activeProjectApply")}
+            receipt={k:packet[k] for k in ("name","family","geometry","renderer","build","viewReceipts","previewSha256","wireframeSha256","textureReceipt","visualReview","activeProjectApply")}
             print("SWRLZ_NATIVE_WORKER_RENDER_OK "+json.dumps(receipt,ensure_ascii=False),file=sys.stderr,flush=True)
             # Only synthetic test preview pixels are exposed in the deployment log.
             if family=="authored":
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
+                print("SWRLZ_NATIVE_WORKER_WIREFRAME_JPEG "+packet["wireframeJpeg"],file=sys.stderr,flush=True)
             return packet
+        simple=native_probe("simple-lantern","Render a lantern.","authored")
+        if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
+        print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
         first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session)
         def source(packet):
@@ -1168,6 +1174,7 @@ def deploy_native_worker(rev):
         if rerendered["geometry"]["sha256"]!=recolored["geometry"]["sha256"] or rerendered["lineage"]["changedPartIds"]:
             raise RuntimeError("Rerender changed model source")
         print("SWRLZ_NATIVE_AUTHORING_LIVE_OK",flush=True)
+        print("SWRLZ_NATIVE_WIREFRAME_FINISH_LIVE_OK",flush=True)
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
             if b"SWRLZ_NATIVE_PACKET_UI_V1" not in r.read(8*1024*1024):
                 raise RuntimeError("Native packet UI not served")
