@@ -18,7 +18,7 @@ Allowed arrays (examples illustrate syntax only):
 ["helix","id","#aa8844","metal",[0,0.2,0],1,0.15,2,0.025]
 box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise: 4-8 purposeful parts for a complex first pass, with at most 8 points per custom profile. Prioritize a complete program over excessive detail. For a single edit use one operation. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
 
-DESIGN_SYSTEM="""Design a recognizable editable 3D object in world space. Output {"name":"title","parts":[["id","shape","palette","material",[cx,cy,cz],[width,height,depth]],...]}. All parts share ONE coordinate frame: X left/right (negative left, positive right), Y vertical (floor 0), Z front/back. The last vector is full size, not radius. FIRST plan the main silhouette and dimensions; THEN fit details to it. Parts named left/right should have opposite X centers, matching Y/Z and sizes when symmetrical. For a long handheld object, the grip is long in Y and the working head sits near its upper end, not in front of or behind it. Flat irregular surfaces and cutting edges use plate, not lathe, box or ellipsoid. A plate has broad X/Y dimensions and much smaller Z depth. Choose lathe for radial profiles, tube for bent paths, helix for coils, ellipsoid for rounded solids, box for rectangular volumes. Every requested major component and color should be represented. Material matte,metal,silk,gloss,emissive. Use emissive for a glowing part. Palette obsidian,black,white,silver,gold,crimson,red,emerald,green,blue,cyan,purple,orange,yellow,brown,gray,pink,teal or #RRGGBB. 1-12 distinct components, compact numbers. Use curved volumes, tapered paths and connected anatomy for organic subjects; do not substitute rectangular blocks for organic bodies. Plan connected joints and a recognizable silhouette before decorative features. Example of a signpost (syntax only): {"name":"Sign","parts":[["post","lathe","brown","matte",[0,1,0],[0.15,2,0.15]],["board","plate","gold","metal",[0,1.9,0],[1.2,0.55,0.08]]]}. Return ONLY the requested object's JSON."""
+DESIGN_SYSTEM="""Design a recognizable editable 3D object in world space. Output {"name":"title","parts":[["id","shape","palette","material",[cx,cy,cz],[width,height,depth]],...]}. All parts share ONE coordinate frame: X left/right (negative left, positive right), Y vertical (floor 0), Z front/back. The last vector is full size, not radius. FIRST plan the main silhouette and dimensions; THEN fit details to it. Parts named left/right should have opposite X centers, matching Y/Z and sizes when symmetrical. For a long handheld object, the grip is long in Y and the working head sits near its upper end, not in front of or behind it. Flat irregular surfaces and cutting edges use plate, not lathe, box or ellipsoid. A plate has broad X/Y dimensions and much smaller Z depth. Choose lathe for radial profiles, tube for bent paths, helix for coils, ellipsoid for rounded solids, box for rectangular volumes. Every requested major component and color should be represented. Material matte,metal,silk,gloss,emissive. Use emissive for a glowing part. Palette obsidian,black,white,silver,gold,crimson,red,emerald,green,blue,cyan,purple,orange,yellow,brown,gray,pink,teal or #RRGGBB. 1-12 distinct components, compact numbers. For ordinary functional objects prefer 3-8; complex organic subjects may need 8-12. Use curved volumes, tapered paths and connected anatomy for organic subjects; do not substitute rectangular blocks for organic bodies. Plan connected joints and a recognizable silhouette before decorative features. Example of a signpost (syntax only): {"name":"Sign","parts":[["post","lathe","brown","matte",[0,1,0],[0.15,2,0.15]],["board","plate","gold","metal",[0,1.9,0],[1.2,0.55,0.08]]]}. Return ONLY the requested object's JSON."""
 PARAMETER_SYSTEM="""Create LOCAL shape details for a fixed spatial component plan. The interpreter fits every result to its planned world-space center and full width/height/depth, so DO NOT include positions or sizes again. Output {"params":[...]} in the exact order of the components. Each parameter array: box []; ellipsoid []; lathe [[radius0,radius1,...],sides] with 2-8 positive radial samples ordered bottom to top; the compiler generates evenly spaced heights; tube [[[x,y,z],...],radius,sides]; plate [[[x,y],...]] perimeter in clockwise or counterclockwise order, no crossings or repeated endpoints; helix [turns] (1-4). For plate use 4-8 meaningful outline vertices, not generic rectangles if curved or irregular. Shape coordinates are local and normalized by the compiler. Use 6-16 sides, small decimal numbers. Example post and board: {"params":[[[0.1,0.1],8],[[[-1,-0.5],[1,-0.5],[1,0.5],[-1,0.5]]]]}. This is syntax only. Return the complete requested JSON."""
 
 def resident_model_events(payload):
@@ -135,6 +135,95 @@ def error_reason(exc):
     if isinstance(exc,AssertionError):return "INVALID_GEOMETRY"
     return type(exc).__name__.upper()
 
+def inspect_candidate_pixels(prompt,packet):
+    """Review actual native captures using the resident local Vision service.
+    Station already holds the shared CPU lease for this authoring request.
+    Acquire only the separate Vision lease; never reacquire the CPU lease.
+    Do not start another model or retain user images in the resident slot.
+    """
+    import time,urllib.request
+    import swrlz_vision_runtime as rt
+    fd=None;warm=False
+    try:
+        if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+        fd=rt.lease()
+        if fd is None or rt.resident_pid() is None:raise ValueError("VISION_UNAVAILABLE")
+        warm=True
+        images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
+        content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY as JSON with verdict 'acceptable' or 'revise' and feedback: one concrete geometry correction under 220 characters. Accept only if recognizable; don't require photorealism."}]
+        for image in images:
+            content.append({"type":"text","text":image["name"]})
+            content.append({"type":"image_url","image_url":{"url":image["data"]}})
+        body={"model":rt.MODEL_ID,"messages":[{"role":"user","content":content}],"temperature":0.1,"max_tokens":112,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":False}
+        req=urllib.request.Request("http://127.0.0.1:"+str(rt.PORT)+"/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers(),method="POST")
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        start=time.monotonic();last=start;chunks=[];length=0;terminal=False
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Reviewing the actual wireframe and finished native views with resident Vision."}
+        with opener.open(req,timeout=35) as response:
+            for line in response:
+                now=time.monotonic()
+                if now-start>65 or rt.available()<3*rt.GIB:raise TimeoutError("VISION_REVIEW_BUDGET")
+                if not line.startswith(b"data:"):continue
+                raw=line[5:].strip()
+                if raw==b"[DONE]":terminal=True;break
+                if len(raw)>65536:raise ValueError("VISION_EVENT_BUDGET")
+                obj=json.loads(raw)
+                if obj.get("error"):raise ValueError("VISION_REVIEW_FAILED")
+                for choice in obj.get("choices",[]):
+                    if choice.get("finish_reason")=="stop":terminal=True
+                    piece=choice.get("delta",{}).get("content")
+                    if isinstance(piece,str):
+                        length+=len(piece)
+                        if length>1000:raise ValueError("VISION_OUTPUT_BUDGET")
+                        chunks.append(piece)
+                if now-last>=5:
+                    yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Vision is inspecting native capture pixels."}
+                    last=now
+        if not terminal:raise ValueError("VISION_INCOMPLETE")
+        result=json.loads("".join(chunks))
+        if not isinstance(result,dict) or result.get("verdict") not in ("acceptable","revise") or not isinstance(result.get("feedback"),str):raise ValueError("VISION_REVIEW_SHAPE")
+        feedback=re.sub(r"[\x00-\x1f\x7f]"," ",result["feedback"]).strip()[:220]
+        if not feedback:raise ValueError("VISION_EMPTY_FEEDBACK")
+        # Erase before reporting success; the review is not reusable if erase fails.
+        rt.erase(rt.PORT);warm=False
+        return {"verdict":result["verdict"],"feedback":feedback,"reviewedWireframeSha256":packet["wireframeSha256"],"correction":"not-needed" if result["verdict"]=="acceptable" else "not-applied"}
+    finally:
+        if warm:
+            try:rt.erase(rt.PORT)
+            except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
+        rt.release(fd)
+
+def visual_quality_pass(prompt,doc,generate,packet):
+    from swrlz_native_job import status
+    try:
+        review=yield from inspect_candidate_pixels(prompt,packet)
+    except Exception:
+        yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Visual review could not run safely; the model remains an unreviewed draft.")
+        return {"verdict":"unavailable","feedback":"","correction":"not-applied"},None
+    yield status("NATIVE_MODEL_VISION_RESULT","Vision identified "+("geometry that needs refinement." if review["verdict"]=="revise" else "a recognizable first-pass silhouette."))
+    if review["verdict"]!="revise":return review,None
+    yield status("NATIVE_MODEL_VISION_REPAIR","Refining the initial scratch geometry using the visual critique.")
+    try:
+        # Critique is untrusted model output; only typed, validated mesh edits
+        # can be applied. No tools, filesystem, network or saved scene writes.
+        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(review["feedback"],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Preserve required colors and details. Use replacement or additional geometry where needed. Do not remove existing components."
+        program=yield from inference_program(generate,instruction,doc)
+        new,stats,raw,changes=apply(program,doc)
+        if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
+        old={p["id"]:p for p in doc["parts"]}
+        geometry_changed=bool(changes["addedPartIds"]) or any(p["topologyMesh"]!=old[p["id"]]["topologyMesh"] or p["position"]!=old[p["id"]]["position"] for p in new["parts"] if p["id"] in old)
+        if not geometry_changed:raise ValueError("REVIEW_NO_GEOMETRY_CHANGE")
+        for p in new["parts"]:
+            if p["id"] in old and (p["color"]!=old[p["id"]]["color"] or p["material"]!=old[p["id"]]["material"]):raise ValueError("REVIEW_CHANGED_PALETTE")
+        stats,raw=finish_materials(new,doc)
+        import gzip,base64
+        if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
+        return review,{"family":"authored","raw":raw,"stats":stats,"lineage":None}
+    except Exception:
+        review["correction"]="failed-kept-initial"
+        yield status("NATIVE_MODEL_VISION_UNAVAILABLE","The suggested correction could not be validated; keeping the initial draft.")
+        return review,None
+
 def _author_events(prompt,prior,generate):
     from swrlz_native_job import produce,status
     from native_revision_v1 import source_document
@@ -144,8 +233,8 @@ def _author_events(prompt,prior,generate):
         except Exception:
             yield {"type":"DELTA","text":"The previous model could not be recovered exactly. I have not replaced it."}
             yield {"type":"COMPLETE"};return
-        yield status("NATIVE_MODEL_REVISION","Authoring changes against the previous verified native model.")
         yield {"type":"DELTA","text":"I am continuing from the previous editable native model.\n\n"}
+        yield status("NATIVE_MODEL_REVISION","Authoring changes against the previous verified native model.")
     else:
         yield status("NATIVE_MODEL_ROUTE","Inference-authored native geometry program.")
         yield {"type":"DELTA","text":"I am designing the model with the native §E geometry tools, then I will render its actual editable JSON.\n\n"}
@@ -189,7 +278,8 @@ def _author_events(prompt,prior,generate):
         yield status("NATIVE_MODEL_FAILED","Native modeling program rejected: "+reason)
         yield {"type":"DELTA","text":"The modeling program could not be completed ("+reason+"). "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
         yield {"type":"COMPLETE"};return
-    yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
+    quality=(lambda packet:visual_quality_pass(prompt,doc,generate,packet)) if old is None else None
+    yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage},quality=quality)
 
 # Stream real execution milestones into the existing assistant message. These
 # are public workflow events, not model reasoning or fabricated tool calls.
@@ -206,6 +296,8 @@ def visible_steps(events):
         "NATIVE_MODEL_BUILD":"Open isolated native renderer",
         "NATIVE_MODEL_RENDER":"Capture wireframe and material views",
         "NATIVE_MODEL_WIREFRAME_READY":"Wireframe captured",
+        "NATIVE_MODEL_TEXTURE_UPLOAD":"Upload procedural textures",
+        "NATIVE_MODEL_MATERIAL_VIEWS":"Render finished material views",
         "NATIVE_MODEL_VISION_REVIEW":"Inspect geometry with Vision",
         "NATIVE_MODEL_VISION_REPAIR":"Refine geometry from visual feedback",
         "NATIVE_MODEL_VISION_RESULT":"Visual review completed",
@@ -228,7 +320,7 @@ def visible_steps(events):
                     yield {"type":"DELTA","text":"- "+labels[phase]+"\n"}
             if event.get("type")=="DELTA" and started:
                 # Keep final prose/packet outside the streamed Markdown list.
-                if not event["text"].startswith("\n") and event["text"] and not event["text"].startswith("I am "):
+                if event["text"]:
                     yield {"type":"DELTA","text":"\n"}
                     started=False
             yield event
@@ -292,7 +384,7 @@ def selftest():
         else:text='{"params":[[]]}'
         yield {"type":"DELTA","text":text}
         yield {"type":"COMPLETE"}
-    def fake_produce(prompt,match,revision=None):
+    def fake_produce(prompt,match,revision=None,quality=None):
         assert revision["stats"]["parts"]==1
         yield {"type":"STATUS","phase":"FIXTURE_RENDERED"}
         yield {"type":"COMPLETE"}
