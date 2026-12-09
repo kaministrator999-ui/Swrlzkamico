@@ -312,5 +312,19 @@ def inspect_authoring_details():
                     if isinstance(s,(ast.Assign,ast.YieldFrom,ast.Call)) and re.search(r"\bdispatch\(|\bmeasured_events\(|\bcoder_generate\(",ast.unparse(s)):
                         emit("DETAIL",{"file":name,"function":n.name,"line":s.lineno,"source":ast.unparse(Mask().visit(ast.parse(ast.unparse(s)).body[0]))[:2000]})
     print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+def inspect_vision_readiness():
+    # Read only the public operational readiness API, no user data or keys.
+    import sys
+    sys.path.insert(0,str(ROOT))
+    import swrlz_vision_runtime as rt
+    info={"availableGiB":round(rt.available()/rt.GIB,3),"weightsReady":rt.ready(),"residentReady":rt.resident_pid() is not None,"unhealthy":rt.BAD_FILE.exists(),"readyMarker":rt.READY_FILE.exists()}
+    try:
+        d=json.loads(rt.DIAG_FILE.read_text())
+        for key in ("stage","error"):
+            val=d.get(key)
+            if isinstance(val,str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}",val):info[key]=val
+    except (OSError,ValueError):pass
+    emit("VISION_READINESS",info)
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
 if __name__=="__main__":
-    inspect_authoring_details()
+    inspect_vision_readiness()
