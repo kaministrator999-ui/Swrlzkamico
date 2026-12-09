@@ -207,7 +207,7 @@ def design_grammar():
     base=modeling_grammar(False).split("op ::= ",1)[0]
     lines=base.splitlines()
     # Use only shared lexical rules, replace the root.
-    lines[0]=r'root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"parts\"" ws ":" ws "[" ws component ("," ws component){0,7} "]" ws "}" ws'
+    lines[0]=r'root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"parts\"" ws ":" ws "[" ws component ("," ws component){0,11} "]" ws "}" ws'
     lines.append('shape ::= ('+' | '.join(_grammar_literal(x) for x in INFERRED_SHAPES)+') ws')
     lines.append('palette ::= color | ('+' | '.join(_grammar_literal(x) for x in PALETTE)+') ws')
     lines.append('component ::= "[" ws id "," ws shape "," ws palette "," ws material "," ws vec3 "," ws pos3 "]" ws')
@@ -292,7 +292,7 @@ def validate_spatial_design(rows,prompt):
 def validate_design(design,prompt):
     if not isinstance(design,dict) or set(design)!={"name","parts"}:fail("DESIGN_SHAPE")
     label(design["name"],80)
-    rows=sequence(design["parts"],1,8)
+    rows=sequence(design["parts"],1,12)
     ids=set();palette=set()
     # IDs are compiler-owned for newly created models. Keep the first name,
     # reserve other original names, and suffix collisions without losing parts.
