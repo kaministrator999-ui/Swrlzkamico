@@ -579,7 +579,7 @@ def finish_materials(doc,prior=None):
         if before is None:
             if not p.get("uvPaintPNG"):p.update(procedural_paint(p))
             continue
-        if p.get("color")==before.get("color") and p.get("material")==before.get("material"):continue
+        if p.get("color")==before.get("color") and p.get("material")==before.get("material") and p.get("uvPaintPNG")==before.get("uvPaintPNG"):continue
         owned=procedural_paint(before)
         if before.get("uvPaintPNG") and (not owned or before["uvPaintPNG"]!=owned["uvPaintPNG"]):continue
         # Don't silently change the appearance of historical material-only assets.
