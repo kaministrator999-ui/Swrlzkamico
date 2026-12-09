@@ -64,6 +64,17 @@ def packet_from_output(raw):
         expected=sum(bool(p.get("uvPaintPNG")) for p in data["parts"])
         if receipt.get("parts")!=expected:raise ValueError("Native texture receipt mismatch")
         if expected and (not receipt.get("activeGroups") or receipt.get("activeGroups")!=receipt.get("activeUploaded")):raise ValueError("Native texture upload incomplete")
+    quality=packet.get("qualityReview")
+    if quality is not None:
+        if not isinstance(quality,dict) or quality.get("verdict") not in ("acceptable","revise","unavailable"):
+            raise ValueError("Invalid quality review receipt")
+        correction=quality.get("correction")
+        if correction not in ("not-needed","not-applied","failed-kept-initial","captured"):
+            raise ValueError("Invalid quality correction receipt")
+        if quality["verdict"]!="unavailable":
+            digest=quality.get("reviewedWireframeSha256","")
+            if not re.fullmatch("[a-f0-9]{64}",digest) or (correction!="captured" and digest!=packet.get("wireframeSha256")):
+                raise ValueError("Quality review source mismatch")
     return packet
 
 def acquire_worker():
