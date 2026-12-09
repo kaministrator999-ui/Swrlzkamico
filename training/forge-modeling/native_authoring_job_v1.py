@@ -65,11 +65,12 @@ def resident_model_events(payload):
     if count==0:raise ValueError("AUTHORING_EMPTY")
     yield {"type":"COMPLETE"}
 
-def inference_program(generate,prompt,prior,repair=None):
+def inference_program(generate,prompt,prior,repair=None,*,limit=None):
     """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
     instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
     payload={"prompt":instruction,"history":[],"revision":prior is not None}
+    if limit is not None:payload["max_tokens"]=limit
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
         payload["max_tokens"]=740
@@ -207,7 +208,7 @@ def visual_quality_pass(prompt,doc,generate,packet):
         # Critique is untrusted model output; only typed, validated mesh edits
         # can be applied. No tools, filesystem, network or saved scene writes.
         instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(review["feedback"],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Preserve required colors and details. Use replacement or additional geometry where needed. Do not remove existing components."
-        program=yield from inference_program(generate,instruction,doc)
+        program=yield from inference_program(generate,instruction,doc,limit=420)
         new,stats,raw,changes=apply(program,doc)
         if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
         old={p["id"]:p for p in doc["parts"]}
@@ -307,7 +308,8 @@ def visible_steps(events):
         "NATIVE_MODEL_FAILED":"Modeling stage failed",
         "NATIVE_MODEL_REVISION":"Load previous native model",
     }
-    seen=set();started=False
+    import time
+    seen=set();started=False;last_heartbeat=time.monotonic()
     try:
         for event in events:
             if event.get("type")=="STATUS":
@@ -318,6 +320,13 @@ def visible_steps(events):
                         yield {"type":"DELTA","text":"**Modeling activity**\n\n"}
                         started=True
                     yield {"type":"DELTA","text":"- "+labels[phase]+"\n"}
+                    last_heartbeat=time.monotonic()
+                elif started and phase in ("NATIVE_MODEL_DECODING","NATIVE_MODEL_RENDER","NATIVE_MODEL_VISION_REVIEW") and time.monotonic()-last_heartbeat>=15:
+                    message=event.get("reason","")
+                    # Display only fixed-format public worker progress, not model content.
+                    if re.fullmatch(r"Authoring geometry program; \d+ characters generated\.|Native renderer is still working; elapsed \d+ seconds\.|Vision is inspecting native capture pixels\.",message):
+                        yield {"type":"DELTA","text":"- "+message+"\n"}
+                        last_heartbeat=time.monotonic()
             if event.get("type")=="DELTA" and started:
                 # Keep final prose/packet outside the streamed Markdown list.
                 if event["text"]:
@@ -435,5 +444,21 @@ def selftest():
     progress=list(visible_steps(iter([{"type":"DELTA","text":"Starting.\n\n"},{"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"fixture"},{"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"duplicate"},{"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"fixture"},{"type":"DELTA","text":"Finished."},{"type":"COMPLETE"}])))
     visible="".join(e.get("text","") for e in progress)
     assert visible.count("Plan component layout")==1 and "- Construct native geometry" in visible and "\n\nFinished." in visible
+    # A real review receipt may drive one edit of a disposable candidate;
+    # it must not misrepresent whether the final candidate was re-reviewed.
+    def fake_review(prompt,packet):
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"fixture"}
+        return {"verdict":"revise","feedback":"Raise the orb","reviewedWireframeSha256":"a"*64,"correction":"not-applied"}
+    def fake_edit(payload):
+        assert payload.get("max_tokens")==420 and "Raise the orb" in payload["prompt"]
+        yield {"type":"DELTA","text":'{"name":"Lamp","ops":[["translate","orb",[0,0.1,0]]]}'}
+        yield {"type":"COMPLETE"}
+    with patch(__name__+".inspect_candidate_pixels",fake_review):
+        gen=visual_quality_pass("Render a lamp.",doc,fake_edit,{"wireframeSha256":"a"*64})
+        try:
+            while True:next(gen)
+        except StopIteration as done:review,replacement=done.value
+    assert review["verdict"]=="revise" and replacement and replacement["stats"]["parts"]==2
+    assert doc["parts"][1]["position"]==[0,0,0]
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
