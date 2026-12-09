@@ -146,9 +146,11 @@ def inspect_candidate_pixels(prompt,packet):
     import swrlz_vision_runtime as rt
     fd=None;warm=False
     try:
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Checking resident Vision readiness and memory admission."}
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         fd=rt.lease()
-        if fd is None or rt.resident_pid() is None:raise ValueError("VISION_UNAVAILABLE")
+        if fd is None:raise ValueError("VISION_LEASE_BUSY")
+        if rt.resident_pid() is None:raise ValueError("VISION_RESIDENT_NOT_READY")
         warm=True
         images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
         content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY as JSON with verdict 'acceptable' or 'revise' and feedback: one concrete geometry correction under 220 characters. Accept only if recognizable; don't require photorealism."}]
@@ -198,9 +200,11 @@ def visual_quality_pass(prompt,doc,generate,packet):
     from swrlz_native_job import status
     try:
         review=yield from inspect_candidate_pixels(prompt,packet)
-    except Exception:
-        yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Visual review could not run safely; the model remains an unreviewed draft.")
-        return {"verdict":"unavailable","feedback":"","correction":"not-applied"},None
+    except Exception as exc:
+        reason=error_reason(exc)
+        # Fixed error codes only, never private service responses or credentials.
+        yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Visual review unavailable: "+reason+". The model remains an unreviewed draft.")
+        return {"verdict":"unavailable","feedback":"","correction":"not-applied","reason":reason},None
     yield status("NATIVE_MODEL_VISION_RESULT","Vision identified "+("geometry that needs refinement." if review["verdict"]=="revise" else "a recognizable first-pass silhouette."))
     if review["verdict"]!="revise":return review,None
     yield status("NATIVE_MODEL_VISION_REPAIR","Refining the initial scratch geometry using the visual critique.")
@@ -299,6 +303,7 @@ def visible_steps(events):
         "NATIVE_MODEL_WIREFRAME_READY":"Wireframe captured",
         "NATIVE_MODEL_TEXTURE_UPLOAD":"Upload procedural textures",
         "NATIVE_MODEL_MATERIAL_VIEWS":"Render finished material views",
+        "NATIVE_MODEL_VISION_ADMISSION":"Check Vision readiness",
         "NATIVE_MODEL_VISION_REVIEW":"Inspect geometry with Vision",
         "NATIVE_MODEL_VISION_REPAIR":"Refine geometry from visual feedback",
         "NATIVE_MODEL_CORRECTED_RENDER":"Render corrected geometry",
@@ -467,5 +472,20 @@ def selftest():
     orig=next(p for p in doc["parts"] if p["id"]=="orb")
     moved=next(p for p in revised["parts"] if p["id"]=="orb")
     assert abs(moved["position"][1]-orig["position"][1]-.1)<1e-6
+    # Admission failures must be diagnosable and must not call the service.
+    dummy=SimpleNamespace(available=lambda:5*1024**3,GIB=1024**3,lease=lambda:None,release=lambda fd:None)
+    with patch.dict(sys.modules,{"swrlz_vision_runtime":dummy}):
+        gen=inspect_candidate_pixels("Render a lamp.",{})
+        assert next(gen)["phase"]=="NATIVE_MODEL_VISION_ADMISSION"
+        try:next(gen)
+        except ValueError as exc:assert str(exc)=="VISION_LEASE_BUSY"
+        else:raise AssertionError("busy lease accepted")
+    with patch.dict(sys.modules,{"swrlz_vision_runtime":dummy}):
+        result=visual_quality_pass("Render a lamp.",doc,fake_edit,{})
+        events=[]
+        try:
+            while True:events.append(next(result))
+        except StopIteration as done:failure,_=done.value
+        assert failure["reason"]=="VISION_LEASE_BUSY" and any("VISION_LEASE_BUSY" in e.get("reason","") for e in events)
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()

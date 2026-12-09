@@ -1056,6 +1056,29 @@ def deploy_native_worker(rev):
             changed.append(p)
         subprocess.run([PYTHON,"-c","from ovh_chat import app"],cwd=PREVIEW,check=True,timeout=45)
         restart()
+        # A healthy HTTP endpoint does not mean the resident vision service
+        # has finished prewarming. Do not let the synthetic text probes
+        # monopolize its shared CPU admission immediately after restart.
+        readiness_script="""import json, re, time
+import swrlz_vision_runtime as rt
+deadline=time.monotonic()+120
+while True:
+    info={"availableGiB":round(rt.available()/rt.GIB,3),"weightsReady":rt.ready(),"residentReady":rt.resident_pid() is not None,"unhealthy":rt.BAD_FILE.exists()}
+    try:
+        diagnostic=json.loads(rt.DIAG_FILE.read_text())
+        for k in ("stage","error"):
+            value=diagnostic.get(k)
+            if isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}",value):info[k]=value
+    except (OSError,ValueError):pass
+    if info["residentReady"] and info["availableGiB"]>=3.5 and not info["unhealthy"]:
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info}),flush=True)
+        break
+    if time.monotonic()>=deadline:
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info}),flush=True)
+        raise RuntimeError("Resident Vision not ready after restart")
+    time.sleep(2)
+"""
+        subprocess.run([PYTHON,"-c",readiness_script],cwd=PREVIEW,check=True,timeout=140)
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
