@@ -455,12 +455,17 @@ def selftest():
         assert payload.get("max_tokens")==420 and "Raise the orb" in payload["prompt"]
         yield {"type":"DELTA","text":'{"name":"Lamp","ops":[["translate","orb",[0,0.1,0]]]}'}
         yield {"type":"COMPLETE"}
+    before=json.dumps(doc,sort_keys=True)
     with patch(__name__+".inspect_candidate_pixels",fake_review):
         gen=visual_quality_pass("Render a lamp.",doc,fake_edit,{"wireframeSha256":"a"*64})
         try:
             while True:next(gen)
         except StopIteration as done:review,replacement=done.value
     assert review["verdict"]=="revise" and replacement and replacement["stats"]["parts"]==2
-    assert doc["parts"][1]["position"]==[0,0,0]
+    assert json.dumps(doc,sort_keys=True)==before
+    revised=json.loads(replacement["raw"])
+    orig=next(p for p in doc["parts"] if p["id"]=="orb")
+    moved=next(p for p in revised["parts"] if p["id"]=="orb")
+    assert abs(moved["position"][1]-orig["position"][1]-.1)<1e-6
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
