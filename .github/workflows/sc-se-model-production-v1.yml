@@ -27,6 +27,7 @@ jobs:
           python3 training/forge-modeling/native_handoff_policy_v1.py
           python3 training/forge-modeling/swrlz_native_job.py
           python3 training/forge-modeling/native_job_controls_v1.py
+          python3 training/forge-modeling/native_autonomous_qa_v1.py
           python3 training/forge-modeling/native_revision_v1.py
           python3 training/forge-modeling/native_authoring_v1.py
           python3 training/forge-modeling/native_authoring_job_v1.py
