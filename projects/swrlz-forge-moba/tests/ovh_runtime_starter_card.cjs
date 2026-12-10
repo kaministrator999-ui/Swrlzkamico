@@ -48,6 +48,9 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    frame:document.getElementById('seChatFrame')?.src||null,uv:window.SWYRL_ENGINE_UV_UNWRAP.status(),
    signalLost:!document.getElementById('se476SignalLost').hidden}));
   assert(info.bridge,JSON.stringify(info));
+  assert(await page.evaluate(()=>typeof window.SWYRL_ENGINE_MOUSE_DELTA_DIAGNOSTICS?.status==='function'),
+    'Android captured-mouse origin guard is absent from delivered runtime');
+  console.log('SE557_ANDROID_MOUSE_DELTA_DELIVERY_PRESENT');
   if(accountOrigin)assert(info.frame?.startsWith('https://kamiloki-swyrlz.hf.space/'),JSON.stringify(info));
   else assert.equal(info.frame,null,'Credentialed HF panel must not mount on unapproved OVH origin');
   assert(!info.signalLost,'False outage while account is initializing');
