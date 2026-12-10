@@ -67,6 +67,20 @@ def main():
             assert packet.get("wireframeJpeg"), "Live worker must supply actual wireframe"
             page.wait_for_function("document.querySelector('[data-native-packet] img[data-native-view=wireframe]')?.naturalWidth>0")
             assert page.locator("[data-native-packet] img").count()==2
+            # Every image enlarges from the exact SHA-verified capture.
+            page.locator("[data-native-packet] img[data-native-view=material]").click()
+            assert page.locator("[data-native-lightbox=true][role=dialog]").count()==1
+            stage=page.locator("[data-native-zoom-stage]")
+            assert stage.count()==1
+            page.keyboard.press("+")
+            scale=page.locator("[data-native-lightbox] img").evaluate("(n)=>n.style.transform")
+            assert "scale(" in scale and "scale(1)" not in scale
+            page.get_by_role("button",name="Close enlarged render").click()
+            assert page.locator("[data-native-lightbox]").count()==0
+            page.locator("[data-native-packet] img[data-native-view=wireframe]").click()
+            assert page.locator("[data-native-lightbox]").count()==1
+            page.keyboard.press("Escape")
+            assert page.locator("[data-native-lightbox]").count()==0
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             with page.expect_download(timeout=15000) as wire_event:
                 page.get_by_role("button",name="Save wireframe").click()
