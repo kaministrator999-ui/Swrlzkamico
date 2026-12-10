@@ -3,11 +3,11 @@
   "requestedBy": "owner via ChatGPT",
   "intent": "manual GitHub Actions deployment to OVH production after administrator-installed publisher gate passed",
   "operation": "deploy",
-  "sourceSeal": "c42a011caf7c048057dcb4bc31e710280f18795bbbef0df1cf1a1703e03b0664",
+  "sourceSeal": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "stagedManifest": ".deploy/engine-runtime/payload/manifest.json",
-  "stagedBuildRun": 48488244075,
+  "stagedBuildRun": 48506409544,
   "publisherPinCommit": "b3e94da75f36b3e507d9c9ec10101226f7aa53b5",
-  "reason": "Retry OVH restricted GitHub Actions production deployment of verified v11.557 Android Bluetooth mouse model-drag fix after owner confirmed root-owned publisher now passes both checks",
-  "attempt": 3,
-  "previousFailure": "Attempt 2 failed due to prior root-owned publisher SEALED_SOURCE; owner reports upgraded publisher is installed and checks pass"
+  "reason": "Owner confirmed the root-owned §E publisher check passed; deploy sealed v11.558 Chrome Desktop-site Bluetooth mouse gizmo no-teleport fix to OVH using existing restricted workflow.",
+  "attempt": 4,
+  "previousFailure": "Staging and Chromium QA passed, production promoter stopped at root-owned publisher old source SHA; owner has now installed new approved publisher and reports both checks passed."
 }
