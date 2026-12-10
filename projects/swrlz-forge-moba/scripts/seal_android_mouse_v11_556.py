@@ -17,9 +17,9 @@ sys.path.insert(0,str(ROOT))
 from build_space import load_patch
 
 MANIFEST=ROOT/'source-manifest.json'
-PATCH='patches/v11_556_android_bluetooth_gizmo_drag.py'
-PREVIOUS='patches/v11_552_uv_texture_alignment.py'
-NAME='§wyrl§ Engine v11.552 Android Bluetooth mouse gizmo hotfix'
+PATCH='patches/v11_557_mouse_drag_origin_guard.py'
+PREVIOUS='patches/v11_556_android_bluetooth_gizmo_drag.py'
+NAME='§wyrl§ Engine v11.552 Android captured-mouse origin hotfix'
 
 def main():
     m=json.loads(MANIFEST.read_text(encoding='utf8'))
@@ -41,6 +41,8 @@ def main():
         html=load_patch(ROOT/rel)(html)
     assert html.count('Android Bluetooth mouse: preserve stable absolute pointer coordinates.')==1
     assert html.count('if(!atelierMeshDrag)atelierMeshGizmoBuild();')==1
+    assert html.count('SWYRL_ENGINE_MOUSE_DELTA_DIAGNOSTICS')==1
+    assert html.count('When Android transfers')==0
     data=html.encode('utf8')
     m['patches']=ordered
     m['finalBytes']=len(data)
@@ -48,7 +50,7 @@ def main():
     m['name']=NAME
     m['finalArtifact']='swyrl_engine_v11_552.html'
     MANIFEST.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
-    print('SE556_MOUSE_HOTFIX_SEALED',len(ordered),m['finalBytes'],m['finalSha256'],flush=True)
+    print('SE557_MOUSE_ORIGIN_HOTFIX_SEALED',len(ordered),m['finalBytes'],m['finalSha256'],flush=True)
 
 if __name__=='__main__':
     main()
