@@ -1,0 +1,11 @@
+{
+  "schema": "swrlz-engine-runtime-promotion-v1",
+  "requestedBy": "owner via ChatGPT",
+  "intent": "manual GitHub Actions deployment to OVH production after administrator-installed publisher gate passed",
+  "operation": "deploy",
+  "sourceSeal": "1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41",
+  "stagedManifest": ".deploy/engine-runtime/payload/manifest.json",
+  "stagedBuildRun": 48477115172,
+  "publisherPinCommit": "3cc18012065ad8ef925f0561464532174e678c8d",
+  "reason": "Finish Bluetooth mouse transform-gizmo no-jump fix; verify production deployment"
+}
