@@ -12,6 +12,7 @@ on:
       - 'training/forge-modeling/native_revision_v1.py'
       - 'training/forge-modeling/native_authoring_v1.py'
       - 'training/forge-modeling/native_authoring_job_v1.py'
+      - 'training/forge-modeling/native_job_controls_v1.py'
       - 'training/forge-modeling/swrlz_native_job.py'
       - 'training/forge-modeling/swrlz_native_geometry.py'
       - 'training/forge-modeling/native_packet_ui_v1.js'
