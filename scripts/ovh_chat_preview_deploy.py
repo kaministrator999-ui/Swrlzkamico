@@ -1009,6 +1009,25 @@ def patch_composer_double_enter(source):
     source=source.replace("Enter to send</div><div class=\"setting-help\">When off, Enter inserts a newline. Ctrl/⌘ + Enter still sends.","Double Enter to send</div><div class=\"setting-help\">Single Enter inserts a newline. Two quick Enters send when enabled. Shift + Enter always inserts a newline. Ctrl/⌘ + Enter still sends.")
     return source
 
+def patch_vision_capacity_gate(installed,canonical):
+    """Upgrade only the resident startup threshold without changing Vision APIs.
+
+    The native model loader already requires >=7 GiB and retains post-load
+    3.5 GiB and emergency 2 GiB pressure guards. The manager formerly required
+    7.5 GiB; use a 256 MiB margin above the model-loader admission threshold.
+    """
+    old="if RESIDENT is None and resident_pid() is None and available()>=int(7.5*GIB) and ready():"
+    new="if RESIDENT is None and resident_pid() is None and available()>=int(7.25*GIB) and ready():"
+    if canonical.count(new)!=1 or old in canonical:
+        raise RuntimeError("Canonical Vision capacity gate drift")
+    if installed.count(new)==1 and old not in installed:
+        return installed
+    if installed.count(old)!=1 or new in installed:
+        raise RuntimeError("Installed Vision capacity gate drift")
+    result=installed.replace(old,new)
+    compile(result,"swrlz_vision_runtime.py","exec")
+    return result
+
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
@@ -1035,6 +1054,12 @@ def deploy_native_worker(rev):
     updates[router]=author_helpers["patch_router"](revision_helpers["patch_router"](route_helpers["patch_router_history"](router_before))).encode()
     station=PREVIEW/"station.py"
     updates[station]=control_helpers["patch_station"](revision_helpers["patch_station"](station.read_text())).encode()
+    # Patch the already-installed Vision module in place with exact drift
+    # checks. Never replace its other routing/auth/lease logic.
+    vision_runtime=PREVIEW/"swrlz_vision_runtime.py"
+    updates[vision_runtime]=patch_vision_capacity_gate(
+        vision_runtime.read_text(),
+        (SOURCE/"scripts/ovh_vision_runtime.py").read_text()).encode()
     before=ui.read_text()
     script=(helper_dir/"native_packet_ui_v1.js").read_text()
     if "</script" in script.lower() or "SWRLZ_NATIVE_PACKET_UI_V1" not in script:
@@ -1282,7 +1307,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
