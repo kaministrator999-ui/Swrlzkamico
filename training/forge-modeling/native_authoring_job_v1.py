@@ -203,7 +203,7 @@ def inspect_candidate_pixels(prompt,packet):
             except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
         rt.release(fd)
 
-def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None):
+def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None,steering=""):
     from swrlz_native_job import status
     try:
         review=(yield from inspect_candidate_pixels(prompt,packet)) if review_override is None else review_override
@@ -219,7 +219,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # Critique is untrusted model output; only typed, validated mesh edits
         # can be applied. No tools, filesystem, network or saved scene writes.
         inspection={"priority":review["feedback"],"defects":review.get("defects",[])[:4]}
-        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the most important listed defects first. Preserve required colors, existing good geometry and details. Use replacement or additional geometry where needed. Do not remove existing components."
+        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the most important listed defects first. Preserve required colors, existing good geometry and details. Use replacement or additional geometry where needed. Do not remove existing components."
         program=yield from inference_program(generate,instruction,doc,limit=420)
         new,stats,raw,changes=apply(program,doc)
         if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
@@ -237,7 +237,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","The suggested correction could not be validated; keeping the initial draft.")
         return review,None
 
-def _author_events(prompt,prior,generate):
+def _author_events(prompt,prior,generate,request_id="",thread_id=""):
     from swrlz_native_job import produce,status,produce_autonomous
     from native_revision_v1 import source_document
     old=None
@@ -294,16 +294,16 @@ def _author_events(prompt,prior,generate):
     if old is None:
         # Every next review must inspect the exact latest exported JSON/render,
         # not the original doc or a substitute reference image.
-        quality=lambda packet,allow_repair=True,review_override=None:visual_quality_pass(
-            prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override)
-        yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality)
+        quality=lambda packet,allow_repair=True,review_override=None,steering="":visual_quality_pass(
+            prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering)
+        yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality,request_id=request_id,thread_id=thread_id)
     else:
         yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
 
 # Stream real execution milestones into the existing assistant message. These
 # are public workflow events, not model reasoning or fabricated tool calls.
-def author_events(prompt,prior,generate):
-    yield from visible_steps(_author_events(prompt,prior,generate))
+def author_events(prompt,prior,generate,request_id="",thread_id=""):
+    yield from visible_steps(_author_events(prompt,prior,generate,request_id=request_id,thread_id=thread_id))
 
 def visible_steps(events):
     labels={
@@ -328,6 +328,9 @@ def visible_steps(events):
         "NATIVE_MODEL_AUTONOMOUS_CONTINUE":"Continue refining geometry",
         "NATIVE_MODEL_REFINEMENT_PENDING":"Refinement list retained",
         "NATIVE_MODEL_QUALITY_ACCEPTED":"Geometry accepted by Vision",
+        "NATIVE_MODEL_PAUSED":"Paused at completed checkpoint",
+        "NATIVE_MODEL_STOPPED":"Stopped at completed checkpoint",
+        "NATIVE_MODEL_STEERING":"Applying queued user direction",
         "NATIVE_MODEL_REPAIR":"Repair rejected candidate",
         "NATIVE_MODEL_READY":"Verify native source and captures",
         "NATIVE_MODEL_FAILED":"Modeling stage failed",
@@ -391,11 +394,19 @@ def patch_router(source):
                     from swrlz_native_job import revise_events as _legacy_revision
                     yield from _legacy_revision(_author_prompt,_author_prior)
                     return
-            yield from _native_author(_author_prompt,_author_prior,_native_resident_events)
+            yield from _native_author(_author_prompt,_author_prior,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))
             return
         if _author_native_intent(_author_prompt) and not _author_recipe.search(_author_prompt):
-            yield from _native_author(_author_prompt,None,_native_resident_events)
+            yield from _native_author(_author_prompt,None,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))
             return""","author_events as _native_author, resident_model_events as _native_resident_events","SWRLZ_NATIVE_AUTHORING_ROUTER_V1",module="native_authoring_job_v1")
+    # Upgrade the already-installed router as well as fresh installations.
+    old_call="yield from _native_author(_author_prompt,_author_prior,_native_resident_events)"
+    new_call="yield from _native_author(_author_prompt,_author_prior,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
+    old_first="yield from _native_author(_author_prompt,None,_native_resident_events)"
+    new_first="yield from _native_author(_author_prompt,None,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
+    source=source.replace(old_call,new_call).replace(old_first,new_first)
+    if new_call not in source or new_first not in source:
+        raise ValueError("NATIVE_CONTROL_ROUTER_SOURCE_DRIFT")
     # Separate marker upgrades already-installed routers without replacing the
     # previously verified natural-language route or unrelated dispatch hooks.
     return _insert(source,"dispatch", """if isinstance(payload,dict):
