@@ -568,7 +568,7 @@ def selftest():
     moved=next(p for p in revised["parts"] if p["id"]=="orb")
     assert abs(moved["position"][1]-orig["position"][1]-.1)<1e-6
     # Admission failures must be diagnosable and must not call the service.
-    dummy=SimpleNamespace(available=lambda:5*1024**3,GIB=1024**3,lease=lambda:None,release=lambda fd:None)
+    dummy=SimpleNamespace(available=lambda:5*1024**3,GIB=1024**3,resident_pid=lambda:123,lease=lambda wait=0:None,release=lambda fd:None)
     with patch.dict(sys.modules,{"swrlz_vision_runtime":dummy}):
         gen=inspect_candidate_pixels("Render a lamp.",{})
         assert next(gen)["phase"]=="NATIVE_MODEL_VISION_ADMISSION"
