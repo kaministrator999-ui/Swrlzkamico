@@ -220,7 +220,11 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # can be applied. No tools, filesystem, network or saved scene writes.
         inspection={"priority":review["feedback"],"defects":review.get("defects",[])[:4]}
         instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the most important listed defects first. Preserve required colors, existing good geometry and details. Use replacement or additional geometry where needed. Do not remove existing components."
-        program=yield from inference_program(generate,instruction,doc,limit=820)
+        # Keep each autonomous correction bounded: a single targeted mesh edit
+        # should not monopolize the resident coder after the first verified
+        # render + Vision checkpoint. Unsupported/truncated edits leave the
+        # immutable checkpoint available for the next user-guided turn.
+        program=yield from inference_program(generate,instruction,doc,limit=520)
         new,stats,raw,changes=apply(program,doc)
         if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
         old={p["id"]:p for p in doc["parts"]}
@@ -535,7 +539,7 @@ def selftest():
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"fixture"}
         return {"verdict":"revise","feedback":"Raise the orb","reviewedWireframeSha256":"a"*64,"correction":"not-applied"}
     def fake_edit(payload):
-        assert payload.get("max_tokens")==820 and "Raise the orb" in payload["prompt"]
+        assert payload.get("max_tokens")==520 and "Raise the orb" in payload["prompt"]
         yield {"type":"DELTA","text":'{"name":"Lamp","ops":[["translate","orb",[0,0.1,0]]]}'}
         yield {"type":"COMPLETE"}
     before=json.dumps(doc,sort_keys=True)
