@@ -221,6 +221,8 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
     quality=packet.get("qualityReview") or {}
     verdict=quality.get("verdict","unavailable")
     feedback=str(quality.get("feedback") or "").strip()[:220]
+    defects=quality.get("defects") if isinstance(quality.get("defects"),list) else []
+    defects=[str(item).strip()[:180] for item in defects[:4] if isinstance(item,str) and item.strip()]
     yield status("NATIVE_MODEL_CHECKPOINT",
         "Checkpoint "+str(number)+"/"+str(max_checkpoints)+" saved after render and Vision analysis: "+
         str(g["parts"])+" parts, "+str(g["triangles"])+" triangles; "+verdict+".")
@@ -228,7 +230,8 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
            str(g["parts"])+" editable parts; "+str(g["triangles"])+" triangles. "+
            "Vision: "+verdict+". "+
            (("Next geometry correction: "+feedback+". ") if feedback and verdict=="revise" else "")+
-           "The source is unmodified by inspection. No active §E project was changed.\n\n")
+           "The source is unmodified by inspection. No active §E project was changed.\n\n"+
+           (("**Observed defects**\n"+"".join("- "+item+"\n" for item in defects)+"\n") if defects else ""))
     yield {"type":"DELTA","text":prose}
     body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
     for i in range(0,len(body),1800):
@@ -283,11 +286,21 @@ def produce_autonomous(prompt,revision,quality):
             latest=yield from capture_native_packet("authored",replacement)
             if latest["geometry"]["sha256"]==packet["geometry"]["sha256"]:
                 raise ValueError("AUTO_REFINEMENT_NO_PROGRESS")
+            from native_revision_v1 import source_document,digest
+            before={p["id"]:digest(p) for p in source_document(packet)["parts"]}
+            after={p["id"]:digest(p) for p in source_document(latest)["parts"]}
+            removed=sorted(before.keys()-after.keys())
+            if removed:
+                raise ValueError("AUTONOMOUS_REMOVED_EXISTING_PART")
+            changed=sorted(k for k in before.keys()&after.keys() if before[k]!=after[k])
+            added=sorted(after.keys()-before.keys())
+            if not changed and not added:
+                raise ValueError("AUTONOMOUS_NO_GEOMETRY_EDIT")
             latest["lineage"]={"revision":number+1,
                 "parentSha256":packet["geometry"]["sha256"],
                 "operation":{"op":"vision-guided-targeted-revision"},
-                "changedPartIds":[],"addedPartIds":[],"removedPartIds":[],
-                "preservedParts":packet["geometry"]["parts"]}
+                "changedPartIds":changed,"addedPartIds":added,"removedPartIds":removed,
+                "preservedParts":len(before)-len(changed)}
             packet=latest
             yield status("NATIVE_MODEL_CORRECTED_RENDER",
                          "Corrected geometry rendered; preparing independent Vision reinspection.")
