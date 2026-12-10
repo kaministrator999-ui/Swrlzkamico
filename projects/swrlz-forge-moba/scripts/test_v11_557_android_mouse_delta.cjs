@@ -6,9 +6,7 @@ const vm=require('node:vm');
 const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const source=fs.readFileSync(path.join(root,'runtime/model_atelier_desktop_edit_v11_76.js'),'utf8')+
- 'function atelierMeshToolbarRefresh(){\
- atelierMeshGizmoBuild();\
- atelierMeshToolbarPosition();\\n}\\nfunction atelierMeshPrimitiveDensityGeometry(){}\\n';
+ 'function atelierMeshToolbarRefresh(){\n atelierMeshGizmoBuild();\n atelierMeshToolbarPosition();\n}\nfunction atelierMeshPrimitiveDensityGeometry(){}\n';
 const py=[
  'import importlib.util,sys',
  "p='projects/swrlz-forge-moba/patches/v11_557_mouse_drag_origin_guard.py'",
