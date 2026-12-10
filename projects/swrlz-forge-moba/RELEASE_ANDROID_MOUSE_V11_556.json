@@ -5,6 +5,6 @@
   "patch": "patches/v11_557_mouse_drag_origin_guard.py",
   "description": "Preserve client pointer coordinates on Android mouse drag, do not recreate selected gizmo during drag, retain desktop pointer-lock and touch controls.",
   "verification": "Run v11.556 + v11.557 desktop/Android/touch regressions, reconstruct 528 patches, verify sealed runtime and native source signatures. Hold production release for owner acceptance and authorized publisher pin.",
-  "request": 3,
-  "previousFailure": "Owner confirmed snap persisted after v11.556; earlier v11.68 had already suppressed gizmo rebuilding. New patch defends against Android captured-pointer clientX/Y discontinuities and exposes bounded diagnostics."
+  "request": 4,
+  "previousFailure": "Regression fixture incorrectly loaded only the v11.76 runtime instead of composing v11.556 pointer-lock suppression. Fixed fixture to run v11.556 then v11.557 and corrected JS escaped newlines."
 }
