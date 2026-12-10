@@ -237,7 +237,7 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
     for i in range(0,len(body),1800):
         yield {"type":"DELTA","text":body[i:i+1800]}
 
-def produce_autonomous(prompt,revision,quality):
+def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
     """Bounded autonomous review loop. Never mark unreviewed revisions as passed.
 
     Each iteration: capture actual native render -> Vision checks those pixels ->
@@ -247,6 +247,7 @@ def produce_autonomous(prompt,revision,quality):
     """
     if not callable(quality) or revision.get("family")!="authored" or revision.get("lineage") is not None:
         raise ValueError("AUTONOMOUS_SCOPE_INVALID")
+    from native_job_controls_v1 import checkpoint_control,job_finished
     try:
         packet=yield from capture_native_packet("authored",revision)
     except Exception:
@@ -268,12 +269,24 @@ def produce_autonomous(prompt,revision,quality):
         packet["qualityReview"]=review
         packet["visualReview"]="vision-"+review["verdict"]
         packet["checkpoint"]={"number":number,"maxCheckpoints":MAX_AUTONOMOUS_CHECKPOINTS,
+            "requestId":request_id if isinstance(request_id,str) else "",
+            "threadId":thread_id if isinstance(thread_id,str) else "",
             "state":("accepted" if review["verdict"]=="acceptable" else
                      "refining" if can_refine and review["verdict"]=="revise" else "needs-refinement"),
             "refinementPending":bool(review["verdict"]!="acceptable"),
             "sourceSha256":packet["geometry"]["sha256"]}
         yield status("NATIVE_MODEL_READY","Native source, wireframe, and four material captures verified; checkpoint "+str(number)+".")
         yield from _checkpoint_packet_events(packet,number,MAX_AUTONOMOUS_CHECKPOINTS)
+        # At this boundary the actual JSON, render and Vision review are
+        # complete and already displayed. Only now obey checkpoint controls.
+        decision=checkpoint_control(request_id,thread_id)
+        if decision["mode"] in ("pause_next","stop_next"):
+            yield status("NATIVE_MODEL_PAUSED" if decision["mode"]=="pause_next" else "NATIVE_MODEL_STOPPED",
+                         "Completed checkpoint "+str(number)+" saved with feedback; subsequent revisions halted.")
+            break
+        steering="\n".join(decision.get("steer",[]))[:1000]
+        if steering:
+            yield status("NATIVE_MODEL_STEERING","Queued user directions will guide the next geometry revision.")
         if review["verdict"]=="acceptable":
             yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The latest rendered checkpoint passed Vision inspection.")
             break
@@ -283,7 +296,7 @@ def produce_autonomous(prompt,revision,quality):
             break
         # The checkpoint is already visible before any subsequent geometry edit.
         try:
-            _,replacement=yield from quality(packet,allow_repair=True,review_override=review)
+            _,replacement=yield from quality(packet,allow_repair=True,review_override=review,steering=steering)
         except Exception:
             replacement=None
         if replacement is None:
@@ -318,6 +331,7 @@ def produce_autonomous(prompt,revision,quality):
             yield status("NATIVE_MODEL_REFINEMENT_PENDING",
                          "Correction could not be rendered. Last completed checkpoint remains available.")
             break
+    job_finished(request_id,thread_id)
     yield {"type":"COMPLETE"}
 
 def revise_events(prompt,prior):
