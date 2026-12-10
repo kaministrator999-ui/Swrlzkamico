@@ -208,6 +208,95 @@ def produce(prompt,match,*,revision=None,quality=None):
         yield {"type":"DELTA","text":"Native production failed before a verified artifact could be delivered. No successful render is claimed."}
         yield {"type":"COMPLETE"}
 
+
+# Phase-one text-driven refinement uses the SAME isolated renderer and Vision
+# callback as the existing first pass. Checkpoint publication is immutable and
+# always follows actual rendering and review (never a synthetic image).
+MAX_AUTONOMOUS_CHECKPOINTS=2
+
+def _checkpoint_packet_events(packet,number,max_checkpoints):
+    g=packet["geometry"]
+    if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:
+        raise ValueError("Native checkpoint packet budget")
+    quality=packet.get("qualityReview") or {}
+    verdict=quality.get("verdict","unavailable")
+    feedback=str(quality.get("feedback") or "").strip()[:220]
+    yield status("NATIVE_MODEL_CHECKPOINT",
+        "Checkpoint "+str(number)+"/"+str(max_checkpoints)+" saved after render and Vision analysis: "+
+        str(g["parts"])+" parts, "+str(g["triangles"])+" triangles; "+verdict+".")
+    prose=("**Checkpoint "+str(number)+"** · Native §E JSON geometry and actual captured views. "+
+           str(g["parts"])+" editable parts; "+str(g["triangles"])+" triangles. "+
+           "Vision: "+verdict+". "+
+           (("Next geometry correction: "+feedback+". ") if feedback and verdict=="revise" else "")+
+           "The source is unmodified by inspection. No active §E project was changed.\n\n")
+    yield {"type":"DELTA","text":prose}
+    body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
+    for i in range(0,len(body),1800):
+        yield {"type":"DELTA","text":body[i:i+1800]}
+
+def produce_autonomous(prompt,revision,quality):
+    """Bounded autonomous review loop. Never mark unreviewed revisions as passed.
+
+    Each iteration: capture actual native render -> Vision checks those pixels ->
+    generate targeted correction list -> publish immutable checkpoint -> revise
+    -> render again -> independently re-review. One active request remains
+    interruptible by Station's existing stop/cancel authority.
+    """
+    if not callable(quality) or revision.get("family")!="authored" or revision.get("lineage") is not None:
+        raise ValueError("AUTONOMOUS_SCOPE_INVALID")
+    try:
+        packet=yield from capture_native_packet("authored",revision)
+    except Exception:
+        yield status("NATIVE_MODEL_FAILED","Initial native render did not produce verified geometry.")
+        yield {"type":"DELTA","text":"Native rendering failed before a verified checkpoint; no render is claimed."}
+        yield {"type":"COMPLETE"}
+        return
+    for number in range(1,MAX_AUTONOMOUS_CHECKPOINTS+1):
+        can_refine=number<MAX_AUTONOMOUS_CHECKPOINTS
+        # Generate and validate a revision only when another capture is allowed.
+        # Vision still runs on the final capture, before completion.
+        try:
+            review,replacement=yield from quality(packet,allow_repair=can_refine)
+        except Exception:
+            review={"verdict":"unavailable","feedback":"","correction":"not-applied",
+                    "reason":"INSPECTION_EXCEPTION"}
+            replacement=None
+            yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Quality review failed; retaining unreviewed geometry.")
+        packet["qualityReview"]=review
+        packet["visualReview"]="vision-"+review["verdict"]
+        packet["checkpoint"]={"number":number,"maxCheckpoints":MAX_AUTONOMOUS_CHECKPOINTS,
+            "state":("accepted" if review["verdict"]=="acceptable" else
+                     "refining" if replacement is not None and can_refine else "needs-refinement"),
+            "refinementPending":bool(review["verdict"]!="acceptable"),
+            "sourceSha256":packet["geometry"]["sha256"]}
+        yield from _checkpoint_packet_events(packet,number,MAX_AUTONOMOUS_CHECKPOINTS)
+        if review["verdict"]=="acceptable":
+            yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The latest rendered checkpoint passed Vision inspection.")
+            break
+        if replacement is None or not can_refine:
+            yield status("NATIVE_MODEL_REFINEMENT_PENDING",
+                         "Quality is not approved; preserve the last verified checkpoint and its defects.")
+            break
+        yield status("NATIVE_MODEL_AUTONOMOUS_CONTINUE",
+                     "Applying the specific Vision correction to the current native geometry.")
+        try:
+            latest=yield from capture_native_packet("authored",replacement)
+            if latest["geometry"]["sha256"]==packet["geometry"]["sha256"]:
+                raise ValueError("AUTO_REFINEMENT_NO_PROGRESS")
+            latest["lineage"]={"revision":number+1,
+                "parentSha256":packet["geometry"]["sha256"],
+                "operation":{"op":"vision-guided-targeted-revision"},
+                "changedPartIds":[],"addedPartIds":[],"removedPartIds":[],
+                "preservedParts":packet["geometry"]["parts"]}
+            packet=latest
+            yield status("NATIVE_MODEL_CORRECTED_RENDER",
+                         "Corrected geometry rendered; preparing independent Vision reinspection.")
+        except Exception:
+            yield status("NATIVE_MODEL_REFINEMENT_PENDING",
+                         "Correction could not be rendered. Last completed checkpoint remains available.")
+            break
+    yield {"type":"COMPLETE"}
+
 def revise_events(prompt,prior):
     """Only invoked with the previous packet from Station's owner-scoped thread."""
     try:
