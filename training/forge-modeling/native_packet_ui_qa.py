@@ -7,6 +7,32 @@ from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
 
+def check_composer(ctx,html):
+    # Execute the exact deployed composer handler in an isolated browser
+    # fixture with the send callback replaced by a local counter.
+    start=html.index("// SWRLZ_DOUBLE_ENTER_V1")
+    end=html.index("      renderThreads();",start)
+    handler=html[start:end]
+    page=ctx.new_page()
+    try:
+        page.set_content('<textarea id="prompt" maxlength="16000"></textarea><script>const prompt=document.getElementById("prompt");const settingsState={general:{enterToSend:true}};window.sent=[];function commitDraftFromPrompt(){window.sent.push(prompt.value.trim());prompt.value="";}'+handler+'</script>')
+        field=page.locator("#prompt")
+        field.fill("@render a dragon");field.press("End");field.press("Enter")
+        assert field.input_value().endswith("\n") and page.evaluate("sent.length")==0
+        page.wait_for_timeout(550)
+        field.press("Enter")
+        assert page.evaluate("sent.length")==0
+        field.fill("@render a lantern");field.press("End");field.press("Enter");field.press("Enter")
+        assert page.evaluate("sent")==["@render a lantern"]
+        field.fill("Line one");field.press("End");field.press("Shift+Enter");field.press("Shift+Enter")
+        assert page.evaluate("sent.length")==1 and field.input_value().endswith("\n\n")
+        field.press("Control+Enter")
+        assert page.evaluate("sent.length")==2
+        field.fill("No shortcut");page.evaluate("settingsState.general.enterToSend=false");field.press("End");field.press("Enter");field.press("Enter")
+        assert page.evaluate("sent.length")==2 and field.input_value().endswith("\n\n")
+        print("SWRLZ_DOUBLE_ENTER_UI_QA_OK",flush=True)
+    finally:page.close()
+
 def main():
     packet=json.load(sys.stdin)
     script=Path(sys.argv[1]).read_text()
@@ -46,6 +72,7 @@ def main():
             assert json.loads(file.read_text())["schema"]=="swyrl-model-atelier-v1"
             assert page.locator("pre").is_hidden()
             print("SWRLZ_NATIVE_PACKET_UI_QA_OK",flush=True)
+            if len(sys.argv)>2:check_composer(ctx,Path(sys.argv[2]).read_text())
             screen=page.screenshot(type="jpeg",quality=60,timeout=5000,full_page=True)
             if len(screen)<120000:print("SWRLZ_NATIVE_PACKET_UI_QA_JPEG "+base64.b64encode(screen).decode(),file=sys.stderr,flush=True)
         except Exception:

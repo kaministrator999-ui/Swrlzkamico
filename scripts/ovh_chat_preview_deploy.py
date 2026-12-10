@@ -996,6 +996,14 @@ print('SWRLZ_NATIVE_ACTUAL_CLASSIFIER_OK')
         raise
     print(rev,flush=True)
 
+def patch_composer_double_enter(source):
+    old="      prompt.addEventListener(\"keydown\",e=>{\n        if(e.key!==\"Enter\"||e.shiftKey)return;\n        const shortcut=e.ctrlKey||e.metaKey;\n        if(settingsState.general.enterToSend||shortcut){e.preventDefault();commitDraftFromPrompt();}\n      });"
+    new="      // SWRLZ_DOUBLE_ENTER_V1\n      let enterStamp=0,enterExpected=null,enterCursor=-1;\n      function resetEnterPair(){enterStamp=0;enterExpected=null;enterCursor=-1;}\n      prompt.addEventListener(\"blur\",resetEnterPair);\n      prompt.addEventListener(\"compositionstart\",resetEnterPair);\n      prompt.addEventListener(\"input\",()=>{\n        if(enterExpected!==null&&(prompt.value!==enterExpected||prompt.selectionStart!==enterCursor||prompt.selectionEnd!==enterCursor))resetEnterPair();\n      });\n      prompt.addEventListener(\"keydown\",e=>{\n        if(e.key!==\"Enter\"){resetEnterPair();return;}\n        if(e.isComposing||e.keyCode===229){resetEnterPair();return;}\n        if(e.repeat){e.preventDefault();return;}\n        if(e.shiftKey||e.altKey){resetEnterPair();return;}\n        if(e.ctrlKey||e.metaKey){resetEnterPair();e.preventDefault();commitDraftFromPrompt();return;}\n        const now=performance.now(),start=prompt.selectionStart,end=prompt.selectionEnd;\n        if(settingsState.general.enterToSend&&enterExpected!==null&&now-enterStamp<=450&&prompt.value===enterExpected&&start===enterCursor&&end===enterCursor&&prompt.value.trim()){\n          resetEnterPair();e.preventDefault();commitDraftFromPrompt();return;\n        }\n        resetEnterPair();\n        if(settingsState.general.enterToSend&&prompt.value.trim()&&prompt.value.length-(end-start)<prompt.maxLength){\n          enterStamp=now;enterExpected=prompt.value.slice(0,start)+\"\\n\"+prompt.value.slice(end);enterCursor=start+1;\n        }\n        // First Enter is always the browser's native newline; no delayed send.\n      });"
+    if "SWRLZ_DOUBLE_ENTER_V1" not in source:
+        source=replace_once(source,old,new)
+    source=source.replace("Enter to send</div><div class=\"setting-help\">When off, Enter inserts a newline. Ctrl/⌘ + Enter still sends.","Double Enter to send</div><div class=\"setting-help\">Single Enter inserts a newline. Two quick Enters send when enabled. Shift + Enter always inserts a newline. Ctrl/⌘ + Enter still sends.")
+    return source
+
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
@@ -1036,6 +1044,7 @@ def deploy_native_worker(rev):
         if start<0 or before[start+len("<script>"):marker].strip():
             raise RuntimeError("Native packet UI script boundary drift")
         before=before[:start]+"<script>\n"+script+"\n</script>"+before[end:]
+    before=patch_composer_double_enter(before)
     updates[ui]=before.encode()
     originals={p:p.read_bytes() if p.exists() else None for p in updates}
     for p,data in updates.items():
@@ -1110,6 +1119,8 @@ while True:
                 raise
             answer="".join(parts)
             flags=[x[0] for x in phases]
+            if prompt.lstrip().lower().startswith("@render ") and "NATIVE_MODEL_EXPLICIT_RENDER" not in flags:
+                raise RuntimeError("Explicit render dispatch not observed: "+label)
             print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":([p for p in phases if p[0].startswith("NATIVE_MODEL_") and p[0]!="NATIVE_MODEL_DECODING"][-32:]+[p for p in phases if p[0]=="NATIVE_MODEL_DECODING"][-3:]),"textChars":len(answer)}),file=sys.stderr,flush=True)
             if terminal not in ("COMPLETE","COMPLETED") or first is None or first>5 or "NATIVE_MODEL_READY" not in flags:
                 raise RuntimeError("Native production did not complete: "+label)
@@ -1163,7 +1174,7 @@ while True:
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
                 print("SWRLZ_NATIVE_WORKER_WIREFRAME_JPEG "+packet["wireframeJpeg"],file=sys.stderr,flush=True)
             return packet
-        simple=native_probe("simple-lantern","Render a lantern.","authored")
+        simple=native_probe("simple-lantern","@render a lantern.","authored")
         if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
         print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
@@ -1207,16 +1218,18 @@ while True:
         rgb=after_parts[target]["color"]
         if int(rgb[1:3],16)<=max(int(rgb[3:5],16),int(rgb[5:7],16)):
             raise RuntimeError("Target was not red")
-        rerendered=native_probe("revision-3","Render it again.","authored",session=session,parent=recolored)
+        rerendered=native_probe("revision-3","@render Render it again.","authored",session=session,parent=recolored)
         if rerendered["geometry"]["sha256"]!=recolored["geometry"]["sha256"] or rerendered["lineage"]["changedPartIds"]:
             raise RuntimeError("Rerender changed model source")
         print("SWRLZ_NATIVE_AUTHORING_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_WIREFRAME_FINISH_LIVE_OK",flush=True)
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
-            if b"SWRLZ_NATIVE_PACKET_UI_V1" not in r.read(8*1024*1024):
-                raise RuntimeError("Native packet UI not served")
-        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js")],
+            served=r.read(8*1024*1024)
+            if b"SWRLZ_NATIVE_PACKET_UI_V1" not in served or b"SWRLZ_DOUBLE_ENTER_V1" not in served:
+                raise RuntimeError("Native packet UI or composer patch not served")
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js"),str(ui)],
             input=json.dumps(recolored,ensure_ascii=False).encode(),check=True,timeout=70)
+        print("SWRLZ_NATIVE_EXPLICIT_RENDER_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
     except Exception:
         for p in reversed(changed):
