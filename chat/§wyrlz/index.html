@@ -645,7 +645,7 @@
         <section class="settings-pane active" data-settings-pane="general">
           <h3>General</h3><p class="settings-pane-lead">Chat interaction defaults. Previewed immediately; saved only when you choose Save.</p>
           <div class="setting-group">
-            <div class="setting-row"><div><div class="setting-label">Enter to send</div><div class="setting-help">When off, Enter inserts a newline. Ctrl/⌘ + Enter still sends.</div></div><label class="setting-toggle"><input id="settingEnterSend" type="checkbox" checked> Enabled</label></div>
+            <div class="setting-row"><div><div class="setting-label">Double Enter to send</div><div class="setting-help">Single Enter inserts a newline. Two quick Enters send when enabled. Shift + Enter always inserts a newline. Ctrl/⌘ + Enter still sends.</div></div><label class="setting-toggle"><input id="settingEnterSend" type="checkbox" checked> Enabled</label></div>
             <div class="setting-row"><div><div class="setting-label">Conversation density</div><div class="setting-help">Changes vertical breathing room without widening the conversation stage.</div></div><div class="setting-control"><select id="settingDensity"><option value="compact">Compact</option><option value="comfortable">Comfortable</option></select></div></div>
           </div>
         </section>
@@ -1654,10 +1654,29 @@
         }finally{sending=false;sendButton.disabled=false;scheduleStationSync()}
       };
       sendButton.addEventListener("click",commitDraftFromPrompt);
+      // SWRLZ_DOUBLE_ENTER_V1
+      let enterStamp=0,enterExpected=null,enterCursor=-1;
+      function resetEnterPair(){enterStamp=0;enterExpected=null;enterCursor=-1;}
+      prompt.addEventListener("blur",resetEnterPair);
+      prompt.addEventListener("compositionstart",resetEnterPair);
+      prompt.addEventListener("input",()=>{
+        if(enterExpected!==null&&(prompt.value!==enterExpected||prompt.selectionStart!==enterCursor||prompt.selectionEnd!==enterCursor))resetEnterPair();
+      });
       prompt.addEventListener("keydown",e=>{
-        if(e.key!=="Enter"||e.shiftKey)return;
-        const shortcut=e.ctrlKey||e.metaKey;
-        if(settingsState.general.enterToSend||shortcut){e.preventDefault();commitDraftFromPrompt();}
+        if(e.key!=="Enter"){resetEnterPair();return;}
+        if(e.isComposing||e.keyCode===229){resetEnterPair();return;}
+        if(e.repeat){e.preventDefault();return;}
+        if(e.shiftKey||e.altKey){resetEnterPair();return;}
+        if(e.ctrlKey||e.metaKey){resetEnterPair();e.preventDefault();commitDraftFromPrompt();return;}
+        const now=performance.now(),start=prompt.selectionStart,end=prompt.selectionEnd;
+        if(settingsState.general.enterToSend&&enterExpected!==null&&now-enterStamp<=450&&prompt.value===enterExpected&&start===enterCursor&&end===enterCursor&&prompt.value.trim()){
+          resetEnterPair();e.preventDefault();commitDraftFromPrompt();return;
+        }
+        resetEnterPair();
+        if(settingsState.general.enterToSend&&prompt.value.trim()&&prompt.value.length-(end-start)<prompt.maxLength){
+          enterStamp=now;enterExpected=prompt.value.slice(0,start)+"\n"+prompt.value.slice(end);enterCursor=start+1;
+        }
+        // First Enter is always the browser's native newline; no delayed send.
       });
       renderThreads();
       loadChatState();
