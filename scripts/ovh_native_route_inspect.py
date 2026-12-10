@@ -326,5 +326,12 @@ def inspect_vision_readiness():
     except (OSError,ValueError):pass
     emit("VISION_READINESS",info)
     print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+def inspect_composer():
+    # Only the fixed composer event handler and adjacent public UI text.
+    source=(ROOT/"chat/§wyrlz/index.html").read_text()
+    for m in re.finditer(r'(?m)^[ \t]*prompt\.addEventListener\(["\x27]keydown["\x27][^\n]*',source):
+        block=source[m.start():m.start()+1800]
+        emit("COMPOSER",{"line":source.count("\n",0,m.start())+1,"handler":block.split("\n      });",1)[0][:1500]})
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
 if __name__=="__main__":
-    inspect_vision_readiness()
+    inspect_composer()
