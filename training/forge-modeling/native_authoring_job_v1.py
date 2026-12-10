@@ -407,6 +407,11 @@ def patch_router(source):
     source=source.replace(old_call,new_call).replace(old_first,new_first)
     if new_call not in source or new_first not in source:
         raise ValueError("NATIVE_CONTROL_ROUTER_SOURCE_DRIFT")
+    # Upgrade an already-installed @render branch, too. The explicit route
+    # bypasses the ordinary route, so it must forward the owner-scoped job IDs.
+    old_explicit="yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'))"
+    new_explicit="yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'),request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
+    source=source.replace(old_explicit,new_explicit)
     # Separate marker upgrades already-installed routers without replacing the
     # previously verified natural-language route or unrelated dispatch hooks.
     return _insert(source,"dispatch", """if isinstance(payload,dict):
@@ -417,12 +422,12 @@ def patch_router(source):
             yield {'type':'DELTA','text':'Add rendering instructions after @render, for example: @render a stone dragon statue.'}
             yield {'type':'COMPLETE'}
             return
-        yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'))
+        yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'),request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))
         return""","explicit_render_events as _explicit_render_events","SWRLZ_EXPLICIT_RENDER_ROUTER_V1",module="native_authoring_job_v1")
 
-def explicit_render_events(prompt,prior):
+def explicit_render_events(prompt,prior,request_id="",thread_id=""):
     yield {"type":"STATUS","phase":"NATIVE_MODEL_EXPLICIT_RENDER","reason":"Explicit @render mode; using the instructions after the command."}
-    yield from author_events(prompt,prior,resident_model_events)
+    yield from author_events(prompt,prior,resident_model_events,request_id=request_id,thread_id=thread_id)
 
 
 def selftest():
@@ -446,6 +451,21 @@ def selftest():
     exec(patch_router(p),namespace)
     empty=list(namespace["dispatch"]("700m",{"prompt":"@render"}))
     assert empty[-1]["type"]=="COMPLETE" and "@render" in empty[0]["text"]
+    # @render is the canonical entrypoint: its owner IDs must reach the same
+    # autonomous authoring loop as the ordinary native-model route.
+    patched=patch_router(p)
+    assert "yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'),request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))" in patched
+    assert patch_router(patched)==patched
+    seen=[]
+    def fake_author(prompt,prior,generate,request_id="",thread_id=""):
+        seen.append((prompt,prior,request_id,thread_id))
+        yield {"type":"COMPLETE"}
+    from unittest.mock import patch
+    with patch(__name__+".author_events",fake_author):
+        explicit=list(explicit_render_events("Create a faceted sword",None,request_id="req-876",thread_id="thread-55"))
+    assert explicit[0]["phase"]=="NATIVE_MODEL_EXPLICIT_RENDER"
+    assert explicit[-1]["type"]=="COMPLETE"
+    assert seen==[("Create a faceted sword",None,"req-876","thread-55")]
     # A malformed candidate must be repaired against the original user request.
     import sys
     from types import SimpleNamespace
