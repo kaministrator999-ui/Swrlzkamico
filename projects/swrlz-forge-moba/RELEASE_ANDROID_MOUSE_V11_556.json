@@ -5,5 +5,6 @@
   "patch": "patches/v11_556_android_bluetooth_gizmo_drag.py",
   "description": "Preserve client pointer coordinates on Android mouse drag, do not recreate selected gizmo during drag, retain desktop pointer-lock and touch controls.",
   "verification": "Run dedicated regression, reconstruct every ordered source patch, match SHA-256, then stage via existing OVH runtime GitHub Actions.",
-  "request": 1
+  "request": 2,
+  "previousFailure": "Original exact whitespace anchor moved by later mesh toolbar patches; now anchor the final assembly inside its function."
 }
