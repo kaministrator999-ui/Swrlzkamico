@@ -349,7 +349,7 @@ def patch_router(source):
     fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="dispatch")
     args={a.arg for a in fn.args.args+fn.args.kwonlyargs}
     if not {"payload","coder_generate"}<=args:raise ValueError("NATIVE_AUTHORING_INFERENCE_HOOK_DRIFT")
-    return _insert(source,"dispatch", """if isinstance(payload,dict):
+    source=_insert(source,"dispatch", """if isinstance(payload,dict):
     payload=dict(payload)
     from swrlz_native_route import native_intent as _author_native_intent, RECIPE_ONLY as _author_recipe
     _author_prompt=payload.get('prompt','')
@@ -372,6 +372,23 @@ def patch_router(source):
         if _author_native_intent(_author_prompt) and not _author_recipe.search(_author_prompt):
             yield from _native_author(_author_prompt,None,_native_resident_events)
             return""","author_events as _native_author, resident_model_events as _native_resident_events","SWRLZ_NATIVE_AUTHORING_ROUTER_V1",module="native_authoring_job_v1")
+    # Separate marker upgrades already-installed routers without replacing the
+    # previously verified natural-language route or unrelated dispatch hooks.
+    return _insert(source,"dispatch", """if isinstance(payload,dict):
+    from native_revision_v1 import render_command as _render_command
+    _explicit_render=_render_command(payload.get('prompt',''))
+    if _explicit_render is not None and not any(payload.get(k) for k in ('githubAction','githubStart','githubSourceChangeTask','sourceChangeIdentity','githubChatFileAction','githubDirectTestTxt')):
+        if not _explicit_render:
+            yield {'type':'DELTA','text':'Add rendering instructions after @render, for example: @render a stone dragon statue.'}
+            yield {'type':'COMPLETE'}
+            return
+        yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'))
+        return""","explicit_render_events as _explicit_render_events","SWRLZ_EXPLICIT_RENDER_ROUTER_V1",module="native_authoring_job_v1")
+
+def explicit_render_events(prompt,prior):
+    yield {"type":"STATUS","phase":"NATIVE_MODEL_EXPLICIT_RENDER","reason":"Explicit @render mode; using the instructions after the command."}
+    yield from author_events(prompt,prior,resident_model_events)
+
 
 def selftest():
     fixture='{"name":"Beacon","ops":[{"op":"box","id":"base","group":"Base","center":[0,0.2,0],"size":[1,0.4,1],"color":"#aabbcc","material":"metal"}]}'
@@ -388,6 +405,12 @@ def selftest():
     else:raise AssertionError("missing parsed program")
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
+    assert "SWRLZ_EXPLICIT_RENDER_ROUTER_V1" in patch_router(p)
+    assert patch_router(p).index("SWRLZ_EXPLICIT_RENDER_ROUTER_V1")<patch_router(p).index("SWRLZ_NATIVE_AUTHORING_ROUTER_V1")
+    namespace={}
+    exec(patch_router(p),namespace)
+    empty=list(namespace["dispatch"]("700m",{"prompt":"@render"}))
+    assert empty[-1]["type"]=="COMPLETE" and "@render" in empty[0]["text"]
     # A malformed candidate must be repaired against the original user request.
     import sys
     from types import SimpleNamespace
