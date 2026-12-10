@@ -1,0 +1,45 @@
+name: Seal §E Android Bluetooth mouse gizmo hotfix
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "projects/swrlz-forge-moba/RELEASE_ANDROID_MOUSE_V11_556.json"
+permissions:
+  contents: write
+concurrency:
+  group: seal-engine-android-mouse-v11-556
+  cancel-in-progress: false
+jobs:
+  seal:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test Android mouse and preserve desktop pointer behavior
+        run: node projects/swrlz-forge-moba/scripts/test_v11_556_android_mouse_gizmo.cjs
+      - name: Reseal original complete patch chain with new fix
+        run: python projects/swrlz-forge-moba/scripts/seal_android_mouse_v11_556.py
+      - name: Build and verify exact sealed engine
+        run: python projects/swrlz-forge-moba/scripts/verify_v11_552_release.py --output dist/se556
+      - name: Commit only valid source integrity receipt to canonical main
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add projects/swrlz-forge-moba/source-manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'Seal full §E source with Android Bluetooth mouse gizmo repair'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          git show HEAD:projects/swrlz-forge-moba/source-manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); print("SE556_SOURCE_SEALED",m["finalSha256"],m["finalBytes"],len(m["patches"]))'
