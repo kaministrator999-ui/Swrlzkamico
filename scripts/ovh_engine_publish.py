@@ -8,7 +8,9 @@ HISTORY=Path('/var/www/.swrlz-engine-releases')
 PAYLOAD=Path('/srv/swrlz/source/.deploy/engine-uv/payload')
 LIMIT=16*1024*1024
 RUNTIME_PAYLOAD=Path('/srv/swrlz/source/.deploy/engine-runtime/payload')
-SEALED_SOURCE='3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e'
+# Preserve the original live baseline while pinning the newly verified hotfix.
+BOOTSTRAP_SOURCE='3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e'
+SEALED_SOURCE='1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41'
 SCOPED='.swrlz-starter-receipt.json'
 BOOTSTRAP_BASELINE={"scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json":"6ef0e683f98c12323129d42cc282983d662939b2","assets/models/clean-topology-humanoid-v11-554-uv-test.png":"e25bf0858a7b9bba9c0fe3d736abe6b9183c7770","assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png":"d5487d6b3175e3b208d9af6ac07105f74453841f"}
 HEX=re.compile(r'^[0-9a-f]{64}$')
@@ -164,7 +166,7 @@ def deploy_runtime():
                 if prior:
                     require(prior['sha256']==digest(old) and prior['bytes']==len(old),'Prior runtime receipt mismatch: '+rel)
                 else:
-                    require(rel in ('index.html','modeler.html') and digest(old)==SEALED_SOURCE,'Unknown runtime baseline: '+rel+' actual='+digest(old))
+                    require(rel in ('index.html','modeler.html') and digest(old)==BOOTSTRAP_SOURCE,'Unknown runtime baseline: '+rel+' actual='+digest(old))
         else:
             require(rel not in ('index.html','modeler.html'),'Existing entry page absent: '+rel)
         staged[rel]=data
