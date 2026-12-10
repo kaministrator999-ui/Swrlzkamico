@@ -259,7 +259,7 @@ def produce_autonomous(prompt,revision,quality):
         # Generate and validate a revision only when another capture is allowed.
         # Vision still runs on the final capture, before completion.
         try:
-            review,replacement=yield from quality(packet,allow_repair=can_refine)
+            review,_=yield from quality(packet,allow_repair=False)
         except Exception:
             review={"verdict":"unavailable","feedback":"","correction":"not-applied",
                     "reason":"INSPECTION_EXCEPTION"}
@@ -269,16 +269,26 @@ def produce_autonomous(prompt,revision,quality):
         packet["visualReview"]="vision-"+review["verdict"]
         packet["checkpoint"]={"number":number,"maxCheckpoints":MAX_AUTONOMOUS_CHECKPOINTS,
             "state":("accepted" if review["verdict"]=="acceptable" else
-                     "refining" if replacement is not None and can_refine else "needs-refinement"),
+                     "refining" if can_refine and review["verdict"]=="revise" else "needs-refinement"),
             "refinementPending":bool(review["verdict"]!="acceptable"),
             "sourceSha256":packet["geometry"]["sha256"]}
+        yield status("NATIVE_MODEL_READY","Native source, wireframe, and four material captures verified; checkpoint "+str(number)+".")
         yield from _checkpoint_packet_events(packet,number,MAX_AUTONOMOUS_CHECKPOINTS)
         if review["verdict"]=="acceptable":
             yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The latest rendered checkpoint passed Vision inspection.")
             break
-        if replacement is None or not can_refine:
+        if not can_refine or review["verdict"]!="revise":
             yield status("NATIVE_MODEL_REFINEMENT_PENDING",
                          "Quality is not approved; preserve the last verified checkpoint and its defects.")
+            break
+        # The checkpoint is already visible before any subsequent geometry edit.
+        try:
+            _,replacement=yield from quality(packet,allow_repair=True,review_override=review)
+        except Exception:
+            replacement=None
+        if replacement is None:
+            yield status("NATIVE_MODEL_REFINEMENT_PENDING",
+                         "No safe geometry correction was validated; last checkpoint retained.")
             break
         yield status("NATIVE_MODEL_AUTONOMOUS_CONTINUE",
                      "Applying the specific Vision correction to the current native geometry.")
