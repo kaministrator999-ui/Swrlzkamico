@@ -5,13 +5,18 @@ const path=require('node:path');
 const vm=require('node:vm');
 const {spawnSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
-const source=fs.readFileSync(path.join(root,'runtime/model_atelier_desktop_edit_v11_76.js'),'utf8');
+const source=fs.readFileSync(path.join(root,'runtime/model_atelier_desktop_edit_v11_76.js'),'utf8')+
+ 'function atelierMeshToolbarRefresh(){\
+ atelierMeshGizmoBuild();\
+ atelierMeshToolbarPosition();\\n}\\nfunction atelierMeshPrimitiveDensityGeometry(){}\\n';
 const py=[
  'import importlib.util,sys',
  "p='projects/swrlz-forge-moba/patches/v11_557_mouse_drag_origin_guard.py'",
  's=importlib.util.spec_from_file_location("v11557",p)',
  'm=importlib.util.module_from_spec(s);s.loader.exec_module(m)',
- 'sys.stdout.write(m.apply(sys.stdin.read()))',
+ 'base=importlib.util.spec_from_file_location("v11556","projects/swrlz-forge-moba/patches/v11_556_android_bluetooth_gizmo_drag.py")',
+ 'previous=importlib.util.module_from_spec(base);base.loader.exec_module(previous)',
+ 'sys.stdout.write(m.apply(previous.apply(sys.stdin.read())))',
 ].join('\n');
 const result=spawnSync('python3',['-c',py],{
  cwd:path.resolve(root,'..','..'),input:source,encoding:'utf8'
