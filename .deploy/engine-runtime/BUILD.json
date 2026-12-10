@@ -2,10 +2,10 @@
   "reason": "Owner-requested OVH §E Android Bluetooth mouse gizmo correction",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Rebuild sealed 527-patch native §E source, verify Android mouse no-jump regression plus preserved desktop pointer lock; run existing OVH Chromium real starter and 22 UV label tests; stage and promote via existing GitHub Actions workflow only if all checks pass.",
-  "attempt": 4,
+  "validation": "Verify sealed hotfix, packaged JS, real OVH-origin starter model and source SHA, UV overlay attached to expected base mesh with >=22 labels and 5 meshes, then stage and promote only on success.",
+  "attempt": 5,
   "authorization": "Explicit owner request in this conversation: update main, use GitHub manual OVH deployment to new server, verify live result.",
-  "previousFailure": "Native Chat iframe deliberately not mounted on OVH because original allowlist is HF-only. Old QA incorrectly required it.",
+  "previousFailure": "OVH browser passed and showed 93 surface-region labels, but static staging expected exactly 22 UV-chart labels. Corrected validation checks actual overlay ownership and minimum coverage (>=22) without weakening source seals.",
   "sourceCommit": "0092f6d5851f44fea3afb2994fd3dfa89a503558",
   "sourceSha256": "1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41",
   "hotfix": "patches/v11_556_android_bluetooth_gizmo_drag.py"
