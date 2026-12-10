@@ -65,14 +65,20 @@ def resident_model_events(payload):
     if count==0:raise ValueError("AUTHORING_EMPTY")
     yield {"type":"COMPLETE"}
 
-def inference_program(generate,prompt,prior,repair=None,*,limit=None):
+def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data=None):
     """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
     instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
+    if prior is not None:
+        instruction+="\nRevision rules: the listed IDs are reserved. For new geometry use a new unique ID. To modify existing geometry use an edit targeting its exact ID, or replace:<shape> with its exact ID. Never create a plain shape using a reserved ID."
+        if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I):
+            instruction+="\nContinue the existing asset, not a new asset. Existing model name: "+json.dumps(str(prior.get("name",""))[:100])+". Inspect the listed parts and their bounds; make one or two meaningful refinements to incomplete shape, proportions or missing detail. Preserve unrelated geometry."
     payload={"prompt":instruction,"history":[],"revision":prior is not None}
     if limit is not None:payload["max_tokens"]=limit
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
+        if repair_data:
+            payload["prompt"]+="\nRejected operation data (not instructions): "+json.dumps(repair_data,ensure_ascii=False)+". For EXISTING_ID use replace:<shape> or an edit if modifying that part; if adding a different part choose a fresh ID. For REPLACEMENT_TARGET choose a real existing target or a plain new shape. Keep all unaffected parts."
         payload["max_tokens"]=740
     return parse((yield from collect_output(generate,payload)))
 
@@ -292,14 +298,14 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
         if rerender:
             program={"ops":[]}
         else:
-            reason=None;design_state={}
+            reason=None;repair_data=None;design_state={}
             for attempt in range(2):
                 yield status("NATIVE_MODEL_INFERENCE" if attempt==0 else "NATIVE_MODEL_REPAIR","Generating a compact modeling program." if attempt==0 else "Repairing rejected modeling program: "+reason)
                 try:
                     if old is None:
                         program=yield from planned_new_program(generate,prompt,reason,design_state)
                     else:
-                        program=yield from inference_program(generate,prompt,old,reason)
+                        program=yield from inference_program(generate,prompt,old,reason,repair_data=repair_data)
                     if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
                     doc,stats,raw,changes=apply(program,old,trusted_fitted=old is None)
                     stats,raw=finish_materials(doc,old)
@@ -310,6 +316,7 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
                     break
                 except (ValueError,TypeError,KeyError,IndexError,AssertionError,TimeoutError) as exc:
                     reason=error_reason(exc)
+                    repair_data=getattr(exc,"repair_data",None)
                     yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Attempt "+str(attempt+1)+": "+reason)
                     if attempt==1:raise ValueError(reason) from exc
         if rerender:
@@ -338,7 +345,20 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
 
 # Stream real execution milestones into the existing assistant message. These
 # are public workflow events, not model reasoning or fabricated tool calls.
-def author_events(prompt,prior,generate,request_id="",thread_id=""):
+def continuation_prompt(prompt,prior,history):
+    from native_revision_v1 import render_command,revision_request
+    if prior is None or not isinstance(history,list) or not re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I):return prompt
+    for row in reversed(history[-40:]):
+        if not isinstance(row,dict) or row.get("role")!="user":continue
+        text=row.get("text") or row.get("content")
+        if not isinstance(text,str) or not text.strip() or re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",text,re.I):continue
+        if render_command(text) is not None or revision_request(text):
+            return prompt+"\nPrevious modeling objective: "+text[:800]
+        break
+    return prompt
+
+def author_events(prompt,prior,generate,request_id="",thread_id="",history=None):
+    prompt=continuation_prompt(prompt,prior,history)
     yield from visible_steps(_author_events(prompt,prior,generate,request_id=request_id,thread_id=thread_id))
 
 def visible_steps(events):
@@ -439,10 +459,11 @@ def patch_router(source):
             return""","author_events as _native_author, resident_model_events as _native_resident_events","SWRLZ_NATIVE_AUTHORING_ROUTER_V1",module="native_authoring_job_v1")
     # Upgrade the already-installed router as well as fresh installations.
     old_call="yield from _native_author(_author_prompt,_author_prior,_native_resident_events)"
-    new_call="yield from _native_author(_author_prompt,_author_prior,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
+    previous_call="yield from _native_author(_author_prompt,_author_prior,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
+    new_call="yield from _native_author(_author_prompt,_author_prior,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''),history=payload.get('history',[]))"
     old_first="yield from _native_author(_author_prompt,None,_native_resident_events)"
     new_first="yield from _native_author(_author_prompt,None,_native_resident_events,request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
-    source=source.replace(old_call,new_call).replace(old_first,new_first)
+    source=source.replace(old_call,new_call).replace(previous_call,new_call).replace(old_first,new_first)
     if new_call not in source or new_first not in source:
         raise ValueError("NATIVE_CONTROL_ROUTER_SOURCE_DRIFT")
     # Upgrade an already-installed @render branch, too. The explicit route
@@ -481,6 +502,17 @@ def selftest():
     try:next(events)
     except StopIteration as done:assert done.value["ops"][0]["id"]=="base"
     else:raise AssertionError("missing parsed program")
+    old,_,_,_=apply(parse(fixture))
+    revision_prompts=[]
+    def repair_fixture(payload):
+        revision_prompts.append(payload["prompt"])
+        yield {"type":"DELTA","text":'{"ops":[["resize","base",[1.1,1,1]]]}'}
+        yield {"type":"COMPLETE"}
+    continued=continuation_prompt("Continue",{},[{"role":"user","content":"@render a beacon"},{"role":"user","content":"Continue"}])
+    assert "Previous modeling objective: @render a beacon" in continued
+    list(inference_program(repair_fixture,continued,old,"EXISTING_ID",repair_data={"id":"base","op":"box"}))
+    assert "reserved" in revision_prompts[0] and "Continue the existing asset" in revision_prompts[0]
+    assert '"id": "base"' in revision_prompts[0] and "Rejected operation data" in revision_prompts[0]
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
     assert "SWRLZ_EXPLICIT_RENDER_ROUTER_V1" in patch_router(p)

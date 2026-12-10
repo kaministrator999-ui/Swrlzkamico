@@ -30,6 +30,13 @@ Supported operations:
 {"op":"rings","id":"shell","group":"Armor","rings":[[[0,0,0],[1,0,0],[0,0,1]],[[0,1,0],[1,1,0],[0,1,1]]],"cap":true,"color":"#606070","material":"metal"} custom swept equal-sized polygon rings.
 Revisions: root name optional, ops can also use {"op":"recolor","target":"exact existing part id","color":"#ff0000"}, {"op":"translate","target":"id","offset":[0,0.1,0]}, {"op":"resize","target":"id","factor":[1.3,1,1]}, {"op":"remove","target":"id"}, {"op":"material","target":"id","material":"metal"}. To replace geometry use the original id plus "replace":true, maintaining its identity; other parts are untouched. For purely unchanged rerender use ops:[] only in revision. Existing parts are listed separately. Add new parts with unique ids. Never re-create unrelated parts.
 Limit 32 operations per request, 32 points per curve, 6-24 sides, 10000 total vertices and 200KB native JSON. Prefer compact math-based constructions. No file access, network access, imports, arbitrary code or external renderer. Output JSON only."""
+class GeometryIdentityError(ValueError):
+    """Stable public error code plus bounded, structured repair data."""
+    def __init__(self,reason,op,part_id):
+        super().__init__(reason)
+        self.repair_data={"id":part_id,"op":op.get("op"),"replace":op.get("replace") is True,
+                          "rejectedOperation":json.dumps(op,ensure_ascii=False,separators=(",",":"))[:1600]}
+
 def fail(reason):raise ValueError(reason)
 def scalar(x,lo=-20,hi=20):
     if type(x) not in (int,float) or not math.isfinite(x) or not lo<=x<=hi:fail("NUMBER_RANGE")
@@ -490,8 +497,8 @@ def apply(program,prior=None,*,trusted_fitted=False):
         typ=op.get("op")
         if typ in ("box","ellipsoid","lathe","tube","rings","mesh","plate","helix"):
             p=geometry(op);id=p["id"]
-            if id in parts and op.get("replace") is not True:fail("EXISTING_ID")
-            if id not in parts and "replace" in op:fail("REPLACEMENT_TARGET")
+            if id in parts and op.get("replace") is not True:raise GeometryIdentityError("EXISTING_ID",op,id)
+            if id not in parts and "replace" in op:raise GeometryIdentityError("REPLACEMENT_TARGET",op,id)
             if id in parts:
                 # New mesh coordinates use the old local origin and keep transform.
                 for k in ("position","rotation","scale"):p[k]=copy.deepcopy(parts[id][k])
@@ -603,6 +610,15 @@ def selftest():
     d,s,r,changes=apply(parse('{"ops":[{"op":"recolor","target":"orb","color":"#ff0000"}]}'),doc)
     assert changes["changedPartIds"]==["orb"] and changes["preservedParts"]==2 and doc["parts"][0]==d["parts"][0]
     assert apply({"ops":[]},d)[2]==r
+    collision={"ops":[["ellipsoid","orb","#1122aa","gloss",[0,1,0],[.2,.3,.2]]]}
+    try:apply(collision,doc)
+    except GeometryIdentityError as exc:
+        assert str(exc)=="EXISTING_ID" and exc.repair_data["id"]=="orb"
+    else:raise AssertionError("duplicate geometry accepted")
+    replacement={"ops":[["replace:ellipsoid","orb","#1122aa","gloss",[0,1,0],[.3,.4,.2]]]}
+    updated,_,_,delta=apply(replacement,doc)
+    assert delta["changedPartIds"]==["orb"] and delta["preservedParts"]==2
+    assert updated["parts"][0]==doc["parts"][0]
     for bad in ('{"ops":[{"op":"exec","code":"import os"}]}','{"ops":[],"ops":[]}','{"ops":[{"op":"remove","target":"missing"}]}'):
         try:apply(parse(bad),doc)
         except (ValueError,AssertionError):pass

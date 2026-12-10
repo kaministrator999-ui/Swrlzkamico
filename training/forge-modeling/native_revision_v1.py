@@ -151,7 +151,12 @@ def select_prior(thread,prompt):
     # Unqualified "continue" applies only to an immediately preceding model reply.
     if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I):
         assistant=next((m for m in reversed(history) if isinstance(m,dict) and m.get("role")=="assistant"),None)
-        history=[assistant] if assistant else []
+        # A failed native revision explicitly retains the last verified packet.
+        # Recover it only after that exact failure receipt; unrelated turns
+        # still cannot implicitly resume an older model.
+        receipt=(assistant.get("text") or assistant.get("content")) if assistant else None
+        retained=isinstance(receipt,str) and re.search(r"The modeling program could not be completed \([A-Z_]{1,80}\)\. The previous model remains unchanged\.",receipt)
+        if not retained:history=[assistant] if assistant else []
     try:return last_packet(history)
     except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
 

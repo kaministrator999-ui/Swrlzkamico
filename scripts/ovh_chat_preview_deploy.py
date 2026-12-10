@@ -1027,6 +1027,73 @@ def patch_conversation_refresh(source):
     print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"chat-refresh-patched"}),flush=True)
     return replace_once(source,anchor,"      // SWRLZ_CHAT_STABLE_REFRESH_V1 — repeated sync must not recreate verified history.\n      let renderedConversationSnapshot=null;\n      const conversationSnapshot=thread=>{\n        if(!thread)return null;\n        const rows=(thread.messages||[]).map(msg=>{\n          const {text,content,...rest}=msg;\n          return [msg.id,text,typeof content===\"string\"?content:JSON.stringify(content),JSON.stringify(rest)];\n        });\n        const identity=JSON.stringify([thread.id,chatAccountUser?.displayName,chatAccountUser?.email,chatAccountUser?.picture,\n          assistantTemplate.querySelector(\".assistant-name\")?.textContent,pinRailCollapsed,[...pinItemCollapsed].sort()]);\n        return {identity,rows};\n      };\n      const sameConversation=(a,b)=>!!a&&!!b&&a.identity===b.identity&&a.rows.length===b.rows.length&&a.rows.every((row,i)=>row.every((value,k)=>value===b.rows[i][k]));\n      const renderConversation = thread => {\n        const snapshot=conversationSnapshot(thread);\n        if(sameConversation(snapshot,renderedConversationSnapshot)){\n          const visible=messageList.querySelectorAll(\".rendered-message[data-message-id]:not(.station-live-message)\");\n          if(visible.length===snapshot.rows.filter(row=>row[0]).length){\n            syncTopEdge(thread);renderWorkSurface();\n            return;\n          }\n        }\n        renderedConversationSnapshot=snapshot;")
 
+def patch_stop_status_gate(source):
+    """Gate Stop visibility against the displayed status and owned request."""
+    marker="SWRLZ_STOP_STATUS_GATE_V1"
+    if marker in source:return source
+    anchor="      const stationGenerationActive=()=>"
+    control="stopButton.hidden=!active;"
+    if source.count(anchor)!=1 or source.count(control)!=1 or 'id="companionStateLabel"' not in source:
+        raise RuntimeError("Stop status gate source drift")
+    helper=r'''      // SWRLZ_STOP_STATUS_GATE_V1
+      let stopBusySince=null,stopGateTimer=null;
+      const stopStatusValue=()=>document.getElementById("companionStateLabel")?.textContent?.trim().toUpperCase();
+      const stopStatusReady=()=>{
+        const state=stopStatusValue();
+        if(!state||state==="IDLE"){
+          stopBusySince=null;clearTimeout(stopGateTimer);stopGateTimer=null;return false;
+        }
+        const now=performance.now();
+        if(stopBusySince===null)stopBusySince=now;
+        const remaining=3000-(now-stopBusySince);
+        if(remaining>0){
+          if(stopGateTimer===null)stopGateTimer=setTimeout(()=>{stopGateTimer=null;syncStationControls();},remaining);
+          return false;
+        }
+        return true;
+      };
+      queueMicrotask(()=>{
+        const label=document.getElementById("companionStateLabel");
+        if(label){
+          let previous=stopStatusValue();
+          new MutationObserver(()=>{
+            const next=stopStatusValue();
+            if(next!==previous){previous=next;syncStationControls();}
+          }).observe(label,{childList:true,characterData:true,subtree:true});
+        }
+        syncStationControls();
+      });
+'''
+    return replace_once(replace_once(source,anchor,helper+anchor),control,"stopButton.hidden=!stopStatusReady()||!active;")
+
+def check_stop_status_gate():
+    fixture='<!-- id="companionStateLabel" -->\n      const stationGenerationActive=()=>active;\n      const syncStationControls=()=>{stopButton.hidden=!active;};'
+    patched=patch_stop_status_gate(fixture)
+    assert patch_stop_status_gate(patched)==patched
+    js=r'''
+const assert=require("node:assert/strict");
+let now=0, active=true, label={textContent:"IDLE"}, stopButton={}, callbacks=[], timer=null;
+const performance={now:()=>now},document={getElementById:()=>label};
+const queueMicrotask=fn=>callbacks.push(fn);
+const setTimeout=(fn,ms)=>(timer={fn,ms});
+const clearTimeout=()=>{timer=null;};
+class MutationObserver{constructor(fn){this.fn=fn;}observe(){globalThis.changed=this.fn;}}
+''' + patched.split("\n",1)[1] + r'''
+callbacks.forEach(fn=>fn());
+assert.equal(stopButton.hidden,true);
+label.textContent="WORKING";globalThis.changed();
+assert.equal(stopButton.hidden,true);
+now=2999;syncStationControls();assert.equal(stopButton.hidden,true);
+now=3000;timer.fn();assert.equal(stopButton.hidden,false);
+label.textContent="IDLE";globalThis.changed();assert.equal(stopButton.hidden,true);
+label.textContent="QUEUED";globalThis.changed();now=4000;
+label.textContent="IDLE";globalThis.changed();assert.equal(stopButton.hidden,true);
+label.textContent="RUNNING";globalThis.changed();now=6999;syncStationControls();assert.equal(stopButton.hidden,true);
+now=7000;timer.fn();assert.equal(stopButton.hidden,false);
+active=false;syncStationControls();assert.equal(stopButton.hidden,true);
+'''
+    subprocess.run(["node","-e",js],check=True,timeout=15)
+
 def patch_vision_capacity_gate(installed,canonical):
     """Retain the loader's 7 GiB minimum and all memory pressure guards."""
     template="if RESIDENT is None and resident_pid() is None and available()>=int({}*GIB) and ready():"
@@ -1054,6 +1121,10 @@ def deploy_native_worker(rev):
     author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
     control_helpers=runpy.run_path(str(helper_dir/"native_job_controls_v1.py"))
     control_helpers["selftest"]()
+    import native_authoring_v1,native_authoring_job_v1
+    native_authoring_v1.selftest()
+    native_authoring_job_v1.selftest()
+    check_stop_status_gate()
     job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
     geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
     for family in ("cube","sword"):
@@ -1092,7 +1163,7 @@ def deploy_native_worker(rev):
         if start<0 or before[start+len("<script>"):marker].strip():
             raise RuntimeError("Native packet UI script boundary drift")
         before=before[:start]+"<script>\n"+script+"\n</script>"+before[end:]
-    before=patch_conversation_refresh(patch_composer_double_enter(before))
+    before=patch_stop_status_gate(patch_conversation_refresh(patch_composer_double_enter(before)))
     updates[ui]=before.encode()
     originals={p:p.read_bytes() if p.exists() else None for p in updates}
     for p,data in updates.items():
