@@ -19,6 +19,26 @@ jobs:
       - name: Compile and test shared context and native capture input
         run: |
           python3 -m py_compile training/forge-modeling/model_production_v1.py scripts/ovh_chat_preview_deploy.py
+          python3 -m py_compile scripts/ovh_vision_runtime.py
+          python3 <<'PY'
+          from pathlib import Path
+          from scripts.ovh_chat_preview_deploy import patch_vision_capacity_gate
+          canonical=Path("scripts/ovh_vision_runtime.py").read_text()
+          assert "if not ready() or available()<7*GIB:" in canonical
+          assert "available()<int(3.5*GIB)" in canonical
+          marker="if RESIDENT is None and resident_pid() is None and available()>=int(7.25*GIB) and ready():"
+          assert canonical.count(marker)==1
+          prior=canonical.replace(marker,marker.replace("7.25*GIB","7.5*GIB"))
+          assert patch_vision_capacity_gate(prior,canonical)==canonical
+          assert patch_vision_capacity_gate(canonical,canonical)==canonical
+          try:
+              patch_vision_capacity_gate(prior.replace("7.5*GIB","6.0*GIB"),canonical)
+          except RuntimeError:
+              pass
+          else:
+              raise AssertionError("unsafe Vision gate drift accepted")
+          print("SWRLZ_VISION_ADMISSION_PATCH_QA_OK")
+          PY
           python3 training/forge-modeling/model_production_v1.py
           python3 training/forge-modeling/route_decision_receipts_v1.py
           python3 training/forge-modeling/swrlz_classifier_receipts.py
