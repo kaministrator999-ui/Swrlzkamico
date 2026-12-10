@@ -11,12 +11,18 @@ def check_composer(ctx,html):
     # Execute the exact deployed composer handler in an isolated browser
     # fixture with the send callback replaced by a local counter.
     start=html.index("// SWRLZ_DOUBLE_ENTER_V1")
-    end=html.index("      renderThreads();",start)
+    keydown=html.index('prompt.addEventListener("keydown",e=>{',start)
+    end=html.index("\n      });",keydown)+len("\n      });")
     handler=html[start:end]
     page=ctx.new_page()
     try:
-        page.set_content('<textarea id="prompt" maxlength="16000"></textarea><script>const prompt=document.getElementById("prompt");const settingsState={general:{enterToSend:true}};window.sent=[];function commitDraftFromPrompt(){window.sent.push(prompt.value.trim());prompt.value="";}'+handler+'</script>')
+        page.set_content('<textarea id="prompt" maxlength="16000"></textarea><script>const prompt=document.getElementById("prompt");const settingsState={general:{enterToSend:true}};window.sent=[];window.imeEvents=[];function uiCamera(label,data){window.imeEvents.push(label);}function commitDraftFromPrompt(){window.sent.push(prompt.value.trim());prompt.value="";}'+handler+'</script>')
         field=page.locator("#prompt")
+        field.fill("Composition check")
+        field.evaluate("""n=>n.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true}))""")
+        assert page.evaluate("sent.length")==0
+        if "composer-ime-enter-preserved" in handler:
+            assert page.evaluate("imeEvents")==["composer-ime-enter-preserved"]
         field.fill("@render a dragon");field.press("End");field.press("Enter")
         assert field.input_value().endswith("\n") and page.evaluate("sent.length")==0
         page.wait_for_timeout(550)
