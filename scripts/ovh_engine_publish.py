@@ -10,7 +10,7 @@ LIMIT=16*1024*1024
 RUNTIME_PAYLOAD=Path('/srv/swrlz/source/.deploy/engine-runtime/payload')
 # Preserve the original live baseline while pinning the newly verified hotfix.
 BOOTSTRAP_SOURCE='3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e'
-SEALED_SOURCE='c42a011caf7c048057dcb4bc31e710280f18795bbbef0df1cf1a1703e03b0664'
+SEALED_SOURCE='3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8'
 SCOPED='.swrlz-starter-receipt.json'
 BOOTSTRAP_BASELINE={"scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json":"6ef0e683f98c12323129d42cc282983d662939b2","assets/models/clean-topology-humanoid-v11-554-uv-test.png":"e25bf0858a7b9bba9c0fe3d736abe6b9183c7770","assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png":"d5487d6b3175e3b208d9af6ac07105f74453841f"}
 HEX=re.compile(r'^[0-9a-f]{64}$')
