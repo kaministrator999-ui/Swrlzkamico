@@ -1154,7 +1154,7 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py","native_job_controls_v1.py"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py","native_job_controls_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
@@ -1231,6 +1231,7 @@ while True:
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
         # Verify the newly served UI before expensive model inference. The
         # independent Chromium fixture uses only synthetic status/button nodes.
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
@@ -1285,7 +1286,7 @@ with sync_playwright() as pw:
                         if time.monotonic()-start>420:raise RuntimeError("Native job deadline")
                         try:e=json.loads(raw)
                         except ValueError:continue
-                        if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:160]))
+                        if e.get("type")=="STATUS":phases.append((e.get("phase"),str(e.get("reason",""))[:300]))
                         if e.get("type")=="DELTA":
                             piece=str(e.get("text") or "")
                             if piece and first is None:first=round(time.monotonic()-start,3)

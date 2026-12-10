@@ -51,6 +51,65 @@ def require(ok,reason):
     if not ok:raise RuntimeError(reason)
 def sha(data):return hashlib.sha256(data).hexdigest()
 
+
+# These exact module URLs are already part of the sealed §E runtime. The
+# browser never contacts their hosts: fulfill with pinned local bytes only.
+THREE_URL="https://cdn.jsdelivr.net/npm/three@0.169.0/+esm"
+CONTROL_URLS={
+    "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js/+esm":"OrbitControls",
+    "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/TransformControls.js/+esm":"TransformControls",
+}
+VENDOR_SHA256="327690c90c4122aecdcdd74f172d7f04c883a71fb85a888c60f41efb34907966"
+def load_vendor(root=None):
+    root=Path(__file__).resolve().parent if root is None else Path(root)
+    manifest=root/"native_three_vendor.json";bundle=root/"native_three_vendor.mjs"
+    require(manifest.is_file() and bundle.is_file() and not manifest.is_symlink() and not bundle.is_symlink(),"Native offline vendor missing")
+    require(manifest.stat().st_size<4096 and 100000<bundle.stat().st_size<4*1024*1024,"Native vendor size")
+    receipt=json.loads(manifest.read_text());data=bundle.read_bytes()
+    require(receipt.get("schema")=="swrlz-native-three-vendor-v1" and receipt.get("version")=="0.169.0"
+        and receipt.get("threeIntegrity")=="sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w=="
+        and receipt.get("bytes")==len(data) and receipt.get("sha256")==VENDOR_SHA256
+        and sha(data)==VENDOR_SHA256,"Native offline vendor integrity mismatch")
+    return {THREE_URL:data,**{url:('export {'+name+'} from '+json.dumps(THREE_URL)+';\n').encode() for url,name in CONTROL_URLS.items()}}
+
+def serve_vendor(route,modules,seen):
+    url=route.request.url
+    if route.request.method!="GET" or route.request.resource_type!="script" or url not in modules:return False
+    route.fulfill(status=200,body=modules[url],headers={"Content-Type":"text/javascript; charset=utf-8",
+        "Access-Control-Allow-Origin":ORIGIN,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+    seen.add(url)
+    return True
+
+def check_vendor_browser():
+    """Exercise all three actual module imports with egress blocked."""
+    from playwright.sync_api import sync_playwright
+    modules=load_vendor();seen=set();blocked=set()
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,chromium_sandbox=True,
+            proxy={"server":"http://127.0.0.1:9","bypass":""},
+            args=["--proxy-bypass-list=<-loopback>","--disable-dev-shm-usage","--disable-background-networking"],timeout=20000)
+        ctx=browser.new_context(service_workers="block")
+        try:
+            def route(r):
+                if serve_vendor(r,modules,seen):return
+                if r.request.url==ORIGIN+"/native-vendor-qa" and r.request.method=="GET":
+                    r.fulfill(status=200,content_type="text/html",body="<!doctype html><title>Offline vendor QA</title>");return
+                blocked.add(r.request.url);r.abort()
+            ctx.route("**/*",route);ctx.route_web_socket("**/*",lambda ws:ws.close())
+            page=ctx.new_page();page.goto(ORIGIN+"/native-vendor-qa",timeout=15000)
+            info=page.evaluate("""async urls=>{
+                const [three,orbit,transform]=await Promise.all(urls.map(u=>import(u)));
+                const camera=new three.PerspectiveCamera();
+                return {revision:three.REVISION,renderer:typeof three.WebGLRenderer==='function',
+                    sameOrbit:orbit.OrbitControls===three.OrbitControls,
+                    sameTransform:transform.TransformControls===three.TransformControls,
+                    camera:camera instanceof three.Object3D};
+            }""",[THREE_URL,*CONTROL_URLS])
+            require(info=={"revision":"169","renderer":True,"sameOrbit":True,"sameTransform":True,"camera":True}
+                and seen==set(modules),"Offline Three.js browser import mismatch")
+            print("SWRLZ_NATIVE_VENDOR_BROWSER_OK "+VENDOR_SHA256,flush=True)
+        finally:ctx.close();browser.close()
+
 def render(doc,stats):
     global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS
     _STARTUP_DIAGNOSTICS=None
@@ -59,6 +118,7 @@ def render(doc,stats):
     receipt_path=LIVE/".swrlz-starter-receipt.json"
     if not receipt_path.is_file():receipt_path=LIVE/"SOURCE.json"
     manifest=json.loads(receipt_path.read_text())
+    modules=load_vendor();vendor_seen=set()
     served={};missing=[];errors=[];blocked_scripts=set()
     def read(rel):
         p=LIVE/rel
@@ -82,6 +142,7 @@ def render(doc,stats):
             device_scale_factor=1,service_workers="block",accept_downloads=False)
         context.set_default_timeout(15000)
         def route(r):
+            if serve_vendor(r,modules,vendor_seen):return
             u=urlsplit(r.request.url)
             if u.scheme+"://"+u.netloc!=ORIGIN or r.request.method!="GET":
                 if r.request.resource_type=="script" and len(blocked_scripts)<100:blocked_scripts.add(r.request.url)
@@ -113,7 +174,8 @@ def render(doc,stats):
                 # Only fixed booleans and counters: no URLs, project content,
                 # raw exception text, credentials or browser storage.
                 _STARTUP_DIAGNOSTICS={"runtimeServed":RUNTIME in served,"pageErrors":min(len(errors),100),
-                    "missingAssets":min(len(set(missing)),100),"blockedScripts":len(blocked_scripts)}
+                    "missingAssets":min(len(set(missing)),100),"blockedScripts":len(blocked_scripts),
+                    "vendorModules":len(vendor_seen)}
                 try:
                     state=page.evaluate("""()=>({buildReady:!!window.SWRLZ_FORGE_BUILD?.version,
                         startupApi:typeof window.SWYRL_ENGINE_STARTUP_476?.inspect==='function',
@@ -254,7 +316,8 @@ def render(doc,stats):
                     "wireframeSha256":sha(wire_bytes),"wireframeJpeg":wire["jpeg"],"textureReceipt":texture_receipt,
                     "visualReview":"wireframe-and-material-capture-only",
                     "activeProjectApply":"not_run","rendererSourceSha256":served.get(RUNTIME,""),
-                    "pageErrorCount":len(errors),"missingAssetCount":len(missing)}
+                    "pageErrorCount":len(errors),"missingAssetCount":len(missing),
+                    "offlineVendorSha256":VENDOR_SHA256,"offlineVendorModules":len(vendor_seen)}
         finally:
             context.close();browser.close()
 

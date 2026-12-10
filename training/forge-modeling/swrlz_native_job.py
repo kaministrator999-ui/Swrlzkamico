@@ -132,7 +132,7 @@ def startup_failure_details(raw):
         if not isinstance(d,dict):return ""
     except (ValueError,TypeError,AttributeError):return ""
     keys=("runtimeServed","buildReady","startupApi","startupReady","startupGate","modelerApi")
-    counts=("pageErrors","missingAssets","blockedScripts")
+    counts=("pageErrors","missingAssets","blockedScripts","vendorModules")
     safe={k:d[k] for k in keys if type(d.get(k)) is bool}
     safe.update({k:d[k] for k in counts if type(d.get(k)) is int and 0<=d[k]<=100})
     return " "+",".join(k+"="+str(int(v)) for k,v in safe.items()) if safe else ""
