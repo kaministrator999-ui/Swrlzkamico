@@ -10,10 +10,10 @@ def main():
     parser.add_argument('--request',action='store_true')
     args=parser.parse_args()
     m=json.loads((ROOT/'source-manifest.json').read_text())
-    assert m['name']=='§wyrl§ Engine v11.552 Android Bluetooth mouse gizmo hotfix'
+    assert m['name']=='§wyrl§ Engine v11.552 Android captured-mouse origin hotfix'
     assert m['finalArtifact']=='swyrl_engine_v11_552.html'
-    assert m['patches'][-2:]==['patches/v11_552_uv_texture_alignment.py','patches/v11_556_android_bluetooth_gizmo_drag.py']
-    assert len(m['patches'])==527
+    assert m['patches'][-3:]==['patches/v11_552_uv_texture_alignment.py','patches/v11_556_android_bluetooth_gizmo_drag.py','patches/v11_557_mouse_drag_origin_guard.py']
+    assert len(m['patches'])==528
     # Gate publication on the actual newly authored six-shell humanoid asset.
     run(sys.executable,str(ROOT/'scripts/check_humanoid_anatomy_v11_546.py'))
     run('node',str(ROOT/'tests/humanoid_anatomy_starter_v11_546.cjs'))
@@ -21,6 +21,7 @@ def main():
     run('node',str(ROOT/'tests/startup_restore_regression_v11_552.cjs'))
     run('node',str(ROOT/'tests/startup_delivery_repair_v11_553.cjs'))
     run('node',str(ROOT/'scripts/test_v11_556_android_mouse_gizmo.cjs'))
+    run('node',str(ROOT/'scripts/test_v11_557_android_mouse_delta.cjs'))
     run(sys.executable,str(ROOT/'scripts/check_clean_topology_humanoid_v11_554.py'))
     run('node',str(ROOT/'tests/clean_topology_starter_v11_554.cjs'))
     run('node',str(ROOT/'tests/uv_atlas_core_v11_555.mjs'))
@@ -36,6 +37,7 @@ def main():
         assert token in html,token
     assert html.count('Android Bluetooth mouse: preserve stable absolute pointer coordinates.')==1
     assert html.count('if(!atelierMeshDrag)atelierMeshGizmoBuild();')==1
+    assert html.count('SWYRL_ENGINE_MOUSE_DELTA_DIAGNOSTICS')==1
     assert html.count('function se552Open()')==1
     assert html.count('function se551Install()')==1
     assert html.count('function se356EditInstall()')==1
