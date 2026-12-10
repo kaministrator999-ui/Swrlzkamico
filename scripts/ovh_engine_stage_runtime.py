@@ -28,8 +28,8 @@ for rel,rec in m['assets'].items():
     assert sha(dist/rel)==rec['sha256'] and (dist/rel).stat().st_size==rec['bytes'],rel
 files=['index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs']
 source_manifest=json.loads((Path('projects/swrlz-forge-moba')/'source-manifest.json').read_text())
-assert source_manifest['name']=='§wyrl§ Engine v11.552 Android captured-mouse origin hotfix'
-assert source_manifest['patches'][-1]=='patches/v11_557_mouse_drag_origin_guard.py'
+assert source_manifest['name']=='§wyrl§ Engine v11.552 Android desktop-site mouse pointer-lock hotfix'
+assert source_manifest['patches'][-1]=='patches/v11_558_touch_capability_pointer_lock_guard.py'
 assert receipt['finalSha256']==source_manifest['finalSha256']
 assert sha(dist/'index.html')==receipt['staticDelivery']['indexSha256']
 assert sha(dist/'modeler.html')==receipt['staticDelivery']['modelerSha256']
