@@ -1139,7 +1139,7 @@ while True:
             for phase in ("NATIVE_MODEL_WIREFRAME_READY","NATIVE_MODEL_TEXTURE_UPLOAD","NATIVE_MODEL_MATERIAL_VIEWS"):
                 if phase not in flags:raise RuntimeError("Native renderer phase missing: "+phase)
             if not flags.index("NATIVE_MODEL_WIREFRAME_READY")<flags.index("NATIVE_MODEL_TEXTURE_UPLOAD")<flags.index("NATIVE_MODEL_MATERIAL_VIEWS")<flags.index("NATIVE_MODEL_READY"):raise RuntimeError("Native stage order invalid")
-            raw_packet=answer.split(opening,1)[1].split(closing,1)[0]
+            raw_packet=answer.rsplit(opening,1)[1].split(closing,1)[0]
             packet=job["packet_from_output"](raw_packet.encode())
             if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
             if parent is None and family=="authored":
