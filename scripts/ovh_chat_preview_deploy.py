@@ -1018,6 +1018,7 @@ def deploy_native_worker(rev):
     revision_helpers=runpy.run_path(str(helper_dir/"native_revision_v1.py"))
     author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
     control_helpers=runpy.run_path(str(helper_dir/"native_job_controls_v1.py"))
+    control_helpers["selftest"]()
     job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
     geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
     for family in ("cube","sword"):
