@@ -458,12 +458,12 @@ def selftest():
         else:text='{"params":[[]]}'
         yield {"type":"DELTA","text":text}
         yield {"type":"COMPLETE"}
-    def fake_produce(prompt,match,revision=None,quality=None):
-        assert revision["stats"]["parts"]==1
+    def fake_produce(prompt,revision,quality,request_id="",thread_id=""):
+        assert revision["stats"]["parts"]==1 and callable(quality)
         yield {"type":"STATUS","phase":"FIXTURE_RENDERED"}
         yield {"type":"COMPLETE"}
     import swrlz_native_job
-    with patch.object(swrlz_native_job,"produce",fake_produce):
+    with patch.object(swrlz_native_job,"produce_autonomous",fake_produce):
         result=list(author_events("Build a beacon",None,bad_then_good))
     assert len(calls)==3 and "DESIGN_UNKNOWN_SHAPE" in calls[1]
     assert any(e.get("phase")=="NATIVE_MODEL_REPAIR" for e in result)
