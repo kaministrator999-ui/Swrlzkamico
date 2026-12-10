@@ -1028,69 +1028,90 @@ def patch_conversation_refresh(source):
     return replace_once(source,anchor,"      // SWRLZ_CHAT_STABLE_REFRESH_V1 — repeated sync must not recreate verified history.\n      let renderedConversationSnapshot=null;\n      const conversationSnapshot=thread=>{\n        if(!thread)return null;\n        const rows=(thread.messages||[]).map(msg=>{\n          const {text,content,...rest}=msg;\n          return [msg.id,text,typeof content===\"string\"?content:JSON.stringify(content),JSON.stringify(rest)];\n        });\n        const identity=JSON.stringify([thread.id,chatAccountUser?.displayName,chatAccountUser?.email,chatAccountUser?.picture,\n          assistantTemplate.querySelector(\".assistant-name\")?.textContent,pinRailCollapsed,[...pinItemCollapsed].sort()]);\n        return {identity,rows};\n      };\n      const sameConversation=(a,b)=>!!a&&!!b&&a.identity===b.identity&&a.rows.length===b.rows.length&&a.rows.every((row,i)=>row.every((value,k)=>value===b.rows[i][k]));\n      const renderConversation = thread => {\n        const snapshot=conversationSnapshot(thread);\n        if(sameConversation(snapshot,renderedConversationSnapshot)){\n          const visible=messageList.querySelectorAll(\".rendered-message[data-message-id]:not(.station-live-message)\");\n          if(visible.length===snapshot.rows.filter(row=>row[0]).length){\n            syncTopEdge(thread);renderWorkSurface();\n            return;\n          }\n        }\n        renderedConversationSnapshot=snapshot;")
 
 def patch_stop_status_gate(source):
-    """Gate Stop visibility against the displayed status and owned request."""
-    marker="SWRLZ_STOP_STATUS_GATE_V1"
+    """Gate only the existing composer's Stop visibility; do not replace its handlers."""
+    from html.parser import HTMLParser
+    marker="SWRLZ_STOP_STATUS_GATE_V2"
     if marker in source:return source
-    anchor="      const stationGenerationActive=()=>"
-    control="stopButton.hidden=!active;"
-    if source.count(anchor)!=1 or source.count(control)!=1 or 'id="companionStateLabel"' not in source:
+    if "SWRLZ_STOP_STATUS_GATE_V1" in source:raise RuntimeError("Unexpected older Stop gate")
+    class Markup(HTMLParser):
+        def __init__(self):
+            super().__init__();self.nodes=[]
+        def handle_starttag(self,tag,attrs):
+            a=dict(attrs)
+            if a.get("id"):self.nodes.append((tag,a))
+    parsed=Markup();parsed.feed(source)
+    nodes=parsed.nodes
+    # Discover the actual installed IDs, not a historical inline JS assignment.
+    status=[a["id"] for tag,a in nodes if a["id"]=="companionStateLabel"]
+    if not status:
+        status=[a["id"] for tag,a in nodes if "companion-state-chip" in (a.get("class") or "").split()]
+    if not status:
+        status=re.findall(r'<(?:span|div)\b[^>]*\bid=["\']([A-Za-z0-9_-]+)["\'][^>]*>\s*idle\s*</(?:span|div)>',source,re.I)
+    binding=re.search(r'\b(?:const|let|var)\s+stopButton\s*=\s*document\.getElementById\(\s*["\']([A-Za-z0-9_-]+)["\']\s*\)',source)
+    buttons=[a["id"] for tag,a in nodes if tag=="button" and "stop" in a["id"].casefold()]
+    bound=[a["id"] for tag,a in nodes if tag=="button" and binding and a["id"]==binding.group(1)]
+    stop=bound or buttons
+    if len(stop)>1:
+        semantic=[a["id"] for tag,a in nodes if tag=="button" and a["id"] in stop and re.search(r'\bstop\b',str(a.get("aria-label") or "")+" "+str(a.get("title") or ""),re.I)]
+        if len(semantic)==1:stop=semantic
+    if len(status)!=1 or len(stop)!=1 or not all(re.fullmatch(r"[A-Za-z0-9_-]{1,80}",v) for v in status+stop):
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"stop-gate-drift","statusIds":status[:8],"stopIds":stop[:8],"buttonIds":[a["id"] for tag,a in nodes if tag=="button" and re.fullmatch(r"[A-Za-z0-9_-]{1,80}",a["id"])][:40]}),flush=True)
         raise RuntimeError("Stop status gate source drift")
-    helper=r'''      // SWRLZ_STOP_STATUS_GATE_V1
-      let stopBusySince=null,stopGateTimer=null;
-      const stopStatusValue=()=>document.getElementById("companionStateLabel")?.textContent?.trim().toUpperCase();
-      const stopStatusReady=()=>{
-        const state=stopStatusValue();
-        if(!state||state==="IDLE"){
-          stopBusySince=null;clearTimeout(stopGateTimer);stopGateTimer=null;return false;
-        }
-        const now=performance.now();
-        if(stopBusySince===null)stopBusySince=now;
-        const remaining=3000-(now-stopBusySince);
-        if(remaining>0){
-          if(stopGateTimer===null)stopGateTimer=setTimeout(()=>{stopGateTimer=null;syncStationControls();},remaining);
-          return false;
-        }
-        return true;
-      };
-      queueMicrotask(()=>{
-        const label=document.getElementById("companionStateLabel");
-        if(label){
-          let previous=stopStatusValue();
-          new MutationObserver(()=>{
-            const next=stopStatusValue();
-            if(next!==previous){previous=next;syncStationControls();}
-          }).observe(label,{childList:true,characterData:true,subtree:true});
-        }
-        syncStationControls();
-      });
+    status_id,stop_id=status[0],stop[0]
+    print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"stop-gate-selectors","statusId":status_id,"stopId":stop_id}),flush=True)
+    # A CSS-only veto is independent of changes to the installed station logic.
+    # Existing native hidden/disabled state and request-scoped cancel stay authoritative.
+    style='<style id="swrlz-stop-status-gate-style">[data-swrlz-stop-blocked="true"]{display:none!important}</style>'
+    script=r'''/* SWRLZ_STOP_STATUS_GATE_V2 */
+(()=>{
+"use strict";
+const statusId=STATUS_ID,stopId=STOP_ID;
+const status=document.getElementById(statusId),stop=document.getElementById(stopId);
+if(!status||!stop)return;
+let busySince=null,timer=null;
+const read=()=>status.textContent.trim().toUpperCase();
+let previous=null;
+function sync(){
+ const state=read(),now=performance.now();
+ if(!state||state==="IDLE"){
+  busySince=null;clearTimeout(timer);timer=null;stop.dataset.swrlzStopBlocked="true";return;
+ }
+ if(busySince===null)busySince=now;
+ const remaining=3000-(now-busySince);
+ stop.dataset.swrlzStopBlocked=remaining>0?"true":"false";
+ if(remaining>0&&timer===null)timer=setTimeout(()=>{timer=null;sync();},remaining);
+}
+new MutationObserver(()=>{const next=read();if(next!==previous){previous=next;sync();}}).observe(status,{childList:true,characterData:true,subtree:true});
+previous=read();sync();
+})();
 '''
-    return replace_once(replace_once(source,anchor,helper+anchor),control,"stopButton.hidden=!stopStatusReady()||!active;")
+    script=script.replace("STATUS_ID",json.dumps(status_id)).replace("STOP_ID",json.dumps(stop_id))
+    if source.lower().count("</head>")!=1 or source.lower().count("</body>")!=1:raise RuntimeError("Stop gate HTML boundary drift")
+    source=replace_once(source,"</head>",style+"\n</head>")
+    return replace_once(source,"</body>","<script>\n"+script+"</script>\n</body>")
 
 def check_stop_status_gate():
-    fixture='<!-- id="companionStateLabel" -->\n      const stationGenerationActive=()=>active;\n      const syncStationControls=()=>{stopButton.hidden=!active;};'
+    fixture='<html><head></head><body><span id="companionStateLabel">IDLE</span><button id="stopButton">Stop</button></body></html>'
     patched=patch_stop_status_gate(fixture)
     assert patch_stop_status_gate(patched)==patched
+    script=patched.split("<script>\n",1)[1].split("</script>",1)[0]
     js=r'''
 const assert=require("node:assert/strict");
-let now=0, active=true, label={textContent:"IDLE"}, stopButton={}, callbacks=[], timer=null;
-const performance={now:()=>now},document={getElementById:()=>label};
-const queueMicrotask=fn=>callbacks.push(fn);
+let now=0, label={textContent:"IDLE"}, stopButton={dataset:{}}, timer=null;
+const performance={now:()=>now},document={getElementById:id=>id==="companionStateLabel"?label:stopButton};
 const setTimeout=(fn,ms)=>(timer={fn,ms});
 const clearTimeout=()=>{timer=null;};
 class MutationObserver{constructor(fn){this.fn=fn;}observe(){globalThis.changed=this.fn;}}
-''' + patched.split("\n",1)[1] + r'''
-callbacks.forEach(fn=>fn());
-assert.equal(stopButton.hidden,true);
-label.textContent="WORKING";globalThis.changed();
-assert.equal(stopButton.hidden,true);
-now=2999;syncStationControls();assert.equal(stopButton.hidden,true);
-now=3000;timer.fn();assert.equal(stopButton.hidden,false);
-label.textContent="IDLE";globalThis.changed();assert.equal(stopButton.hidden,true);
+''' + script + r'''
+const blocked=()=>stopButton.dataset.swrlzStopBlocked==="true";
+assert.equal(blocked(),true);
+label.textContent="WORKING";globalThis.changed();assert.equal(blocked(),true);
+now=3000;timer.fn();assert.equal(blocked(),false);
+label.textContent="IDLE";globalThis.changed();assert.equal(blocked(),true);
 label.textContent="QUEUED";globalThis.changed();now=4000;
-label.textContent="IDLE";globalThis.changed();assert.equal(stopButton.hidden,true);
-label.textContent="RUNNING";globalThis.changed();now=6999;syncStationControls();assert.equal(stopButton.hidden,true);
-now=7000;timer.fn();assert.equal(stopButton.hidden,false);
-active=false;syncStationControls();assert.equal(stopButton.hidden,true);
+label.textContent="IDLE";globalThis.changed();assert.equal(blocked(),true);
+label.textContent="RUNNING";globalThis.changed();now=7000;timer.fn();assert.equal(blocked(),false);
+label.textContent="IDLE";globalThis.changed();assert.equal(blocked(),true);
 '''
     subprocess.run(["node","-e",js],check=True,timeout=15)
 

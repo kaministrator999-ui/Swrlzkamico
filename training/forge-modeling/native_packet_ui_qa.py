@@ -39,6 +39,31 @@ def check_composer(ctx,html):
         print("SWRLZ_DOUBLE_ENTER_UI_QA_OK",flush=True)
     finally:page.close()
 
+def check_stop_gate(ctx,html):
+    import re
+    marker="/* SWRLZ_STOP_STATUS_GATE_V2 */"
+    assert html.count(marker)==1
+    script=html[html.index(marker):].split("</script>",1)[0]
+    style=re.search(r'<style id="swrlz-stop-status-gate-style">.*?</style>',html,re.S).group(0)
+    ids=re.search(r'const statusId=("[^"]+"),stopId=("[^"]+");',script)
+    status_id,stop_id=map(json.loads,ids.groups())
+    page=ctx.new_page()
+    try:
+        page.set_content(style+'<span id="'+status_id+'">IDLE</span><button id="'+stop_id+'">Stop</button><script>'+script+'</script>')
+        status=page.locator("#"+status_id);stop=page.locator("#"+stop_id)
+        assert stop.is_hidden()
+        status.evaluate("n=>n.textContent='WORKING'")
+        page.wait_for_timeout(400);assert stop.is_hidden()
+        stop.wait_for(state="visible",timeout=4000)
+        status.evaluate("n=>n.textContent='IDLE'");stop.wait_for(state="hidden",timeout=1000)
+        status.evaluate("n=>n.textContent='QUEUED'");page.wait_for_timeout(250)
+        status.evaluate("n=>n.textContent='IDLE'");page.wait_for_timeout(100)
+        status.evaluate("n=>n.textContent='RUNNING'");page.wait_for_timeout(250);assert stop.is_hidden()
+        stop.wait_for(state="visible",timeout=4000)
+        stop.evaluate("n=>n.hidden=true");assert stop.is_hidden(), "Existing native hidden state must remain authoritative"
+        print("SWRLZ_STOP_STATUS_GATE_BROWSER_QA_OK",flush=True)
+    finally:page.close()
+
 def main():
     packet=json.load(sys.stdin)
     # UI-only checkpoint metadata fixture: does not alter hashed model/render
@@ -101,7 +126,10 @@ def main():
             assert json.loads(file.read_text())["schema"]=="swyrl-model-atelier-v1"
             assert page.locator("pre").is_hidden()
             print("SWRLZ_NATIVE_PACKET_UI_QA_OK",flush=True)
-            if len(sys.argv)>2:check_composer(ctx,Path(sys.argv[2]).read_text())
+            if len(sys.argv)>2:
+                deployed=Path(sys.argv[2]).read_text()
+                check_composer(ctx,deployed)
+                check_stop_gate(ctx,deployed)
             screen=page.screenshot(type="jpeg",quality=60,timeout=5000,full_page=True)
             if len(screen)<120000:print("SWRLZ_NATIVE_PACKET_UI_QA_JPEG "+base64.b64encode(screen).decode(),file=sys.stderr,flush=True)
         except Exception:
