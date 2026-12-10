@@ -1,0 +1,9 @@
+{
+  "schema": "swrlz-engine-hotfix-request-v1",
+  "requestedBy": "Owner — Android Bluetooth mouse gizmo bug",
+  "target": "OVH new production server",
+  "patch": "patches/v11_556_android_bluetooth_gizmo_drag.py",
+  "description": "Preserve client pointer coordinates on Android mouse drag, do not recreate selected gizmo during drag, retain desktop pointer-lock and touch controls.",
+  "verification": "Run dedicated regression, reconstruct every ordered source patch, match SHA-256, then stage via existing OVH runtime GitHub Actions.",
+  "request": 1
+}
