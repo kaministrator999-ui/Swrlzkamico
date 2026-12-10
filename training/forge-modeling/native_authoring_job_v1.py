@@ -148,11 +148,9 @@ def inspect_candidate_pixels(prompt,packet):
     try:
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Checking resident Vision readiness and memory admission."}
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
-        fd=rt.lease()
-        if fd is None:raise ValueError("VISION_LEASE_BUSY")
-        # A single /health timeout must not turn a resident model into a
-        # permanent "unavailable" verdict. Verify liveness repeatedly within
-        # a small fixed budget; never bypass model_ok, memory, or lease guards.
+        # Allow the manager to reacquire its own lease while waiting for a
+        # transient health recovery. Hold the inference lease only after the
+        # resident is present, and recheck within the lease before the call.
         pid=None
         for attempt in range(5):
             pid=rt.resident_pid()
@@ -163,6 +161,9 @@ def inspect_candidate_pixels(prompt,packet):
                        "reason":"Waiting for resident Vision health confirmation."}
                 time.sleep(2)
         if pid is None:raise ValueError("VISION_RESIDENT_NOT_READY")
+        fd=rt.lease(wait=2)
+        if fd is None:raise ValueError("VISION_LEASE_BUSY")
+        if rt.resident_pid() is None:raise ValueError("VISION_RESIDENT_NOT_READY")
         warm=True
         images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
         content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY JSON with verdict 'acceptable' or 'revise', feedback (highest priority geometry correction under 220 characters), and defects (1-4 short specific geometry deficiencies, each under 180 characters; [] if truly acceptable). Judge the written specification, not merely whether some object is recognizable. Prioritize missing components, silhouette, connection, clipping, and dimensional depth. Accept only when key described features are visibly present and coherent; do not require photorealism."}]
@@ -567,7 +568,7 @@ def selftest():
     moved=next(p for p in revised["parts"] if p["id"]=="orb")
     assert abs(moved["position"][1]-orig["position"][1]-.1)<1e-6
     # Admission failures must be diagnosable and must not call the service.
-    dummy=SimpleNamespace(available=lambda:5*1024**3,GIB=1024**3,lease=lambda:None,release=lambda fd:None)
+    dummy=SimpleNamespace(available=lambda:5*1024**3,GIB=1024**3,resident_pid=lambda:123,lease=lambda wait=0:None,release=lambda fd:None)
     with patch.dict(sys.modules,{"swrlz_vision_runtime":dummy}):
         gen=inspect_candidate_pixels("Render a lamp.",{})
         assert next(gen)["phase"]=="NATIVE_MODEL_VISION_ADMISSION"

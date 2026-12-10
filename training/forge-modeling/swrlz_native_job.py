@@ -103,10 +103,25 @@ def stop(proc):
             proc.wait(timeout=4)
 
 def capture_native_packet(family,revision):
-    """Own one renderer admission; release it before any further inference."""
+    """Own one renderer admission; release it before any further inference.
+
+    For native authored assets, preserve resident Vision through a bounded
+    Chromium capture. The separate Vision lease prevents the ordinary 3.5 GiB
+    idle-eviction branch while Chromium uses transient memory. Keep the
+    resident manager's independent 2 GiB emergency stop active, and abort
+    native rendering if the host falls below 3 GiB.
+    """
     lock=acquire_worker()
-    proc=None
+    proc=None;vision_rt=None;vision_fd=None
     try:
+        if family=="authored":
+            import swrlz_vision_runtime as vision_rt
+            # CPU admission already belongs to Station. The renderer does not
+            # perform Vision inference, but needs to preserve its resident.
+            vision_fd=vision_rt.lease(wait=2)
+            if vision_fd is None:raise BlockingIOError("VISION_RENDER_LEASE_BUSY")
+            if vision_rt.available()<int(3*vision_rt.GIB):
+                raise ValueError("NATIVE_RENDER_MEMORY_PRESSURE")
         yield status("NATIVE_MODEL_BUILD","Opening the isolated native renderer.")
         if not BROWSER_PYTHON.is_file() or not (HERE/"swrlz_native_worker.py").is_file():
             raise RuntimeError("Native worker installation missing")
@@ -132,6 +147,9 @@ def capture_native_packet(family,revision):
                         if line.startswith(prefix) and line[len(prefix):] in marks and line not in seen:
                             seen.add(line);yield status(*marks[line[len(prefix):]])
                 if proc.poll() is not None and not chunk:break
+                # Never keep a renderer alive at the expense of host safety.
+                if vision_rt is not None and vision_rt.available()<int(3*vision_rt.GIB):
+                    raise MemoryError("NATIVE_RENDER_MEMORY_PRESSURE")
                 now=time.monotonic()
                 if now-started>WORKER_DEADLINE:raise TimeoutError("Native worker deadline")
                 if now>=next_report:
@@ -152,6 +170,7 @@ def capture_native_packet(family,revision):
             return packet
     finally:
         stop(proc)
+        if vision_fd is not None:vision_rt.release(vision_fd)
         os.close(lock)
 
 def produce(prompt,match,*,revision=None,quality=None):

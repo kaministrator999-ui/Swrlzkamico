@@ -107,7 +107,32 @@ def run_case(mode=None, steering=False):
     return len(packets)
 
 
+def renderer_vision_memory_guard_qa():
+    """Ensure renderer's protected Vision lease is always released on abort."""
+    import os
+    from types import SimpleNamespace
+    observations=[]
+    token=object()
+    vision=SimpleNamespace(
+        GIB=1024**3,
+        lease=lambda wait=0: observations.append(("lease",wait)) or token,
+        release=lambda fd: observations.append(("release",fd is token)),
+        available=lambda: int(2.9*1024**3))
+    def safe_lock():
+        return os.open(os.devnull,os.O_RDONLY)
+    with patch.dict(sys.modules,{"swrlz_vision_runtime":vision}):
+        with patch.object(job,"acquire_worker",safe_lock):
+            try:
+                list(job.capture_native_packet("authored",None))
+            except ValueError as exc:
+                assert str(exc)=="NATIVE_RENDER_MEMORY_PRESSURE"
+            else:
+                raise AssertionError("Renderer admitted unsafe memory pressure")
+    assert observations==[("lease",2),("release",True)]
+
+
 def main():
+    renderer_vision_memory_guard_qa()
     assert run_case() == 2
     assert run_case("pause_next") == 1
     assert run_case("stop_next") == 1

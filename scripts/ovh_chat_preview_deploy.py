@@ -1191,7 +1191,13 @@ while True:
                 # Operational evidence only: no images, prompts, user IDs,
                 # process args or credentials. Distinguishes a dead resident
                 # from a transient health error and a memory admission loss.
-                import swrlz_vision_runtime as _vision_diag
+                import importlib.util
+                _spec=importlib.util.spec_from_file_location(
+                    "_swrlz_native_vision_diag",str(PREVIEW/"swrlz_vision_runtime.py"))
+                if _spec is None or _spec.loader is None:
+                    raise RuntimeError("VISION_DIAGNOSTIC_SOURCE_MISSING")
+                _vision_diag=importlib.util.module_from_spec(_spec)
+                _spec.loader.exec_module(_vision_diag)
                 health={"case":"vision-review-unavailable","availableGiB":round(_vision_diag.available()/_vision_diag.GIB,3),
                         "residentReady":_vision_diag.resident_pid() is not None,
                         "weightsReady":_vision_diag.ready(),
