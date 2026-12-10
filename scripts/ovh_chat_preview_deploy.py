@@ -1187,6 +1187,24 @@ while True:
             raw_packet=answer.rsplit(opening,1)[1].split(closing,1)[0]
             packet=job["packet_from_output"](raw_packet.encode())
             if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
+            if family=="authored" and packet.get("qualityReview",{}).get("verdict")=="unavailable":
+                # Operational evidence only: no images, prompts, user IDs,
+                # process args or credentials. Distinguishes a dead resident
+                # from a transient health error and a memory admission loss.
+                import swrlz_vision_runtime as _vision_diag
+                health={"case":"vision-review-unavailable","availableGiB":round(_vision_diag.available()/_vision_diag.GIB,3),
+                        "residentReady":_vision_diag.resident_pid() is not None,
+                        "weightsReady":_vision_diag.ready(),
+                        "unhealthy":_vision_diag.BAD_FILE.exists(),
+                        "reviewReason":str(packet["qualityReview"].get("reason",""))[:64]}
+                try:
+                    info=json.loads(_vision_diag.DIAG_FILE.read_text())
+                    for key in ("stage","error"):
+                        value=info.get(key)
+                        if isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}",value):
+                            health[key]=value
+                except (OSError,ValueError):pass
+                print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(health),flush=True)
             if checkpoint_action is not None:
                 if "NATIVE_MODEL_CHECKPOINT" not in flags:
                     raise RuntimeError("Native Vision checkpoint was not emitted")

@@ -150,7 +150,19 @@ def inspect_candidate_pixels(prompt,packet):
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         fd=rt.lease()
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
-        if rt.resident_pid() is None:raise ValueError("VISION_RESIDENT_NOT_READY")
+        # A single /health timeout must not turn a resident model into a
+        # permanent "unavailable" verdict. Verify liveness repeatedly within
+        # a small fixed budget; never bypass model_ok, memory, or lease guards.
+        pid=None
+        for attempt in range(5):
+            pid=rt.resident_pid()
+            if pid is not None:break
+            if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+            if attempt<4:
+                yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION",
+                       "reason":"Waiting for resident Vision health confirmation."}
+                time.sleep(2)
+        if pid is None:raise ValueError("VISION_RESIDENT_NOT_READY")
         warm=True
         images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
         content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY JSON with verdict 'acceptable' or 'revise', feedback (highest priority geometry correction under 220 characters), and defects (1-4 short specific geometry deficiencies, each under 180 characters; [] if truly acceptable). Judge the written specification, not merely whether some object is recognizable. Prioritize missing components, silhouette, connection, clipping, and dimensional depth. Accept only when key described features are visibly present and coherent; do not require photorealism."}]
