@@ -2,9 +2,9 @@
   "schema": "swrlz-engine-hotfix-request-v1",
   "requestedBy": "Owner — Android Bluetooth mouse gizmo bug",
   "target": "OVH new production server",
-  "patch": "patches/v11_557_mouse_drag_origin_guard.py",
-  "description": "Preserve client pointer coordinates on Android mouse drag, do not recreate selected gizmo during drag, retain desktop pointer-lock and touch controls.",
-  "verification": "Run v11.556 + v11.557 desktop/Android/touch regressions, reconstruct 528 patches, verify sealed runtime and native source signatures. Hold production release for owner acceptance and authorized publisher pin.",
-  "request": 4,
-  "previousFailure": "Regression fixture incorrectly loaded only the v11.76 runtime instead of composing v11.556 pointer-lock suppression. Fixed fixture to run v11.556 then v11.557 and corrected JS escaped newlines."
+  "patch": "patches/v11_558_touch_capability_pointer_lock_guard.py",
+  "description": "Proof from Android Chrome screenshot: native cursor-hide pointer lock occurs while dragging a gizmo, model teleports along selected axis. Detect touchscreen hardware despite Chrome Desktop site spoofing desktop UA; never pointer-lock gizmo on touch-capable device, keep 557 delta normalization active.",
+  "verification": "Run v11.556/557/558 mouse tests including desktop-spoofed UA first-click Y axis does not move roof, reconstruct exactly 529 native patches, verify integrity and browser package. Hold server deployment until owner publisher gate update and build stage checks.",
+  "request": 5,
+  "previousFailure": "Prior v11.557 tested Android UA only. Screenshot confirms pointer-lock notification on physical Android; Chrome Desktop-site UA can bypass Android-only guards."
 }
