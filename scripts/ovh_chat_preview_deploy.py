@@ -1017,8 +1017,14 @@ def patch_conversation_refresh(source):
     # The clean-room source and the live patch share this exact component.
     # Fail closed rather than patching a drifted message authority.
     required=("const codeViewState=new Map()", "const pinItemCollapsed=new Set()", "let pinRailCollapsed=false", "const renderWorkSurface", "const syncTopEdge")
-    if any(token not in source for token in required):
-        raise RuntimeError("Conversation refresh source drift")
+    missing=[token for token in required if token not in source]
+    if missing or source.count(anchor)!=1:
+        # The installed UI has additional versioned patches. Do not overwrite
+        # or guess its renderer. Deploy the independent packet optimization
+        # and report the narrower live scope explicitly.
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"chat-refresh-deferred","missing":missing,"anchorCount":source.count(anchor)}),flush=True)
+        return source
+    print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"chat-refresh-patched"}),flush=True)
     return replace_once(source,anchor,"      // SWRLZ_CHAT_STABLE_REFRESH_V1 — repeated sync must not recreate verified history.\n      let renderedConversationSnapshot=null;\n      const conversationSnapshot=thread=>{\n        if(!thread)return null;\n        const rows=(thread.messages||[]).map(msg=>{\n          const {text,content,...rest}=msg;\n          return [msg.id,text,typeof content===\"string\"?content:JSON.stringify(content),JSON.stringify(rest)];\n        });\n        const identity=JSON.stringify([thread.id,chatAccountUser?.displayName,chatAccountUser?.email,chatAccountUser?.picture,\n          assistantTemplate.querySelector(\".assistant-name\")?.textContent,pinRailCollapsed,[...pinItemCollapsed].sort()]);\n        return {identity,rows};\n      };\n      const sameConversation=(a,b)=>!!a&&!!b&&a.identity===b.identity&&a.rows.length===b.rows.length&&a.rows.every((row,i)=>row.every((value,k)=>value===b.rows[i][k]));\n      const renderConversation = thread => {\n        const snapshot=conversationSnapshot(thread);\n        if(sameConversation(snapshot,renderedConversationSnapshot)){\n          const visible=messageList.querySelectorAll(\".rendered-message[data-message-id]:not(.station-live-message)\");\n          if(visible.length===snapshot.rows.filter(row=>row[0]).length){\n            syncTopEdge(thread);renderWorkSurface();\n            return;\n          }\n        }\n        renderedConversationSnapshot=snapshot;")
 
 def patch_vision_capacity_gate(installed,canonical):

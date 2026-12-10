@@ -6,6 +6,28 @@
 "use strict";
 const SCHEMA="swrlz-native-production-packet-v1", MAX=110000;
 const seen=new WeakSet();
+// Exact-packet, bounded verification cache: DOM recreation must not repeat
+// decompression and digest work for previously verified immutable content.
+// No unverified result survives a rejection.
+const verifiedPackets=new Map();
+function verifyPacket(raw,p,jpg,wire){
+ let promise=verifiedPackets.get(raw);
+ if(promise){verifiedPackets.delete(raw);verifiedPackets.set(raw,promise);return promise;}
+ promise=Promise.all([hash(jpg),modelBytes(p),wire?hash(wire):Promise.resolve(null)]).then(([digest,source,wireDigest])=>{
+  if(digest!==p.previewSha256)throw Error("Native preview hash mismatch");
+  if(wire&&wireDigest!==p.wireframeSha256)throw Error("Native wireframe hash mismatch");
+  if(wire){
+   const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(source));
+   const count=doc.parts.filter(part=>!!part.uvPaintPNG).length,r=p.textureReceipt;
+   if(!r||r.parts!==count||(count>0&&(!r.activeGroups||r.activeGroups!==r.activeUploaded)))throw Error("Native texture receipt mismatch");
+  }
+  return source;
+ });
+ verifiedPackets.set(raw,promise);
+ while(verifiedPackets.size>8)verifiedPackets.delete(verifiedPackets.keys().next().value);
+ promise.catch(()=>{if(verifiedPackets.get(raw)===promise)verifiedPackets.delete(raw);});
+ return promise;
+}
 // Scope styling to verified native cards and their enlarged render controls.
 const nativeStyle=document.createElement("style");
 nativeStyle.textContent=`
@@ -228,14 +250,12 @@ function render(code){
 
  const slug=String(p.name||"native-model").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"native-model";
  const name=slug+(Number.isInteger(p.lineage?.revision)?"-v"+p.lineage.revision:"")+".model.json";
- download.onclick=async()=>{download.disabled=true;try{save(new Blob([await modelBytes(p)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
+ download.onclick=async()=>{download.disabled=true;try{save(new Blob([await verifyPacket(raw,p,jpg,wire)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
  preview.onclick=()=>save(new Blob([jpg],{type:"image/jpeg"}),slug+"-native-views.jpg");
  pre.parentElement.insertBefore(panel,pre);pre.hidden=true;
  const head=host.querySelector(".code-head");if(head)head.hidden=true;
- Promise.all([hash(jpg),modelBytes(p),wire?hash(wire):Promise.resolve(null)]).then(([digest,source,wireDigest])=>{
-  if(digest!==p.previewSha256)throw Error("Native preview hash mismatch");
-  if(wire&&wireDigest!==p.wireframeSha256)throw Error("Native wireframe hash mismatch");
-  if(wire){const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(source));const count=doc.parts.filter(part=>!!part.uvPaintPNG).length;const r=p.textureReceipt;if(!r||r.parts!==count||(count>0&&(!r.activeGroups||r.activeGroups!==r.activeUploaded)))throw Error("Native texture receipt mismatch");wireImg.src="data:image/jpeg;base64,"+p.wireframeJpeg;panel._enableWire?.();}
+ verifyPacket(raw,p,jpg,wire).then(()=>{
+  if(wire){wireImg.src="data:image/jpeg;base64,"+p.wireframeJpeg;panel._enableWire?.();}
   // A data URL is created solely from verified JPEG bytes, never arbitrary URI.
   img.src="data:image/jpeg;base64,"+p.previewJpeg;download.disabled=false;preview.disabled=false;
   if(wire)enableNativeZoom(wireImg);
