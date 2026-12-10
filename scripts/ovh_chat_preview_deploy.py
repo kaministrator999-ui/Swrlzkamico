@@ -1119,6 +1119,8 @@ while True:
                 raise
             answer="".join(parts)
             flags=[x[0] for x in phases]
+            if prompt.lstrip().lower().startswith("@render ") and "NATIVE_MODEL_EXPLICIT_RENDER" not in flags:
+                raise RuntimeError("Explicit render dispatch not observed: "+label)
             print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":([p for p in phases if p[0].startswith("NATIVE_MODEL_") and p[0]!="NATIVE_MODEL_DECODING"][-32:]+[p for p in phases if p[0]=="NATIVE_MODEL_DECODING"][-3:]),"textChars":len(answer)}),file=sys.stderr,flush=True)
             if terminal not in ("COMPLETE","COMPLETED") or first is None or first>5 or "NATIVE_MODEL_READY" not in flags:
                 raise RuntimeError("Native production did not complete: "+label)
@@ -1227,6 +1229,7 @@ while True:
                 raise RuntimeError("Native packet UI or composer patch not served")
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js"),str(ui)],
             input=json.dumps(recolored,ensure_ascii=False).encode(),check=True,timeout=70)
+        print("SWRLZ_NATIVE_EXPLICIT_RENDER_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
     except Exception:
         for p in reversed(changed):
