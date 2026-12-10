@@ -1098,7 +1098,7 @@ while True:
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
-        def native_probe(label,prompt,family,session=None,parent=None):
+        def native_probe(label,prompt,family,session=None,parent=None,checkpoint_action=None):
             opener,tid=session if session is not None else (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-worker-"+str(uuid.uuid4()))
             rid=str(uuid.uuid4())
             payload={"modelId":"700m","prompt":prompt,"threadId":tid,"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
@@ -1107,9 +1107,27 @@ while True:
             with opener.open(req,timeout=15) as r:
                 if r.status!=202:raise RuntimeError("Native job not admitted")
                 r.read()
+            if checkpoint_action is not None:
+                if checkpoint_action not in ("pause_next","stop_next"):
+                    raise ValueError("INVALID_PROBE_CHECKPOINT_ACTION")
+                # Exercise the authenticated, same-origin control endpoint, not
+                # an in-memory shortcut. This probe owns an isolated test thread.
+                body={"requestId":rid,"threadId":tid,"mode":checkpoint_action}
+                control_req=urllib.request.Request(
+                    base+"/api/lalm_station/native-model-control",
+                    data=json.dumps(body).encode(),
+                    headers={"Content-Type":"application/json","Origin":base},method="POST")
+                with opener.open(control_req,timeout=15) as response:
+                    control=json.load(response)
+                if not control.get("ok") or control.get("mode")!=checkpoint_action:
+                    raise RuntimeError("Checkpoint control not accepted")
+                print("SWRLZ_NATIVE_CHECKPOINT_CONTROL_ACCEPTED "+
+                      json.dumps({"case":label,"mode":checkpoint_action}),flush=True)
             phases=[];parts=[];first=None;terminal=None
             try:
-                with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=45) as r:
+                # Model inference may be silent during constrained decoding.
+                # Socket idleness is NOT the 420s absolute native job limit.
+                with opener.open(base+"/api/lalm_station/stream?"+urllib.parse.urlencode({"requestId":rid}),timeout=120) as r:
                     for raw in r:
                         if time.monotonic()-start>420:raise RuntimeError("Native job deadline")
                         try:e=json.loads(raw)
@@ -1144,6 +1162,12 @@ while True:
             raw_packet=answer.rsplit(opening,1)[1].split(closing,1)[0]
             packet=job["packet_from_output"](raw_packet.encode())
             if packet["family"]!=family:raise RuntimeError("Wrong native geometry family")
+            if checkpoint_action is not None:
+                if "NATIVE_MODEL_CHECKPOINT" not in flags:
+                    raise RuntimeError("Native Vision checkpoint was not emitted")
+                expected="NATIVE_MODEL_STOPPED" if checkpoint_action=="stop_next" else "NATIVE_MODEL_PAUSED"
+                if expected not in flags:
+                    raise RuntimeError("Native checkpoint control did not terminate the current job")
             if parent is None and family=="authored":
                 quality=packet.get("qualityReview",{})
                 if quality.get("verdict") not in ("acceptable","revise","unavailable"):raise RuntimeError("Missing quality review state")
@@ -1181,9 +1205,12 @@ while True:
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
                 print("SWRLZ_NATIVE_WORKER_WIREFRAME_JPEG "+packet["wireframeJpeg"],file=sys.stderr,flush=True)
             return packet
-        simple=native_probe("simple-lantern","@render a lantern.","authored")
+        simple=native_probe("simple-lantern","@render a lantern.","authored",checkpoint_action="stop_next")
+        if simple.get("checkpoint",{}).get("number")!=1:
+            raise RuntimeError("Native first checkpoint stop was not preserved")
         if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
         print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
+        print("SWRLZ_NATIVE_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
         first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session)
         def source(packet):
