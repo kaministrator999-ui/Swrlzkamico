@@ -1017,6 +1017,7 @@ def deploy_native_worker(rev):
     route_helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
     revision_helpers=runpy.run_path(str(helper_dir/"native_revision_v1.py"))
     author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
+    control_helpers=runpy.run_path(str(helper_dir/"native_job_controls_v1.py"))
     job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
     geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
     for family in ("cube","sword"):
@@ -1025,14 +1026,14 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py","native_job_controls_v1.py"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
         raise RuntimeError("Live native route missing")
     updates[router]=author_helpers["patch_router"](revision_helpers["patch_router"](route_helpers["patch_router_history"](router_before))).encode()
     station=PREVIEW/"station.py"
-    updates[station]=revision_helpers["patch_station"](station.read_text()).encode()
+    updates[station]=control_helpers["patch_station"](revision_helpers["patch_station"](station.read_text())).encode()
     before=ui.read_text()
     script=(helper_dir/"native_packet_ui_v1.js").read_text()
     if "</script" in script.lower() or "SWRLZ_NATIVE_PACKET_UI_V1" not in script:
@@ -1253,7 +1254,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths:
+    if "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
