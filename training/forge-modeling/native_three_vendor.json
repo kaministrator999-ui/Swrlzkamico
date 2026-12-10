@@ -1,0 +1,9 @@
+{
+  "schema": "swrlz-native-three-vendor-v1",
+  "version": "0.169.0",
+  "esbuildVersion": "0.25.12",
+  "threeIntegrity": "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w==",
+  "esbuildIntegrity": "sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==",
+  "bytes": 720811,
+  "sha256": "327690c90c4122aecdcdd74f172d7f04c883a71fb85a888c60f41efb34907966"
+}
