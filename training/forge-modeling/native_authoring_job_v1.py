@@ -510,7 +510,12 @@ def selftest():
         yield {"type":"COMPLETE"}
     continued=continuation_prompt("Continue",{},[{"role":"user","content":"@render a beacon"},{"role":"user","content":"Continue"}])
     assert "Previous modeling objective: @render a beacon" in continued
-    list(inference_program(repair_fixture,continued,old,"EXISTING_ID",repair_data={"id":"base","op":"box"}))
+    retry=inference_program(repair_fixture,continued,old,"EXISTING_ID",repair_data={"id":"base","op":"box"})
+    try:
+        while True:next(retry)
+    except StopIteration as done:
+        _,_,_,delta=apply(done.value,old)
+        assert delta["changedPartIds"]==["base"] and not delta["addedPartIds"]
     assert "reserved" in revision_prompts[0] and "Continue the existing asset" in revision_prompts[0]
     assert '"id": "base"' in revision_prompts[0] and "Rejected operation data" in revision_prompts[0]
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
