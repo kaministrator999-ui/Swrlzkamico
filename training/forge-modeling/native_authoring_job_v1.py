@@ -406,7 +406,7 @@ def selftest():
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
     assert "SWRLZ_EXPLICIT_RENDER_ROUTER_V1" in patch_router(p)
-    assert patch_router(p).index("SWRLZ_EXPLICIT_RENDER_ROUTER_V1")<patch_router(p).index("SWRLZ_NATIVE_AUTHORING_ROUTER_V1")
+    assert patch_router(p).index("import explicit_render_events as _explicit_render_events")<patch_router(p).index("import author_events as _native_author")
     namespace={}
     exec(patch_router(p),namespace)
     empty=list(namespace["dispatch"]("700m",{"prompt":"@render"}))
