@@ -20,7 +20,10 @@ assert qa_receipt['hash']==m['assets'][scene]['sha256']
 for rel,rec in m['assets'].items():
     assert sha(dist/rel)==rec['sha256'] and (dist/rel).stat().st_size==rec['bytes'],rel
 files=['index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs']
-assert receipt['finalSha256']=='3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e'
+source_manifest=json.loads((Path('projects/swrlz-forge-moba')/'source-manifest.json').read_text())
+assert source_manifest['name']=='§wyrl§ Engine v11.552 Android Bluetooth mouse gizmo hotfix'
+assert source_manifest['patches'][-1]=='patches/v11_556_android_bluetooth_gizmo_drag.py'
+assert receipt['finalSha256']==source_manifest['finalSha256']
 assert sha(dist/'index.html')==receipt['staticDelivery']['indexSha256']
 assert sha(dist/'modeler.html')==receipt['staticDelivery']['modelerSha256']
 assert sha(dist/files[2])==receipt['staticDelivery']['moduleSha256']
