@@ -1028,23 +1028,21 @@ def patch_conversation_refresh(source):
     return replace_once(source,anchor,"      // SWRLZ_CHAT_STABLE_REFRESH_V1 — repeated sync must not recreate verified history.\n      let renderedConversationSnapshot=null;\n      const conversationSnapshot=thread=>{\n        if(!thread)return null;\n        const rows=(thread.messages||[]).map(msg=>{\n          const {text,content,...rest}=msg;\n          return [msg.id,text,typeof content===\"string\"?content:JSON.stringify(content),JSON.stringify(rest)];\n        });\n        const identity=JSON.stringify([thread.id,chatAccountUser?.displayName,chatAccountUser?.email,chatAccountUser?.picture,\n          assistantTemplate.querySelector(\".assistant-name\")?.textContent,pinRailCollapsed,[...pinItemCollapsed].sort()]);\n        return {identity,rows};\n      };\n      const sameConversation=(a,b)=>!!a&&!!b&&a.identity===b.identity&&a.rows.length===b.rows.length&&a.rows.every((row,i)=>row.every((value,k)=>value===b.rows[i][k]));\n      const renderConversation = thread => {\n        const snapshot=conversationSnapshot(thread);\n        if(sameConversation(snapshot,renderedConversationSnapshot)){\n          const visible=messageList.querySelectorAll(\".rendered-message[data-message-id]:not(.station-live-message)\");\n          if(visible.length===snapshot.rows.filter(row=>row[0]).length){\n            syncTopEdge(thread);renderWorkSurface();\n            return;\n          }\n        }\n        renderedConversationSnapshot=snapshot;")
 
 def patch_vision_capacity_gate(installed,canonical):
-    """Upgrade only the resident startup threshold without changing Vision APIs.
-
-    The native model loader already requires >=7 GiB and retains post-load
-    3.5 GiB and emergency 2 GiB pressure guards. The manager formerly required
-    7.5 GiB; use a 256 MiB margin above the model-loader admission threshold.
-    """
-    old="if RESIDENT is None and resident_pid() is None and available()>=int(7.5*GIB) and ready():"
-    new="if RESIDENT is None and resident_pid() is None and available()>=int(7.25*GIB) and ready():"
-    if canonical.count(new)!=1 or old in canonical:
+    """Retain the loader's 7 GiB minimum and all memory pressure guards."""
+    template="if RESIDENT is None and resident_pid() is None and available()>=int({}*GIB) and ready():"
+    new=template.format("7.125")
+    predecessors=[template.format(value) for value in ("7.5","7.25")]
+    if canonical.count(new)!=1 or any(old in canonical for old in predecessors):
         raise RuntimeError("Canonical Vision capacity gate drift")
-    if installed.count(new)==1 and old not in installed:
+    if installed.count(new)==1 and not any(old in installed for old in predecessors):
         return installed
-    if installed.count(old)!=1 or new in installed:
+    matches=[old for old in predecessors if installed.count(old)==1]
+    if len(matches)!=1 or new in installed or sum(installed.count(old) for old in predecessors)!=1:
         raise RuntimeError("Installed Vision capacity gate drift")
-    result=installed.replace(old,new)
+    result=installed.replace(matches[0],new)
     compile(result,"swrlz_vision_runtime.py","exec")
     return result
+
 
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""

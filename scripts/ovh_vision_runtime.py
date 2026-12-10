@@ -232,9 +232,9 @@ def monitor():
             if fd is not None:
                 if RESIDENT is not None and (RESIDENT.poll() is not None or BAD_FILE.exists() or available()<int(3.5*GIB)):
                     stop_resident();BAD_FILE.unlink(missing_ok=True)
-                # Admit only with the 256 MiB safety margin above new_model's
+                # Admit only with the 128 MiB safety margin above new_model's
                 # 7 GiB admission guard. Keep all post-load 3.5 GiB checks.
-                if RESIDENT is None and resident_pid() is None and available()>=int(7.25*GIB) and ready():
+                if RESIDENT is None and resident_pid() is None and available()>=int(7.125*GIB) and ready():
                     cpu_fd=cpu_take("vision-prewarm")
                     if cpu_fd is None:
                         diagnostic("waiting_for_cpu")
