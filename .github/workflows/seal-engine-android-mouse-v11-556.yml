@@ -1,4 +1,4 @@
-name: Seal §E Android Bluetooth mouse gizmo hotfix
+name: Seal §E Android Bluetooth mouse captured-delta hotfix
 on:
   workflow_dispatch:
   push:
@@ -26,11 +26,13 @@ jobs:
         with:
           node-version: "22"
       - name: Test Android mouse and preserve desktop pointer behavior
-        run: node projects/swrlz-forge-moba/scripts/test_v11_556_android_mouse_gizmo.cjs
+        run: |
+          node projects/swrlz-forge-moba/scripts/test_v11_556_android_mouse_gizmo.cjs
+          node projects/swrlz-forge-moba/scripts/test_v11_557_android_mouse_delta.cjs
       - name: Reseal original complete patch chain with new fix
         run: python projects/swrlz-forge-moba/scripts/seal_android_mouse_v11_556.py
       - name: Build and verify exact sealed engine
-        run: python projects/swrlz-forge-moba/scripts/verify_v11_552_release.py --output dist/se556
+        run: python projects/swrlz-forge-moba/scripts/verify_v11_552_release.py --output dist/se557
       - name: Commit only valid source integrity receipt to canonical main
         run: |
           set -euo pipefail
@@ -42,4 +44,4 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
-          git show HEAD:projects/swrlz-forge-moba/source-manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); print("SE556_SOURCE_SEALED",m["finalSha256"],m["finalBytes"],len(m["patches"]))'
+          git show HEAD:projects/swrlz-forge-moba/source-manifest.json | python -c 'import json,sys; m=json.load(sys.stdin); print("SE557_SOURCE_SEALED",m["finalSha256"],m["finalBytes"],len(m["patches"]))'
