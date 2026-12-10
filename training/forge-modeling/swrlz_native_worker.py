@@ -33,6 +33,7 @@ CAPTURE_VIEWPORT=(1080,720)
 _CAPTURE_PHASE="preflight"
 _RENDER_STAGES=frozenset((
     "preflight","build-model","browser-launch","editor-bootstrap",
+    "editor-navigation","editor-startup-ready","editor-local-entry","editor-interactive",
     "wireframe-load","wireframe-capture","materials-load",
     "textures-upload","material-views","preview-composite","packet-encode"
 ))
@@ -97,13 +98,36 @@ def render(doc,stats):
         page.on("popup",lambda p:p.close())
         page.on("dialog",lambda d:d.dismiss())
         try:
-            _CAPTURE_PHASE="editor-bootstrap"
+            _CAPTURE_PHASE="editor-navigation"
             nav=page.goto(ORIGIN+"/modeler.html?serverqa=1",wait_until="domcontentloaded",timeout=45000)
             require(nav.status==200 and sha(nav.body())==sha(read("modeler.html")),"Native entry hash mismatch")
+            _CAPTURE_PHASE="editor-startup-ready"
             page.wait_for_function("!!window.SWRLZ_FORGE_BUILD?.version && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready",timeout=45000)
+            _CAPTURE_PHASE="editor-local-entry"
             require(page.locator("#seChatFrame").count()==0,"Unexpected chat iframe in isolated renderer")
-            if page.locator("#se476StartupGate").is_visible():page.locator("#se476ContinueLocal").click()
-            page.wait_for_function("document.getElementById('se476StartupGate')?.hidden===true && document.documentElement.classList.contains('se127-editor-ready')",timeout=35000)
+            # Account traffic is intentionally blocked. The normal startup
+            # button can become covered by the full-screen offline gate.
+            # Both controls invoke the same engine-owned continueLocal handler.
+            # Never force a click or bypass account/project state.
+            gate=page.locator("#se476StartupGate")
+            if gate.is_visible():
+                from playwright.sync_api import TimeoutError as BrowserTimeout
+                offline=page.locator("#se476OfflineContinue")
+                normal=page.locator("#se476ContinueLocal")
+                selected="offline" if offline.is_visible() else "local"
+                try:
+                    (offline if selected=="offline" else normal).click(timeout=5000)
+                except BrowserTimeout:
+                    if not gate.is_visible():
+                        selected="completed"
+                    elif offline.is_visible():
+                        offline.click(timeout=5000)
+                        selected="offline"
+                    else:
+                        raise
+                print("SWRLZ_NATIVE_STAGE "+("LOCAL_ENTRY_OFFLINE" if selected=="offline" else "LOCAL_ENTRY_NORMAL"),file=sys.stderr,flush=True)
+            _CAPTURE_PHASE="editor-interactive"
+            page.wait_for_function("document.getElementById('se476StartupGate')?.hidden===true && window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.finished===true && document.documentElement.classList.contains('se127-editor-ready')",timeout=35000)
             if page.locator("#seReleaseNotesDialog[open]").count():page.locator("#seReleaseNotesClose").click()
             # Existing native modeler route creates an isolated scratch document.
             def install_model(source):

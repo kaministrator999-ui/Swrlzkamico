@@ -105,6 +105,7 @@ def stop(proc):
 def renderer_failure(raw,returncode,last_stage):
     """Only return fixed allowlisted details; never quote the worker's text."""
     stages={"preflight","build-model","browser-launch","editor-bootstrap",
+            "editor-navigation","editor-startup-ready","editor-local-entry","editor-interactive",
             "wireframe-load","wireframe-capture","materials-load",
             "textures-upload","material-views","preview-composite","packet-encode"}
     codes={"NATIVE_RENDER_MEMORY_PRESSURE","NATIVE_RENDER_TIMEOUT",
@@ -157,7 +158,7 @@ def capture_native_packet(family,revision):
             started=time.monotonic();next_report=started+4
             yield status("NATIVE_MODEL_RENDER","Capturing native geometry in wireframe, then rendering finished materials.")
             offset=0;pending=b"";seen=set();last_stage="NATIVE_MODEL_BUILD"
-            marks={b"WIREFRAME_READY":("NATIVE_MODEL_WIREFRAME_READY","Actual wireframe captured and verified."),b"MATERIAL_UPLOAD":("NATIVE_MODEL_TEXTURE_UPLOAD","Loading the finished UV material maps."),b"MATERIAL_VIEWS":("NATIVE_MODEL_MATERIAL_VIEWS","Capturing four finished material views.")}
+            marks={b"LOCAL_ENTRY_OFFLINE":("NATIVE_MODEL_EDITOR_LOCAL_ENTRY","Entered the native editor using its explicit offline workspace control."),b"LOCAL_ENTRY_NORMAL":("NATIVE_MODEL_EDITOR_LOCAL_ENTRY","Entered the native editor using its explicit local workspace control."),b"WIREFRAME_READY":("NATIVE_MODEL_WIREFRAME_READY","Actual wireframe captured and verified."),b"MATERIAL_UPLOAD":("NATIVE_MODEL_TEXTURE_UPLOAD","Loading the finished UV material maps."),b"MATERIAL_VIEWS":("NATIVE_MODEL_MATERIAL_VIEWS","Capturing four finished material views.")}
             while True:
                 # pread never changes the child process's shared stderr offset.
                 chunk=os.pread(err.fileno(),16384,offset);offset+=len(chunk)
