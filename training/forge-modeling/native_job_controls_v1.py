@@ -149,6 +149,12 @@ def install(router, route="/api/lalm_station/native-model-control"):
         except (urllib.error.URLError, TimeoutError, OSError):
             return JSONResponse({"ok": False, "code": "OWNER_SYNC_UNAVAILABLE"}, status_code=503)
 
+    # With postponed annotations (from __future__) the locally imported
+    # Request would otherwise stay the unresolved string "Request". FastAPI
+    # then treats it as a missing QUERY argument and rejects POSTs with 422.
+    # Give route registration the actual Request class while retaining the
+    # deferred local import for offline CI environments without FastAPI.
+    control.__annotations__["request"] = Request
     router.add_api_route(route, control, methods=["POST"], name="native-model-checkpoint-control")
 
 
@@ -194,6 +200,36 @@ def selftest():
     patched = patch_station(source)
     assert patch_station(patched) == patched and "native-model-control" in patched
     compile(patched, "station.py", "exec")
+    # Simulate route registration without requiring FastAPI on CI runners.
+    # This caught the deployed 422 regression: a postponed string annotation
+    # is not recognized as the special Request injection type.
+    import sys
+    from types import ModuleType
+    fake_fastapi = ModuleType("fastapi")
+    class FakeRequest:
+        pass
+    fake_fastapi.Request = FakeRequest
+    fake_responses = ModuleType("fastapi.responses")
+    fake_responses.JSONResponse = lambda content,status_code=200: (content,status_code)
+    old_fastapi = sys.modules.get("fastapi")
+    old_responses = sys.modules.get("fastapi.responses")
+    class FakeRouter:
+        def add_api_route(self,route,handler,**kwargs):
+            self.route=route
+            self.handler=handler
+            self.kwargs=kwargs
+    router=FakeRouter()
+    try:
+        sys.modules["fastapi"]=fake_fastapi
+        sys.modules["fastapi.responses"]=fake_responses
+        install(router)
+        assert router.route=="/api/lalm_station/native-model-control"
+        assert router.handler.__annotations__["request"] is FakeRequest
+    finally:
+        if old_fastapi is None:sys.modules.pop("fastapi",None)
+        else:sys.modules["fastapi"]=old_fastapi
+        if old_responses is None:sys.modules.pop("fastapi.responses",None)
+        else:sys.modules["fastapi.responses"]=old_responses
     print("SWRLZ_NATIVE_CHECKPOINT_CONTROLS_OK")
 
 
