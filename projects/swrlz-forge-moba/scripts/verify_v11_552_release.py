@@ -36,7 +36,7 @@ def main():
     html=page.decode('utf8')
     for token in ('function se552Open()','function se551Install()','function se356EditInstall()','function se356EditApply(','se356EditInstall();','SE546_ANATOMY_ROBOT_STARTER_END','V11_546_ANATOMY_ROBOT_UV_4K'):
         assert token in html,token
-    assert html.count('Android Bluetooth mouse: preserve stable absolute pointer coordinates.')==1
+    assert html.count('Never pointer-lock the gizmo on a touch-capable device.')==1
     assert html.count('if(!atelierMeshDrag)atelierMeshGizmoBuild();')==1
     assert html.count('SWYRL_ENGINE_MOUSE_DELTA_DIAGNOSTICS')==1
     assert html.count('SWYRL_ENGINE_POINTER_DEVICE_DIAGNOSTICS')==1
