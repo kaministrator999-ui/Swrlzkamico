@@ -1009,6 +1009,18 @@ def patch_composer_double_enter(source):
     source=source.replace("Enter to send</div><div class=\"setting-help\">When off, Enter inserts a newline. Ctrl/⌘ + Enter still sends.","Double Enter to send</div><div class=\"setting-help\">Single Enter inserts a newline. Two quick Enters send when enabled. Shift + Enter always inserts a newline. Ctrl/⌘ + Enter still sends.")
     return source
 
+def patch_conversation_refresh(source):
+    """Skip identical Station refreshes; leave canonical rendering behavior for real changes."""
+    marker="SWRLZ_CHAT_STABLE_REFRESH_V1"
+    if marker in source:return source
+    anchor="      const renderConversation = thread => {"
+    # The clean-room source and the live patch share this exact component.
+    # Fail closed rather than patching a drifted message authority.
+    required=("const codeViewState=new Map()", "const pinItemCollapsed=new Set()", "let pinRailCollapsed=false", "const renderWorkSurface", "const syncTopEdge")
+    if any(token not in source for token in required):
+        raise RuntimeError("Conversation refresh source drift")
+    return replace_once(source,anchor,"      // SWRLZ_CHAT_STABLE_REFRESH_V1 — repeated sync must not recreate verified history.\n      let renderedConversationSnapshot=null;\n      const conversationSnapshot=thread=>{\n        if(!thread)return null;\n        const rows=(thread.messages||[]).map(msg=>{\n          const {text,content,...rest}=msg;\n          return [msg.id,text,typeof content===\"string\"?content:JSON.stringify(content),JSON.stringify(rest)];\n        });\n        const identity=JSON.stringify([thread.id,chatAccountUser?.displayName,chatAccountUser?.email,chatAccountUser?.picture,\n          assistantTemplate.querySelector(\".assistant-name\")?.textContent,pinRailCollapsed,[...pinItemCollapsed].sort()]);\n        return {identity,rows};\n      };\n      const sameConversation=(a,b)=>!!a&&!!b&&a.identity===b.identity&&a.rows.length===b.rows.length&&a.rows.every((row,i)=>row.every((value,k)=>value===b.rows[i][k]));\n      const renderConversation = thread => {\n        const snapshot=conversationSnapshot(thread);\n        if(sameConversation(snapshot,renderedConversationSnapshot)){\n          const visible=messageList.querySelectorAll(\".rendered-message[data-message-id]:not(.station-live-message)\");\n          if(visible.length===snapshot.rows.filter(row=>row[0]).length){\n            syncTopEdge(thread);renderWorkSurface();\n            return;\n          }\n        }\n        renderedConversationSnapshot=snapshot;")
+
 def patch_vision_capacity_gate(installed,canonical):
     """Upgrade only the resident startup threshold without changing Vision APIs.
 
@@ -1076,7 +1088,7 @@ def deploy_native_worker(rev):
         if start<0 or before[start+len("<script>"):marker].strip():
             raise RuntimeError("Native packet UI script boundary drift")
         before=before[:start]+"<script>\n"+script+"\n</script>"+before[end:]
-    before=patch_composer_double_enter(before)
+    before=patch_conversation_refresh(patch_composer_double_enter(before))
     updates[ui]=before.encode()
     originals={p:p.read_bytes() if p.exists() else None for p in updates}
     for p,data in updates.items():

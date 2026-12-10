@@ -6,6 +6,21 @@
 "use strict";
 const SCHEMA="swrlz-native-production-packet-v1", MAX=110000;
 const seen=new WeakSet();
+// Scope styling to verified native cards and their enlarged render controls.
+const nativeStyle=document.createElement("style");
+nativeStyle.textContent=`
+.swrlz-native-packet-card button,[data-native-lightbox] button {
+  appearance:none; border:1px solid #9181cb88; border-radius:9px;
+  background:linear-gradient(155deg,#262241,#181d31); color:#eee8ff;
+  font:inherit; font-size:.84em; padding:9px 12px; min-height:40px;
+  cursor:pointer; touch-action:manipulation; transition:background .15s,border-color .15s;
+}
+.swrlz-native-packet-card button:hover,[data-native-lightbox] button:hover {border-color:#a3dfff;background:#30284a}
+.swrlz-native-packet-card button:focus-visible,[data-native-lightbox] button:focus-visible {outline:2px solid #82dff9;outline-offset:2px}
+.swrlz-native-packet-card button:disabled {opacity:.5;cursor:default}
+.swrlz-native-packet-card input {box-sizing:border-box;max-width:100%;font:inherit;font-size:16px;min-height:40px}
+`;
+document.head.append(nativeStyle);
 function bytes(value,limit){
  if(typeof value!=="string"||value.length>limit*2||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))throw Error("Invalid packet encoding");
  const raw=atob(value);if(raw.length>limit)throw Error("Packet byte limit");
@@ -231,8 +246,33 @@ function render(code){
   panel.dataset.verified="true";
  }).catch(e=>{state.textContent="Artifact verification failed: "+String(e.message||e);pre.hidden=false;if(head)head.hidden=false;panel.dataset.verified="false";});
 }
+// Examine only new/changed code nodes, not every historical code block
+// on each streamed token, UI animation, or packet verification update.
 let pending=false;
-function scan(){pending=false;document.querySelectorAll("pre code").forEach(code=>{try{render(code);}catch(e){code.dataset.nativeError=String(e.message||e).slice(0,160);}});}
-function queue(){if(!pending){pending=true;requestAnimationFrame(scan);}}
-new MutationObserver(queue).observe(document.body,{childList:true,subtree:true,characterData:true});queue();
+const candidates=new Set();
+function add(code){if(code&&!seen.has(code))candidates.add(code);}
+function collect(node){
+ if(node.nodeType!==1){add(node.parentElement?.closest("pre code"));return;}
+ add(node.closest("pre code"));
+ node.querySelectorAll("pre code").forEach(add);
+}
+function scan(){
+ pending=false;
+ const batch=Array.from(candidates);candidates.clear();
+ for(const code of batch){if(!code.isConnected||seen.has(code))continue;
+  try{render(code);}catch(e){code.dataset.nativeError=String(e.message||e).slice(0,160);}
+ }
+}
+function queue(){if(candidates.size&&!pending){pending=true;requestAnimationFrame(scan);}}
+new MutationObserver(records=>{
+ for(const record of records){
+  if(record.type==="characterData")add(record.target.parentElement?.closest("pre code"));
+  else{
+   add(record.target.nodeType===1?record.target.closest("pre code"):null);
+   for(const node of record.addedNodes)collect(node);
+  }
+ }
+ queue();
+}).observe(document.body,{childList:true,subtree:true,characterData:true});
+document.querySelectorAll("pre code").forEach(add);queue();
 })();
