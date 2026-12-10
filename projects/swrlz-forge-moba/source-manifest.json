@@ -1,6 +1,6 @@
 {
   "schema": "swrlz-forge-source-v2",
-  "name": "§wyrl§ Engine v11.552 UV texture alignment",
+  "name": "§wyrl§ Engine v11.552 Android Bluetooth mouse gizmo hotfix",
   "baseArtifact": "swrlz_forge_v4.html",
   "baseBytes": 99591,
   "baseSha256": "a8299fe89fbb98d15c6091751b7a66931a66efec8eec5cb464e1286f21895856",
@@ -540,10 +540,11 @@
     "patches/v11_546_humanoid_anatomical_uv_4k.py",
     "patches/v11_550_uv_direct_edit.py",
     "patches/v11_551_uv_island_workspace.py",
-    "patches/v11_552_uv_texture_alignment.py"
+    "patches/v11_552_uv_texture_alignment.py",
+    "patches/v11_556_android_bluetooth_gizmo_drag.py"
   ],
-  "finalBytes": 11136745,
-  "finalSha256": "3fe29516958ea5af2448352fa238eda121cc3031266c61c746380f092d22232e",
+  "finalBytes": 11136925,
+  "finalSha256": "1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41",
   "previousFinalSha256": "4d32604a8647ec6c5f9043975a421b947137c52381171312eaeef5dc1798064e",
   "previousFinalBytes": 11097173,
   "previousManifestFinalSha256": "4d32604a8647ec6c5f9043975a421b947137c52381171312eaeef5dc1798064e",
