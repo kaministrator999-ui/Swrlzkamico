@@ -131,8 +131,28 @@ def renderer_vision_memory_guard_qa():
     assert observations==[("lease",2),("release",True)]
 
 
+def renderer_failure_diagnostics_qa():
+    # Explicit, allowlisted stage receipt must survive, but arbitrary worker
+    # error text and user-supplied paths must never reach the client.
+    malicious={"code":"NATIVE_RENDER_VALIDATION","stage":"materials-load",
+               "reason":"NEVER_ECHO_TOKEN_OR_SCENE_TEXT"}
+    assert job.renderer_failure(json.dumps(malicious).encode(),1,"NATIVE_MODEL_WIREFRAME_READY")==(
+        "NATIVE_RENDER_VALIDATION","materials-load")
+    bad={"code":"PRIVATE_TRACE_OR_PROMPT","stage":"private/path"}
+    assert job.renderer_failure(json.dumps(bad).encode(),-9,"NATIVE_MODEL_TEXTURE_UPLOAD")==(
+        "NATIVE_RENDER_PROCESS_KILLED","textures-upload")
+    assert job.renderer_failure(b"not json",1,"NATIVE_MODEL_BUILD")==(
+        "NATIVE_RENDER_WORKER_EXIT","preflight")
+    import swrlz_native_worker as worker
+    assert worker.failure_code(MemoryError("private"))=="NATIVE_RENDER_MEMORY_PRESSURE"
+    assert worker.failure_code(TimeoutError("private"))=="NATIVE_RENDER_TIMEOUT"
+    assert worker.failure_code(RuntimeError("private"))=="NATIVE_RENDER_VALIDATION"
+    assert {"materials-load","textures-upload","material-views"}<=worker._RENDER_STAGES
+
+
 def main():
     renderer_vision_memory_guard_qa()
+    renderer_failure_diagnostics_qa()
     assert run_case() == 2
     assert run_case("pause_next") == 1
     assert run_case("stop_next") == 1

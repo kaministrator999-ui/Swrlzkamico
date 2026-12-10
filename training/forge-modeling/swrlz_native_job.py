@@ -102,6 +102,28 @@ def stop(proc):
             except ProcessLookupError:pass
             proc.wait(timeout=4)
 
+def renderer_failure(raw,returncode,last_stage):
+    """Only return fixed allowlisted details; never quote the worker's text."""
+    stages={"preflight","build-model","browser-launch","editor-bootstrap",
+            "wireframe-load","wireframe-capture","materials-load",
+            "textures-upload","material-views","preview-composite","packet-encode"}
+    codes={"NATIVE_RENDER_MEMORY_PRESSURE","NATIVE_RENDER_TIMEOUT",
+           "NATIVE_RENDER_INVALID_DATA","NATIVE_RENDER_VALIDATION",
+           "NATIVE_RENDER_EXCEPTION"}
+    try:
+        payload=json.loads(raw)
+        code=payload.get("code")
+        stage=payload.get("stage")
+    except (ValueError,TypeError,AttributeError):
+        code=None;stage=None
+    if not isinstance(code,str) or code not in codes:
+        code="NATIVE_RENDER_PROCESS_KILLED" if returncode is not None and returncode<0 else "NATIVE_RENDER_WORKER_EXIT"
+    if not isinstance(stage,str) or stage not in stages:
+        stage={"NATIVE_MODEL_WIREFRAME_READY":"wireframe-capture",
+               "NATIVE_MODEL_TEXTURE_UPLOAD":"textures-upload",
+               "NATIVE_MODEL_MATERIAL_VIEWS":"material-views"}.get(last_stage,"preflight")
+    return code,stage
+
 def capture_native_packet(family,revision):
     """Own one renderer admission; release it before any further inference.
 
@@ -134,7 +156,7 @@ def capture_native_packet(family,revision):
             proc=subprocess.Popen(command,cwd=str(HERE),stdin=model_input if revision is not None else subprocess.DEVNULL,stdout=out,stderr=err,env=env,start_new_session=True)
             started=time.monotonic();next_report=started+4
             yield status("NATIVE_MODEL_RENDER","Capturing native geometry in wireframe, then rendering finished materials.")
-            offset=0;pending=b"";seen=set()
+            offset=0;pending=b"";seen=set();last_stage="NATIVE_MODEL_BUILD"
             marks={b"WIREFRAME_READY":("NATIVE_MODEL_WIREFRAME_READY","Actual wireframe captured and verified."),b"MATERIAL_UPLOAD":("NATIVE_MODEL_TEXTURE_UPLOAD","Loading the finished UV material maps."),b"MATERIAL_VIEWS":("NATIVE_MODEL_MATERIAL_VIEWS","Capturing four finished material views.")}
             while True:
                 # pread never changes the child process's shared stderr offset.
@@ -145,23 +167,34 @@ def capture_native_packet(family,revision):
                     for line in lines:
                         prefix=b"SWRLZ_NATIVE_STAGE "
                         if line.startswith(prefix) and line[len(prefix):] in marks and line not in seen:
-                            seen.add(line);yield status(*marks[line[len(prefix):]])
+                            seen.add(line)
+                            phase,reason=marks[line[len(prefix):]]
+                            last_stage=phase
+                            yield status(phase,reason)
                 if proc.poll() is not None and not chunk:break
                 # Never keep a renderer alive at the expense of host safety.
                 if vision_rt is not None and vision_rt.available()<int(3*vision_rt.GIB):
+                    yield status("NATIVE_MODEL_RENDER_REJECTED",
+                                 "NATIVE_RENDER_MEMORY_PRESSURE stage="+last_stage+
+                                 " availableGiB="+str(round(vision_rt.available()/vision_rt.GIB,3)))
                     raise MemoryError("NATIVE_RENDER_MEMORY_PRESSURE")
                 now=time.monotonic()
-                if now-started>WORKER_DEADLINE:raise TimeoutError("Native worker deadline")
+                if now-started>WORKER_DEADLINE:
+                    yield status("NATIVE_MODEL_RENDER_REJECTED",
+                                 "NATIVE_RENDER_TIMEOUT stage="+last_stage+
+                                 " elapsedSec="+str(round(now-started,1)))
+                    raise TimeoutError("Native worker deadline")
                 if now>=next_report:
                     yield status("NATIVE_MODEL_RENDER","Native renderer is still working; elapsed "+str(round(now-started))+" seconds.")
                     next_report=now+4
                 time.sleep(.25)
             out.seek(0);raw=out.read(MAX_PACKET+1025)
             if proc.returncode!=0:
-                try:failure=json.loads(raw);reason=str(failure.get("reason",""))[:100]
-                except Exception:reason="Worker exited unsuccessfully"
-                yield status("NATIVE_MODEL_RENDER_REJECTED","Native renderer rejected candidate: "+reason)
-                raise RuntimeError("Native worker failed")
+                code,stage=renderer_failure(raw,proc.returncode,last_stage)
+                available=round(vision_rt.available()/vision_rt.GIB,3) if vision_rt is not None else 0
+                yield status("NATIVE_MODEL_RENDER_REJECTED",
+                             code+" stage="+stage+" availableGiB="+str(available))
+                raise RuntimeError(code)
             packet=packet_from_output(raw)
             if not packet.get("wireframeJpeg"):raise ValueError("Native wireframe capture missing")
             if revision is not None:

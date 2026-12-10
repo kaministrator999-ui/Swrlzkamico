@@ -24,12 +24,28 @@ ORIGIN="https://40.160.61.231"
 RUNTIME="swrlz-engine-v11.552.js"
 MAX_ASSET=16*1024*1024
 MAX_PACKET=110000
+# Exact, non-sensitive stage names for failure diagnosis. Never surface
+# browser exception strings, model text, paths, or user scene content.
+_CAPTURE_PHASE="preflight"
+_RENDER_STAGES=frozenset((
+    "preflight","build-model","browser-launch","editor-bootstrap",
+    "wireframe-load","wireframe-capture","materials-load",
+    "textures-upload","material-views","preview-composite","packet-encode"
+))
+def failure_code(exc):
+    typ=type(exc).__name__
+    if isinstance(exc,MemoryError):return "NATIVE_RENDER_MEMORY_PRESSURE"
+    if isinstance(exc,TimeoutError) or typ=="TimeoutError":return "NATIVE_RENDER_TIMEOUT"
+    if isinstance(exc,(ValueError,TypeError,KeyError)):return "NATIVE_RENDER_INVALID_DATA"
+    if isinstance(exc,RuntimeError):return "NATIVE_RENDER_VALIDATION"
+    return "NATIVE_RENDER_EXCEPTION"
 
 def require(ok,reason):
     if not ok:raise RuntimeError(reason)
 def sha(data):return hashlib.sha256(data).hexdigest()
 
 def render(doc,stats):
+    global _CAPTURE_PHASE
     from playwright.sync_api import sync_playwright
     require(os.geteuid()!=0,"Browser worker must not run as root")
     receipt_path=LIVE/".swrlz-starter-receipt.json"
@@ -48,6 +64,7 @@ def render(doc,stats):
     for rel in ("modeler.html",RUNTIME):
         require(rel in manifest.get("assets",{}),"Native renderer not sealed")
         read(rel)
+    _CAPTURE_PHASE="browser-launch"
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,
             chromium_sandbox=True,proxy={"server":"http://127.0.0.1:9","bypass":""},
@@ -76,6 +93,7 @@ def render(doc,stats):
         page.on("popup",lambda p:p.close())
         page.on("dialog",lambda d:d.dismiss())
         try:
+            _CAPTURE_PHASE="editor-bootstrap"
             nav=page.goto(ORIGIN+"/modeler.html?serverqa=1",wait_until="domcontentloaded",timeout=45000)
             require(nav.status==200 and sha(nav.body())==sha(read("modeler.html")),"Native entry hash mismatch")
             page.wait_for_function("!!window.SWRLZ_FORGE_BUILD?.version && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready",timeout=45000)
@@ -109,6 +127,7 @@ def render(doc,stats):
             for p in bare["parts"]:
                 for key in list(p):
                     if key.startswith("uvPaint") or key=="pbrSurface":p.pop(key,None)
+            _CAPTURE_PHASE="wireframe-load"
             install=install_model(bare)
             require(install["build"] and len(install["ids"])==stats["parts"],"Native geometry load receipt missing")
             canvas=page.locator("#viewport")
@@ -120,6 +139,7 @@ def render(doc,stats):
             page.wait_for_function("window.SWYRL_ENGINE_MODEL_VIEW?.inspect?.()?.mode==='wireframe'")
             page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
             page.wait_for_timeout(180)
+            _CAPTURE_PHASE="wireframe-capture"
             wire_raw=canvas.screenshot(type="jpeg",quality=65,timeout=12000,scale="css")
             wire=page.evaluate("""src=>new Promise((ok,bad)=>{
                 const im=new Image();im.onerror=bad;im.onload=()=>{
@@ -136,11 +156,13 @@ def render(doc,stats):
             print("SWRLZ_NATIVE_STAGE WIREFRAME_READY",file=sys.stderr,flush=True)
             # Phase 2: load the finished document, verify exact topology and UV
             # maps in the native snapshot, then wait for actual GPU upload.
+            _CAPTURE_PHASE="materials-load"
             install=install_model(doc)
             require(install["build"] and len(install["ids"])==stats["parts"],"Native load receipt missing")
             texture_count=sum(bool(p.get("uvPaintPNG")) for p in doc["parts"])
             page.evaluate("()=>{if(!window.SWYRL_ENGINE_MODEL_VIEW?.setMode('shaded'))throw Error('Material view unavailable')}")
             texture_receipt={"parts":texture_count,"activeGroups":0,"activeUploaded":0}
+            _CAPTURE_PHASE="textures-upload"
             print("SWRLZ_NATIVE_STAGE MATERIAL_UPLOAD",file=sys.stderr,flush=True)
             if texture_count:
                 page.wait_for_function("""()=>{const q=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
@@ -148,6 +170,7 @@ def render(doc,stats):
                 require(q["activeUploaded"]==q["activeGroups"] and q["activeGroups"]>0,"Native texture upload receipt incomplete")
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
+            _CAPTURE_PHASE="material-views"
             frames=[];views=[]
             canvas=page.locator("#viewport")
             canvas.wait_for(state="visible")
@@ -167,6 +190,7 @@ def render(doc,stats):
             require(len({v["sha256"] for v in views})>=3,"Native views did not change")
             require(served.get(RUNTIME)==manifest["assets"][RUNTIME]["sha256"],"Native renderer was not loaded from sealed source")
             # Compose only captured native viewport pixels; no 3D scene is rendered here.
+            _CAPTURE_PHASE="preview-composite"
             result=page.evaluate("""frames=>Promise.all(frames.map(src=>new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src='data:image/jpeg;base64,'+src;}))).then(images=>{
               const c=document.createElement('canvas');c.width=768;c.height=664;const ctx=c.getContext('2d',{willReadFrequently:true});
               const names=['FRONT','SIDE','REAR','THREE-QUARTER'];const measurements=[];
@@ -187,6 +211,8 @@ def render(doc,stats):
             context.close();browser.close()
 
 def run(kind,revision=False):
+    global _CAPTURE_PHASE
+    _CAPTURE_PHASE="build-model"
     if revision:
         original=sys.stdin.buffer.read(200001)
         require(len(original)<=200000,'Revision input exceeds budget')
@@ -199,6 +225,7 @@ def run(kind,revision=False):
     packet={"schema":"swrlz-native-production-packet-v1","name":doc["name"],"family":kind,
             "modelEncoding":"gzip+base64","modelGzip":base64.b64encode(gzip.compress(raw,mtime=0)).decode(),
             "geometry":stats,**render_result}
+    _CAPTURE_PHASE="packet-encode"
     encoded=json.dumps(packet,ensure_ascii=False,separators=(",",":"),allow_nan=False)
     require(len(encoded.encode())<=MAX_PACKET,"Native chat packet exceeds budget")
     return encoded
@@ -208,6 +235,9 @@ if __name__=="__main__":
         require(len(sys.argv) in (2,3) and sys.argv[1] in ("cube","sword","authored") and (len(sys.argv)==2 or sys.argv[2]=="--revision-stdin") and (sys.argv[1]!="authored" or len(sys.argv)==3),"Unsupported native worker input")
         print(run(sys.argv[1],len(sys.argv)==3),flush=True)
     except Exception as exc:
-        # Emit bounded failure text only, never a false render receipt.
-        print(json.dumps({"error":type(exc).__name__,"reason":str(exc)[:200]}),flush=True)
+        # Never echo Playwright/JS exception text, browser URLs, source JSON,
+        # or raw tracebacks into chat or the deployment log.
+        stage=_CAPTURE_PHASE if _CAPTURE_PHASE in _RENDER_STAGES else "preflight"
+        print(json.dumps({"error":type(exc).__name__[:48],
+                          "code":failure_code(exc),"stage":stage}),flush=True)
         sys.exit(1)
