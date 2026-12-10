@@ -22,7 +22,7 @@ HERE=Path(__file__).resolve().parent
 BROWSER_PYTHON=Path("/srv/swrlz/browser-venv/bin/python")
 MAX_PACKET=110000
 # Keep the existing packet budget; regression coverage includes router imports.
-WORKER_DEADLINE=100
+WORKER_DEADLINE=150  # 60s editor readiness plus bounded capture/cleanup; memory guard stays active.
 PACKET_START="\n\n"+chr(96)*3+"swrlz-native-packet\n"
 PACKET_END="\n"+chr(96)*3+"\n"
 
@@ -125,6 +125,18 @@ def renderer_failure(raw,returncode,last_stage):
                "NATIVE_MODEL_MATERIAL_VIEWS":"material-views"}.get(last_stage,"preflight")
     return code,stage
 
+def startup_failure_details(raw):
+    """Allow only bounded readiness booleans and aggregate counts from worker."""
+    try:
+        d=json.loads(raw).get("startupDiagnostics")
+        if not isinstance(d,dict):return ""
+    except (ValueError,TypeError,AttributeError):return ""
+    keys=("runtimeServed","buildReady","startupApi","startupReady","startupGate","modelerApi")
+    counts=("pageErrors","missingAssets","blockedScripts")
+    safe={k:d[k] for k in keys if type(d.get(k)) is bool}
+    safe.update({k:d[k] for k in counts if type(d.get(k)) is int and 0<=d[k]<=100})
+    return " "+",".join(k+"="+str(int(v)) for k,v in safe.items()) if safe else ""
+
 def capture_native_packet(family,revision):
     """Own one renderer admission; release it before any further inference.
 
@@ -194,7 +206,7 @@ def capture_native_packet(family,revision):
                 code,stage=renderer_failure(raw,proc.returncode,last_stage)
                 available=round(vision_rt.available()/vision_rt.GIB,3) if vision_rt is not None else 0
                 yield status("NATIVE_MODEL_RENDER_REJECTED",
-                             code+" stage="+stage+" availableGiB="+str(available))
+                             code+" stage="+stage+" availableGiB="+str(available)+startup_failure_details(raw))
                 raise RuntimeError(code)
             packet=packet_from_output(raw)
             if not packet.get("wireframeJpeg"):raise ValueError("Native wireframe capture missing")

@@ -28,6 +28,8 @@ MAX_PACKET=110000
 # Vision model. Retain desktop layout width; reduce renderbuffer area by 20%
 # (1080x900 -> 1080x720) while leaving mesh, UVs and source pixels untouched.
 CAPTURE_VIEWPORT=(1080,720)
+EDITOR_STARTUP_TIMEOUT_MS=60000
+_STARTUP_DIAGNOSTICS=None
 # Exact, non-sensitive stage names for failure diagnosis. Never surface
 # browser exception strings, model text, paths, or user scene content.
 _CAPTURE_PHASE="preflight"
@@ -50,13 +52,14 @@ def require(ok,reason):
 def sha(data):return hashlib.sha256(data).hexdigest()
 
 def render(doc,stats):
-    global _CAPTURE_PHASE
+    global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS
+    _STARTUP_DIAGNOSTICS=None
     from playwright.sync_api import sync_playwright
     require(os.geteuid()!=0,"Browser worker must not run as root")
     receipt_path=LIVE/".swrlz-starter-receipt.json"
     if not receipt_path.is_file():receipt_path=LIVE/"SOURCE.json"
     manifest=json.loads(receipt_path.read_text())
-    served={};missing=[];errors=[]
+    served={};missing=[];errors=[];blocked_scripts=set()
     def read(rel):
         p=LIVE/rel
         require(p.resolve().is_relative_to(LIVE.resolve()) and p.is_file(),"Asset unavailable")
@@ -81,6 +84,7 @@ def render(doc,stats):
         def route(r):
             u=urlsplit(r.request.url)
             if u.scheme+"://"+u.netloc!=ORIGIN or r.request.method!="GET":
+                if r.request.resource_type=="script" and len(blocked_scripts)<100:blocked_scripts.add(r.request.url)
                 r.abort();return
             rel=unquote(u.path).lstrip("/") or "modeler.html"
             if not re.fullmatch(r"[A-Za-z0-9_. /§-]+",rel) or ".." in rel.split("/") or rel.startswith("."):
@@ -102,7 +106,23 @@ def render(doc,stats):
             nav=page.goto(ORIGIN+"/modeler.html?serverqa=1",wait_until="domcontentloaded",timeout=45000)
             require(nav.status==200 and sha(nav.body())==sha(read("modeler.html")),"Native entry hash mismatch")
             _CAPTURE_PHASE="editor-startup-ready"
-            page.wait_for_function("!!window.SWRLZ_FORGE_BUILD?.version && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready",timeout=45000)
+            try:
+                page.wait_for_function("!!window.SWRLZ_FORGE_BUILD?.version && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready",
+                    polling=250,timeout=EDITOR_STARTUP_TIMEOUT_MS)
+            except Exception:
+                # Only fixed booleans and counters: no URLs, project content,
+                # raw exception text, credentials or browser storage.
+                _STARTUP_DIAGNOSTICS={"runtimeServed":RUNTIME in served,"pageErrors":min(len(errors),100),
+                    "missingAssets":min(len(set(missing)),100),"blockedScripts":len(blocked_scripts)}
+                try:
+                    state=page.evaluate("""()=>({buildReady:!!window.SWRLZ_FORGE_BUILD?.version,
+                        startupApi:typeof window.SWYRL_ENGINE_STARTUP_476?.inspect==='function',
+                        startupReady:!!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready,
+                        startupGate:!!document.getElementById('se476StartupGate'),
+                        modelerApi:!!window.SWYRL_ENGINE_WORKSPACES})""")
+                    _STARTUP_DIAGNOSTICS.update({k:bool(v) for k,v in state.items()})
+                except Exception:pass
+                raise
             _CAPTURE_PHASE="editor-local-entry"
             require(page.locator("#seChatFrame").count()==0,"Unexpected chat iframe in isolated renderer")
             # Account traffic is intentionally blocked. The normal startup
@@ -267,5 +287,6 @@ if __name__=="__main__":
         # or raw tracebacks into chat or the deployment log.
         stage=_CAPTURE_PHASE if _CAPTURE_PHASE in _RENDER_STAGES else "preflight"
         print(json.dumps({"error":type(exc).__name__[:48],
-                          "code":failure_code(exc),"stage":stage}),flush=True)
+                          "code":failure_code(exc),"stage":stage,
+                          **({"startupDiagnostics":_STARTUP_DIAGNOSTICS} if stage=="editor-startup-ready" and _STARTUP_DIAGNOSTICS is not None else {})}),flush=True)
         sys.exit(1)

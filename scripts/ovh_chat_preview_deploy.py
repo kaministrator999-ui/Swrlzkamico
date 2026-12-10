@@ -1231,6 +1231,26 @@ while True:
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
+        # Verify the newly served UI before expensive model inference. The
+        # independent Chromium fixture uses only synthetic status/button nodes.
+        with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
+            served=r.read(8*1024*1024)
+            if b"SWRLZ_STOP_STATUS_GATE_V2" not in served:raise RuntimeError("Stop gate not served")
+        stop_browser_qa="""import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from native_packet_ui_qa import check_stop_gate
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,chromium_sandbox=True,
+        proxy={'server':'http://127.0.0.1:9','bypass':''},args=['--proxy-bypass-list=<-loopback>','--disable-dev-shm-usage','--disable-background-networking'],timeout=20000)
+    ctx=b.new_context(viewport={'width':412,'height':915},service_workers='block')
+    try:
+        ctx.route('**/*',lambda r:r.abort())
+        check_stop_gate(ctx,Path(sys.argv[1]).read_text())
+    finally:ctx.close();b.close()
+"""
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",stop_browser_qa,str(ui)],
+            cwd=helper_dir,check=True,timeout=45)
         def native_probe(label,prompt,family,session=None,parent=None,checkpoint_action=None):
             opener,tid=session if session is not None else (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-worker-"+str(uuid.uuid4()))
             rid=str(uuid.uuid4())
