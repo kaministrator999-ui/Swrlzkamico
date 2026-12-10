@@ -24,6 +24,10 @@ ORIGIN="https://40.160.61.231"
 RUNTIME="swrlz-engine-v11.552.js"
 MAX_ASSET=16*1024*1024
 MAX_PACKET=110000
+# Native capture is a constrained software-WebGL browser beside a resident
+# Vision model. Retain desktop layout width; reduce renderbuffer area by 20%
+# (1080x900 -> 1080x720) while leaving mesh, UVs and source pixels untouched.
+CAPTURE_VIEWPORT=(1080,720)
 # Exact, non-sensitive stage names for failure diagnosis. Never surface
 # browser exception strings, model text, paths, or user scene content.
 _CAPTURE_PHASE="preflight"
@@ -70,7 +74,7 @@ def render(doc,stats):
             chromium_sandbox=True,proxy={"server":"http://127.0.0.1:9","bypass":""},
             args=["--proxy-bypass-list=<-loopback>","--disable-dev-shm-usage","--use-angle=swiftshader",
                   "--enable-unsafe-swiftshader","--disable-background-networking"],timeout=20000)
-        context=browser.new_context(viewport={"width":1080,"height":900},
+        context=browser.new_context(viewport={"width":CAPTURE_VIEWPORT[0],"height":CAPTURE_VIEWPORT[1]},
             device_scale_factor=1,service_workers="block",accept_downloads=False)
         context.set_default_timeout(15000)
         def route(r):

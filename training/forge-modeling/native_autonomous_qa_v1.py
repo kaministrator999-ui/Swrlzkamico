@@ -148,6 +148,12 @@ def renderer_failure_diagnostics_qa():
     assert worker.failure_code(TimeoutError("private"))=="NATIVE_RENDER_TIMEOUT"
     assert worker.failure_code(RuntimeError("private"))=="NATIVE_RENDER_VALIDATION"
     assert {"materials-load","textures-upload","material-views"}<=worker._RENDER_STAGES
+    width,height=worker.CAPTURE_VIEWPORT
+    assert width==1080 and 640<=height<=720
+    assert width*height<=int(1080*900*.8)
+    # Viewport optimization MUST NOT weaken the 3 GiB abort guard.
+    native_source=Path(job.__file__).read_text()
+    assert native_source.count('vision_rt.available()<int(3*vision_rt.GIB)')>=2
 
 
 def main():
