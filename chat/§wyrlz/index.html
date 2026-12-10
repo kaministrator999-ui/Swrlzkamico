@@ -1289,7 +1289,29 @@
         const hint=document.createElement("div");hint.className="first-run-hint";hint.textContent="You can change your profile, preferences, and companion settings later from Settings.";
         card.append(kicker,title,copy,hint);messageList.appendChild(card);
       };
+      // SWRLZ_CHAT_STABLE_REFRESH_V1 — repeated sync must not recreate verified history.
+      let renderedConversationSnapshot=null;
+      const conversationSnapshot=thread=>{
+        if(!thread)return null;
+        const rows=(thread.messages||[]).map(msg=>{
+          const {text,content,...rest}=msg;
+          return [msg.id,text,typeof content==="string"?content:JSON.stringify(content),JSON.stringify(rest)];
+        });
+        const identity=JSON.stringify([thread.id,chatAccountUser?.displayName,chatAccountUser?.email,chatAccountUser?.picture,
+          assistantTemplate.querySelector(".assistant-name")?.textContent,pinRailCollapsed,[...pinItemCollapsed].sort()]);
+        return {identity,rows};
+      };
+      const sameConversation=(a,b)=>!!a&&!!b&&a.identity===b.identity&&a.rows.length===b.rows.length&&a.rows.every((row,i)=>row.every((value,k)=>value===b.rows[i][k]));
       const renderConversation = thread => {
+        const snapshot=conversationSnapshot(thread);
+        if(sameConversation(snapshot,renderedConversationSnapshot)){
+          const visible=messageList.querySelectorAll(".rendered-message[data-message-id]:not(.station-live-message)");
+          if(visible.length===snapshot.rows.filter(row=>row[0]).length){
+            syncTopEdge(thread);renderWorkSurface();
+            return;
+          }
+        }
+        renderedConversationSnapshot=snapshot;
         captureCodeViewState();syncTopEdge(thread);
         [...messageList.querySelectorAll(".rendered-message")].forEach(n=>n.remove());
         messageList.querySelector(".pin-rail")?.remove();

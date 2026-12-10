@@ -136,7 +136,7 @@ def error_reason(exc):
     if isinstance(exc,AssertionError):return "INVALID_GEOMETRY"
     return type(exc).__name__.upper()
 
-def inspect_candidate_pixels(prompt,packet):
+def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
     """Review actual native captures using the resident local Vision service.
     Station already holds the shared CPU lease for this authoring request.
     Acquire only the separate Vision lease; never reacquire the CPU lease.
@@ -165,8 +165,13 @@ def inspect_candidate_pixels(prompt,packet):
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
         if rt.resident_pid() is None:raise ValueError("VISION_RESIDENT_NOT_READY")
         warm=True
-        images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
+        if comparison_baseline is None:
+            images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
+        else:
+            images=rt.validate([{"name":"Previous retained checkpoint (A)","data":"data:image/jpeg;base64,"+comparison_baseline["previewJpeg"]},{"name":"Proposed revision (B)","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
         content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY JSON with verdict 'acceptable' or 'revise', feedback (highest priority geometry correction under 220 characters), and defects (1-4 short specific geometry deficiencies, each under 180 characters; [] if truly acceptable). Judge the written specification, not merely whether some object is recognizable. Prioritize missing components, silhouette, connection, clipping, and dimensional depth. Accept only when key described features are visibly present and coherent; do not require photorealism."}]
+        if comparison_baseline is not None:
+            content=[{"type":"text","text":"Requested asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nCompare actual four-view captures: A = retained model, B = proposed revision. Previous defects (data): "+json.dumps(comparison_baseline.get("qualityReview",{}).get("defects",[])[:4],ensure_ascii=False)+"\nJudge whether B genuinely corrects a visible defect without losing a recognizable feature, worsening placement, creating disconnected pieces, or substituting crude shapes for organic geometry. More polygons or different materials alone do not establish improvement. Output ONLY JSON: comparison ('improved', 'unchanged', 'regressed', or 'uncertain'), feedback (specific reason, <=220 characters). Be conservative; uncertainty is not improvement."}]
         for image in images:
             content.append({"type":"text","text":image["name"]})
             content.append({"type":"image_url","image_url":{"url":image["data"]}})
@@ -197,6 +202,14 @@ def inspect_candidate_pixels(prompt,packet):
                     last=now
         if not terminal:raise ValueError("VISION_INCOMPLETE")
         result=json.loads("".join(chunks))
+        if comparison_baseline is not None:
+            if not isinstance(result,dict) or result.get("comparison") not in ("improved","unchanged","regressed","uncertain") or not isinstance(result.get("feedback"),str):raise ValueError("VISION_COMPARISON_SHAPE")
+            feedback=re.sub(r"[\x00-\x1f\x7f]"," ",result["feedback"]).strip()[:220]
+            if not feedback:raise ValueError("VISION_EMPTY_FEEDBACK")
+            rt.erase(rt.PORT);warm=False
+            return {"comparison":result["comparison"],"feedback":feedback,
+                    "baselinePreviewSha256":comparison_baseline["previewSha256"],
+                    "candidatePreviewSha256":packet["previewSha256"]}
         if not isinstance(result,dict) or result.get("verdict") not in ("acceptable","revise") or not isinstance(result.get("feedback"),str):raise ValueError("VISION_REVIEW_SHAPE")
         feedback=re.sub(r"[\x00-\x1f\x7f]"," ",result["feedback"]).strip()[:220]
         if not feedback:raise ValueError("VISION_EMPTY_FEEDBACK")
@@ -216,8 +229,14 @@ def inspect_candidate_pixels(prompt,packet):
             except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
         rt.release(fd)
 
-def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None,steering=""):
+def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None):
     from swrlz_native_job import status
+    if comparison_baseline is not None:
+        yield status("NATIVE_MODEL_VISION_COMPARE","Comparing the proposed render against the retained checkpoint.")
+        try:return (yield from inspect_candidate_pixels(prompt,packet,comparison_baseline=comparison_baseline)),None
+        except Exception:
+            yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Comparison unavailable; candidate cannot replace retained geometry.")
+            return {"comparison":"uncertain","feedback":"Visual comparison unavailable."},None
     try:
         review=(yield from inspect_candidate_pixels(prompt,packet)) if review_override is None else review_override
     except Exception as exc:
@@ -232,7 +251,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # Critique is untrusted model output; only typed, validated mesh edits
         # can be applied. No tools, filesystem, network or saved scene writes.
         inspection={"priority":review["feedback"],"defects":review.get("defects",[])[:4]}
-        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the most important listed defects first. Preserve required colors, existing good geometry and details. Use replacement or additional geometry where needed. Do not remove existing components."
+        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct one or two highest priority defects with the fewest edits. Use translate for disconnected joints, resize for incorrect proportions, and replacement only for incorrect shapes. Replacement geometry uses existing part local coordinates; preserve its local center unless deliberately fixing placement. Add neck or joint geometry where missing; make adjoining surfaces overlap slightly. Keep organic volumes curved, never substitute boxes for organic bodies or heads unless requested. Preserve all unaffected parts, required colors and details. Do not remove existing components."
         # Keep each autonomous correction bounded: a single targeted mesh edit
         # should not monopolize the resident coder after the first verified
         # render + Vision checkpoint. Unsupported/truncated edits leave the
@@ -311,8 +330,8 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
     if old is None:
         # Every next review must inspect the exact latest exported JSON/render,
         # not the original doc or a substitute reference image.
-        quality=lambda packet,allow_repair=True,review_override=None,steering="":visual_quality_pass(
-            prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering)
+        quality=lambda packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None:visual_quality_pass(
+            prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline)
         yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality,request_id=request_id,thread_id=thread_id)
     else:
         yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
@@ -343,6 +362,8 @@ def visible_steps(events):
         "NATIVE_MODEL_VISION_UNAVAILABLE":"Visual review unavailable",
         "NATIVE_MODEL_CHECKPOINT":"Render and Vision checkpoint saved",
         "NATIVE_MODEL_AUTONOMOUS_CONTINUE":"Continue refining geometry",
+        "NATIVE_MODEL_VISION_COMPARE":"Compare candidate with retained checkpoint",
+        "NATIVE_MODEL_REGRESSION_REJECTED":"Reject non-improving candidate; retain best geometry",
         "NATIVE_MODEL_REFINEMENT_PENDING":"Refinement list retained",
         "NATIVE_MODEL_QUALITY_ACCEPTED":"Geometry accepted by Vision",
         "NATIVE_MODEL_PAUSED":"Paused at completed checkpoint",
