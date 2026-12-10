@@ -1,5 +1,8 @@
 {
   "mode": "live",
-  "reason": "Owner confirmed installed browser gate; verify actual OVH Chromium and return screenshot evidence",
-  "scope": "read-only QA of deployed filesystem"
+  "reason": "Post-deploy acceptance: verify deployed Bluetooth mouse gizmo hotfix against live OVH Chromium after successful production promotion",
+  "scope": "Read-only live browser QA with screenshots and existing starter/UV checks",
+  "deployedRun": 48483227695,
+  "expectedSourceSha256": "1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41",
+  "attempt": 1
 }
