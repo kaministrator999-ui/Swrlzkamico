@@ -3,9 +3,11 @@
   "requestedBy": "owner via ChatGPT",
   "intent": "manual GitHub Actions deployment to OVH production after administrator-installed publisher gate passed",
   "operation": "deploy",
-  "sourceSeal": "1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41",
+  "sourceSeal": "c42a011caf7c048057dcb4bc31e710280f18795bbbef0df1cf1a1703e03b0664",
   "stagedManifest": ".deploy/engine-runtime/payload/manifest.json",
-  "stagedBuildRun": 48477115172,
-  "publisherPinCommit": "3cc18012065ad8ef925f0561464532174e678c8d",
-  "reason": "Finish Bluetooth mouse transform-gizmo no-jump fix; verify production deployment"
+  "stagedBuildRun": 48488244075,
+  "publisherPinCommit": "b3e94da75f36b3e507d9c9ec10101226f7aa53b5",
+  "reason": "Owner requests manual OVH production deployment of §E v11.557 Android captured-mouse model jump fix, preserving original source seal and security gates",
+  "attempt": 2,
+  "previousFailure": "Server root-owned publisher rejected v11.557 staged SHA on GitHub run 48488244075; retry via existing restricted promotion workflow, fail closed on source mismatch."
 }
