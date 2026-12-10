@@ -111,7 +111,7 @@ jobs:
           grep -Eq '^SWRLZ_PINNED_RESTORE_OK [0-9a-f]{40}$' "$d/build-result"
           grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/build-result"
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
-          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py)$'; then
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py|native_job_controls_v1\.py)$'; then
             grep -Fxq SWRLZ_NATIVE_WORKER_LIVE_OK "$d/build-result"
             grep -Fxq SWRLZ_NATIVE_AUTHORING_LIVE_OK "$d/build-result"
             grep "^SWRLZ_NATIVE_AUTHORING_LIVE_OK" "$d/build-result"
