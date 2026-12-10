@@ -1,9 +1,12 @@
 {
-  "reason": "OVH bare sealed engine lacks delivery-only starter registration and UV controls",
+  "reason": "Owner-requested OVH §E Android Bluetooth mouse gizmo correction",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "OVH-origin startup via existing explicit local-workspace action, actual visible Starter Models card, scene hash, 22 UV labels. Preserve existing credentialed Chat origin allowlist; do not claim account integration.",
-  "attempt": 3,
-  "authorization": "Owner installed runtime bridge; promote only if OVH-origin real card test passes",
-  "previousFailure": "Native Chat iframe deliberately not mounted on OVH because original allowlist is HF-only. Old QA incorrectly required it."
+  "validation": "Rebuild sealed 527-patch native §E source, verify Android mouse no-jump regression plus preserved desktop pointer lock; run existing OVH Chromium real starter and 22 UV label tests; stage and promote via existing GitHub Actions workflow only if all checks pass.",
+  "attempt": 4,
+  "authorization": "Explicit owner request in this conversation: update main, use GitHub manual OVH deployment to new server, verify live result.",
+  "previousFailure": "Native Chat iframe deliberately not mounted on OVH because original allowlist is HF-only. Old QA incorrectly required it.",
+  "sourceCommit": "0092f6d5851f44fea3afb2994fd3dfa89a503558",
+  "sourceSha256": "1a4ee71b514104ba0665610a4085e925faa52d33c27121483868eec03bd8bf41",
+  "hotfix": "patches/v11_556_android_bluetooth_gizmo_drag.py"
 }
