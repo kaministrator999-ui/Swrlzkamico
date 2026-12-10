@@ -29,6 +29,28 @@ jobs:
           python3 training/forge-modeling/native_revision_v1.py
           python3 training/forge-modeling/native_authoring_v1.py
           python3 training/forge-modeling/native_authoring_job_v1.py
+          python3 <<'PY'
+          from scripts.ovh_chat_preview_deploy import patch_composer_double_enter
+          live = '''      prompt.addEventListener("keydown",e=>{
+                  if(e.key!=="Enter"||e.shiftKey)return;
+                  // IME confirmation (including Android/Gboard and legacy keyCode 229)
+                  // must never submit a draft, even when Enter-to-send is enabled.
+                  if(e.isComposing||e.keyCode===229){uiCamera("composer-ime-enter-preserved",{input:"composition"});return;}
+                  const shortcut=e.ctrlKey||e.metaKey;
+                  if(settingsState.general.enterToSend||shortcut){e.preventDefault();commitDraftFromPrompt();}
+                });'''
+          # YAML block indentation is stripped; preserve inspected source indentation.
+          live = "\n".join(line if i==0 else line[10:] for i,line in enumerate(live.splitlines()))
+          # Fixture uses the exact production indentation.
+          live = "\n".join([live.splitlines()[0]]+[" " * (6 if line.strip()==" });".strip() else 8)+line.strip() for line in live.splitlines()[1:]])
+          other='  prompt.addEventListener("keydown",event=>{if(session&&event.key==="Enter"&&!event.shiftKey&&!event.isComposing)finish()},true);'
+          source=live+"\n"+other
+          result=patch_composer_double_enter(source)
+          assert "SWRLZ_DOUBLE_ENTER_V1" in result and "composer-ime-enter-preserved" in result
+          assert other in result and "enterToSend||shortcut" not in result
+          assert patch_composer_double_enter(result)==result
+          print("SWRLZ_LIVE_COMPOSER_PATCH_FIXTURE_OK")
+          PY
           python3 -m py_compile training/forge-modeling/swrlz_native_worker.py training/forge-modeling/native_packet_ui_qa.py
           node --check training/forge-modeling/native_packet_ui_v1.js
           node <<'JS'
