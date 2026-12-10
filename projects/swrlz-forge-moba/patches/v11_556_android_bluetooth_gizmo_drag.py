@@ -24,9 +24,17 @@ def apply(html: str) -> str:
 
     # Selecting an axis must not dispose/recreate the active gizmo while the
     # pointer is captured. Rebuild normally after pointer-up/commit.
-    html = one(
-        html,
-        " atelierMeshGizmoBuild();\n atelierMeshToolbarPosition();",
-        " if(!atelierMeshDrag)atelierMeshGizmoBuild();\n atelierMeshToolbarPosition();",
+    start='function atelierMeshToolbarRefresh(){'
+    end='function atelierMeshPrimitiveDensityGeometry('
+    assert html.count(start)==1 and html.count(end)==1, 'Mesh-toolbar source anchors changed'
+    left=html.index(start)
+    right=html.index(end,left)
+    section=html[left:right]
+    target='atelierMeshGizmoBuild();'
+    assert section.count(target)==1, (
+        'Unexpected gizmo rebuild location',
+        section[-1100:],
     )
+    section=section.replace(target,'if(!atelierMeshDrag)atelierMeshGizmoBuild();',1)
+    html=html[:left]+section+html[right:]
     return html
