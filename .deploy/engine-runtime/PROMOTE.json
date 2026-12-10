@@ -7,7 +7,7 @@
   "stagedManifest": ".deploy/engine-runtime/payload/manifest.json",
   "stagedBuildRun": 48488244075,
   "publisherPinCommit": "b3e94da75f36b3e507d9c9ec10101226f7aa53b5",
-  "reason": "Owner requests manual OVH production deployment of §E v11.557 Android captured-mouse model jump fix, preserving original source seal and security gates",
-  "attempt": 2,
-  "previousFailure": "Server root-owned publisher rejected v11.557 staged SHA on GitHub run 48488244075; retry via existing restricted promotion workflow, fail closed on source mismatch."
+  "reason": "Retry OVH restricted GitHub Actions production deployment of verified v11.557 Android Bluetooth mouse model-drag fix after owner confirmed root-owned publisher now passes both checks",
+  "attempt": 3,
+  "previousFailure": "Attempt 2 failed due to prior root-owned publisher SEALED_SOURCE; owner reports upgraded publisher is installed and checks pass"
 }
