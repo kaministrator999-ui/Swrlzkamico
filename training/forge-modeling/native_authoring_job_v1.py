@@ -196,7 +196,7 @@ def inspect_candidate_pixels(prompt,packet):
             except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
         rt.release(fd)
 
-def visual_quality_pass(prompt,doc,generate,packet):
+def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True):
     from swrlz_native_job import status
     try:
         review=yield from inspect_candidate_pixels(prompt,packet)
@@ -206,7 +206,7 @@ def visual_quality_pass(prompt,doc,generate,packet):
         yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Visual review unavailable: "+reason+". The model remains an unreviewed draft.")
         return {"verdict":"unavailable","feedback":"","correction":"not-applied","reason":reason},None
     yield status("NATIVE_MODEL_VISION_RESULT","Vision identified "+("geometry that needs refinement." if review["verdict"]=="revise" else "a recognizable first-pass silhouette."))
-    if review["verdict"]!="revise":return review,None
+    if review["verdict"]!="revise" or not allow_repair:return review,None
     yield status("NATIVE_MODEL_VISION_REPAIR","Refining the initial scratch geometry using the visual critique.")
     try:
         # Critique is untrusted model output; only typed, validated mesh edits
@@ -230,7 +230,7 @@ def visual_quality_pass(prompt,doc,generate,packet):
         return review,None
 
 def _author_events(prompt,prior,generate):
-    from swrlz_native_job import produce,status
+    from swrlz_native_job import produce,status,produce_autonomous
     from native_revision_v1 import source_document
     old=None
     if prior is not None:
@@ -283,8 +283,14 @@ def _author_events(prompt,prior,generate):
         yield status("NATIVE_MODEL_FAILED","Native modeling program rejected: "+reason)
         yield {"type":"DELTA","text":"The modeling program could not be completed ("+reason+"). "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
         yield {"type":"COMPLETE"};return
-    quality=(lambda packet:visual_quality_pass(prompt,doc,generate,packet)) if old is None else None
-    yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage},quality=quality)
+    if old is None:
+        # Every next review must inspect the exact latest exported JSON/render,
+        # not the original doc or a substitute reference image.
+        quality=lambda packet,allow_repair=True:visual_quality_pass(
+            prompt,source_document(packet),generate,packet,allow_repair=allow_repair)
+        yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality)
+    else:
+        yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
 
 # Stream real execution milestones into the existing assistant message. These
 # are public workflow events, not model reasoning or fabricated tool calls.
@@ -310,6 +316,10 @@ def visible_steps(events):
         "NATIVE_MODEL_VISION_REPAIR_SKIPPED":"Keep initial draft; correction not validated",
         "NATIVE_MODEL_VISION_RESULT":"Visual review completed",
         "NATIVE_MODEL_VISION_UNAVAILABLE":"Visual review unavailable",
+        "NATIVE_MODEL_CHECKPOINT":"Render and Vision checkpoint saved",
+        "NATIVE_MODEL_AUTONOMOUS_CONTINUE":"Continue refining geometry",
+        "NATIVE_MODEL_REFINEMENT_PENDING":"Refinement list retained",
+        "NATIVE_MODEL_QUALITY_ACCEPTED":"Geometry accepted by Vision",
         "NATIVE_MODEL_REPAIR":"Repair rejected candidate",
         "NATIVE_MODEL_READY":"Verify native source and captures",
         "NATIVE_MODEL_FAILED":"Modeling stage failed",
@@ -321,7 +331,13 @@ def visible_steps(events):
         for event in events:
             if event.get("type")=="STATUS":
                 phase=event.get("phase")
-                if phase in labels and phase not in seen:
+                if phase=="NATIVE_MODEL_CHECKPOINT":
+                    if not started:
+                        yield {"type":"DELTA","text":"**Modeling activity**\n\n"}
+                        started=True
+                    yield {"type":"DELTA","text":"- "+str(event.get("reason") or labels[phase])[:240]+"\n"}
+                    last_heartbeat=time.monotonic()
+                elif phase in labels and phase not in seen:
                     seen.add(phase)
                     if not started:
                         yield {"type":"DELTA","text":"**Modeling activity**\n\n"}
