@@ -153,11 +153,11 @@ def inspect_candidate_pixels(prompt,packet):
         if rt.resident_pid() is None:raise ValueError("VISION_RESIDENT_NOT_READY")
         warm=True
         images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
-        content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY as JSON with verdict 'acceptable' or 'revise' and feedback: one concrete geometry correction under 220 characters. Accept only if recognizable; don't require photorealism."}]
+        content=[{"type":"text","text":"Requested 3D asset: "+json.dumps(prompt[:3000],ensure_ascii=False)+"\nInspect the actual pictures, not just the name. Is the silhouette recognizable, are its major parts connected and correctly proportioned? Reject block approximations of organic anatomy, disconnected functional pieces, missing defining features and visibly wrong shapes. Reply ONLY JSON with verdict 'acceptable' or 'revise', feedback (highest priority geometry correction under 220 characters), and defects (1-4 short specific geometry deficiencies, each under 180 characters; [] if truly acceptable). Judge the written specification, not merely whether some object is recognizable. Prioritize missing components, silhouette, connection, clipping, and dimensional depth. Accept only when key described features are visibly present and coherent; do not require photorealism."}]
         for image in images:
             content.append({"type":"text","text":image["name"]})
             content.append({"type":"image_url","image_url":{"url":image["data"]}})
-        body={"model":rt.MODEL_ID,"messages":[{"role":"user","content":content}],"temperature":0.1,"max_tokens":112,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":False}
+        body={"model":rt.MODEL_ID,"messages":[{"role":"user","content":content}],"temperature":0.1,"max_tokens":280,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":False}
         req=urllib.request.Request("http://127.0.0.1:"+str(rt.PORT)+"/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers(),method="POST")
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         start=time.monotonic();last=start;chunks=[];length=0;terminal=False
@@ -177,7 +177,7 @@ def inspect_candidate_pixels(prompt,packet):
                     piece=choice.get("delta",{}).get("content")
                     if isinstance(piece,str):
                         length+=len(piece)
-                        if length>1000:raise ValueError("VISION_OUTPUT_BUDGET")
+                        if length>2400:raise ValueError("VISION_OUTPUT_BUDGET")
                         chunks.append(piece)
                 if now-last>=5:
                     yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Vision is inspecting native capture pixels."}
@@ -189,7 +189,14 @@ def inspect_candidate_pixels(prompt,packet):
         if not feedback:raise ValueError("VISION_EMPTY_FEEDBACK")
         # Erase before reporting success; the review is not reusable if erase fails.
         rt.erase(rt.PORT);warm=False
-        return {"verdict":result["verdict"],"feedback":feedback,"reviewedWireframeSha256":packet["wireframeSha256"],"correction":"not-needed" if result["verdict"]=="acceptable" else "not-applied"}
+        defects=result.get("defects",[])
+        if not isinstance(defects,list):defects=[]
+        defects=[re.sub(r"[\\x00-\\x1f\\x7f]"," ",item).strip()[:180]
+                 for item in defects[:4] if isinstance(item,str) and item.strip()]
+        if result["verdict"]=="revise" and not defects:defects=[feedback]
+        return {"verdict":result["verdict"],"feedback":feedback,"defects":defects,
+                "reviewedWireframeSha256":packet["wireframeSha256"],
+                "correction":"not-needed" if result["verdict"]=="acceptable" else "not-applied"}
     finally:
         if warm:
             try:rt.erase(rt.PORT)
@@ -211,7 +218,8 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True):
     try:
         # Critique is untrusted model output; only typed, validated mesh edits
         # can be applied. No tools, filesystem, network or saved scene writes.
-        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(review["feedback"],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Preserve required colors and details. Use replacement or additional geometry where needed. Do not remove existing components."
+        inspection={"priority":review["feedback"],"defects":review.get("defects",[])[:4]}
+        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the most important listed defects first. Preserve required colors, existing good geometry and details. Use replacement or additional geometry where needed. Do not remove existing components."
         program=yield from inference_program(generate,instruction,doc,limit=420)
         new,stats,raw,changes=apply(program,doc)
         if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
