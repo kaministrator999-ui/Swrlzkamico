@@ -18,6 +18,12 @@ NEW=re.compile(r"\b(?:new|another|different|from scratch|start over)\b",re.I)
 UNRELATED=re.compile(r"\b(?:github|repository|deploy|code|script|function|api|website|song|lyrics|music)\b",re.I)
 COLORS={"red":"#b83039","blue":"#416bd9","purple":"#9746e8","green":"#2aab73","gold":"#c7a050","silver":"#c4d0e2","black":"#171822","white":"#e9e6df"}
 
+def render_command(prompt):
+    """Leading explicit mode; return None for ordinary chat, '' for empty mode."""
+    if not isinstance(prompt,str):return None
+    match=re.match(r"^\s*@render(?=$|\s|:)(?:\s*:\s*|\s*)",prompt,re.I)
+    return prompt[match.end():].strip() if match else None
+
 def revision_request(prompt):
     if not isinstance(prompt,str) or len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt):
         return False
@@ -125,6 +131,14 @@ def prepare(packet,prompt):
 
 def select_prior(thread,prompt):
     if not isinstance(thread,dict):return None
+    explicit=render_command(prompt)
+    if explicit is not None:
+        # A noun-only command creates a new model; clear edit/rerender commands
+        # retain the server-owned previous document.
+        if not explicit or NEW.search(explicit):return None
+        if re.match(r"^\s*(?:render|rerender|re-render)\s+(?:a|an|another)\b",explicit,re.I):return None
+        if not ACTION.search(explicit):return None
+        prompt=explicit
     if not revision_request(prompt):
         # Implicit named edits are only accepted immediately after a model reply.
         if not isinstance(prompt,str) or len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt) or not ACTION.search(prompt):return None
@@ -184,6 +198,9 @@ def selftest():
     assert l3["changedPartIds"]==["crystal"] and all(a==b for a,b in zip(d2["parts"],d3["parts"]) if a["id"]!="crystal")
     assert prepare(p2,"Render it again")[0]==raw2
     assert revision_request("Make the blades wider") and revision_request("continue")
+    assert render_command("  @Render: dragon\nstone wings")=="dragon\nstone wings"
+    assert render_command("@render") == "" and render_command("@renderer test") is None and render_command("Explain @render") is None
+    assert select_prior({"messages":[]},"@render a lantern") is None
     assert not revision_request("Create another sword") and not revision_request("Fix the GitHub code")
     try:prepare(p2,"Improve it")
     except ValueError:pass
