@@ -191,7 +191,7 @@ def inspect_candidate_pixels(prompt,packet):
         rt.erase(rt.PORT);warm=False
         defects=result.get("defects",[])
         if not isinstance(defects,list):defects=[]
-        defects=[re.sub(r"[\\x00-\\x1f\\x7f]"," ",item).strip()[:180]
+        defects=[re.sub(r"[\x00-\x1f\x7f]"," ",item).strip()[:180]
                  for item in defects[:4] if isinstance(item,str) and item.strip()]
         if result["verdict"]=="revise" and not defects:defects=[feedback]
         return {"verdict":result["verdict"],"feedback":feedback,"defects":defects,
@@ -203,10 +203,10 @@ def inspect_candidate_pixels(prompt,packet):
             except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
         rt.release(fd)
 
-def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True):
+def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None):
     from swrlz_native_job import status
     try:
-        review=yield from inspect_candidate_pixels(prompt,packet)
+        review=(yield from inspect_candidate_pixels(prompt,packet)) if review_override is None else review_override
     except Exception as exc:
         reason=error_reason(exc)
         # Fixed error codes only, never private service responses or credentials.
@@ -294,8 +294,8 @@ def _author_events(prompt,prior,generate):
     if old is None:
         # Every next review must inspect the exact latest exported JSON/render,
         # not the original doc or a substitute reference image.
-        quality=lambda packet,allow_repair=True:visual_quality_pass(
-            prompt,source_document(packet),generate,packet,allow_repair=allow_repair)
+        quality=lambda packet,allow_repair=True,review_override=None:visual_quality_pass(
+            prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override)
         yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality)
     else:
         yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
