@@ -148,6 +148,69 @@ function render(code){
  const download=el("button","Download editable §E JSON");download.type="button";download.disabled=true;
  const preview=el("button","Save render views");preview.type="button";preview.disabled=true;
  const state=el("small","Verifying source and native captures…");actions.append(download,preview);if(wire){const saveWire=el("button","Save wireframe");saveWire.type="button";saveWire.disabled=true;saveWire.onclick=()=>save(new Blob([wire],{type:"image/jpeg"}),slug+"-wireframe.jpg");actions.append(saveWire);panel._enableWire=()=>{saveWire.disabled=false;};}panel.append(actions,state);
+
+ // Checkpoint controls are attached only to the current owner-verified
+ // request by the Station endpoint. Old renders remain viewable/downloadable.
+ const cp=p.checkpoint;
+ if(cp&&Number.isInteger(cp.number)&&cp.number>=1&&cp.number<=12){
+   const heading=el("strong","Checkpoint "+cp.number+" / "+cp.maxCheckpoints);
+   panel.insertBefore(heading,wire?wireLabel:finishLabel);
+   const quality=p.qualityReview||{};
+   const feedback=el("div");
+   feedback.textContent="Vision: "+String(quality.verdict||"unavailable")+
+     (quality.feedback?" · "+String(quality.feedback).slice(0,220):"");
+   feedback.style.fontSize=".86em";
+   panel.insertBefore(feedback,wire?wireLabel:finishLabel);
+   if(Array.isArray(quality.defects)&&quality.defects.length){
+     const defects=el("ul");defects.setAttribute("aria-label","Geometry corrections to consider");
+     quality.defects.slice(0,4).forEach(entry=>{if(typeof entry==="string"&&entry.trim())defects.append(el("li",entry.slice(0,180)));});
+     Object.assign(defects.style,{margin:"0",paddingLeft:"18px",fontSize:".85em"});
+     panel.insertBefore(defects,wire?wireLabel:finishLabel);
+   }
+   const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9._:-]{1,160}$/.test(v);
+   if(idOk(cp.requestId)&&idOk(cp.threadId)){
+     const controls=el("div");controls.dataset.nativeCheckpointControls="true";
+     Object.assign(controls.style,{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center"});
+     const pause=el("button","Pause at next checkpoint");
+     const stop=el("button","Stop at next checkpoint");
+     const clear=el("button","Clear scheduled stop");
+     const steer=el("input");
+     steer.type="text";steer.placeholder="Steer the next revision…";
+     steer.maxLength=1000;steer.setAttribute("aria-label","Steer the next model revision");
+     Object.assign(steer.style,{minWidth:"120px",flex:"1 1 180px",padding:"7px",color:"inherit",background:"transparent",border:"1px solid #9181cb66",borderRadius:"8px"});
+     const sendSteer=el("button","Queue steering");
+     const result=el("small","Changes apply at a safe checkpoint. Stop now uses the existing chat Stop control.");
+     result.setAttribute("role","status");result.dataset.nativeControlResult="true";
+     result.style.flexBasis="100%";
+     const endpoint="/api/lalm_station/native-model-control";
+     let busy=false;
+     const submit=async(mode,instruction="")=>{
+       if(busy)return;
+       busy=true;
+       for(const button of [pause,stop,clear,sendSteer])button.disabled=true;
+       result.textContent="Submitting checkpoint control…";
+       try{
+         const res=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",
+           headers:{"Content-Type":"application/json"},
+           body:JSON.stringify({requestId:cp.requestId,threadId:cp.threadId,mode,instruction})});
+         const body=await res.json().catch(()=>({}));
+         if(!res.ok||body.ok!==true)throw Error(String(body.code||"CONTROL_REJECTED")+" ("+res.status+")");
+         result.textContent=mode==="steer"?"Direction queued for the next safe revision.":
+           mode==="clear"?"Scheduled checkpoint action cleared.":
+           (mode==="pause_next"?"Pause":"Stop")+" scheduled after the next full render and Vision inspection.";
+         if(mode==="steer")steer.value="";
+       }catch(e){result.textContent="No control was applied: "+String(e.message||e)+". For an ended job, continue in a new chat turn.";}
+       finally{busy=false;for(const button of [pause,stop,clear,sendSteer])button.disabled=false;}
+     };
+     pause.onclick=()=>submit("pause_next");
+     stop.onclick=()=>submit("stop_next");
+     clear.onclick=()=>submit("clear");
+     sendSteer.onclick=()=>{if(steer.value.trim())submit("steer",steer.value.trim());};
+     steer.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendSteer.click();}});
+     controls.append(pause,stop,clear,steer,sendSteer,result);panel.append(controls);
+   }
+ }
+
  const slug=String(p.name||"native-model").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"native-model";
  const name=slug+(Number.isInteger(p.lineage?.revision)?"-v"+p.lineage.revision:"")+".model.json";
  download.onclick=async()=>{download.disabled=true;try{save(new Blob([await modelBytes(p)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
