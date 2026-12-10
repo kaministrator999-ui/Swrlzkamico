@@ -2,9 +2,9 @@
   "schema": "swrlz-engine-hotfix-request-v1",
   "requestedBy": "Owner — Android Bluetooth mouse gizmo bug",
   "target": "OVH new production server",
-  "patch": "patches/v11_556_android_bluetooth_gizmo_drag.py",
+  "patch": "patches/v11_557_mouse_drag_origin_guard.py",
   "description": "Preserve client pointer coordinates on Android mouse drag, do not recreate selected gizmo during drag, retain desktop pointer-lock and touch controls.",
-  "verification": "Run dedicated regression, reconstruct every ordered source patch, match SHA-256, then stage via existing OVH runtime GitHub Actions.",
-  "request": 2,
-  "previousFailure": "Original exact whitespace anchor moved by later mesh toolbar patches; now anchor the final assembly inside its function."
+  "verification": "Run v11.556 + v11.557 desktop/Android/touch regressions, reconstruct 528 patches, verify sealed runtime and native source signatures. Hold production release for owner acceptance and authorized publisher pin.",
+  "request": 3,
+  "previousFailure": "Owner confirmed snap persisted after v11.556; earlier v11.68 had already suppressed gizmo rebuilding. New patch defends against Android captured-pointer clientX/Y discontinuities and exposes bounded diagnostics."
 }
