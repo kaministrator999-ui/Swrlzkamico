@@ -14,7 +14,7 @@ const gizmo = fs.readFileSync(path.join(root,
   'runtime/model_atelier_selection_gizmo_v11_65.js'), 'utf8');
 // Exercise the actual Python patch, without modifying the byte-sealed source.
 const fixture = runtime +
-  '\n/* gizmo toolbar fixture:\n atelierMeshGizmoBuild();\n atelierMeshToolbarPosition();\n*/';
+  '\nfunction atelierMeshToolbarRefresh(){\n atelierMeshGizmoBuild();\n atelierMeshToolbarPosition();\n}\nfunction atelierMeshPrimitiveDensityGeometry(){}\n';
 const py = [
  'import importlib.util,sys',
  'from pathlib import Path',
