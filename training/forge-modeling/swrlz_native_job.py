@@ -352,11 +352,15 @@ def revise_events(prompt,prior):
 
 def strip_previous_packet(value):
     if not isinstance(value,str):return value
-    start=value.find(PACKET_START)
-    if start<0:return value
-    end=value.find(PACKET_END,start+len(PACKET_START))
-    if end<0:return value
-    return value[:start]+"\n[Native model and render attached to this earlier message.]"+value[end+len(PACKET_END):]
+    # An autonomous response can contain several immutable render packets.
+    # The local model's next inference turn must not ingest any of their base64.
+    for _ in range(64):
+        start=value.find(PACKET_START)
+        if start<0:break
+        end=value.find(PACKET_END,start+len(PACKET_START))
+        if end<0:break
+        value=value[:start]+"\n[Native model and render attached to this earlier message.]"+value[end+len(PACKET_END):]
+    return value
 
 def clean_history(payload):
     # Keep immutable persisted messages unchanged; remove binary payload only
