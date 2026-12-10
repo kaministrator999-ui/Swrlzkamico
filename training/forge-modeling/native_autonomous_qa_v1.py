@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Deterministic local contract tests; never start resident inference or browser."""
+import base64
+import copy
+import gzip
+import json
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import swrlz_native_job as job
+import native_job_controls_v1 as controls
+from swrlz_native_geometry import build, validate
+
+
+def packet(raw, stats):
+    # The worker is mocked: no fake rendered image is represented as actual QA.
+    return {
+        "schema": "swrlz-native-production-packet-v1",
+        "name": "QA test",
+        "family": "authored",
+        "geometry": stats,
+        "renderer": "§E",
+        "viewReceipts": [{"name": n} for n in ("front", "side", "rear", "three-quarter")],
+        "previewJpeg": "",
+        "wireframeJpeg": "",
+        "modelGzip": base64.b64encode(gzip.compress(raw, mtime=0)).decode(),
+        "textureReceipt": {"parts": 0},
+        "previewSha256": "a" * 64,
+        "wireframeSha256": "b" * 64,
+    }
+
+
+def fixture():
+    doc, stats, raw = build("cube")
+    other = copy.deepcopy(doc)
+    other["parts"][0]["position"][1] += 0.1
+    next_stats, next_raw = validate(other)
+    return packet(raw, stats), packet(next_raw, next_stats), {
+        "family": "authored", "raw": raw, "stats": stats, "lineage": None
+    }, {"family": "authored", "raw": next_raw, "stats": next_stats, "lineage": None}
+
+
+def collect(events):
+    stream = list(events)
+    return stream, "".join(event.get("text", "") for event in stream if event.get("type") == "DELTA")
+
+
+def run_case(mode=None, steering=False):
+    first, second, source, replacement = fixture()
+    captures = []
+    reviews = []
+    rid, tid = "fixture-native-123", "fixture-thread-456"
+    if mode:
+        controls.set_control(rid, tid, mode)
+    if steering:
+        controls.set_control(rid, tid, "steer", "Widen the guard, preserve the blade")
+    def fake_capture(family, revision):
+        assert family == "authored"
+        captures.append(revision["stats"]["sha256"])
+        yield {"type": "STATUS", "phase": "NATIVE_MODEL_RENDER", "reason": "TEST"}
+        return copy.deepcopy(first if len(captures) == 1 else second)
+    def fake_quality(packet_, allow_repair=True, review_override=None, steering=""):
+        reviews.append((packet_["geometry"]["sha256"], allow_repair, review_override is not None, steering))
+        if not allow_repair:
+            verdict = "revise" if packet_["geometry"]["sha256"] == first["geometry"]["sha256"] else "acceptable"
+            return {
+                "verdict": verdict, "feedback": "Adjust structural guard",
+                "defects": ["Guard armor overlaps poorly"] if verdict == "revise" else [],
+                "reviewedWireframeSha256": packet_["wireframeSha256"],
+                "correction": "not-applied" if verdict == "revise" else "not-needed"
+            }, None
+        assert review_override["verdict"] == "revise"
+        return review_override, replacement
+        yield
+    with patch.object(job, "capture_native_packet", fake_capture):
+        events, text = collect(job.produce_autonomous("Create ornate sword", source, fake_quality, rid, tid))
+    control_events = [e.get("phase") for e in events if e.get("type") == "STATUS"]
+    cp_events = [e for e in events if e.get("phase") == "NATIVE_MODEL_CHECKPOINT"]
+    packets = []
+    for chunk in text.split(job.PACKET_START)[1:]:
+        raw = chunk.split(job.PACKET_END)[0]
+        packets.append(json.loads(raw))
+    assert len(packets) == len(cp_events)
+    assert all(p["checkpoint"]["sourceSha256"] == p["geometry"]["sha256"] for p in packets)
+    assert all(p["qualityReview"]["reviewedWireframeSha256"] == p["wireframeSha256"] for p in packets)
+    assert all(p["checkpoint"]["number"] == n for n, p in enumerate(packets, 1))
+    assert events[-1]["type"] == "COMPLETE"
+    assert not any(e.get("type") == "FAILED" for e in events)
+    if mode:
+        assert len(packets) == 1 and len(captures) == 1 and len(reviews) == 1
+        assert ("NATIVE_MODEL_PAUSED" if mode == "pause_next" else "NATIVE_MODEL_STOPPED") in control_events
+        assert packets[0]["qualityReview"]["verdict"] == "revise"
+    else:
+        assert len(packets) == 2 and len(captures) == 2
+        assert len(reviews) == 3 and not reviews[0][1] and reviews[1][1] and not reviews[2][1]
+        assert packets[0]["qualityReview"]["verdict"] == "revise"
+        assert packets[1]["qualityReview"]["verdict"] == "acceptable"
+        assert packets[1]["lineage"]["parentSha256"] == packets[0]["geometry"]["sha256"]
+        assert packets[1]["lineage"]["changedPartIds"]
+        if steering:
+            assert reviews[1][3] == "Widen the guard, preserve the blade"
+    assert controls.checkpoint_control(rid, tid) == {"mode": "", "steer": []}
+    assert job.strip_previous_packet(text).count(job.PACKET_START) == 0
+    assert len(text.split(job.PACKET_START)) == len(packets) + 1
+    return len(packets)
+
+
+def main():
+    assert run_case() == 2
+    assert run_case("pause_next") == 1
+    assert run_case("stop_next") == 1
+    assert run_case(steering=True) == 2
+    print("SWRLZ_NATIVE_AUTONOMOUS_CHECKPOINT_QA_OK")
+
+
+if __name__ == "__main__":
+    main()

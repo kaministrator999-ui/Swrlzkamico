@@ -41,6 +41,10 @@ def check_composer(ctx,html):
 
 def main():
     packet=json.load(sys.stdin)
+    # UI-only checkpoint metadata fixture: does not alter hashed model/render
+    # source, does not invoke production Station or assume live job ownership.
+    packet["checkpoint"]={"number":2,"maxCheckpoints":2,"requestId":"qa-native-control",
+                          "threadId":"qa-sandbox-thread","sourceSha256":packet["geometry"]["sha256"]}
     script=Path(sys.argv[1]).read_text()
     assert "SWRLZ_NATIVE_PACKET_UI_V1" in script and "</script" not in script.lower()
     origin="https://native-packet.invalid"
@@ -67,6 +71,25 @@ def main():
             assert packet.get("wireframeJpeg"), "Live worker must supply actual wireframe"
             page.wait_for_function("document.querySelector('[data-native-packet] img[data-native-view=wireframe]')?.naturalWidth>0")
             assert page.locator("[data-native-packet] img").count()==2
+            # Every image enlarges from the exact SHA-verified capture.
+            page.locator("[data-native-packet] img[data-native-view=material]").click()
+            assert page.locator("[data-native-lightbox=true][role=dialog]").count()==1
+            stage=page.locator("[data-native-zoom-stage]")
+            assert stage.count()==1
+            page.keyboard.press("+")
+            scale=page.locator("[data-native-lightbox] img").evaluate("(n)=>n.style.transform")
+            assert "scale(" in scale and "scale(1)" not in scale
+            page.get_by_role("button",name="Close enlarged render").click()
+            assert page.locator("[data-native-lightbox]").count()==0
+            page.locator("[data-native-packet] img[data-native-view=wireframe]").click()
+            assert page.locator("[data-native-lightbox]").count()==1
+            page.keyboard.press("Escape")
+            assert page.locator("[data-native-lightbox]").count()==0
+            assert page.locator("[data-native-checkpoint-controls] button").count()==4
+            assert page.locator("[data-native-checkpoint-controls] input[aria-label='Steer the next model revision']").count()==1
+            page.get_by_role("button",name="Pause at next checkpoint").click()
+            page.wait_for_function("""()=>document.querySelector('[data-native-control-result]')?.textContent.includes('No control was applied')""")
+            assert page.locator("[data-native-packet][data-verified='true']").count()==1
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             with page.expect_download(timeout=15000) as wire_event:
                 page.get_by_role("button",name="Save wireframe").click()

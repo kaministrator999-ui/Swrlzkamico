@@ -55,6 +55,68 @@ async function modelBytes(packet){
  if(doc.schema!=="swyrl-model-atelier-v1"||!Array.isArray(doc.parts)||doc.parts.length!==packet.geometry.parts||Object.hasOwn(doc,"model"))throw Error("Invalid native model");
  return data;
 }
+
+function openNativeLightbox(source){
+ // Only open images sourced from a fully SHA-verified native checkpoint.
+ if(!source?.naturalWidth||source.closest("[data-native-packet]")?.dataset.verified!=="true")return;
+ const previousFocus=document.activeElement,previousOverflow=document.body.style.overflow;
+ const overlay=el("div");overlay.dataset.nativeLightbox="true";
+ overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
+ overlay.setAttribute("aria-label","Enlarged native §E model capture");
+ Object.assign(overlay.style,{position:"fixed",inset:"0",zIndex:"2147483600",
+   background:"rgba(2,5,12,.97)",display:"flex",flexDirection:"column",
+   alignItems:"stretch",justifyContent:"center",padding:"12px",gap:"8px"});
+ const toolbar=el("div");Object.assign(toolbar.style,{display:"flex",gap:"10px",justifyContent:"space-between",alignItems:"center"});
+ const title=el("strong",source.dataset.nativeView==="wireframe"?"Native §E wireframe":"Native §E material views");
+ const close=el("button","Close ×");close.type="button";close.setAttribute("aria-label","Close enlarged render");
+ toolbar.append(title,close);
+ const stage=el("div");stage.dataset.nativeZoomStage="true";
+ Object.assign(stage.style,{position:"relative",flex:"1",minHeight:"0",
+   overflow:"hidden",touchAction:"none",display:"flex",alignItems:"center",
+   justifyContent:"center",cursor:"grab"});
+ const big=el("img");big.src=source.src;big.alt=source.alt;
+ Object.assign(big.style,{display:"block",maxWidth:"100%",maxHeight:"100%",width:"auto",
+   height:"auto",objectFit:"contain",transformOrigin:"center center",userSelect:"none",pointerEvents:"none"});
+ stage.append(big);overlay.append(toolbar,stage);
+ let zoom=1,offsetX=0,offsetY=0,lastPinch=null;
+ const pointers=new Map();
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const paint=()=>{big.style.transform="translate("+offsetX+"px,"+offsetY+"px) scale("+zoom+")";};
+ const shiftZoom=ratio=>{const next=clamp(zoom*ratio,1,8);zoom=next;
+   if(next===1){offsetX=0;offsetY=0;}paint();};
+ const distance=()=>{const a=Array.from(pointers.values());return a.length>=2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):null;};
+ stage.addEventListener("pointerdown",e=>{
+   if(e.button!==undefined&&e.button!==0)return;
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   stage.setPointerCapture?.(e.pointerId);lastPinch=distance();
+   stage.style.cursor="grabbing";e.preventDefault();
+ });
+ stage.addEventListener("pointermove",e=>{
+   const old=pointers.get(e.pointerId);if(!old)return;
+   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pointers.size>=2){const d=distance();
+     if(lastPinch&&d)shiftZoom(d/lastPinch);lastPinch=d;
+   }else if(zoom>1){offsetX+=e.clientX-old.x;offsetY+=e.clientY-old.y;paint();}
+   e.preventDefault();
+ });
+ const release=e=>{pointers.delete(e.pointerId);lastPinch=distance();if(!pointers.size)stage.style.cursor="grab";};
+ stage.addEventListener("pointerup",release);stage.addEventListener("pointercancel",release);
+ stage.addEventListener("wheel",e=>{e.preventDefault();shiftZoom(e.deltaY<0?1.15:1/1.15);},{passive:false});
+ stage.addEventListener("dblclick",()=>shiftZoom(zoom>1?1/zoom:2));
+ const onKey=e=>{if(e.key==="Escape")dismiss();else if(e.key==="+"||e.key==="=")shiftZoom(1.2);else if(e.key==="-")shiftZoom(1/1.2);};
+ const dismiss=()=>{document.removeEventListener("keydown",onKey);overlay.remove();
+   document.body.style.overflow=previousOverflow;previousFocus?.focus?.();};
+ close.onclick=dismiss;
+ overlay.addEventListener("pointerdown",e=>{if(e.target===overlay)dismiss();});
+ document.addEventListener("keydown",onKey);
+ document.body.append(overlay);document.body.style.overflow="hidden";close.focus();
+}
+function enableNativeZoom(image){
+ image.tabIndex=0;image.setAttribute("role","button");image.setAttribute("aria-label","Tap to enlarge this verified native render");
+ image.style.cursor="zoom-in";image.addEventListener("click",()=>openNativeLightbox(image));
+ image.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openNativeLightbox(image);}});
+}
+
 function render(code){
  if(seen.has(code))return;
  const raw=code.textContent.trim();
@@ -86,6 +148,69 @@ function render(code){
  const download=el("button","Download editable §E JSON");download.type="button";download.disabled=true;
  const preview=el("button","Save render views");preview.type="button";preview.disabled=true;
  const state=el("small","Verifying source and native captures…");actions.append(download,preview);if(wire){const saveWire=el("button","Save wireframe");saveWire.type="button";saveWire.disabled=true;saveWire.onclick=()=>save(new Blob([wire],{type:"image/jpeg"}),slug+"-wireframe.jpg");actions.append(saveWire);panel._enableWire=()=>{saveWire.disabled=false;};}panel.append(actions,state);
+
+ // Checkpoint controls are attached only to the current owner-verified
+ // request by the Station endpoint. Old renders remain viewable/downloadable.
+ const cp=p.checkpoint;
+ if(cp&&Number.isInteger(cp.number)&&cp.number>=1&&cp.number<=12){
+   const heading=el("strong","Checkpoint "+cp.number+" / "+cp.maxCheckpoints);
+   panel.insertBefore(heading,wire?wireLabel:finishLabel);
+   const quality=p.qualityReview||{};
+   const feedback=el("div");
+   feedback.textContent="Vision: "+String(quality.verdict||"unavailable")+
+     (quality.feedback?" · "+String(quality.feedback).slice(0,220):"");
+   feedback.style.fontSize=".86em";
+   panel.insertBefore(feedback,wire?wireLabel:finishLabel);
+   if(Array.isArray(quality.defects)&&quality.defects.length){
+     const defects=el("ul");defects.setAttribute("aria-label","Geometry corrections to consider");
+     quality.defects.slice(0,4).forEach(entry=>{if(typeof entry==="string"&&entry.trim())defects.append(el("li",entry.slice(0,180)));});
+     Object.assign(defects.style,{margin:"0",paddingLeft:"18px",fontSize:".85em"});
+     panel.insertBefore(defects,wire?wireLabel:finishLabel);
+   }
+   const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9._:-]{1,160}$/.test(v);
+   if(idOk(cp.requestId)&&idOk(cp.threadId)){
+     const controls=el("div");controls.dataset.nativeCheckpointControls="true";
+     Object.assign(controls.style,{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center"});
+     const pause=el("button","Pause at next checkpoint");
+     const stop=el("button","Stop at next checkpoint");
+     const clear=el("button","Clear scheduled stop");
+     const steer=el("input");
+     steer.type="text";steer.placeholder="Steer the next revision…";
+     steer.maxLength=1000;steer.setAttribute("aria-label","Steer the next model revision");
+     Object.assign(steer.style,{minWidth:"120px",flex:"1 1 180px",padding:"7px",color:"inherit",background:"transparent",border:"1px solid #9181cb66",borderRadius:"8px"});
+     const sendSteer=el("button","Queue steering");
+     const result=el("small","Changes apply at a safe checkpoint. Stop now uses the existing chat Stop control.");
+     result.setAttribute("role","status");result.dataset.nativeControlResult="true";
+     result.style.flexBasis="100%";
+     const endpoint="/api/lalm_station/native-model-control";
+     let busy=false;
+     const submit=async(mode,instruction="")=>{
+       if(busy)return;
+       busy=true;
+       for(const button of [pause,stop,clear,sendSteer])button.disabled=true;
+       result.textContent="Submitting checkpoint control…";
+       try{
+         const res=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",
+           headers:{"Content-Type":"application/json"},
+           body:JSON.stringify({requestId:cp.requestId,threadId:cp.threadId,mode,instruction})});
+         const body=await res.json().catch(()=>({}));
+         if(!res.ok||body.ok!==true)throw Error(String(body.code||"CONTROL_REJECTED")+" ("+res.status+")");
+         result.textContent=mode==="steer"?"Direction queued for the next safe revision.":
+           mode==="clear"?"Scheduled checkpoint action cleared.":
+           (mode==="pause_next"?"Pause":"Stop")+" scheduled after the next full render and Vision inspection.";
+         if(mode==="steer")steer.value="";
+       }catch(e){result.textContent="No control was applied: "+String(e.message||e)+". For an ended job, continue in a new chat turn.";}
+       finally{busy=false;for(const button of [pause,stop,clear,sendSteer])button.disabled=false;}
+     };
+     pause.onclick=()=>submit("pause_next");
+     stop.onclick=()=>submit("stop_next");
+     clear.onclick=()=>submit("clear");
+     sendSteer.onclick=()=>{if(steer.value.trim())submit("steer",steer.value.trim());};
+     steer.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendSteer.click();}});
+     controls.append(pause,stop,clear,steer,sendSteer,result);panel.append(controls);
+   }
+ }
+
  const slug=String(p.name||"native-model").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70)||"native-model";
  const name=slug+(Number.isInteger(p.lineage?.revision)?"-v"+p.lineage.revision:"")+".model.json";
  download.onclick=async()=>{download.disabled=true;try{save(new Blob([await modelBytes(p)],{type:"application/json"}),name);state.textContent="Native source verified and prepared.";}catch(e){state.textContent=String(e.message||e);}finally{download.disabled=false;}};
@@ -98,6 +223,8 @@ function render(code){
   if(wire){const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(source));const count=doc.parts.filter(part=>!!part.uvPaintPNG).length;const r=p.textureReceipt;if(!r||r.parts!==count||(count>0&&(!r.activeGroups||r.activeGroups!==r.activeUploaded)))throw Error("Native texture receipt mismatch");wireImg.src="data:image/jpeg;base64,"+p.wireframeJpeg;panel._enableWire?.();}
   // A data URL is created solely from verified JPEG bytes, never arbitrary URI.
   img.src="data:image/jpeg;base64,"+p.previewJpeg;download.disabled=false;preview.disabled=false;
+  if(wire)enableNativeZoom(wireImg);
+  enableNativeZoom(img);
   const q=p.qualityReview;
   const quality=q?.correction==="captured"?"initial draft reviewed; refinement captured (not re-reviewed)":q?.verdict==="revise"?"Vision recommends further refinement":q?.verdict==="acceptable"?"first-pass Vision review completed":q?.verdict==="unavailable"?"Vision review unavailable":"visual quality review pending";
   state.textContent=wire?("Source, wireframe and material captures verified · "+p.textureReceipt.parts+" UV-painted parts · "+quality):"Source and preview hashes verified · "+quality;
