@@ -5,6 +5,6 @@
   "patch": "patches/v11_558_touch_capability_pointer_lock_guard.py",
   "description": "Proof from Android Chrome screenshot: native cursor-hide pointer lock occurs while dragging a gizmo, model teleports along selected axis. Detect touchscreen hardware despite Chrome Desktop site spoofing desktop UA; never pointer-lock gizmo on touch-capable device, keep 557 delta normalization active.",
   "verification": "Run v11.556/557/558 mouse tests including desktop-spoofed UA first-click Y axis does not move roof, reconstruct exactly 529 native patches, verify integrity and browser package. Hold server deployment until owner publisher gate update and build stage checks.",
-  "request": 5,
-  "previousFailure": "Prior v11.557 tested Android UA only. Screenshot confirms pointer-lock notification on physical Android; Chrome Desktop-site UA can bypass Android-only guards."
+  "request": 6,
+  "previousFailure": "Source integrity assertions still checked a v11.556 comment replaced by v11.558. Corrected to check the final guard marker; tests already passed."
 }
