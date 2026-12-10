@@ -116,9 +116,9 @@ def renderer_failure(raw,returncode,last_stage):
         stage=payload.get("stage")
     except (ValueError,TypeError,AttributeError):
         code=None;stage=None
-    if code not in codes:
+    if not isinstance(code,str) or code not in codes:
         code="NATIVE_RENDER_PROCESS_KILLED" if returncode is not None and returncode<0 else "NATIVE_RENDER_WORKER_EXIT"
-    if stage not in stages:
+    if not isinstance(stage,str) or stage not in stages:
         stage={"NATIVE_MODEL_WIREFRAME_READY":"wireframe-capture",
                "NATIVE_MODEL_TEXTURE_UPLOAD":"textures-upload",
                "NATIVE_MODEL_MATERIAL_VIEWS":"material-views"}.get(last_stage,"preflight")
