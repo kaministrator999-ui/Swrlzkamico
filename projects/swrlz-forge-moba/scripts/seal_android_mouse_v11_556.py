@@ -39,7 +39,7 @@ def main():
     html=base.decode('utf8')
     for rel in ordered:
         html=load_patch(ROOT/rel)(html)
-    assert html.count('Android Bluetooth mouse: preserve stable absolute pointer coordinates.')==1
+    assert html.count('Never pointer-lock the gizmo on a touch-capable device.')==1
     assert html.count('if(!atelierMeshDrag)atelierMeshGizmoBuild();')==1
     assert html.count('SWYRL_ENGINE_MOUSE_DELTA_DIAGNOSTICS')==1
     assert html.count('SWYRL_ENGINE_POINTER_DEVICE_DIAGNOSTICS')==1
