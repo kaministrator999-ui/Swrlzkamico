@@ -1132,36 +1132,6 @@ def patch_vision_capacity_gate(installed,canonical):
     return result
 
 
-def vision_preflight_mode(info,available_bytes,gib):
-    """Admission only; a real native pixel review is still mandatory later."""
-    if not info.get("weightsReady") or info.get("unhealthy"):return None
-    if info.get("residentReady"):
-        return "warm" if available_bytes>=int(3.5*gib) else None
-    # The runtime's cold loader already admits at 7 GiB. Do not confuse
-    # the monitor's additional 128 MiB warm-resident margin with that floor.
-    # An unhealthy, stale, starting, or unknown resident is not cold-ready.
-    if (info.get("stage")=="waiting_for_capacity" and not info.get("readyMarker")
-            and available_bytes>=7*gib):
-        return "cold-eligible"
-    return None
-
-def check_vision_preflight():
-    gib=1024**3
-    cold={"weightsReady":True,"unhealthy":False,"residentReady":False,
-          "readyMarker":False,"stage":"waiting_for_capacity"}
-    assert vision_preflight_mode(cold,int(7.077*gib),gib)=="cold-eligible"
-    assert vision_preflight_mode(cold,7*gib,gib)=="cold-eligible"
-    assert vision_preflight_mode(cold,7*gib-1,gib) is None
-    for override in ({"unhealthy":True},{"readyMarker":True},{"weightsReady":False},
-                     {"stage":"loading"},{"stage":"failed"},{"stage":"prewarming"},
-                     {"stage":"waiting_for_cpu"},{"stage":None}):
-        assert vision_preflight_mode({**cold,**override},8*gib,gib) is None
-    warm={**cold,"residentReady":True,"readyMarker":True,"stage":"ready"}
-    assert vision_preflight_mode(warm,int(3.5*gib),gib)=="warm"
-    assert vision_preflight_mode(warm,int(3.5*gib)-1,gib) is None
-    assert vision_preflight_mode({**warm,"unhealthy":True},4*gib,gib) is None
-    print("SWRLZ_NATIVE_VISION_PREFLIGHT_FIXTURES_OK",flush=True)
-
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
@@ -1239,6 +1209,7 @@ def deploy_native_worker(rev):
         # This subprocess never loads models or changes service/lease state.
         # The real native review below proves the actual warm or cold path.
         import inspect
+        from native_vision_preflight import vision_preflight_mode,check_vision_preflight
         check_vision_preflight()
         readiness_script=inspect.getsource(vision_preflight_mode)+"\n"+"""import json, re, time
 import swrlz_vision_runtime as rt
@@ -1510,7 +1481,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
