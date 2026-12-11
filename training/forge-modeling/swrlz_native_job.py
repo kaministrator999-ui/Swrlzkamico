@@ -293,6 +293,13 @@ def produce(prompt,match,*,revision=None,quality=None):
         yield {"type":"COMPLETE"};return
     try:
         packet=yield from capture_native_packet(family,revision)
+        if quality is not None and family=="authored" and revision is not None and revision["lineage"] is not None:
+            # Explicit continuation is a new user-directed revision, not an
+            # autonomous promotion. Retain the actual review on this version;
+            # it must never inherit the earlier packet's visual approval.
+            review,_=yield from quality(packet,allow_repair=False)
+            packet["qualityReview"]=review
+            packet["visualReview"]="vision-"+review["verdict"]
         if quality is not None and family=="authored" and revision is not None and revision["lineage"] is None:
             # The candidate is unpublished scratch geometry. Never edit a saved
             # model or emit its artifact before this bounded quality pass.

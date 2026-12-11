@@ -37,6 +37,22 @@ class GeometryIdentityError(ValueError):
         self.repair_data={"id":part_id,"op":op.get("op"),"replace":op.get("replace") is True,
                           "rejectedOperation":json.dumps(op,ensure_ascii=False,separators=(",",":"))[:1600]}
 
+RESIZE_MIN=.2
+RESIZE_MAX=5
+
+class ResizeRangeError(ValueError):
+    def __init__(self,part_id,factors):
+        super().__init__("RESIZE_RANGE")
+        self.repair_data={"op":"resize","target":part_id,"factor":factors,
+                          "allowedMultiplierRange":[RESIZE_MIN,RESIZE_MAX]}
+
+def resize_factors(part_id,value):
+    if not isinstance(value,list) or len(value)!=3:fail("VECTOR")
+    if any(type(v) not in (int,float) or not math.isfinite(v) for v in value):fail("NUMBER_RANGE")
+    if any(not RESIZE_MIN<=v<=RESIZE_MAX for v in value):
+        raise ResizeRangeError(part_id,list(value))
+    return [float(v) for v in value]
+
 def fail(reason):raise ValueError(reason)
 def scalar(x,lo=-20,hi=20):
     if type(x) not in (int,float) or not math.isfinite(x) or not lo<=x<=hi:fail("NUMBER_RANGE")
@@ -124,7 +140,7 @@ GEOMETRY_SIGNATURES={
 EDIT_SIGNATURES={
     "recolor":(("target","id"),("color","color")),
     "translate":(("target","id"),("offset","vec3")),
-    "resize":(("target","id"),("factor","pos3")),
+    "resize":(("target","id"),("factor","resize3")),
     "material":(("target","id"),("material","material")),
     "remove":(("target","id"),),
 }
@@ -176,6 +192,8 @@ positive ::= ("0" "." [0-9]{1,3} | [1-9] [0-9]? ("." [0-9]{1,3})?) ws
 sides ::= ([6-9] | "1" [0-9] | "2" [0-4]) ws
 vec3 ::= "[" ws number "," ws number "," ws number "]" ws
 pos3 ::= "[" ws positive "," ws positive "," ws positive "]" ws
+resizefactor ::= ("0." [2-9] [0-9]{0,2} | [1-4] ("." [0-9]{1,3})? | "5" ("." "0"{1,3})?) ws
+resize3 ::= "[" ws resizefactor "," ws resizefactor "," ws resizefactor "]" ws
 vec2 ::= "[" ws number "," ws number "]" ws
 profilepair ::= "[" ws number "," ws positive "]" ws
 profile ::= "[" ws profilepair "," ws profilepair ("," ws profilepair){0,6} "]" ws
@@ -565,8 +583,7 @@ def apply(program,prior=None,*,trusted_fitted=False):
             elif typ=="material":p["material"]=material(op["material"])
             elif typ=="translate":p["position"]=[round(a+b,5) for a,b in zip(p["position"],vec(op["offset"]))]
             elif typ=="resize":
-                f=vec(op["factor"],True)
-                if any(not .2<=v<=5 for v in f):fail("RESIZE_RANGE")
+                f=resize_factors(id,op["factor"])
                 # Scale around current mesh's own bounding-box center.
                 xyz=p["topologyMesh"]["positions"]
                 center=[(min(xyz[k::3])+max(xyz[k::3]))/2 for k in range(3)]
@@ -658,6 +675,17 @@ def selftest():
     d,s,r,changes=apply(parse('{"ops":[{"op":"recolor","target":"orb","color":"#ff0000"}]}'),doc)
     assert changes["changedPartIds"]==["orb"] and changes["preservedParts"]==2 and doc["parts"][0]==d["parts"][0]
     assert apply({"ops":[]},d)[2]==r
+    # The same multiplier contract applies during decoding and compilation.
+    assert 'resize3' in next(l for l in modeling_grammar(True).splitlines() if l.startswith("edit-resize ::="))
+    assert resize_factors("orb",[.2,1,5])==[.2,1.,5.]
+    for factors in ([.199,1,1],[1,5.001,1],[0,1,1],[20,1,1]):
+        try:apply({"ops":[["resize","orb",factors]]},doc)
+        except ResizeRangeError as exc:
+            assert str(exc)=="RESIZE_RANGE" and exc.repair_data=={"op":"resize","target":"orb","factor":factors,"allowedMultiplierRange":[.2,5]}
+        else:raise AssertionError("Out-of-range resize accepted")
+    changed,_,_,receipt=apply({"ops":[["resize","orb",[1.1,1,1]]]},doc)
+    assert receipt["changedPartIds"]==["orb"] and changed["parts"][0]==doc["parts"][0]
+    print("SWRLZ_NATIVE_RESIZE_RANGE_FIXTURES_OK")
     collision={"ops":[["ellipsoid","orb","#1122aa","gloss",[0,1,0],[.2,.3,.2]]]}
     try:apply(collision,doc)
     except GeometryIdentityError as exc:

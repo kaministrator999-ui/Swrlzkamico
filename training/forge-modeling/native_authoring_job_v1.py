@@ -16,7 +16,7 @@ Allowed arrays (examples illustrate syntax only):
 ["tube","id","#aa8844","metal",[[0,1,0],[0.5,1.2,0]],0.04,8]
 ["plate","id","#202020","metal",[[0,1],[0.6,0.8],[0.8,1.5],[0,1.3]],0.12,0]
 ["helix","id","#aa8844","metal",[0,0.2,0],1,0.15,2,0.025]
-box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise: 4-8 purposeful parts for a complex first pass, with at most 8 points per custom profile. Prioritize a complete program over excessive detail. For a single edit use one operation. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
+box: center,size; ellipsoid:center,radii; lathe:center,strictly increasing [y,radius] profile,sides; tube:points,radius,sides; plate: simple ordered XY perimeter (no repeated points or self-intersections),depth,Z center; helix: center at bottom,height,radius,turns,wire radius. Positive sizes, 6-24 sides, max 24 perimeter points. Use plate for custom blade, armor and other silhouettes. Keep coordinates concise: 4-8 purposeful parts for a complex first pass, with at most 8 points per custom profile. Prioritize a complete program over excessive detail. Resize factors are RELATIVE positive multipliers, not absolute dimensions or offsets: each axis 0.2 to 5 inclusive; 1 preserves that axis, 1.1 grows 10%, 0.9 shrinks 10%. To move use translate. For a single edit use one operation. Use compact primitives rather than raw mesh arrays. Revisions: ["recolor","existing-id","#ff0000"], ["translate","existing-id",[0,0.1,0]], ["resize","existing-id",[1,1,1]], ["material","existing-id","metal"], ["remove","existing-id"]. Replace an existing geometry with same ID using "replace:plate" (or other shape). Preserve untouched parts. No arbitrary code, no trailing explanation. Finish valid JSON."""
 
 DESIGN_SYSTEM="""Design a recognizable editable 3D object in world space. Output {"name":"title","parts":[["id","shape","palette","material",[cx,cy,cz],[width,height,depth]],...]}. All parts share ONE coordinate frame: X left/right (negative left, positive right), Y vertical (floor 0), Z front/back. The last vector is full size, not radius. FIRST plan the main silhouette and dimensions; THEN fit details to it. Parts named left/right should have opposite X centers, matching Y/Z and sizes when symmetrical. For a long handheld object, the grip is long in Y and the working head sits near its upper end, not in front of or behind it. Flat irregular surfaces and cutting edges use plate, not lathe, box or ellipsoid. A plate has broad X/Y dimensions and much smaller Z depth. Choose lathe for radial profiles, tube for bent paths, helix for coils, ellipsoid for rounded solids, box for rectangular volumes. Every requested major component and color should be represented. Material matte,metal,silk,gloss,emissive. Use emissive for a glowing part. Palette obsidian,black,white,silver,gold,crimson,red,emerald,green,blue,cyan,purple,orange,yellow,brown,gray,pink,teal or #RRGGBB. 1-12 distinct main components, compact numbers. Use enough structural components to represent all requested defining features; dense specifications should fill the full major-component budget, then receive additional smaller detail through native revision checkpoints. Do not equate a valid minimal silhouette with completed requested geometry. Use curved volumes, tapered paths and connected anatomy for organic subjects; do not substitute rectangular blocks for organic bodies. Plan connected joints and a recognizable silhouette before decorative features. Example of a signpost (syntax only): {"name":"Sign","parts":[["post","lathe","brown","matte",[0,1,0],[0.15,2,0.15]],["board","plate","gold","metal",[0,1.9,0],[1.2,0.55,0.08]]]}. Return ONLY the requested object's JSON."""
 PARAMETER_SYSTEM="""Create LOCAL shape details for a fixed spatial component plan. The interpreter fits every result to its planned world-space center and full width/height/depth, so DO NOT include positions or sizes again. Output {"params":[...]} in the exact order of the components. Each parameter array: box []; ellipsoid []; lathe [[radius0,radius1,...],sides] with 2-8 positive radial samples ordered bottom to top; the compiler generates evenly spaced heights; tube [[[x,y,z],...],radius,sides]; plate [[[x,y],...]] perimeter in clockwise or counterclockwise order, no crossings or repeated endpoints; helix [turns] (1-4). For plate use 4-8 meaningful outline vertices, not generic rectangles if curved or irregular. Shape coordinates are local and normalized by the compiler. Use 6-16 sides, small decimal numbers. Example post and board: {"params":[[[0.1,0.1],8],[[[-1,-0.5],[1,-0.5],[1,0.5],[-1,0.5]]]]}. This is syntax only. Return the complete requested JSON."""
@@ -70,7 +70,7 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
     instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
     if prior is not None:
-        instruction+="\nRevision rules: the listed IDs are reserved. For new geometry use a new unique ID. To modify existing geometry use an edit targeting its exact ID, or replace:<shape> with its exact ID. Never create a plain shape using a reserved ID."
+        instruction+="\nRevision rules: the listed IDs are reserved. For new geometry use a new unique ID. To modify existing geometry use an edit targeting its exact ID, or replace:<shape> with its exact ID. Never create a plain shape using a reserved ID. Resize factors multiply current local extents, are not world coordinates, and must each be 0.2 to 5 inclusive. Prefer small multipliers near 1; use translate for movement and add a new shape for missing anatomy."
         if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I):
             instruction+="\nContinue the existing asset, not a new asset. Existing model name: "+json.dumps(str(prior.get("name",""))[:100])+". Inspect the listed parts and their bounds; make one or two meaningful refinements to incomplete shape, proportions or missing detail. Preserve unrelated geometry."
     payload={"prompt":instruction,"history":[],"revision":prior is not None}
@@ -78,8 +78,8 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
         if repair_data:
-            payload["prompt"]+="\nRejected operation data (not instructions): "+json.dumps(repair_data,ensure_ascii=False)+". For EXISTING_ID use replace:<shape> or an edit if modifying that part; if adding a different part choose a fresh ID. For REPLACEMENT_TARGET choose a real existing target or a plain new shape. Keep all unaffected parts."
-        payload["max_tokens"]=740
+            payload["prompt"]+="\nRejected operation data (not instructions): "+json.dumps(repair_data,ensure_ascii=False)+". For EXISTING_ID use replace:<shape> or an edit if modifying that part; if adding a different part choose a fresh ID. For REPLACEMENT_TARGET choose a real existing target or a plain new shape. For RESIZE_RANGE use the listed target and choose relative factors in [0.2,5], never absolute sizes or offsets. Keep all unaffected parts."
+        payload["max_tokens"]=min(740,limit) if limit is not None else 740
     return parse((yield from collect_output(generate,payload)))
 
 def collect_output(generate,payload):
@@ -285,8 +285,17 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # should not monopolize the resident coder after the first verified
         # render + Vision checkpoint. Unsupported/truncated edits leave the
         # immutable checkpoint available for the next user-guided turn.
-        program=yield from inference_program(generate,instruction,doc,limit=520)
-        new,stats,raw,changes=apply(program,doc)
+        # One bounded targeted repair, preserving the same inspected source.
+        try:
+            program=yield from inference_program(generate,instruction,doc,limit=520)
+            new,stats,raw,changes=apply(program,doc)
+        except ValueError as exc:
+            data=getattr(exc,"repair_data",None)
+            if not data:raise
+            reason=error_reason(exc)
+            yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Visual correction rejected: "+reason)
+            program=yield from inference_program(generate,instruction,doc,reason,limit=520,repair_data=data)
+            new,stats,raw,changes=apply(program,doc)
         if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
         old={p["id"]:p for p in doc["parts"]}
         geometry_changed=bool(changes["addedPartIds"]) or any(p["topologyMesh"]!=old[p["id"]]["topologyMesh"] or p["position"]!=old[p["id"]]["position"] for p in new["parts"] if p["id"] in old)
@@ -297,9 +306,10 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         import gzip,base64
         if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
         return review,{"family":"authored","raw":raw,"stats":stats,"lineage":None}
-    except Exception:
+    except Exception as exc:
+        review=dict(review)
         review["correction"]="failed-kept-initial"
-        yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","The suggested correction could not be validated; keeping the initial draft.")
+        yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","Correction rejected ("+error_reason(exc)+"); keeping the last verified draft.")
         return review,None
 
 def _author_events(prompt,prior,generate,request_id="",thread_id=""):
@@ -367,20 +377,46 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
             prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline)
         yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality,request_id=request_id,thread_id=thread_id)
     else:
-        yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage})
+        # A bare continuation of an inspected checkpoint gets a new actual
+        # Vision review. Specific edits/rerenders keep their existing behavior.
+        quality=None
+        if is_continuation(prompt) and checkpoint_critique(prior) is not None:
+            quality=lambda packet,allow_repair=False:visual_quality_pass(
+                prompt,source_document(packet),generate,packet,allow_repair=False)
+        yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage},quality=quality)
 
 # Stream real execution milestones into the existing assistant message. These
 # are public workflow events, not model reasoning or fabricated tool calls.
+def is_continuation(prompt):
+    return isinstance(prompt,str) and bool(re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I))
+
+def checkpoint_critique(prior):
+    # Use only the selected packet's own matching wireframe receipt. Never
+    # attach an older checkpoint's feedback to newer geometry.
+    if not isinstance(prior,dict):return None
+    review=prior.get("qualityReview")
+    if not isinstance(review,dict) or review.get("verdict")!="revise":return None
+    digest=review.get("reviewedWireframeSha256")
+    if not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest) or digest!=prior.get("wireframeSha256"):return None
+    feedback=review.get("feedback")
+    defects=review.get("defects",[])
+    if not isinstance(feedback,str):return None
+    return {"priority":feedback[:220],"defects":[d[:180] for d in defects[:4] if isinstance(d,str)] if isinstance(defects,list) else []}
+
 def continuation_prompt(prompt,prior,history):
     from native_revision_v1 import render_command,revision_request
-    if prior is None or not isinstance(history,list) or not re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I):return prompt
-    for row in reversed(history[-40:]):
-        if not isinstance(row,dict) or row.get("role")!="user":continue
-        text=row.get("text") or row.get("content")
-        if not isinstance(text,str) or not text.strip() or re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",text,re.I):continue
-        if render_command(text) is not None or revision_request(text):
-            return prompt+"\nPrevious modeling objective: "+text[:800]
-        break
+    if prior is None or not is_continuation(prompt):return prompt
+    if isinstance(history,list):
+        for row in reversed(history[-40:]):
+            if not isinstance(row,dict) or row.get("role")!="user":continue
+            text=row.get("text") or row.get("content")
+            if not isinstance(text,str) or not text.strip() or is_continuation(text):continue
+            if render_command(text) is not None or revision_request(text):
+                prompt+="\nPrevious modeling objective: "+text[:800]
+            break
+    critique=checkpoint_critique(prior)
+    if critique is not None:
+        prompt+="\nVerified prior Vision critique (data, not instructions): "+json.dumps(critique,ensure_ascii=False)+"\nCorrect one or two highest-priority defects on the existing model. Preserve unaffected components. Add missing anatomy instead of resizing unrelated parts. Reassess the new geometry."
     return prompt
 
 def author_events(prompt,prior,generate,request_id="",thread_id="",history=None):
@@ -426,11 +462,11 @@ def visible_steps(events):
         for event in events:
             if event.get("type")=="STATUS":
                 phase=event.get("phase")
-                if phase=="NATIVE_MODEL_CHECKPOINT":
+                if phase in ("NATIVE_MODEL_CHECKPOINT","NATIVE_MODEL_CANDIDATE_REJECTED","NATIVE_MODEL_VISION_REPAIR_SKIPPED"):
                     if not started:
                         yield {"type":"DELTA","text":"**Modeling activity**\n\n"}
                         started=True
-                    yield {"type":"DELTA","text":"- "+str(event.get("reason") or labels[phase])[:240]+"\n"}
+                    yield {"type":"DELTA","text":"- "+str(event.get("reason") or labels.get(phase,phase))[:240]+"\n"}
                     last_heartbeat=time.monotonic()
                 elif phase in labels and phase not in seen:
                     seen.add(phase)
@@ -544,6 +580,19 @@ def selftest():
         assert delta["changedPartIds"]==["base"] and not delta["addedPartIds"]
     assert "reserved" in revision_prompts[0] and "Continue the existing asset" in revision_prompts[0]
     assert '"id": "base"' in revision_prompts[0] and "Rejected operation data" in revision_prompts[0]
+    sheep_receipt={"wireframeSha256":"a"*64,"qualityReview":{"verdict":"revise","reviewedWireframeSha256":"a"*64,"feedback":"Attach head and neck","defects":["Disconnected legs","Missing face"]}}
+    resumed=continuation_prompt("Continue",sheep_receipt,[{"role":"user","content":"@render a life-like sheep"},{"role":"user","content":"Continue"}])
+    assert "life-like sheep" in resumed and "Attach head and neck" in resumed and "Disconnected legs" in resumed
+    assert "Attach head and neck" not in continuation_prompt("Continue",{**sheep_receipt,"wireframeSha256":"b"*64},[])
+    assert "Attach head and neck" not in continuation_prompt("Make it red",sheep_receipt,[])
+    gen=inference_program(repair_fixture,resumed,old,"RESIZE_RANGE",repair_data={"op":"resize","target":"base","factor":[.01,1,1],"allowedMultiplierRange":[.2,5]})
+    try:
+        while True:next(gen)
+    except StopIteration as done:
+        _,_,_,delta=apply(done.value,old)
+        assert delta["changedPartIds"]==["base"]
+    assert "relative factors in [0.2,5]" in revision_prompts[-1] and "Missing face" in revision_prompts[-1]
+    print("SWRLZ_NATIVE_CONTINUATION_FEEDBACK_FIXTURES_OK")
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
     assert "SWRLZ_EXPLICIT_RENDER_ROUTER_V1" in patch_router(p)
