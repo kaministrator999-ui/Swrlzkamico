@@ -164,7 +164,13 @@ def expand(op):
     if replace:d["replace"]=True
     return d
 
-def modeling_grammar(revision=False):
+def refinement_id_prefix(prior_ids):
+    ids=sorted(set(key(v) for v in prior_ids))
+    n=1
+    while any(v.startswith("add"+str(n)+"-") for v in ids):n+=1
+    return "add"+str(n)+"-"
+
+def modeling_grammar(revision=False,prior_ids=None):
     """GBNF constrains the existing llama-server at decode time.
     Derive every operation's arity from the exact interpreter signature.
     Numeric and topological semantics are still checked by apply().
@@ -172,15 +178,31 @@ def modeling_grammar(revision=False):
     def lit(v):return json.dumps(json.dumps(v,ensure_ascii=True))
     def rule(name,kind,sig):
         return name+' ::= "[" ws '+lit(kind)+' ws'+''.join(' "," ws '+typ for _,typ in sig)+' "]" ws'
-    defs=[];names=[]
+    scoped=revision and prior_ids is not None
+    ids=sorted(set(key(v) for v in prior_ids)) if scoped else []
+    if scoped and not ids:fail("EMPTY_MODEL")
+    defs=[];names=[];next_names=[]
     for kind in INFERRED_SHAPES:
         sig=BASE_SIGNATURE+GEOMETRY_SIGNATURES[kind]
-        name="shape-"+kind;names.append(name);defs.append(rule(name,kind,sig))
+        name="shape-"+kind
+        if scoped:
+            names.append(name);defs.append(rule(name,kind,(("id","new-id"),)+sig[1:]))
+            next_name=name+"-next"
+            next_names.append(next_name);defs.append(rule(next_name,kind,(("id","new-id-next"),)+sig[1:]))
+        else:
+            names.append(name);defs.append(rule(name,kind,sig))
         if revision:
-            name="replace-"+kind;names.append(name);defs.append(rule(name,"replace:"+kind,sig))
+            name="replace-"+kind;names.append(name)
+            defs.append(rule(name,"replace:"+kind,(("id","existing-id"),)+sig[1:] if scoped else sig))
+            if scoped:next_names.append(name)
     if revision:
         for kind,sig in EDIT_SIGNATURES.items():
-            name="edit-"+kind;names.append(name);defs.append(rule(name,kind,sig))
+            # A generic or visual continuation must preserve existing components.
+            # Explicit user-directed removal still uses the ordinary revision grammar.
+            if scoped and kind=="remove":continue
+            name="edit-"+kind;names.append(name)
+            defs.append(rule(name,kind,tuple((k,"existing-id" if k=="target" else t) for k,t in sig) if scoped else sig))
+            if scoped:next_names.append(name)
     prefix=r'''root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"ops\"" ws ":" ws "[" ws op ("," ws op){0,8} "]" ws "}" ws
 ws ::= [ \t\r\n]?
 title ::= "\"" [^"\\\x00-\x1f]{1,80} "\"" ws
@@ -201,6 +223,16 @@ radiusprofile ::= "[" ws positive "," ws positive ("," ws positive){0,6} "]" ws
 path3 ::= "[" ws vec3 "," ws vec3 ("," ws vec3){0,8} "]" ws
 outline ::= "[" ws vec2 "," ws vec2 "," ws vec2 ("," ws vec2){0,9} "]" ws
 '''
+    if scoped:
+        # Each of the two operation slots has a disjoint namespace. Existing
+        # targets are literal alternatives, never free-form guessed IDs.
+        stem=refinement_id_prefix(ids)
+        prefix=prefix.replace('op ("," ws op){0,8}','op ("," ws op-next)?',1)
+        defs.extend([
+            "existing-id ::= ("+" | ".join(lit(v) for v in ids)+") ws",
+            "new-id ::= "+json.dumps('"'+stem+"1-")+' [A-Za-z0-9_-]{1,32} '+json.dumps('"')+" ws",
+            "new-id-next ::= "+json.dumps('"'+stem+"2-")+' [A-Za-z0-9_-]{1,32} '+json.dumps('"')+" ws",
+            "op-next ::= "+" | ".join(next_names)])
     return prefix+"op ::= "+" | ".join(names)+"\n"+"\n".join(defs)+"\n"
 
 # Design first, geometry second. Palette words carry a stable meaning through
@@ -546,11 +578,24 @@ def parse(text):
     p=json.loads(text,object_pairs_hook=unique,parse_constant=lambda _:fail("NONFINITE"))
     if not isinstance(p,dict) or set(p)-{"name","ops"} or not isinstance(p.get("ops"),list) or len(p["ops"])>MAX_PARTS:fail("PROGRAM_SHAPE")
     return p
-def apply(program,prior=None,*,trusted_fitted=False):
+STUDIO_FLOOR=.04
+MAX_REFINEMENT_FLOOR_LIFT=.05
+
+class StudioFloorError(ValueError):
+    def __init__(self,part,operation=None):
+        super().__init__("BELOW_STUDIO_FLOOR")
+        local_min=min(part["topologyMesh"]["positions"][1::3])
+        y=part["position"][1]
+        self.repair_data={"id":part["id"],"op":operation,"localMinY":round(local_min,5),
+                          "positionY":round(y,5),"studioMinY":round(local_min+y,5),
+                          "minimumStudioY":STUDIO_FLOOR,"requiredUpwardShift":round(max(0,STUDIO_FLOOR-local_min-y),5)}
+
+def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repairs=None):
     if prior is None and (not program.get("name") or not program["ops"]):fail("EMPTY_NEW")
     model=copy.deepcopy(prior) if prior else None
     parts={p["id"]:p for p in model["parts"]} if model else {}
     original=copy.deepcopy(parts)
+    touched={}
     for op in program["ops"]:
         if trusted_fitted and isinstance(op,dict) and set(op)=={"op","part"} and op["op"]=="fitted":
             if prior is not None:fail("FITTED_NEW_ONLY")
@@ -561,6 +606,8 @@ def apply(program,prior=None,*,trusted_fitted=False):
         op=expand(op)
         if not isinstance(op,dict):fail("OP_SHAPE")
         typ=op.get("op")
+        touched[op.get("id") or op.get("target")]=typ
+        if refinement and typ=="remove":fail("REFINEMENT_REMOVE")
         if typ in ("box","ellipsoid","lathe","tube","rings","mesh","plate","helix"):
             p=geometry(op);id=p["id"]
             if id in parts and op.get("replace") is not True:raise GeometryIdentityError("EXISTING_ID",op,id)
@@ -592,6 +639,20 @@ def apply(program,prior=None,*,trusted_fitted=False):
         if len(parts)>64:fail("PART_BUDGET")
     if not parts:fail("EMPTY_MODEL")
     if model:
+        # The original first draft has a global floor offset. Revisions
+        # cannot lift that whole asset without altering unaffected parts.
+        # Only a small placement error on a genuinely new component may be
+        # corrected automatically, with a receipt; never move existing parts.
+        for id,p in parts.items():
+            low=min(p["topologyMesh"]["positions"][1::3])+p["position"][1]
+            if low>=STUDIO_FLOOR:continue
+            delta=STUDIO_FLOOR-low
+            if refinement and floor_repairs is not None and id not in original and delta<=MAX_REFINEMENT_FLOOR_LIFT+1e-9:
+                shift=math.ceil((delta+.00001)*100000)/100000
+                p["position"][1]=round(p["position"][1]+shift,5)
+                floor_repairs.append({"id":id,"upwardShift":shift,"priorStudioMinY":round(low,5)})
+            else:raise StudioFloorError(p,touched.get(id))
+    if model:
         model["parts"]=list(parts.values())
         groups={}
         for p in model["parts"]:groups.setdefault(p["group"],[]).append(p["id"])
@@ -601,7 +662,11 @@ def apply(program,prior=None,*,trusted_fitted=False):
     try:stats,raw=validate(model)
     except AssertionError as exc:
         if exc.args and isinstance(exc.args[0],tuple) and exc.args[0][0]=="degenerate triangle":fail("DEGENERATE_TRIANGLE")
-        if exc.args and exc.args[0]=="Mesh below studio floor":fail("BELOW_STUDIO_FLOOR")
+        if exc.args and exc.args[0]=="Mesh below studio floor":
+            for p in model["parts"]:
+                if min(p["topologyMesh"]["positions"][1::3])+p["position"][1]<STUDIO_FLOOR:
+                    raise StudioFloorError(p,touched.get(p["id"])) from exc
+            fail("BELOW_STUDIO_FLOOR")
         if len(model["parts"])>64:fail("PART_BUDGET")
         if sum(len(p["topologyMesh"]["positions"])//3 for p in model["parts"])>10000:fail("VERTEX_BUDGET")
         if len(json.dumps(model,ensure_ascii=False,separators=(",",":")).encode())>=200000:fail("NATIVE_JSON_BUDGET")
@@ -686,6 +751,27 @@ def selftest():
     changed,_,_,receipt=apply({"ops":[["resize","orb",[1.1,1,1]]]},doc)
     assert receipt["changedPartIds"]==["orb"] and changed["parts"][0]==doc["parts"][0]
     print("SWRLZ_NATIVE_RESIZE_RANGE_FIXTURES_OK")
+    scoped=modeling_grammar(True,["base","orb","trim","add1-1-head"])
+    assert "op-next" in scoped and "edit-remove ::=" not in scoped
+    assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("replace-box ::="))
+    assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("edit-resize ::="))
+    assert "new-id " in next(l for l in scoped.splitlines() if l.startswith("shape-box ::="))
+    assert "new-id-next " in next(l for l in scoped.splitlines() if l.startswith("shape-box-next ::="))
+    assert "add2-1-" in scoped and "add2-2-" in scoped
+    before=copy.deepcopy(doc);fixes=[]
+    near={"ops":[["box","add1-1-foot","#1122aa","matte",[0,.1,0],[.1,.2,.1]]]}
+    lifted,_,_,delta=apply(near,doc,refinement=True,floor_repairs=fixes)
+    assert doc==before and lifted["parts"][:3]==doc["parts"] and delta["addedPartIds"]==["add1-1-foot"]
+    assert len(fixes)==1 and fixes[0]["id"]=="add1-1-foot"
+    assert .04<=lifted["parts"][-1]["position"][1]<=.05
+    for program in ({"ops":[["translate","base",[0,-.1,0]]]},
+                    {"ops":[["box","add1-1-foot","#1122aa","matte",[0,-.1,0],[.1,.2,.1]]]}):
+        try:apply(program,doc,refinement=True,floor_repairs=[])
+        except StudioFloorError as exc:
+            assert exc.repair_data["studioMinY"]<.04 and exc.repair_data["requiredUpwardShift"]>0
+        else:raise AssertionError("Large floor violation or old-part movement accepted")
+        assert doc==before
+    print("SWRLZ_NATIVE_REFINEMENT_CONSTRAINT_FIXTURES_OK")
     collision={"ops":[["ellipsoid","orb","#1122aa","gloss",[0,1,0],[.2,.3,.2]]]}
     try:apply(collision,doc)
     except GeometryIdentityError as exc:

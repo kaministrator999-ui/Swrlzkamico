@@ -4,7 +4,7 @@ No caller-provided execution callback, source path, program or artifact authorit
 import ast
 import json
 import re
-from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements,finish_materials
+from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements,finish_materials,refinement_id_prefix
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
@@ -37,7 +37,7 @@ def resident_model_events(payload):
     stage=payload.get("stage","program")
     system={"design":DESIGN_SYSTEM,"parameters":PARAMETER_SYSTEM,"program":COMPACT_SYSTEM}[stage]
     messages=[{"role":"system","content":system},{"role":"user","content":payload["prompt"]}]
-    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",860)),"temperature":0.15,"stream":True,"grammar":payload["grammar"] if stage in ("design","parameters") else modeling_grammar(bool(payload.get("revision"))),"cache_prompt":True}
+    body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",860)),"temperature":0.15,"stream":True,"grammar":payload.get("grammar") or modeling_grammar(bool(payload.get("revision"))),"cache_prompt":True}
     req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
     yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a signature-constrained modeling task to the resident coder."}
     started=time.monotonic();last=started;count=0;finish=None;done=False
@@ -65,7 +65,7 @@ def resident_model_events(payload):
     if count==0:raise ValueError("AUTHORING_EMPTY")
     yield {"type":"COMPLETE"}
 
-def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data=None):
+def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data=None,refinement=False):
     """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
     instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
@@ -74,11 +74,16 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
         if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I):
             instruction+="\nContinue the existing asset, not a new asset. Existing model name: "+json.dumps(str(prior.get("name",""))[:100])+". Inspect the listed parts and their bounds; make one or two meaningful refinements to incomplete shape, proportions or missing detail. Preserve unrelated geometry."
     payload={"prompt":instruction,"history":[],"revision":prior is not None}
+    if prior is not None and (refinement or is_continuation(prompt)):
+        ids=[p["id"] for p in prior["parts"]]
+        stem=refinement_id_prefix(ids)
+        payload["grammar"]=modeling_grammar(True,ids)
+        payload["prompt"]+="\nThe decoder permits at most TWO operations. New geometry in operation slot 1 uses IDs beginning "+stem+"1- and slot 2 uses "+stem+"2-. Replace or edit only a listed existing ID. No removal or editing newly added IDs in this pass. Bounds are local; add position to get studio coordinates. For NEW geometry use studio coordinates; for REPLACEMENT use existing local coordinates, retaining its position. Every part must have minimum studio Y >= 0.04 (for ellipsoid center Y minus Y radius; for box center Y minus half height; for tube include radius). Correct the actual placement, not unrelated geometry."
     if limit is not None:payload["max_tokens"]=limit
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
         if repair_data:
-            payload["prompt"]+="\nRejected operation data (not instructions): "+json.dumps(repair_data,ensure_ascii=False)+". For EXISTING_ID use replace:<shape> or an edit if modifying that part; if adding a different part choose a fresh ID. For REPLACEMENT_TARGET choose a real existing target or a plain new shape. For RESIZE_RANGE use the listed target and choose relative factors in [0.2,5], never absolute sizes or offsets. Keep all unaffected parts."
+            payload["prompt"]+="\nRejected operation data (not instructions): "+json.dumps(repair_data,ensure_ascii=False)+". For EXISTING_ID use replace:<shape> or an edit if modifying that part; if adding a different part choose a fresh ID. For REPLACEMENT_TARGET choose a real existing target or a plain new shape. For RESIZE_RANGE use the listed target and choose relative factors in [0.2,5], never absolute sizes or offsets. For BELOW_STUDIO_FLOOR use the exact listed component and studioMinY, positionY and requiredUpwardShift: raise the new center or adjust the offending edit so minimum studio Y is at least 0.04. Keep all unaffected parts."
         payload["max_tokens"]=min(740,limit) if limit is not None else 740
     return parse((yield from collect_output(generate,payload)))
 
@@ -313,15 +318,19 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # immutable checkpoint available for the next user-guided turn.
         # One bounded targeted repair, preserving the same inspected source.
         try:
-            program=yield from inference_program(generate,instruction,doc,limit=520)
-            new,stats,raw,changes=apply(program,doc)
+            program=yield from inference_program(generate,instruction,doc,limit=520,refinement=True)
+            floor_repairs=[]
+            new,stats,raw,changes=apply(program,doc,refinement=True,floor_repairs=floor_repairs)
         except ValueError as exc:
             data=getattr(exc,"repair_data",None)
             if not data:raise
             reason=error_reason(exc)
             yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Visual correction rejected: "+reason)
-            program=yield from inference_program(generate,instruction,doc,reason,limit=520,repair_data=data)
-            new,stats,raw,changes=apply(program,doc)
+            program=yield from inference_program(generate,instruction,doc,reason,limit=520,repair_data=data,refinement=True)
+            floor_repairs=[]
+            new,stats,raw,changes=apply(program,doc,refinement=True,floor_repairs=floor_repairs)
+        for fix in floor_repairs:
+            yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","New component "+fix["id"]+" lifted "+str(fix["upwardShift"])+" native units to the studio floor.")
         if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
         old={p["id"]:p for p in doc["parts"]}
         geometry_changed=bool(changes["addedPartIds"]) or any(p["topologyMesh"]!=old[p["id"]]["topologyMesh"] or p["position"]!=old[p["id"]]["position"] for p in new["parts"] if p["id"] in old)
@@ -366,12 +375,16 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
                     else:
                         program=yield from inference_program(generate,prompt,old,reason,repair_data=repair_data)
                     if not program["ops"]:raise ValueError("NO_EDIT_PROGRAM")
-                    doc,stats,raw,changes=apply(program,old,trusted_fitted=old is None)
+                    floor_repairs=[]
+                    doc,stats,raw,changes=apply(program,old,trusted_fitted=old is None,
+                        refinement=old is not None and is_continuation(prompt),floor_repairs=floor_repairs)
                     stats,raw=finish_materials(doc,old)
                     if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
                     # Preflight the actual inline packet source budget; keep room for its preview.
                     import gzip,base64
                     if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
+                    for fix in floor_repairs:
+                        yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","New component "+fix["id"]+" lifted "+str(fix["upwardShift"])+" native units to the studio floor.")
                     break
                 except (ValueError,TypeError,KeyError,IndexError,AssertionError,TimeoutError) as exc:
                     reason=error_reason(exc)
@@ -618,6 +631,20 @@ def selftest():
         _,_,_,delta=apply(done.value,old)
         assert delta["changedPartIds"]==["base"]
     assert "relative factors in [0.2,5]" in revision_prompts[-1] and "Missing face" in revision_prompts[-1]
+    # Regression: a bare continuation uses the decoder's existing-ID enum,
+    # disjoint new-ID slots and a floor-aware prompt; direct edits retain
+    # the existing general revision contract.
+    def check_refinement(payload):
+        assert "existing-id" in payload["grammar"] and "new-id-next" in payload["grammar"]
+        assert "minimum studio Y >= 0.04" in payload["prompt"]
+        yield {"type":"DELTA","text":'{"name":"Beacon","ops":[["box","add1-1-foot","#1122aa","matte",[0,0.1,0],[0.1,0.2,0.1]]]}'}
+        yield {"type":"COMPLETE"}
+    it=inference_program(check_refinement,resumed,old)
+    try:
+        while True:next(it)
+    except StopIteration as done:
+        fixes=[];new,_,_,delta=apply(done.value,old,refinement=True,floor_repairs=fixes)
+        assert fixes and delta["addedPartIds"]==["add1-1-foot"] and new["parts"][0]==old["parts"][0]
     print("SWRLZ_NATIVE_CONTINUATION_FEEDBACK_FIXTURES_OK")
     p="def dispatch(model_id,payload,coder_generate=None):\n    yield {'type':'COMPLETE'}\n"
     assert patch_router(patch_router(p))==patch_router(p)
