@@ -148,6 +148,41 @@ def error_reason(exc):
     if isinstance(exc,AssertionError):return "INVALID_GEOMETRY"
     return type(exc).__name__.upper()
 
+def reclaim_native_review_heap():
+    # Collect only unreachable Python objects and release unused allocator
+    # pages belonging to this service. Never signal another process, clear
+    # kernel caches, evict live model weights, or modify the RAM thresholds.
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        libc=ctypes.CDLL(None)
+        trim=libc.malloc_trim
+        trim.argtypes=[ctypes.c_size_t];trim.restype=ctypes.c_int
+        trim(0)
+    except (ImportError,AttributeError,OSError):pass
+
+def await_native_vision_capacity(rt,*,clock=None,sleep=None,reclaim=None):
+    import time
+    clock=time.monotonic if clock is None else clock
+    sleep=time.sleep if sleep is None else sleep
+    reclaim=reclaim_native_review_heap if reclaim is None else reclaim
+    deadline=clock()+24
+    reclaimed=False
+    while True:
+        available=rt.available()
+        if available<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+        if rt.resident_pid() is not None:return
+        clean=not rt.READY_FILE.exists() and not rt.BAD_FILE.exists()
+        if clean and available>=7*rt.GIB:return
+        if clock()>=deadline:
+            raise ValueError("VISION_CAPACITY_UNAVAILABLE" if clean else "VISION_RESIDENT_NOT_READY")
+        if clean and not reclaimed:
+            reclaim();reclaimed=True
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION",
+               "reason":"Waiting for safe sequential Vision admission; availableGiB="+str(round(available/rt.GIB,3))}
+        sleep(2)
+
 def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
     """Review actual native captures using the local Vision service.
     Station already holds the shared CPU lease for this authoring request.
@@ -160,19 +195,9 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
     try:
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Checking resident Vision readiness and memory admission."}
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
-        # Allow the manager to reacquire its own lease while waiting for a
-        # transient health recovery. Hold the inference lease only after the
-        # resident is present, and recheck within the lease before the call.
-        pid=None
-        for attempt in range(5):
-            pid=rt.resident_pid()
-            if pid is not None:break
-            if not rt.READY_FILE.exists() and not rt.BAD_FILE.exists() and rt.available()>=7*rt.GIB:break
-            if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
-            if attempt<4:
-                yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION",
-                       "reason":"Waiting for resident Vision health confirmation."}
-                time.sleep(2)
+        # The renderer is already closed. Wait without a Vision lease so
+        # the existing manager can reclaim/recover its resident independently.
+        yield from await_native_vision_capacity(rt)
         fd=rt.lease(wait=2)
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
         pid=rt.resident_pid()
@@ -182,8 +207,9 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
         else:
             # Same lease and CPU admission, no concurrent Chromium. Use the
             # existing authenticated, capacity-guarded local Vision loader.
-            if rt.READY_FILE.exists() or rt.BAD_FILE.exists() or rt.available()<7*rt.GIB or not rt.ready():
+            if rt.READY_FILE.exists() or rt.BAD_FILE.exists() or not rt.ready():
                 raise ValueError("VISION_RESIDENT_NOT_READY")
+            if rt.available()<7*rt.GIB:raise ValueError("VISION_CAPACITY_UNAVAILABLE")
             yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading Vision for sequential review after isolated rendering."}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
             cold=rt.new_model(port)
@@ -732,5 +758,16 @@ def selftest():
     cold_rt.new_model.assert_called_once()
     cold_rt.stop.assert_called_once_with(child)
     cold_rt.release.assert_called_once_with(42)
+    # Test the actual admission loop with a simulated post-render shortfall.
+    now=[0];samples=iter([6.842,6.93,7.02]);reclaims=[]
+    cap_rt=SimpleNamespace(GIB=1024,available=lambda:int(next(samples)*1024),
+        resident_pid=lambda:None,READY_FILE=marker,BAD_FILE=marker)
+    events=list(await_native_vision_capacity(cap_rt,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:reclaims.append(True)))
+    assert now[0]==4 and len(events)==2 and len(reclaims)==1
+    now[0]=0;cap_rt.available=lambda:int(6.842*1024)
+    try:list(await_native_vision_capacity(cap_rt,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:None))
+    except ValueError as exc:assert str(exc)=="VISION_CAPACITY_UNAVAILABLE" and now[0]==24
+    else:raise AssertionError("Insufficient Vision memory admitted")
+    print("SWRLZ_NATIVE_VISION_CAPACITY_WAIT_FIXTURES_OK")
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()

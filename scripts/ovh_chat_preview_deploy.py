@@ -1224,8 +1224,15 @@ while True:
             value=diagnostic.get(k)
             if isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}",value):info[k]=value
     except (OSError,ValueError):pass
+    # Bounded host accounting only; no process arguments, paths, or prompts.
+    try:
+        with open("/proc/meminfo") as mem:
+            allowed={"MemTotal","MemAvailable","AnonPages","Cached","SReclaimable","SwapTotal","SwapFree"}
+            info["memoryMiB"]={row.split(":")[0]:round(int(row.split()[1])/1024,1)
+                for row in mem if row.split(":")[0] in allowed}
+    except (OSError,ValueError,IndexError):pass
     mode=vision_preflight_mode(info,available_bytes,rt.GIB)
-    cold_samples=cold_samples+1 if mode=="cold-eligible" else 0
+    cold_samples=cold_samples+1 if mode in ("cold-eligible","deferred-capacity") else 0
     if mode=="warm" or cold_samples>=3:
         print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info,"admission":mode}),flush=True)
         break
