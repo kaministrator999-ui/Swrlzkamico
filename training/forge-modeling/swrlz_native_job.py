@@ -44,6 +44,9 @@ def packet_from_output(raw):
         raise ValueError("Native render receipt incomplete")
     if not re.fullmatch("[a-f0-9]{64}",packet.get("rendererSourceSha256","")):
         raise ValueError("Native renderer source receipt missing")
+    if "rendererServedSha256" in packet or "rendererProbeSha256" in packet:
+        if not all(re.fullmatch("[a-f0-9]{64}",packet.get(k,"")) for k in ("rendererServedSha256","rendererProbeSha256")):
+            raise ValueError("Native capture transform receipt missing")
     compressed=base64.b64decode(packet["modelGzip"],validate=True)
     # Limit decompression using an explicit bounded read.
     import io
@@ -110,7 +113,7 @@ def renderer_failure(raw,returncode,last_stage):
             "textures-upload","material-views","preview-composite","packet-encode"}
     codes={"NATIVE_RENDER_MEMORY_PRESSURE","NATIVE_RENDER_TIMEOUT",
            "NATIVE_RENDER_INVALID_DATA","NATIVE_RENDER_VALIDATION",
-           "NATIVE_RENDER_EXCEPTION"}
+           "NATIVE_RENDER_EXCEPTION","CAPTURE_API_UNAVAILABLE","CAPTURE_BLANK_REJECTED","CAPTURE_VALIDATION_REJECTED","CAPTURE_LOAD_REJECTED","CAPTURE_PART_IDS_MISMATCH","CAPTURE_SOURCE_MISMATCH","CAPTURE_CANVAS_UNAVAILABLE"}
     try:
         payload=json.loads(raw)
         code=payload.get("code")

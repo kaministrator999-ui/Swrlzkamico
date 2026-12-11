@@ -1232,6 +1232,10 @@ while True:
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
+        # Check compatibility anchors on the exact published bytes before model inference.
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",
+            "from swrlz_native_worker import LIVE,RUNTIME,capture_module; capture_module((LIVE/RUNTIME).read_bytes())"],
+            cwd=PREVIEW,check=True,timeout=15)
         # Verify the newly served UI before expensive model inference. The
         # independent Chromium fixture uses only synthetic status/button nodes.
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:

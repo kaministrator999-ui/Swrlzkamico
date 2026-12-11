@@ -39,7 +39,10 @@ _RENDER_STAGES=frozenset((
     "wireframe-load","wireframe-capture","materials-load",
     "textures-upload","material-views","preview-composite","packet-encode"
 ))
+CAPTURE_FAILURES=frozenset(("CAPTURE_API_UNAVAILABLE","CAPTURE_BLANK_REJECTED","CAPTURE_VALIDATION_REJECTED","CAPTURE_LOAD_REJECTED","CAPTURE_PART_IDS_MISMATCH","CAPTURE_SOURCE_MISMATCH","CAPTURE_CANVAS_UNAVAILABLE"))
+class CaptureFailure(RuntimeError):pass
 def failure_code(exc):
+    if isinstance(exc,CaptureFailure) and str(exc) in CAPTURE_FAILURES:return str(exc)
     typ=type(exc).__name__
     if isinstance(exc,MemoryError):return "NATIVE_RENDER_MEMORY_PRESSURE"
     if isinstance(exc,TimeoutError) or typ=="TimeoutError":return "NATIVE_RENDER_TIMEOUT"
@@ -110,6 +113,40 @@ def check_vendor_browser():
             print("SWRLZ_NATIVE_VENDOR_BROWSER_OK "+VENDOR_SHA256,flush=True)
         finally:ctx.close();browser.close()
 
+# Read-only diagnostics in the private native-capture browser only. This
+# restores observation of real Model Studio internals without republishing
+# the editor, changing the scene loader or introducing an alternate renderer.
+CAPTURE_ANCHOR="window.SWYRL_ENGINE_MODEL_VIEW=se460ModelView;"
+CAPTURE_PROBE=r"""
+window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
+ validate:doc=>Array.isArray(doc?.parts)&&doc.parts.length<=MODEL_ATELIER_LIMIT&&doc.parts.every(p=>checkPart(p)),
+ snapshot:()=>{const d=model();return d?structuredClone(d):null},
+ ids:()=>modelRoot2?.children.filter(o=>o.isMesh&&o.userData?.atelierId).map(o=>o.userData.atelierId)||[],
+ markCanvas:()=>{if(!renderer2?.domElement||!modelRoot2)return false;renderer2.domElement.setAttribute('data-swrlz-native-capture','true');return true},
+ textureStatus:()=>{
+   const expected=(model()?.parts||[]).filter(p=>!!p.uvPaintPNG);
+   let activeUploaded=0,failed=0;
+   for(const p of expected){
+     const mesh=modelRoot2?.children.find(o=>o.isMesh&&o.userData?.atelierId===p.id);
+     const mats=Array.isArray(mesh?.material)?mesh.material:[mesh?.material];
+     const maps=mats.map(m=>m?.map).filter(t=>t?.isTexture);
+     if(!mesh||!maps.length){failed++;continue;}
+     if(maps.every(t=>t.image&&t.image.width>0&&t.image.height>0&&renderer2?.properties?.get(t)?.__webglTexture))activeUploaded++;
+   }
+   return {activeGroups:expected.length,activeUploaded,failed};
+ }
+});
+"""
+def capture_module(original):
+    # Caller has already checked the original against the published receipt.
+    text=original.decode("utf8")
+    require(text.count(CAPTURE_ANCHOR)==1 and "SWRLZ_NATIVE_CAPTURE_PROBE" not in text,"Native capture anchor drift")
+    require("stage.append(renderer2.domElement);" in text and "const se336BaseCheckPart=checkPart;" in text,
+        "Native capture dependencies unavailable")
+    patched=text.replace(CAPTURE_ANCHOR,CAPTURE_ANCHOR+CAPTURE_PROBE,1).encode()
+    require(len(patched)<=MAX_ASSET,"Native capture module budget")
+    return patched
+
 def render(doc,stats):
     global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS
     _STARTUP_DIAGNOSTICS=None
@@ -132,6 +169,8 @@ def render(doc,stats):
     for rel in ("modeler.html",RUNTIME):
         require(rel in manifest.get("assets",{}),"Native renderer not sealed")
         read(rel)
+    original_runtime=read(RUNTIME)
+    runtime_for_capture=capture_module(original_runtime)
     _CAPTURE_PHASE="browser-launch"
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,
@@ -153,6 +192,9 @@ def render(doc,stats):
             try:data=read(rel)
             except (OSError,RuntimeError):
                 missing.append(rel);r.fulfill(status=404,body="Not found");return
+            if rel==RUNTIME:
+                require(data==original_runtime,"Native runtime changed during capture")
+                data=runtime_for_capture
             served[rel]=sha(data)
             mime={".js":"text/javascript",".mjs":"text/javascript",".glb":"model/gltf-binary"}.get(Path(rel).suffix,mimetypes.guess_type(rel)[0] or "application/octet-stream")
             r.fulfill(status=200,body=data,headers={"Content-Type":mime,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
@@ -213,25 +255,28 @@ def render(doc,stats):
             if page.locator("#seReleaseNotesDialog[open]").count():page.locator("#seReleaseNotesClose").click()
             # Existing native modeler route creates an isolated scratch document.
             def install_model(source):
-                return page.evaluate("""doc=>{
-              const ws=window.SWYRL_ENGINE_WORKSPACES,r=window.SWYRL_ENGINE_MODEL_FORGE_RENDER,n=window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
-              if(!ws?.modelerActive?.()||!ws.loadStandaloneModel||!r?.validate||!n?.snapshot)throw Error('Native Model Studio API unavailable');
+                receipt=page.evaluate("""doc=>{
+              const ws=window.SWYRL_ENGINE_WORKSPACES,r=window.SWRLZ_NATIVE_CAPTURE_PROBE;
+              if(!ws?.modelerActive?.()||!ws.loadStandaloneModel||!r?.validate||!r?.snapshot)return {failure:'CAPTURE_API_UNAVAILABLE'};
               const blank={schema:'swyrl-model-atelier-v1',name:'Production scratch',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
-              if(!ws.loadStandaloneModel(blank)||ws.scratchModel()?.parts?.length!==0)throw Error('Native scratch blank failed');
-              if(!r.validate(doc))throw Error('Native validator rejected generated geometry');
-              if(!ws.loadStandaloneModel(doc))throw Error('Native loader rejected generated geometry');
+              if(!ws.loadStandaloneModel(blank)||ws.scratchModel()?.parts?.length!==0)return {failure:'CAPTURE_BLANK_REJECTED'};
+              if(!r.validate(doc))return {failure:'CAPTURE_VALIDATION_REJECTED'};
+              if(!ws.loadStandaloneModel(doc))return {failure:'CAPTURE_LOAD_REJECTED'};
               document.getElementById('projectHub')?.classList.remove('show');
-              const actual=n.snapshot()?.document;
+              const actual=r.snapshot();
               const ids=r.ids().sort(),expected=doc.parts.map(p=>p.id).sort();
-              if(JSON.stringify(ids)!==JSON.stringify(expected)||!actual||actual.parts.length!==doc.parts.length)throw Error('Native part IDs differ');
+              if(JSON.stringify(ids)!==JSON.stringify(expected)||!actual||actual.parts.length!==doc.parts.length)return {failure:'CAPTURE_PART_IDS_MISMATCH'};
               for(const part of doc.parts){
                 const got=actual.parts.find(p=>p.id===part.id);
                 for(const key of ['kind','position','rotation','scale','color','material','topologyMesh',...['uvPaintPNG','uvPaintSourceW','uvPaintSourceH','uvPaintSourceBytes','uvPaintOffset'].filter(k=>Object.hasOwn(part,k))]){
-                  if(JSON.stringify(got?.[key])!==JSON.stringify(part[key]))throw Error('Native source changed '+part.id+'.'+key);
+                  if(JSON.stringify(got?.[key])!==JSON.stringify(part[key]))return {failure:'CAPTURE_SOURCE_MISMATCH'};
                 }
               }
+              if(!r.markCanvas())return {failure:'CAPTURE_CANVAS_UNAVAILABLE'};
               return {build:String(window.SWRLZ_FORGE_BUILD.version),ids};
             }""",source)
+                if receipt.get("failure"):raise CaptureFailure(receipt["failure"])
+                return receipt
             # Phase 1: exact same geometry in a material-free scratch document.
             bare=copy.deepcopy(doc)
             for p in bare["parts"]:
@@ -240,7 +285,7 @@ def render(doc,stats):
             _CAPTURE_PHASE="wireframe-load"
             install=install_model(bare)
             require(install["build"] and len(install["ids"])==stats["parts"],"Native geometry load receipt missing")
-            canvas=page.locator("#viewport")
+            canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
             page.evaluate("""()=>{
                 const c=window.SWYRL_ENGINE_MODEL_CAMERA,v=window.SWYRL_ENGINE_MODEL_VIEW;
@@ -275,14 +320,14 @@ def render(doc,stats):
             _CAPTURE_PHASE="textures-upload"
             print("SWRLZ_NATIVE_STAGE MATERIAL_UPLOAD",file=sys.stderr,flush=True)
             if texture_count:
-                page.wait_for_function("""()=>{const q=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
-                q=page.evaluate("()=>window.SWYRL_ENGINE_TEXTURE_QUEUE.inspect()")
+                page.wait_for_function("""()=>{const q=window.SWRLZ_NATIVE_CAPTURE_PROBE?.textureStatus?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
+                q=page.evaluate("()=>window.SWRLZ_NATIVE_CAPTURE_PROBE.textureStatus()")
                 require(q["activeUploaded"]==q["activeGroups"] and q["activeGroups"]>0,"Native texture upload receipt incomplete")
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"
             frames=[];views=[]
-            canvas=page.locator("#viewport")
+            canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
             for label,preset in (("Front","front"),("Side","right"),("Rear","back"),("Three-quarter","three")):
                 page.evaluate("""preset=>{
@@ -298,7 +343,7 @@ def render(doc,stats):
                 frames.append(base64.b64encode(raw).decode())
                 views.append({"view":label,"sha256":sha(raw)})
             require(len({v["sha256"] for v in views})>=3,"Native views did not change")
-            require(served.get(RUNTIME)==manifest["assets"][RUNTIME]["sha256"],"Native renderer was not loaded from sealed source")
+            require(sha(original_runtime)==manifest["assets"][RUNTIME]["sha256"] and served.get(RUNTIME)==sha(runtime_for_capture),"Native capture source receipt mismatch")
             # Compose only captured native viewport pixels; no 3D scene is rendered here.
             _CAPTURE_PHASE="preview-composite"
             result=page.evaluate("""frames=>Promise.all(frames.map(src=>new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src='data:image/jpeg;base64,'+src;}))).then(images=>{
@@ -315,7 +360,8 @@ def render(doc,stats):
                     "previewSha256":sha(image),"previewJpeg":result["jpeg"],
                     "wireframeSha256":sha(wire_bytes),"wireframeJpeg":wire["jpeg"],"textureReceipt":texture_receipt,
                     "visualReview":"wireframe-and-material-capture-only",
-                    "activeProjectApply":"not_run","rendererSourceSha256":served.get(RUNTIME,""),
+                    "activeProjectApply":"not_run","rendererSourceSha256":sha(original_runtime),
+                    "rendererServedSha256":sha(runtime_for_capture),"rendererProbeSha256":sha(CAPTURE_PROBE.encode()),
                     "pageErrorCount":len(errors),"missingAssetCount":len(missing),
                     "offlineVendorSha256":VENDOR_SHA256,"offlineVendorModules":len(vendor_seen)}
         finally:
