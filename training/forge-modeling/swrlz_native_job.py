@@ -370,8 +370,12 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
     feedback=str(quality.get("feedback") or "").strip()[:220]
     defects=quality.get("defects") if isinstance(quality.get("defects"),list) else []
     defects=[str(item).strip()[:180] for item in defects[:4] if isinstance(item,str) and item.strip()]
+    # A rendered draft must not claim that visual analysis completed.
+    reviewed=(verdict in ("revise","acceptable") and bool(packet.get("wireframeSha256"))
+              and quality.get("reviewedWireframeSha256")==packet.get("wireframeSha256"))
+    review_label="render and Vision analysis" if reviewed else "render (Vision review not verified)"
     yield status("NATIVE_MODEL_CHECKPOINT",
-        "Checkpoint "+str(number)+"/"+str(max_checkpoints)+" saved after render and Vision analysis: "+
+        "Checkpoint "+str(number)+"/"+str(max_checkpoints)+" saved after "+review_label+": "+
         str(g["parts"])+" parts, "+str(g["triangles"])+" triangles; "+verdict+".")
     prose=("**Checkpoint "+str(number)+"** · Native §E JSON geometry and actual captured views. "+
            str(g["parts"])+" editable parts; "+str(g["triangles"])+" triangles. "+
