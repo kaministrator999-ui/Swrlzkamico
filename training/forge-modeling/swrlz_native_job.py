@@ -348,6 +348,12 @@ MAX_AUTONOMOUS_CHECKPOINTS=4
 MAX_AUTONOMOUS_ATTEMPTS=4
 MAX_AUTONOMOUS_REFINE_SECONDS=210
 
+class RefinementBudgetExpired(TimeoutError):
+    """Stop between expensive stages without discarding a saved checkpoint."""
+
+def require_refinement_time(deadline):
+    if time.monotonic()>=deadline:raise RefinementBudgetExpired("AUTONOMOUS_REFINEMENT_BUDGET")
+
 def _checkpoint_packet_events(packet,number,max_checkpoints):
     g=packet["geometry"]
     if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:
@@ -440,9 +446,11 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
                 attempts+=1
                 try:
                     _,replacement=yield from quality(packet,allow_repair=True,review_override=dict(review),steering=(steering+"\n"+retry_hint)[:1000])
+                    require_refinement_time(deadline)
                     if replacement is None:raise ValueError("NO_VALID_CORRECTION")
                     yield status("NATIVE_MODEL_AUTONOMOUS_CONTINUE","Rendering a targeted candidate revision.")
                     latest=yield from capture_native_packet("authored",replacement)
+                    require_refinement_time(deadline)
                     if latest["geometry"]["sha256"]==packet["geometry"]["sha256"]:raise ValueError("AUTO_REFINEMENT_NO_PROGRESS")
                     from native_revision_v1 import source_document,digest
                     before={p["id"]:digest(p) for p in source_document(packet)["parts"]}
@@ -454,8 +462,10 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
                     if not changed and not added:raise ValueError("AUTONOMOUS_NO_GEOMETRY_EDIT")
                     yield status("NATIVE_MODEL_CORRECTED_RENDER","Candidate captured; independently reviewing and comparing it before promotion.")
                     candidate_review=yield from inspect(latest)
+                    require_refinement_time(deadline)
                     if candidate_review.get("verdict")=="unavailable":raise ValueError("CANDIDATE_REVIEW_UNAVAILABLE")
                     comparison,_=yield from quality(latest,allow_repair=False,comparison_baseline=packet)
+                    require_refinement_time(deadline)
                     if not refinement_improved(candidate_review,comparison,packet,latest):
                         retry_hint="Previous attempt did not improve the retained geometry. "+str(comparison.get("feedback",""))[:220]+" Try a different minimal correction."
                         raise ValueError("CANDIDATE_NOT_IMPROVED")
@@ -471,6 +481,9 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
                     packet,review=latest,candidate_review
                     number+=1
                     improved=True
+                    break
+                except RefinementBudgetExpired:
+                    yield status("NATIVE_MODEL_REFINEMENT_BUDGET","Refinement time budget reached between stages; keeping the last reviewed checkpoint.")
                     break
                 except Exception:
                     if not retry_hint:retry_hint="Previous candidate failed validation. Try a smaller targeted correction."
@@ -626,4 +639,31 @@ if __name__=="__main__":
     events,result=drain(_capture_with_recovery("authored",revision,capture,waiting,recover=fallback))
     assert calls==["authored","serialized"] and result=={"verified":True}
     print("SWRLZ_NATIVE_MEMORY_RECOVERY_FIXTURES_OK")
+    # Exercise the actual autonomous generator when planning consumes the
+    # remaining budget: a second capture must never be started.
+    import sys
+    from unittest.mock import patch
+    from native_job_controls_v1 import job_finished as clean_control
+    now[0]=0
+    captures=[]
+    saved={"geometry":{"parts":1,"sha256":"a"*64},"wireframeSha256":"b"*64,"previewSha256":"c"*64}
+    def budget_capture(family,source):
+        captures.append(source)
+        yield status("NATIVE_MODEL_RENDER","fixture")
+        return dict(saved)
+    def budget_quality(packet,allow_repair=True,**kwargs):
+        yield status("NATIVE_MODEL_VISION_REVIEW","fixture")
+        if allow_repair:
+            now[0]=MAX_AUTONOMOUS_REFINE_SECONDS+1
+            return {},{"raw":b"candidate"}
+        return {"verdict":"revise","feedback":"fixture"},None
+    try:
+        with patch.object(time,"monotonic",side_effect=lambda:now[0]),patch.object(sys.modules[__name__],"capture_native_packet",budget_capture):
+            ev,_=drain(produce_autonomous("fixture",{"family":"authored","lineage":None},budget_quality,"qa-budget","qa-thread"))
+        phases=[e.get("phase") for e in ev]
+        assert len(captures)==1 and phases.count("NATIVE_MODEL_CHECKPOINT")==1
+        assert "NATIVE_MODEL_REFINEMENT_BUDGET" in phases and "NATIVE_MODEL_REFINEMENT_PENDING" in phases
+        assert ev[-1]["type"]=="COMPLETE"
+    finally:clean_control("qa-budget","qa-thread")
+    print("SWRLZ_NATIVE_REFINEMENT_BUDGET_FIXTURE_OK")
     print("SWRLZ_NATIVE_JOB_FIXTURES_OK")

@@ -1394,7 +1394,13 @@ with sync_playwright() as pw:
         print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
-        first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session)
+        first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session,checkpoint_action="stop_next")
+        if first.get("checkpoint",{}).get("number")!=1:
+            raise RuntimeError("Complex native first checkpoint stop was not preserved")
+        # This probe validates the initial complex asset and two explicit
+        # revisions below. Autonomous refinement remains enabled in normal
+        # requests and must not extend this synthetic acceptance sequence.
+        print("SWRLZ_NATIVE_COMPLEX_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
