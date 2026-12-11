@@ -333,5 +333,59 @@ def inspect_composer():
         block=source[m.start():m.start()+1800]
         emit("COMPOSER",{"line":source.count("\n",0,m.start())+1,"handler":block.split("\n      });",1)[0][:1500]})
     print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+def inspect_cancellation():
+    # Fixed installed source paths only. No user session/transcript records.
+    source=ROOT/"station.py"
+    raw=source.read_bytes()
+    if len(raw)>8*1024*1024:raise RuntimeError("Station audit budget")
+    tree=ast.parse(raw)
+    emit("CANCEL_SOURCE",{"file":"station.py","sha256":hashlib.sha256(raw).hexdigest()})
+    safe_keys={"requestId","threadId","activeGeneration","activeGenerations","terminal",
+        "terminalType","phase","status","updatedAt","createdAt","cancelled","canceled",
+        "cancel","cancelRequested","stop","ownerId","type","reason","text","lastSeq",
+        "RUNNING","RESPONDING","QUEUED","GENERATING","PERSISTING","IDLE"}
+    SAFE_STRINGS.update(safe_keys)
+    for node in tree.body:
+        if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+        name=node.name
+        route=False
+        for dec in node.decorator_list:
+            if isinstance(dec,ast.Call) and dec.args and isinstance(dec.args[0],ast.Constant):
+                val=dec.args[0].value
+                if isinstance(val,str) and re.fullmatch(r"/api/lalm_station/(?:cancel|stop|sync|stream|send)",val):
+                    SAFE_STRINGS.add(val)
+                    route=True
+        if not route and not re.search(r"cancel|stop|sync|stream|worker|_run$|recover|orphan|active|generation",name,re.I):continue
+        # Full masked AST for small functions, bounded structural excerpts for
+        # larger ones. Literal strings outside the allowlist are suppressed.
+        masked=ast.unparse(Mask().visit(ast.parse(ast.unparse(node)).body[0]))
+        if len(masked)<=6500:
+            emit("CANCEL_HANDLER",{"function":name,"line":node.lineno,"source":masked})
+        else:
+            rows=[]
+            for s in ast.walk(node):
+                if not isinstance(s,(ast.Assign,ast.AnnAssign,ast.If,ast.Return,ast.Expr,ast.Raise)):continue
+                target=s.test if isinstance(s,ast.If) else s
+                src=ast.unparse(target)
+                if len(src)>1200 or not re.search(r"cancel|stop|terminal|active|thread|request|worker|finally|persist",src,re.I):continue
+                rows.append({"line":s.lineno,"source":ast.unparse(Mask().visit(ast.parse(src).body[0]))[:800]})
+                if len(rows)>=60:break
+            emit("CANCEL_HANDLER",{"function":name,"line":node.lineno,"rows":rows})
+    ui=ROOT/"chat/§wyrlz/index.html"
+    raw=ui.read_bytes()
+    if len(raw)>8*1024*1024:raise RuntimeError("Chat UI audit budget")
+    emit("CANCEL_SOURCE",{"file":"chat/§wyrlz/index.html","sha256":hashlib.sha256(raw).hexdigest()})
+    lines=raw.decode().splitlines()
+    seen=set()
+    for i,line in enumerate(lines):
+        if not re.search(r"stopButton\s*\.\s*(?:addEventListener|onclick|disabled)|(?:async\s+)?function\s+\w*(?:cancel|stop)\w*\s*\(|/api/lalm_station/(?:cancel|stop)",line,re.I):continue
+        for k in range(max(0,i-2),min(len(lines),i+35)):
+            if k in seen or len(seen)>=150:continue
+            seen.add(k)
+            row=lines[k]
+            if re.search(r"authorization|api.?key|secret|password|cookie|bearer",row,re.I):continue
+            emit("CANCEL_UI",{"line":k+1,"source":row[:600]})
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+
 if __name__=="__main__":
-    inspect_composer()
+    inspect_cancellation()
