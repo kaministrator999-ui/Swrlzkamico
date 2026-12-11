@@ -646,7 +646,7 @@ if __name__=="__main__":
     from native_job_controls_v1 import job_finished as clean_control
     now[0]=0
     captures=[]
-    saved={"geometry":{"parts":1,"sha256":"a"*64},"wireframeSha256":"b"*64,"previewSha256":"c"*64}
+    saved={"geometry":{"parts":1,"vertices":8,"triangles":12,"sha256":"a"*64},"wireframeSha256":"b"*64,"previewSha256":"c"*64}
     def budget_capture(family,source):
         captures.append(source)
         yield status("NATIVE_MODEL_RENDER","fixture")
