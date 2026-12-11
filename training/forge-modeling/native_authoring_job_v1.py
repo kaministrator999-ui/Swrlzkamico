@@ -143,14 +143,14 @@ def error_reason(exc):
     return type(exc).__name__.upper()
 
 def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
-    """Review actual native captures using the resident local Vision service.
+    """Review actual native captures using the local Vision service.
     Station already holds the shared CPU lease for this authoring request.
     Acquire only the separate Vision lease; never reacquire the CPU lease.
-    Do not start another model or retain user images in the resident slot.
+    A cold review is allowed only when no resident exists; never retain user images.
     """
-    import time,urllib.request
+    import time,urllib.request,socket
     import swrlz_vision_runtime as rt
-    fd=None;warm=False
+    fd=None;warm=False;cold=None;port=None;needs_erase=False
     try:
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Checking resident Vision readiness and memory admission."}
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
@@ -161,16 +161,28 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
         for attempt in range(5):
             pid=rt.resident_pid()
             if pid is not None:break
+            if not rt.READY_FILE.exists() and not rt.BAD_FILE.exists() and rt.available()>=7*rt.GIB:break
             if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
             if attempt<4:
                 yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION",
                        "reason":"Waiting for resident Vision health confirmation."}
                 time.sleep(2)
-        if pid is None:raise ValueError("VISION_RESIDENT_NOT_READY")
         fd=rt.lease(wait=2)
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
-        if rt.resident_pid() is None:raise ValueError("VISION_RESIDENT_NOT_READY")
-        warm=True
+        pid=rt.resident_pid()
+        if pid is not None:
+            if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+            warm=True;port=rt.PORT
+        else:
+            # Same lease and CPU admission, no concurrent Chromium. Use the
+            # existing authenticated, capacity-guarded local Vision loader.
+            if rt.READY_FILE.exists() or rt.BAD_FILE.exists() or rt.available()<7*rt.GIB or not rt.ready():
+                raise ValueError("VISION_RESIDENT_NOT_READY")
+            yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading Vision for sequential review after isolated rendering."}
+            with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+            cold=rt.new_model(port)
+            if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+        needs_erase=True
         if comparison_baseline is None:
             images=rt.validate([{"name":"Native wireframe","data":"data:image/jpeg;base64,"+packet["wireframeJpeg"]},{"name":"Native material views","data":"data:image/jpeg;base64,"+packet["previewJpeg"]}])
         else:
@@ -182,14 +194,14 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
             content.append({"type":"text","text":image["name"]})
             content.append({"type":"image_url","image_url":{"url":image["data"]}})
         body={"model":rt.MODEL_ID,"messages":[{"role":"user","content":content}],"temperature":0.1,"max_tokens":280,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":False}
-        req=urllib.request.Request("http://127.0.0.1:"+str(rt.PORT)+"/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers(),method="POST")
+        req=urllib.request.Request("http://127.0.0.1:"+str(port)+"/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers(),method="POST")
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         start=time.monotonic();last=start;chunks=[];length=0;terminal=False
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Reviewing the actual wireframe and finished native views with resident Vision."}
         with opener.open(req,timeout=35) as response:
             for line in response:
                 now=time.monotonic()
-                if now-start>65 or rt.available()<3*rt.GIB:raise TimeoutError("VISION_REVIEW_BUDGET")
+                if now-start>65 or rt.available()<3*rt.GIB or (cold is not None and cold.poll() is not None):raise TimeoutError("VISION_REVIEW_BUDGET")
                 if not line.startswith(b"data:"):continue
                 raw=line[5:].strip()
                 if raw==b"[DONE]":terminal=True;break
@@ -212,7 +224,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
             if not isinstance(result,dict) or result.get("comparison") not in ("improved","unchanged","regressed","uncertain") or not isinstance(result.get("feedback"),str):raise ValueError("VISION_COMPARISON_SHAPE")
             feedback=re.sub(r"[\x00-\x1f\x7f]"," ",result["feedback"]).strip()[:220]
             if not feedback:raise ValueError("VISION_EMPTY_FEEDBACK")
-            rt.erase(rt.PORT);warm=False
+            rt.erase(port);needs_erase=False
             return {"comparison":result["comparison"],"feedback":feedback,
                     "baselinePreviewSha256":comparison_baseline["previewSha256"],
                     "candidatePreviewSha256":packet["previewSha256"]}
@@ -220,7 +232,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
         feedback=re.sub(r"[\x00-\x1f\x7f]"," ",result["feedback"]).strip()[:220]
         if not feedback:raise ValueError("VISION_EMPTY_FEEDBACK")
         # Erase before reporting success; the review is not reusable if erase fails.
-        rt.erase(rt.PORT);warm=False
+        rt.erase(port);needs_erase=False
         defects=result.get("defects",[])
         if not isinstance(defects,list):defects=[]
         defects=[re.sub(r"[\x00-\x1f\x7f]"," ",item).strip()[:180]
@@ -230,10 +242,15 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
                 "reviewedWireframeSha256":packet["wireframeSha256"],
                 "correction":"not-needed" if result["verdict"]=="acceptable" else "not-applied"}
     finally:
-        if warm:
-            try:rt.erase(rt.PORT)
-            except Exception:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
-        rt.release(fd)
+        try:
+            if needs_erase:
+                try:rt.erase(port)
+                except Exception:
+                    if warm:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
+        finally:
+            try:
+                if cold is not None:rt.stop(cold)
+            finally:rt.release(fd)
 
 def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None):
     from swrlz_native_job import status
@@ -640,5 +657,22 @@ def selftest():
             while True:events.append(next(result))
         except StopIteration as done:failure,_=done.value
         assert failure["reason"]=="VISION_LEASE_BUSY" and any("VISION_LEASE_BUSY" in e.get("reason","") for e in events)
+    # Cold review uses only the authenticated, lease-held local loader and
+    # releases its child even when image validation fails.
+    from unittest.mock import Mock
+    child=Mock();marker=Mock();marker.exists.return_value=False
+    cold_rt=SimpleNamespace(available=lambda:8*1024**3,GIB=1024**3,resident_pid=lambda:None,
+        READY_FILE=marker,BAD_FILE=marker,ready=lambda:True,lease=lambda wait=0:42,release=Mock(),
+        new_model=Mock(return_value=child),stop=Mock(),erase=Mock(),validate=Mock(side_effect=ValueError("FIXTURE_INVALID_IMAGE")))
+    with patch.dict(sys.modules,{"swrlz_vision_runtime":cold_rt}):
+        gen=inspect_candidate_pixels("Render a lamp.",{"wireframeJpeg":"a","previewJpeg":"b"})
+        assert next(gen)["phase"]=="NATIVE_MODEL_VISION_ADMISSION"
+        assert "sequential review" in next(gen)["reason"]
+        try:next(gen)
+        except ValueError as exc:assert str(exc)=="FIXTURE_INVALID_IMAGE"
+        else:raise AssertionError("Invalid image accepted")
+    cold_rt.new_model.assert_called_once()
+    cold_rt.stop.assert_called_once_with(child)
+    cold_rt.release.assert_called_once_with(42)
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()

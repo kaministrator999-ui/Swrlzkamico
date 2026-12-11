@@ -162,25 +162,43 @@ def _wait_render_headroom(rt,*,clock=time.monotonic,sleep=time.sleep):
             last_report=now
         sleep(1)
 
-def _capture_with_recovery(family,revision,capture,wait_headroom):
+def _capture_with_recovery(family,revision,capture,wait_headroom,recover=None):
     if family!="authored":return (yield from capture(family,revision))
-    yield from wait_headroom()
     try:
+        yield from wait_headroom()
         return (yield from capture(family,revision))
     except NativeMemoryPressure:
         # The first worker has already stopped and released its locks.
         # Retry only the identical validated document, once. Do not send
         # memory errors into the geometry-repair inference loop.
         yield status("NATIVE_MODEL_MEMORY_RETRY","Renderer stopped safely under memory pressure; waiting to retry the same verified source once.")
+    if recover is not None:return (yield from recover(family,revision))
     yield from wait_headroom()
     return (yield from capture(family,revision))
+
+def _release_owned_idle_vision(rt):
+    # The caller holds the existing Vision lease and Station CPU admission.
+    # Only the manager's own verified child may be stopped. Never signal a
+    # process obtained from a PID file, or evict another request's model.
+    child=rt.RESIDENT
+    if child is None:
+        if rt.resident_pid() is not None or rt.READY_FILE.exists() or rt.BAD_FILE.exists():
+            raise NativeMemoryPressure("VISION_RESIDENT_OWNER_UNVERIFIED")
+        return False
+    if child.poll() is not None or rt.resident_pid()!=child.pid:
+        raise NativeMemoryPressure("VISION_RESIDENT_OWNER_UNVERIFIED")
+    rt.stop_resident()
+    if child.poll() is None or rt.RESIDENT is not None or rt.READY_FILE.exists():
+        raise NativeMemoryPressure("VISION_RESIDENT_RELEASE_FAILED")
+    return True
 
 def capture_native_packet(family,revision):
     if family!="authored":return (yield from _capture_native_packet_once(family,revision))
     import swrlz_vision_runtime as rt
-    return (yield from _capture_with_recovery(family,revision,_capture_native_packet_once,lambda:_wait_render_headroom(rt)))
+    return (yield from _capture_with_recovery(family,revision,_capture_native_packet_once,lambda:_wait_render_headroom(rt),
+        recover=lambda f,r:_capture_native_packet_once(f,r,reclaim_vision=True)))
 
-def _capture_native_packet_once(family,revision):
+def _capture_native_packet_once(family,revision,*,reclaim_vision=False):
     """Own one renderer admission; release it before any further inference.
 
     For native authored assets, preserve resident Vision through a bounded
@@ -198,6 +216,11 @@ def _capture_native_packet_once(family,revision):
             # perform Vision inference, but needs to preserve its resident.
             vision_fd=vision_rt.lease(wait=2)
             if vision_fd is None:raise BlockingIOError("VISION_RENDER_LEASE_BUSY")
+            if reclaim_vision:
+                yield status("NATIVE_MODEL_MEMORY_SERIALIZE","Releasing the verified idle Vision resident for isolated capture; visual review will run after Chromium closes.")
+                _release_owned_idle_vision(vision_rt)
+                # Keep the lease so the manager cannot reload during capture.
+                yield from _wait_render_headroom(vision_rt)
             if vision_rt.available()<int(3*vision_rt.GIB):
                 raise NativeMemoryPressure("NATIVE_RENDER_MEMORY_PRESSURE")
         yield status("NATIVE_MODEL_BUILD","Opening the isolated native renderer.")
@@ -574,5 +597,33 @@ if __name__=="__main__":
         try:drain(_capture_with_recovery("authored",revision,rejected,waiting))
         except (MemoryError,ValueError) as exc:assert exc is error and len(calls)==expected
         else:raise AssertionError("Unverified packet accepted")
+    from unittest.mock import Mock
+    child=Mock(pid=123)
+    child.poll.return_value=None
+    rt=SimpleNamespace(RESIDENT=child,resident_pid=lambda:123,READY_FILE=Mock(),BAD_FILE=Mock())
+    rt.READY_FILE.exists.return_value=True
+    rt.BAD_FILE.exists.return_value=False
+    def release_owned():
+        child.poll.return_value=0
+        rt.RESIDENT=None
+        rt.READY_FILE.exists.return_value=False
+    rt.stop_resident=Mock(side_effect=release_owned)
+    assert _release_owned_idle_vision(rt) is True
+    rt.stop_resident.assert_called_once()
+    rt.resident_pid=lambda:None
+    assert _release_owned_idle_vision(rt) is False
+    rt.READY_FILE.exists.return_value=True
+    try:_release_owned_idle_vision(rt)
+    except NativeMemoryPressure:pass
+    else:raise AssertionError("Unowned resident released")
+    rt.stop_resident.assert_called_once()
+    calls.clear();waits.clear()
+    def fallback(family,source):
+        assert source is revision
+        calls.append("serialized")
+        yield status("NATIVE_MODEL_MEMORY_SERIALIZE","fixture")
+        return {"verified":True}
+    events,result=drain(_capture_with_recovery("authored",revision,capture,waiting,recover=fallback))
+    assert calls==["authored","serialized"] and result=={"verified":True}
     print("SWRLZ_NATIVE_MEMORY_RECOVERY_FIXTURES_OK")
     print("SWRLZ_NATIVE_JOB_FIXTURES_OK")
