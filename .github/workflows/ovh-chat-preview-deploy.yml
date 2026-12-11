@@ -64,6 +64,7 @@ jobs:
           python3 training/forge-modeling/native_authoring_v1.py
           python3 training/forge-modeling/native_authoring_job_v1.py
           python3 -c "import runpy; runpy.run_path('scripts/ovh_chat_preview_deploy.py')['check_stop_status_gate']()"
+          python3 -c "import runpy; runpy.run_path('scripts/ovh_chat_preview_deploy.py')['check_vision_preflight']()"
           python3 -m py_compile scripts/ovh_wheely_deploy.py scripts/qa_wheely.py scripts/ovh_vision_stage.py scripts/ovh_vision_connect.py scripts/ovh_vision_runtime.py scripts/qa_vision_isolated.py scripts/ovh_vision_benchmark.py scripts/ovh_vision_warm_deploy.py scripts/ovh_vision_scheduler_deploy.py scripts/ovh_boot_metrics_inspect.py scripts/ovh_boot_metrics_admin.py scripts/test_ovh_boot_metrics_admin.py
           python3 -I scripts/test_ovh_boot_metrics_admin.py
           python3 -m py_compile scripts/ovh_native_route_inspect.py scripts/ovh_chat_preview_deploy.py infra/account-storage/postgres/inspect_account_semantics.py infra/account-storage/postgres/stage_ovh_station.py infra/account-storage/postgres/cutover_ovh_station.py infra/account-storage/postgres/inspect_ovh_connected_tools.py infra/account-storage/postgres/activate_github_oauth.py

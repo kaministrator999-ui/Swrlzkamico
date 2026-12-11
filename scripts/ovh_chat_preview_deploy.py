@@ -1132,6 +1132,36 @@ def patch_vision_capacity_gate(installed,canonical):
     return result
 
 
+def vision_preflight_mode(info,available_bytes,gib):
+    """Admission only; a real native pixel review is still mandatory later."""
+    if not info.get("weightsReady") or info.get("unhealthy"):return None
+    if info.get("residentReady"):
+        return "warm" if available_bytes>=int(3.5*gib) else None
+    # The runtime's cold loader already admits at 7 GiB. Do not confuse
+    # the monitor's additional 128 MiB warm-resident margin with that floor.
+    # An unhealthy, stale, starting, or unknown resident is not cold-ready.
+    if (info.get("stage")=="waiting_for_capacity" and not info.get("readyMarker")
+            and available_bytes>=7*gib):
+        return "cold-eligible"
+    return None
+
+def check_vision_preflight():
+    gib=1024**3
+    cold={"weightsReady":True,"unhealthy":False,"residentReady":False,
+          "readyMarker":False,"stage":"waiting_for_capacity"}
+    assert vision_preflight_mode(cold,int(7.077*gib),gib)=="cold-eligible"
+    assert vision_preflight_mode(cold,7*gib,gib)=="cold-eligible"
+    assert vision_preflight_mode(cold,7*gib-1,gib) is None
+    for override in ({"unhealthy":True},{"readyMarker":True},{"weightsReady":False},
+                     {"stage":"loading"},{"stage":"failed"},{"stage":"prewarming"},
+                     {"stage":"waiting_for_cpu"},{"stage":None}):
+        assert vision_preflight_mode({**cold,**override},8*gib,gib) is None
+    warm={**cold,"residentReady":True,"readyMarker":True,"stage":"ready"}
+    assert vision_preflight_mode(warm,int(3.5*gib),gib)=="warm"
+    assert vision_preflight_mode(warm,int(3.5*gib)-1,gib) is None
+    assert vision_preflight_mode({**warm,"unhealthy":True},4*gib,gib) is None
+    print("SWRLZ_NATIVE_VISION_PREFLIGHT_FIXTURES_OK",flush=True)
+
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
@@ -1205,26 +1235,32 @@ def deploy_native_worker(rev):
             changed.append(p)
         subprocess.run([PYTHON,"-c","from ovh_chat import app"],cwd=PREVIEW,check=True,timeout=45)
         restart()
-        # A healthy HTTP endpoint does not mean the resident vision service
-        # has finished prewarming. Do not let the synthetic text probes
-        # monopolize its shared CPU admission immediately after restart.
-        readiness_script="""import json, re, time
+        # A warm resident is preferred, not the only supported admission.
+        # This subprocess never loads models or changes service/lease state.
+        # The real native review below proves the actual warm or cold path.
+        import inspect
+        check_vision_preflight()
+        readiness_script=inspect.getsource(vision_preflight_mode)+"\n"+"""import json, re, time
 import swrlz_vision_runtime as rt
 deadline=time.monotonic()+120
+cold_samples=0
 while True:
-    info={"availableGiB":round(rt.available()/rt.GIB,3),"weightsReady":rt.ready(),"residentReady":rt.resident_pid() is not None,"unhealthy":rt.BAD_FILE.exists()}
+    available_bytes=rt.available()
+    info={"availableGiB":round(available_bytes/rt.GIB,3),"weightsReady":rt.ready(),"residentReady":rt.resident_pid() is not None,"unhealthy":rt.BAD_FILE.exists(),"readyMarker":rt.READY_FILE.exists()}
     try:
         diagnostic=json.loads(rt.DIAG_FILE.read_text())
         for k in ("stage","error"):
             value=diagnostic.get(k)
             if isinstance(value,str) and re.fullmatch(r"[A-Za-z0-9_]{1,80}",value):info[k]=value
     except (OSError,ValueError):pass
-    if info["residentReady"] and info["availableGiB"]>=3.5 and not info["unhealthy"]:
-        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info}),flush=True)
+    mode=vision_preflight_mode(info,available_bytes,rt.GIB)
+    cold_samples=cold_samples+1 if mode=="cold-eligible" else 0
+    if mode=="warm" or cold_samples>=3:
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info,"admission":mode}),flush=True)
         break
     if time.monotonic()>=deadline:
-        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info}),flush=True)
-        raise RuntimeError("Resident Vision not ready after restart")
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info,"admission":"blocked"}),flush=True)
+        raise RuntimeError("Neither warm nor cold Vision admission ready after restart")
     time.sleep(2)
 """
         subprocess.run([PYTHON,"-c",readiness_script],cwd=PREVIEW,check=True,timeout=140)
@@ -1404,8 +1440,12 @@ with sync_playwright() as pw:
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
-        if all(x.get("qualityReview",{}).get("verdict")=="unavailable" for x in (simple,first)):
-            raise RuntimeError("No real resident Vision review completed")
+        # Cold eligibility is not a completed review. Require a real matching
+        # receipt from one or both synthetic native assets, as before.
+        if not any(x.get("qualityReview",{}).get("verdict") in ("acceptable","revise")
+                   and x.get("qualityReview",{}).get("reviewedWireframeSha256")==x.get("wireframeSha256")
+                   and bool(x.get("wireframeSha256")) for x in (simple,first)):
+            raise RuntimeError("No real warm or sequential Vision review completed")
         print("SWRLZ_NATIVE_VISIBLE_ACTIVITY_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_VISUAL_REVIEW_LIVE_OK",flush=True)
         d=source(first)
