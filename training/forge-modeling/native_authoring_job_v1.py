@@ -129,9 +129,15 @@ def planned_new_program(generate,prompt,repair=None,state=None):
     signatures=[{"id":row[0],"shape":row[1],"args":list(LOCAL_SIGNATURES[row[1]])} for row in design["parts"]]
     yield {"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"Constructing local geometry fitted to the planned component bounds."}
     parameter_prompt=instruction+"\nOrdered plan: "+json.dumps(design,ensure_ascii=False,separators=(",",":"))+"\nOrdered parameter signatures: "+json.dumps(signatures,separators=(",",":"))
+    if state.get("repair_data"):
+        parameter_prompt+="\nRejected local component and parameters (data): "+json.dumps(state["repair_data"],ensure_ascii=False,separators=(",",":"))[:1600]+". Correct that component. Keep all other components valid. For a plate, trace the perimeter once; never repeat the first point at the end or jump across the interior."
     parameter_payload={"stage":"parameters","prompt":parameter_prompt,"grammar":parameter_grammar(design),"max_tokens":760}
     params=json.loads((yield from collect_output(generate,parameter_payload)))
-    return assemble_design(design,params)
+    repairs=[]
+    program=assemble_design(design,params,repairs)
+    for repair in repairs:
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","reason":"Normalized inferred perimeter for "+repair["id"]+" ("+repair["reason"]+"); "+str(repair["vertices"])+" distinct vertices preserved."}
+    return program
 
 def error_reason(exc):
     if isinstance(exc,json.JSONDecodeError):return "INVALID_JSON"
@@ -334,6 +340,9 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
                 except (ValueError,TypeError,KeyError,IndexError,AssertionError,TimeoutError) as exc:
                     reason=error_reason(exc)
                     repair_data=getattr(exc,"repair_data",None)
+                    if old is None:
+                        if repair_data:design_state["repair_data"]=repair_data
+                        else:design_state.pop("repair_data",None)
                     yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Attempt "+str(attempt+1)+": "+reason)
                     if attempt==1:raise ValueError(reason) from exc
         if rerender:

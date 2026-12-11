@@ -347,7 +347,45 @@ def parameter_grammar(design):
         lines.append("part-"+str(i)+' ::= "[" ws '+ ' "," ws '.join(sig)+' "]" ws')
     return "\n".join(lines)+"\n"
 
-def fitted_geometry(row,args):
+class LocalShapeError(ValueError):
+    """Preserve the exact failing component for inference repair."""
+    def __init__(self,reason,row,args):
+        super().__init__(reason)
+        self.repair_data={"id":row[0],"shape":row[1],"parameters":args}
+
+def normalize_local_plate(outline):
+    # Only inferred local shape parameters for a NEW asset use this repair.
+    # Explicit geometry operations and replacements remain strictly checked.
+    original=[]
+    for p in sequence(outline,3,24):
+        if not isinstance(p,list) or len(p)!=2:fail("PLATE_POINT")
+        original.append(tuple(scalar(v) for v in p))
+    pts=list(dict.fromkeys(original))
+    if len(pts)<3:fail("PLATE_DUPLICATE_POINT")
+    def orient(a,b,c):
+        return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    # A proper crossing admits a strictly shorter two-edge exchange.
+    # Preserve the unique point set; never invent a hull or substitute a box.
+    n=len(pts)
+    for _ in range(n*n):
+        crossed=False
+        for i in range(n):
+            for k in range(i+2,n):
+                if i==0 and k==n-1:continue
+                a,b,c,d=pts[i],pts[(i+1)%n],pts[k],pts[(k+1)%n]
+                if orient(a,b,c)*orient(a,b,d)<0 and orient(c,d,a)*orient(c,d,b)<0:
+                    pts[i+1:k+1]=reversed(pts[i+1:k+1])
+                    crossed=True
+                    break
+            if crossed:break
+        if not crossed:break
+    result=[list(p) for p in pts]
+    # Collinear touches, zero area, and unresolved crossings still fail.
+    mesh_plate(result,.1,0)
+    assert set(pts)==set(original)
+    return result
+
+def fitted_geometry(row,args,repairs=None):
     ident,shape,shade,mat,center,size=row
     center=vec(center);size=vec(size,True)
     if not isinstance(args,list) or len(args)!=len(LOCAL_SIGNATURES[shape]):fail("PARAMETER_ARITY_"+shape.upper())
@@ -365,6 +403,13 @@ def fitted_geometry(row,args):
         "plate":lambda:[args[0],.1,0],
         "helix":lambda:[[0,0,0],1,.2,args[0],.025],
     }[shape]()
+    if shape=="plate":
+        try:mesh_plate(local[0],.1,0)
+        except ValueError as exc:
+            if str(exc) not in ("PLATE_DUPLICATE_POINT","PLATE_SELF_INTERSECTION"):raise
+            corrected=normalize_local_plate(local[0])
+            local=[corrected,.1,0]
+            if repairs is not None:repairs.append({"id":ident,"reason":str(exc),"vertices":len(corrected)})
     p=geometry(expand([shape,ident,PALETTE.get(shade,shade),mat,*local]))
     xyz=p["topologyMesh"]["positions"]
     for axis in range(3):
@@ -374,13 +419,16 @@ def fitted_geometry(row,args):
             xyz[i]=round(center[axis]+size[axis]*((xyz[i]-lo)/(hi-lo)-.5),5)
     return p
 
-def assemble_design(design,parameters):
+def assemble_design(design,parameters,repairs=None):
     if not isinstance(parameters,dict) or set(parameters)!={"params"}:fail("PARAMETER_SHAPE")
     rows=parameters["params"]
     if not isinstance(rows,list) or len(rows)!=len(design["parts"]):fail("PARAMETER_COUNT")
     ops=[]
     for row,args in zip(design["parts"],rows):
-        p=fitted_geometry(row,args)
+        try:p=fitted_geometry(row,args,repairs)
+        except ValueError as exc:
+            if not re.fullmatch(r"[A-Z_]{1,80}",str(exc)):raise
+            raise LocalShapeError(str(exc),row,copy.deepcopy(args)) from exc
         # This is trusted interpreter output, not a model-supplied native mesh.
         ops.append({"op":"fitted","part":p})
     return {"name":design["name"],"ops":ops}
@@ -631,6 +679,24 @@ def selftest():
     try:mesh_plate([[0,0],[1,1],[1,0],[0,1]],.1,0)
     except ValueError as exc:assert str(exc)=="PLATE_SELF_INTERSECTION"
     else:raise AssertionError("self intersecting outline accepted")
+    # Deterministic local-only perimeter recovery, including a repeated
+    # closing point. Explicit plate operations must still reject crossings.
+    crossed=[[0,0],[1,1],[1,0],[0,1],[0,0]]
+    fixed=normalize_local_plate(crossed)
+    assert len(fixed)==4 and {tuple(x) for x in fixed}=={tuple(x) for x in crossed}
+    concave=[[0,0],[2,0],[2,2],[1,1],[0,2]]
+    assert normalize_local_plate(concave)==concave
+    plan={"name":"Panel","parts":[["panel","plate","gold","metal",[0,1,0],[2,1,.1]]]}
+    repaired=[]
+    program=assemble_design(plan,{"params":[[crossed]]},repaired)
+    pdoc,stats,_,_=apply(program,trusted_fitted=True)
+    assert stats["parts"]==1 and stats["triangles"]==12 and len(repaired)==1
+    assert pdoc["parts"][0]["id"]=="panel"
+    try:assemble_design(plan,{"params":[[[[0,0],[1,0],[2,0]]]]})
+    except LocalShapeError as exc:
+        assert str(exc)=="PLATE_AREA" and exc.repair_data["id"]=="panel"
+    else:raise AssertionError("zero-area outline accepted")
+    print("SWRLZ_NATIVE_PLATE_RECOVERY_FIXTURES_OK")
     for is_revision in (False,True):
         grammar=modeling_grammar(is_revision)
         assert grammar.startswith("root ::=")
