@@ -14,8 +14,61 @@ def status(port,route):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/{route}",timeout=3) as r:return r.status
     except urllib.error.HTTPError as e:return e.code
     except OSError:return None
+def memory_inventory():
+    """Read-only capacity evidence. Never read process args, env, or user data."""
+    from collections import Counter
+    allowed={"MemTotal","MemAvailable","AnonPages","Cached","SReclaimable","SwapTotal","SwapFree","Shmem"}
+    mem={}
+    for row in Path("/proc/meminfo").read_text().splitlines():
+        key,_,value=row.partition(":")
+        if key in allowed:mem[key]=round(int(value.split()[0])/1024,1)
+    emit("MEMORY_HOST",mem)
+    units=("swrlz-inference.service","swrlz-chat-preview.service",
+           "postgresql@15-swrlzaccounts.service","nginx.service")
+    for unit in units:
+        state=show(unit,"ActiveState","MainPID","MemoryCurrent","MemoryPeak","MemorySwapCurrent","TasksCurrent")
+        values={}
+        for key in ("MemoryCurrent","MemoryPeak","MemorySwapCurrent"):
+            value=state.get(key,"")
+            if value.isdecimal() and int(value)<2**63:
+                values[key+"MiB"]=round(int(value)/1024**2,1)
+        emit("MEMORY_UNIT",{"unit":unit,"active":state.get("ActiveState")=="active",**values})
+    # RSS can double-count shared pages; prefer proportional/anonymous values
+    # for readable processes. Report only allowlisted executable families.
+    groups={}
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdecimal():continue
+        try:
+            fields=dict(row.split(":",1) for row in (proc/"status").read_text().splitlines() if ":" in row)
+            name=fields.get("Name","").strip()
+            family=("llama-server" if name=="llama-server" else
+                    "chromium" if name in ("chromium","chrome","chrome_crashpad") else
+                    "python" if name.startswith(("python","uvicorn")) else
+                    "postgres" if name=="postgres" else "other")
+            def kib(key):return int(fields.get(key,"0").split()[0])
+            rss=kib("VmRSS")
+            if rss==0:continue
+            key=family
+            try:
+                cgroup=(proc/"cgroup").read_text()
+                unit=next((u for u in units if "/"+u in cgroup),None)
+                if unit:key=unit+"/"+family
+            except OSError:pass
+            g=groups.setdefault(key,Counter())
+            g.update(count=1,rssKiB=rss,anonKiB=kib("RssAnon"),swapKiB=kib("VmSwap"))
+            try:
+                sm=dict(row.split(":",1) for row in (proc/"smaps_rollup").read_text().splitlines() if ":" in row)
+                g.update(pssKiB=int(sm["Pss"].split()[0]),pssCount=1)
+            except (OSError,ValueError,KeyError):pass
+        except (OSError,ValueError,IndexError):continue
+    for group,stats in sorted(groups.items(),key=lambda x:x[1]["anonKiB"],reverse=True)[:15]:
+        emit("MEMORY_GROUP",{"group":group,"count":stats["count"],"rssMiB":round(stats["rssKiB"]/1024,1),
+             "anonMiB":round(stats["anonKiB"]/1024,1),"swapMiB":round(stats["swapKiB"]/1024,1),
+             "pssMiB":round(stats["pssKiB"]/1024,1) if stats["pssCount"] else None,"pssCount":stats["pssCount"]})
+
 def main():
     assert os.geteuid()!=0
+    memory_inventory()
     rc,out=run("/usr/bin/systemctl","list-units","--type=service","--all","--no-legend","--plain")
     units=[x.split()[0] for x in out.splitlines() if x and re.match(r"^[\w.@-]+\.service$",x.split()[0]) and re.search(r"swrlz|llama|postgres|nginx|redis",x.split()[0],re.I)]
     props=("Id","LoadState","ActiveState","SubState","UnitFileState","FragmentPath","DropInPaths","Transient","MainPID","User","Group","Type","Restart","RestartUSec","WorkingDirectory","EnvironmentFiles","After","Requires","Wants","WantedBy","PartOf")
