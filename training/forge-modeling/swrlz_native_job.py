@@ -140,7 +140,47 @@ def startup_failure_details(raw):
     safe.update({k:d[k] for k in counts if type(d.get(k)) is int and 0<=d[k]<=100})
     return " "+",".join(k+"="+str(int(v)) for k,v in safe.items()) if safe else ""
 
+class NativeMemoryPressure(MemoryError):
+    """Transient host capacity loss, not a rejected geometry candidate."""
+
+def _wait_render_headroom(rt,*,clock=time.monotonic,sleep=time.sleep):
+    # No worker or Vision lease is held here. The existing resident manager
+    # may reclaim idle memory using its normal eviction policy.
+    deadline=clock()+30
+    stable=0
+    last_report=None
+    while True:
+        available=rt.available()
+        stable=stable+1 if available>=int(3.5*rt.GIB) else 0
+        if stable>=3:return
+        now=clock()
+        if now>=deadline:
+            yield status("NATIVE_MODEL_RENDER_REJECTED","NATIVE_RENDER_MEMORY_PRESSURE stage=admission availableGiB="+str(round(available/rt.GIB,3)))
+            raise NativeMemoryPressure("NATIVE_RENDER_MEMORY_PRESSURE")
+        if last_report is None or now-last_report>=4:
+            yield status("NATIVE_MODEL_MEMORY_WAIT","Waiting for stable renderer memory headroom; availableGiB="+str(round(available/rt.GIB,3)))
+            last_report=now
+        sleep(1)
+
+def _capture_with_recovery(family,revision,capture,wait_headroom):
+    if family!="authored":return (yield from capture(family,revision))
+    yield from wait_headroom()
+    try:
+        return (yield from capture(family,revision))
+    except NativeMemoryPressure:
+        # The first worker has already stopped and released its locks.
+        # Retry only the identical validated document, once. Do not send
+        # memory errors into the geometry-repair inference loop.
+        yield status("NATIVE_MODEL_MEMORY_RETRY","Renderer stopped safely under memory pressure; waiting to retry the same verified source once.")
+    yield from wait_headroom()
+    return (yield from capture(family,revision))
+
 def capture_native_packet(family,revision):
+    if family!="authored":return (yield from _capture_native_packet_once(family,revision))
+    import swrlz_vision_runtime as rt
+    return (yield from _capture_with_recovery(family,revision,_capture_native_packet_once,lambda:_wait_render_headroom(rt)))
+
+def _capture_native_packet_once(family,revision):
     """Own one renderer admission; release it before any further inference.
 
     For native authored assets, preserve resident Vision through a bounded
@@ -159,7 +199,7 @@ def capture_native_packet(family,revision):
             vision_fd=vision_rt.lease(wait=2)
             if vision_fd is None:raise BlockingIOError("VISION_RENDER_LEASE_BUSY")
             if vision_rt.available()<int(3*vision_rt.GIB):
-                raise ValueError("NATIVE_RENDER_MEMORY_PRESSURE")
+                raise NativeMemoryPressure("NATIVE_RENDER_MEMORY_PRESSURE")
         yield status("NATIVE_MODEL_BUILD","Opening the isolated native renderer.")
         if not BROWSER_PYTHON.is_file() or not (HERE/"swrlz_native_worker.py").is_file():
             raise RuntimeError("Native worker installation missing")
@@ -193,7 +233,7 @@ def capture_native_packet(family,revision):
                     yield status("NATIVE_MODEL_RENDER_REJECTED",
                                  "NATIVE_RENDER_MEMORY_PRESSURE stage="+last_stage+
                                  " availableGiB="+str(round(vision_rt.available()/vision_rt.GIB,3)))
-                    raise MemoryError("NATIVE_RENDER_MEMORY_PRESSURE")
+                    raise NativeMemoryPressure("NATIVE_RENDER_MEMORY_PRESSURE")
                 now=time.monotonic()
                 if now-started>WORKER_DEADLINE:
                     yield status("NATIVE_MODEL_RENDER_REJECTED",
@@ -210,6 +250,7 @@ def capture_native_packet(family,revision):
                 available=round(vision_rt.available()/vision_rt.GIB,3) if vision_rt is not None else 0
                 yield status("NATIVE_MODEL_RENDER_REJECTED",
                              code+" stage="+stage+" availableGiB="+str(available)+startup_failure_details(raw))
+                if code=="NATIVE_RENDER_MEMORY_PRESSURE":raise NativeMemoryPressure(code)
                 raise RuntimeError(code)
             packet=packet_from_output(raw)
             if not packet.get("wireframeJpeg"):raise ValueError("Native wireframe capture missing")
@@ -493,4 +534,45 @@ if __name__=="__main__":
     assert not refinement_improved({**review,"verdict":"unavailable"},comparison,baseline,candidate)
     assert not refinement_improved(review,{**comparison,"candidatePreviewSha256":"d"*64},baseline,candidate)
     assert not refinement_improved({**review,"reviewedWireframeSha256":"d"*64},comparison,baseline,candidate)
+    # Deterministic capacity and retry fixtures; no browser, RAM allocation,
+    # process termination or production resident needed.
+    from types import SimpleNamespace
+    def drain(iterator):
+        events=[]
+        try:
+            while True:events.append(next(iterator))
+        except StopIteration as done:return events,done.value
+    now=[0]
+    samples=iter([3,3.6,3.4,3.6,3.6,3.6])
+    fake=SimpleNamespace(GIB=1024,available=lambda:int(next(samples)*1024))
+    events,_=drain(_wait_render_headroom(fake,clock=lambda:now[0],sleep=lambda seconds:now.__setitem__(0,now[0]+seconds)))
+    assert now[0]==5 and events[0]["phase"]=="NATIVE_MODEL_MEMORY_WAIT"
+    now[0]=0
+    fake.available=lambda:2*fake.GIB
+    try:drain(_wait_render_headroom(fake,clock=lambda:now[0],sleep=lambda seconds:now.__setitem__(0,now[0]+seconds)))
+    except NativeMemoryPressure:assert now[0]==30
+    else:raise AssertionError("Capacity wait did not fail closed")
+    calls=[];waits=[];revision={"raw":b"immutable"}
+    def waiting():
+        waits.append(True)
+        yield status("NATIVE_MODEL_MEMORY_WAIT","fixture")
+    def capture(family,source):
+        assert source is revision
+        calls.append(family)
+        if len(calls)==1:raise NativeMemoryPressure("NATIVE_RENDER_MEMORY_PRESSURE")
+        yield status("NATIVE_MODEL_RENDER","fixture")
+        return {"verified":True}
+    events,result=drain(_capture_with_recovery("authored",revision,capture,waiting))
+    assert result=={"verified":True} and len(calls)==len(waits)==2
+    assert sum(e["phase"]=="NATIVE_MODEL_MEMORY_RETRY" for e in events)==1
+    for error,expected in ((NativeMemoryPressure("NATIVE_RENDER_MEMORY_PRESSURE"),2),(ValueError("INVALID_GEOMETRY"),1)):
+        calls.clear();waits.clear()
+        def rejected(family,source):
+            calls.append(source)
+            if False:yield
+            raise error
+        try:drain(_capture_with_recovery("authored",revision,rejected,waiting))
+        except (MemoryError,ValueError) as exc:assert exc is error and len(calls)==expected
+        else:raise AssertionError("Unverified packet accepted")
+    print("SWRLZ_NATIVE_MEMORY_RECOVERY_FIXTURES_OK")
     print("SWRLZ_NATIVE_JOB_FIXTURES_OK")
