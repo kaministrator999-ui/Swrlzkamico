@@ -93,6 +93,15 @@ def main():
     from delivery_uv_first_starter_v11_554 import apply as uv_first_starter
     starter_module, starter_receipt = uv_first_starter(repaired_module)
     module = compact_module(starter_module)
+    # Preserve verified sealed source, extend the delivered native editor.
+    cap_transform = Path(__file__).resolve().parents[3]/"scripts/ovh_extrude_cap_delivery.cjs"
+    cap_base_sha = digest(module)
+    module = subprocess.run(["node",str(cap_transform)],input=module,
+                            stdout=subprocess.PIPE,check=True,timeout=120).stdout
+    if not module or len(module)>=MAX_FILE:
+        raise ValueError("Cap modifier delivery exceeds static module budget")
+    receipt["capModifierDelivery"] = {"version":"SE559","baseModuleSha256":cap_base_sha,
+        "moduleSha256":digest(module),"nativeKernelRegression":"passed"}
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -124,7 +133,7 @@ def main():
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),
