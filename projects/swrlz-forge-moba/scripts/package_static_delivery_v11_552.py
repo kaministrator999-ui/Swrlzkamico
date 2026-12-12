@@ -102,6 +102,16 @@ def main():
         raise ValueError("Cap modifier delivery exceeds static module budget")
     receipt["capModifierDelivery"] = {"version":"SE559","baseModuleSha256":cap_base_sha,
         "moduleSha256":digest(module),"nativeKernelRegression":"passed"}
+    # SE560: browser-verified scoped stacking fix; no geometry or source-seal changes.
+    menu_css = b"""<style id="se560-menu-layer">
+html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-body>#se474ToolFlyout{z-index:10000!important}
+html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-body>#se474SpecificModes{z-index:9998!important}
+html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-body>#se477SelectionShapes{z-index:9999!important}
+</style>"""
+    if served.count(b'</head>') != 1 or b'id="se560-menu-layer"' in served:
+        raise ValueError("Unexpected SE560 menu layer delivery anchor")
+    served = served.replace(b'</head>', menu_css+b'</head>', 1)
+    receipt["menuLayerDelivery"] = {"version":"SE560","cssSha256":digest(menu_css)}
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -133,7 +143,7 @@ def main():
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),

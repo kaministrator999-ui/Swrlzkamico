@@ -54,6 +54,7 @@ jobs:
             SWRLZ_TEST_ORIGIN=https://kamiloki-swrlz-forge-moba.static.hf.space node projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs dist/engine-runtime engine-qa/control || true
             exit 1
           fi
+          node projects/swrlz-forge-moba/tests/ovh_extrude_cap_browser.cjs dist/engine-runtime engine-qa/extrude
           python scripts/ovh_engine_stage_runtime.py dist/engine-runtime engine-qa "$GITHUB_SHA" "$GITHUB_RUN_ID"
       - name: Preserve browser evidence
         if: always()
