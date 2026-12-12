@@ -63,7 +63,7 @@ jobs:
           const path=require('node:path'),root=path.resolve('dist/engine-runtime');
           const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
           await page.route(u=>u.origin===origin,async route=>{
-            const rel=decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\\/+/,'')||'index.html';
+            const rel=decodeURIComponent(new URL(route.request().url()).pathname).split('/').filter(Boolean).join('/')||'index.html';
             const f=path.resolve(root,rel);
             if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return route.fulfill({status:404,body:'Not found'});
             return route.fulfill({status:200,body:fs.readFileSync(f),contentType:mime[path.extname(f)]||'application/octet-stream'});
