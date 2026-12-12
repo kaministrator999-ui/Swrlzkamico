@@ -1,12 +1,12 @@
 {
-  "reason": "Owner screenshot: Chrome pointer-lock notification during Bluetooth mouse gizmo drag, selected roof teleports; stage v11.558 device-capability correction",
+  "reason": "SE559: integrate cap scaling, local width and height, offsets, tilt, segments and taper into existing Extrude face flyout",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Sealed 529-patch source and v11.556/557/558 regressions including spoofed desktop UA on Android, browser starter/UV QA. Publication gated by root-owned approved source hash.",
-  "attempt": 7,
-  "authorization": "Explicit owner request in this conversation: update main, use GitHub manual OVH deployment to new server, verify live result.",
-  "previousFailure": "v11.557 model still teleported because Chrome Desktop site activated pointer lock despite Android user agent guard.",
-  "sourceCommit": "8ef602704ebc3c42c110e96c8c102af2f3f5b42a",
+  "validation": "8 native geometry regression cases passed against actual staged runtime; rebuild exact approved sealed base, apply documented delivery transform, validate again, require Chromium real starter card QA, then promote via restricted OVH runtime gate.",
+  "attempt": 8,
+  "authorization": "Owner requested §E extrusion enhancement through GitHub. Existing runtime staging and promotion workflow only.",
+  "previousFailure": "Guided extrusion depth changes discarded cap transforms; modifiers were outside the guided flyout.",
+  "sourceCommit": "7e4226e8ea4dcbddf628123cb3c27226a5f09ccf",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "patches/v11_558_touch_capability_pointer_lock_guard.py"
+  "hotfix": "scripts/ovh_extrude_cap_delivery.cjs"
 }
