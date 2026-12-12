@@ -112,6 +112,15 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         raise ValueError("Unexpected SE560 menu layer delivery anchor")
     served = served.replace(b'</head>', menu_css+b'</head>', 1)
     receipt["menuLayerDelivery"] = {"version":"SE560","cssSha256":digest(menu_css)}
+    # SE561: first-class primitive cards, using the existing native workshop.
+    quick_root = Path(__file__).resolve().parents[1]/"runtime"
+    quick_js = (quick_root/"model_mesh_quick_create_v11_561.js").read_bytes()
+    quick_css = (quick_root/"model_mesh_quick_create_v11_561.css").read_bytes()
+    module += b"\n;"+quick_js
+    served = served.replace(b'</head>', b'<style id="se561-primitive-style">'+quick_css+b'</style></head>', 1)
+    if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
+        raise ValueError("SE561 delivery exceeds file budget")
+    receipt["primitiveQuickCreateDelivery"] = {"version":"SE561","jsSha256":digest(quick_js),"cssSha256":digest(quick_css)}
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -143,7 +152,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),

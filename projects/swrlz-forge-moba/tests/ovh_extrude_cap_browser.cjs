@@ -26,7 +26,25 @@ if(await page.locator('#se476StartupGate').isVisible())await click('#se476Contin
 await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.finished&&window.SWYRL_ENGINE_PROGRESSIVE_RAIL_475?.inspect?.()?.mounted,null,{timeout:30000});
 if(await page.locator('#seReleaseNotesDialog[open]').count())await click('#seReleaseNotesClose');
 check('native runtime boot',await page.evaluate(()=>!!window.SWYRL_ENGINE_MODEL_WORKSHOP));
-const created=await page.evaluate(()=>window.SWYRL_ENGINE_MODEL_WORKSHOP.create('box'));check('native cube fixture',created?.ok);
+const meshes=page.locator('#modelAtelierToolRail > button').filter({hasText:/^Meshes$/}).first();
+let prior=(await inspect()).selection.partId;
+for(const [kind,name] of [['sphere','Sphere'],['cylinder','Cylinder'],['cone','Cone'],['box','Cube']]){
+ await meshes.click({timeout:12000});
+ const card=page.locator('#se561PrimitiveGrid button[data-se561-primitive="'+kind+'"]');
+ await card.waitFor({state:'visible',timeout:12000});
+ if(kind==='sphere'){
+  check('four illustrated primitive cards',await page.locator('#se561PrimitiveGrid button svg').count()===4);
+  await shot('meshes-create-menu');
+ }
+ check('visible '+name+' label',(await card.innerText()).trim()===name);
+ await card.click({timeout:12000});
+ await page.waitForFunction(old=>{const s=window.SWYRL_ENGINE_MODEL_WORKSHOP.inspect().selection;return !!s.partId&&s.partId!==old&&s.mode==='mesh'&&s.triangleCount>0},prior,{timeout:12000});
+ const selected=(await inspect()).selection;
+ check('created '+name+' through two-click UI',selected.name.startsWith(name)&&selected.partId!==prior);
+ prior=selected.partId;
+ check('primitive menu closes after creation',await page.locator('#se474ToolFlyout').isHidden());
+ await shot('created-'+kind);
+}
 await page.locator('#modelAtelierToolRail > button').filter({hasText:/^Sculpt$/}).first().click({timeout:12000});await shot('sculpt-menu');
 const hit=await page.locator('#se474ToolFlyout button[data-se474-value="Extrude"]').evaluate(el=>{const r=el.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {clickable:el.contains(p),hit:p?.outerHTML.slice(0,200),layer:getComputedStyle(el.closest('#se474ToolFlyout')).zIndex,scene:getComputedStyle(document.querySelector('.atelier-scene')).zIndex}});report.menuHit=hit;console.log(cfg.name,'menu hit',JSON.stringify(hit));check('Extrude button owns pointer target',hit.clickable);
 await click('#se474ToolFlyout button[data-se474-value="Extrude"]');await shot('extrude-selection');
