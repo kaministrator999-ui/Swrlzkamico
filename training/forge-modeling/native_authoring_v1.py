@@ -579,7 +579,6 @@ def parse(text):
     if not isinstance(p,dict) or set(p)-{"name","ops"} or not isinstance(p.get("ops"),list) or len(p["ops"])>MAX_PARTS:fail("PROGRAM_SHAPE")
     return p
 STUDIO_FLOOR=.04
-MAX_REFINEMENT_FLOOR_LIFT=.05
 
 class StudioFloorError(ValueError):
     def __init__(self,part,operation=None):
@@ -639,18 +638,27 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
         if len(parts)>64:fail("PART_BUDGET")
     if not parts:fail("EMPTY_MODEL")
     if model:
-        # The original first draft has a global floor offset. Revisions
-        # cannot lift that whole asset without altering unaffected parts.
-        # Only a small placement error on a genuinely new component may be
-        # corrected automatically, with a receipt; never move existing parts.
+        # Repair the actual mesh bounds after all coordinated edits. Both
+        # additions and existing geometry edits can penetrate the floor.
+        # Move only the offending edited component by the minimum required
+        # vertical displacement (plus a precision guard), preserving shape,
+        # horizontal placement, identity, and all unrelated parts.
+        # Strict callers without the authoring repair policy still fail.
+        pending_floor_repairs=[]
         for id,p in parts.items():
-            low=min(p["topologyMesh"]["positions"][1::3])+p["position"][1]
+            local_min=min(p["topologyMesh"]["positions"][1::3])
+            low=local_min+p["position"][1]
             if low>=STUDIO_FLOOR:continue
-            delta=STUDIO_FLOOR-low
-            if refinement and floor_repairs is not None and id not in original and delta<=MAX_REFINEMENT_FLOOR_LIFT+1e-9:
-                shift=math.ceil((delta+.00001)*100000)/100000
-                p["position"][1]=round(p["position"][1]+shift,5)
-                floor_repairs.append({"id":id,"upwardShift":shift,"priorStudioMinY":round(low,5)})
+            before=original.get(id)
+            spatially_edited=id in touched and (before is None or
+                p["topologyMesh"]!=before["topologyMesh"] or p["position"]!=before["position"])
+            if refinement and floor_repairs is not None and spatially_edited:
+                old_y=p["position"][1]
+                p["position"][1]=round(math.ceil((STUDIO_FLOOR-local_min+.00001)*100000)/100000,5)
+                pending_floor_repairs.append({"id":id,"op":touched[id],
+                    "upwardShift":round(p["position"][1]-old_y,5),
+                    "priorStudioMinY":round(low,5),
+                    "correctedStudioMinY":round(local_min+p["position"][1],5)})
             else:raise StudioFloorError(p,touched.get(id))
     if model:
         model["parts"]=list(parts.values())
@@ -671,6 +679,8 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
         if sum(len(p["topologyMesh"]["positions"])//3 for p in model["parts"])>10000:fail("VERTEX_BUDGET")
         if len(json.dumps(model,ensure_ascii=False,separators=(",",":")).encode())>=200000:fail("NATIVE_JSON_BUDGET")
         fail("INVALID_NATIVE_TOPOLOGY")
+    if prior is not None and floor_repairs is not None:
+        floor_repairs.extend(pending_floor_repairs)
     changed=sorted(k for k in original.keys()&parts.keys() if original[k]!=parts[k])
     return model,stats,raw,{"changedPartIds":changed,"addedPartIds":sorted(parts.keys()-original.keys()),"removedPartIds":sorted(original.keys()-parts.keys()),"preservedParts":len(original.keys()&parts.keys())-len(changed)}
 # Bounded procedural UV paint, not generated image files or PBR claims.
@@ -731,7 +741,10 @@ def context(prior):
     rows=[]
     for p in prior["parts"]:
         xyz=p["topologyMesh"]["positions"]
-        rows.append({"id":p["id"],"name":p["name"],"group":p["group"],"color":p["color"],"material":p["material"],"position":p["position"],"bounds":[[round(min(xyz[k::3]),3),round(max(xyz[k::3]),3)] for k in range(3)]})
+        bounds=[[min(xyz[k::3]),max(xyz[k::3])] for k in range(3)]
+        rows.append({"id":p["id"],"name":p["name"],"group":p["group"],"color":p["color"],"material":p["material"],"position":p["position"],
+                     "bounds":[[round(v,5) for v in axis] for axis in bounds],
+                     "studioBounds":[[round(v+p["position"][k],5) for v in axis] for k,axis in enumerate(bounds)]})
     return json.dumps(rows,ensure_ascii=False,separators=(",",":"))
 def selftest():
     plan={"name":"synthetic fixture","ops":[{"op":"box","id":"base","group":"Base","center":[0,0.2,0],"size":[1,.4,1],"color":"#aabbcc","material":"metal"},{"op":"ellipsoid","id":"orb","group":"Core","center":[0,1,0],"radii":[.2,.3,.2],"color":"#1122aa","material":"gloss"},{"op":"tube","id":"trim","group":"Trim","points":[[0,.5,0],[.3,.7,0],[.5,.9,.1]],"radius":.03,"sides":8,"color":"#aaccaa","material":"silk"}]}
@@ -765,13 +778,35 @@ def selftest():
     assert doc==before and lifted["parts"][:3]==doc["parts"] and delta["addedPartIds"]==["add1-1-foot"]
     assert len(fixes)==1 and fixes[0]["id"]=="add1-1-foot"
     assert .04<=lifted["parts"][-1]["position"][1]<=.05
-    for program in ({"ops":[["translate","base",[0,-.1,0]]]},
-                    {"ops":[["box","add1-1-foot","#1122aa","matte",[0,-.1,0],[.1,.2,.1]]]}):
-        try:apply(program,doc,refinement=True,floor_repairs=[])
-        except StudioFloorError as exc:
-            assert exc.repair_data["studioMinY"]<.04 and exc.repair_data["requiredUpwardShift"]>0
-        else:raise AssertionError("Large floor violation or old-part movement accepted")
-        assert doc==before
+    # Four independent placements, including existing-part replacement,
+    # resizing and a larger translation, must be repaired without retries.
+    edits={"ops":[["translate","base",[.15,-.3,0]],
+                  ["resize","orb",[1,5,1]],
+                  ["replace:box","trim","#aaccaa","silk",[.5,-.2,.1],[.1,.4,.1]],
+                  ["box","add1-1-foot","#1122aa","matte",[.2,-.4,.3],[.1,.2,.1]]]}
+    fixes=[]
+    grounded,_,_,receipt=apply(edits,doc,refinement=True,floor_repairs=fixes)
+    assert {f["id"] for f in fixes}=={"base","orb","trim","add1-1-foot"}
+    assert all(f["correctedStudioMinY"]>=STUDIO_FLOOR and f["upwardShift"]>0 for f in fixes)
+    assert receipt["changedPartIds"]==["base","orb","trim"] and receipt["addedPartIds"]==["add1-1-foot"]
+    assert grounded["parts"][0]["topologyMesh"]==doc["parts"][0]["topologyMesh"]
+    assert grounded["parts"][0]["position"][0]==.15
+    assert doc==before
+    fixes=[]
+    one,_,_,receipt=apply({"ops":[["translate","base",[0,-.2,0]]]},doc,refinement=True,floor_repairs=fixes)
+    assert one["parts"][1:]==doc["parts"][1:] and receipt["preservedParts"]==2
+    assert json.loads(context(one))[0]["studioBounds"][1][0]>=STUDIO_FLOOR
+    try:apply({"ops":[["translate","base",[0,-.2,0]]]},doc)
+    except StudioFloorError as exc:
+        assert exc.repair_data["studioMinY"]<.04 and exc.repair_data["requiredUpwardShift"]>0
+    else:raise AssertionError("Strict placement accepted below-floor geometry")
+    # No repair of an unrelated, pre-existing invalid component.
+    invalid=copy.deepcopy(doc);invalid["parts"][0]["position"][1]=-1
+    fixes=[]
+    try:apply({"ops":[["recolor","orb","#ff0000"]]},invalid,refinement=True,floor_repairs=fixes)
+    except StudioFloorError:assert not fixes
+    else:raise AssertionError("Unrelated invalid component silently moved")
+    print("SWRLZ_NATIVE_FLOOR_CORRECTION_FIXTURES_OK")
     batch={"ops":[["box","add1-"+str(n)+"-detail","#1122aa","matte",[0,.5+n*.1,0],[.1,.1,.1]] for n in range(1,7)]}
     multi,_,_,delta=apply(batch,doc,refinement=True,floor_repairs=[])
     assert len(delta["addedPartIds"])==6 and multi["parts"][:len(doc["parts"])]==doc["parts"]

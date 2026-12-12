@@ -78,7 +78,7 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
         ids=[p["id"] for p in prior["parts"]]
         stem=refinement_id_prefix(ids)
         payload["grammar"]=modeling_grammar(True,ids)
-        payload["prompt"]+="\nUse as many coordinated operations as the existing 32-operation, token and mesh budgets permit. New geometry in operation slot N uses IDs beginning "+stem+"N- (replace N with that operation's one-based position). Replace or edit only a listed existing ID. No removal or editing newly added IDs in this batch. Bounds are local; add position to get studio coordinates. For NEW geometry use studio coordinates; for REPLACEMENT use existing local coordinates, retaining its position. Every part must have minimum studio Y >= 0.04 (for ellipsoid center Y minus Y radius; for box center Y minus half height; for tube include radius). Correct the actual placement, not unrelated geometry."
+        payload["prompt"]+="\nUse as many coordinated operations as the existing 32-operation, token and mesh budgets permit. New geometry in operation slot N uses IDs beginning "+stem+"N- (replace N with that operation's one-based position). Replace or edit only a listed existing ID. No removal or editing newly added IDs in this batch. bounds are local; studioBounds already include position and are the actual studio bounds. For NEW geometry use studio coordinates; for REPLACEMENT use existing local coordinates, retaining its position. Every part must have minimum studio Y >= 0.04 (for ellipsoid center Y minus Y radius; for box center Y minus half height; for tube include radius). For ground-contact parts use studio Y 0.04 for the bottom, not the center. Align adjoining components using studioBounds. The compiler repairs floor penetration of edited geometry by minimum upward translation; plan joint placement accurately rather than relying on correction. Correct the actual placement, not unrelated geometry."
     if limit is not None:payload["max_tokens"]=limit
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
@@ -365,7 +365,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         for item in rejected:
             yield status("NATIVE_MODEL_LOCAL_EDIT_REJECTED","Skipped component "+item["id"]+": "+item["reason"]+". Other valid edits retained in scratch candidate.")
         for fix in floor_repairs:
-            yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","New component "+fix["id"]+" lifted "+str(fix["upwardShift"])+" native units to the studio floor.")
+            yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","Corrected component "+fix["id"]+": raised "+str(fix["upwardShift"])+" native units (minimum Y "+str(fix["priorStudioMinY"])+" → "+str(fix["correctedStudioMinY"])+"). Geometry retained.")
         old={p["id"]:p for p in doc["parts"]}
         new_ids={p["id"] for p in new["parts"]}
         if old.keys()-new_ids:raise ValueError("REVIEW_REMOVED_COMPONENT")
@@ -425,7 +425,7 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
                     import gzip,base64
                     if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
                     for fix in floor_repairs:
-                        yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","New component "+fix["id"]+" lifted "+str(fix["upwardShift"])+" native units to the studio floor.")
+                        yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","Corrected component "+fix["id"]+": raised "+str(fix["upwardShift"])+" native units (minimum Y "+str(fix["priorStudioMinY"])+" → "+str(fix["correctedStudioMinY"])+"). Geometry retained.")
                     break
                 except (ValueError,TypeError,KeyError,IndexError,AssertionError,TimeoutError) as exc:
                     reason=error_reason(exc)
@@ -803,6 +803,17 @@ def selftest():
     assert staged["parts"][0]==doc["parts"][0]
     assert abs(staged["parts"][1]["position"][1]-doc["parts"][1]["position"][1]-.1)<1e-6
     assert json.dumps(doc,sort_keys=True)==before
+    # Four floor-penetrating leg edits should remain one coordinated
+    # candidate, not four skipped components or a new inference request.
+    leg_ops=[["box","add1-"+str(n)+"-leg","#1122aa","matte",[x,-.25,z],[.1,.6,.1]]
+             for n,(x,z) in enumerate(((-.3,-.3),(.3,-.3),(-.3,.3),(.3,.3)),1)]
+    staged,_,_,fixes,rejected=apply_targeted_refinement({"ops":leg_ops},doc)
+    assert not rejected and len(fixes)==4 and len(staged["parts"])==len(doc["parts"])+4
+    assert staged["parts"][:len(doc["parts"])]==doc["parts"]
+    revised_legs,_,_,fixes,rejected=apply_targeted_refinement({"ops":[["translate",op[1],[0,-.4,0]] for op in leg_ops]},staged)
+    assert not rejected and len(fixes)==4
+    assert revised_legs["parts"][:len(doc["parts"])]==doc["parts"]
+    assert all(f["correctedStudioMinY"]>=.04 for f in fixes)
     print("SWRLZ_NATIVE_LOCAL_EDIT_TRANSACTION_FIXTURES_OK")
     revised=json.loads(replacement["raw"])
     orig=next(p for p in doc["parts"] if p["id"]=="orb")
