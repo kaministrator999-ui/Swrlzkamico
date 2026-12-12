@@ -3,10 +3,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const engine='https://swrlz-engine.duckdns.org',chat='https://swrlz-chat.duckdns.org:8443';
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
 exports.verify=async function(browser,root,out){
- const configs=[{name:'phone',width:412,height:915,isMobile:true,hasTouch:true},{name:'desktop',width:1440,height:900,isMobile:false,hasTouch:false},{name:'quest-browser-window',width:1280,height:720,isMobile:false,hasTouch:false}];
+ const configs=[{name:'phone',width:412,height:915,isMobile:true,hasTouch:true},{name:'android-desktop-site',width:980,height:1680,isMobile:false,hasTouch:true},{name:'desktop',width:1440,height:900,isMobile:false,hasTouch:false},{name:'quest-browser-window',width:1280,height:720,isMobile:false,hasTouch:false}];
  const receipts=[];
  for(const cfg of configs){
-  const page=await browser.newPage({viewport:{width:cfg.width,height:cfg.height},isMobile:cfg.isMobile,hasTouch:cfg.hasTouch,serviceWorkers:'block',reducedMotion:'reduce'});
+  const page=await browser.newPage({viewport:{width:cfg.width,height:cfg.height},isMobile:cfg.isMobile,hasTouch:cfg.hasTouch,serviceWorkers:'block',reducedMotion:cfg.name==='android-desktop-site'?'no-preference':'reduce'});
   const errors=[],requests=[];page.on('pageerror',e=>errors.push(String(e)));page.on('dialog',d=>void d.accept());
   try{
    await page.route(u=>u.origin===engine,async route=>{
@@ -23,23 +23,37 @@ exports.verify=async function(browser,root,out){
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476.inspect().finished,null,{timeout:45000});
    if(await page.locator('#seReleaseNotesDialog[open]').count())await page.locator('#seReleaseNotesClose').click();
    const launch=page.locator('#swWheelyLaunch'),toggle=page.locator('#seChatToggle'),panel=page.locator('#seChatAccountPanel'),wheel=page.locator('#swWheely');
+   const activate=async locator=>cfg.hasTouch?locator.tap({timeout:15000}):locator.click({timeout:15000});
+   const hit=async locator=>assert(await locator.evaluate(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}),'Launcher center is intercepted by another layer');
    await launch.waitFor({state:'visible'});await toggle.waitFor({state:'visible'});
+   await hit(launch);await hit(toggle);
+   // Real pointer/touch input, never dispatchEvent or force-click.
+   if(cfg.hasTouch){
+    const box=await launch.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+25,y:y+25}]});
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.equal(await launch.getAttribute('aria-expanded'),'false','Dragging launcher must not open it');
+    await cdp.detach();
+   }
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-launchers.png')});
-   await toggle.click();await panel.waitFor({state:'visible'});
+   await activate(toggle);await panel.waitFor({state:'visible'});
    await page.waitForFunction(o=>document.getElementById('seChatFrame').src.startsWith(o+'/?forgeEmbed=1'),chat);
    assert(requests.some(u=>u.startsWith(chat+'/?forgeEmbed=1')),'No exact OVH Chat iframe request');
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-chat.png')});
-   await page.locator('#seChatClose').click();await panel.waitFor({state:'hidden'});
-   await launch.click();await wheel.waitFor({state:'visible'});
+   await activate(page.locator('#seChatClose'));await panel.waitFor({state:'hidden'});
+   await activate(launch);await wheel.waitFor({state:'visible'});
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-wheel.png')});
-   await wheel.getByRole('button',{name:'§C Chat',exact:true}).click();await panel.waitFor({state:'visible'});
-   await page.locator('#seChatClose').click();await panel.waitFor({state:'hidden'});
-   await launch.click();await wheel.getByRole('button',{name:'Open Game Engine',exact:true}).click();
+   await activate(wheel.getByRole('button',{name:'§C Chat',exact:true}));await panel.waitFor({state:'visible'});
+   await activate(page.locator('#seChatClose'));await panel.waitFor({state:'hidden'});
+   await activate(launch);await activate(wheel.getByRole('button',{name:'Open Game Engine',exact:true}));
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STUDIOS.active()==='game');
-   await launch.click();await wheel.getByRole('button',{name:'Open Modeling',exact:true}).click();
+   await activate(launch);await activate(wheel.getByRole('button',{name:'Open Modeling',exact:true}));
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STUDIOS.active()==='modeler');
+   await wheel.waitFor({state:'hidden'});
    assert.equal(errors.length,0,errors.join('\n'));
-   receipts.push({viewport:cfg.name,chatMount:true,exactOrigin:true,wheel:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
+   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
   }catch(e){await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-failure.png'),timeout:5000}).catch(()=>{});throw e}
   finally{await page.close()}
  }

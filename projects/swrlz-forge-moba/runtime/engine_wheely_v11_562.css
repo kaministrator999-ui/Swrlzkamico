@@ -6,3 +6,14 @@ html #swWheely[hidden]{display:none!important}
 html .sw-wheel-flight,html .sw-wheel-arrival{z-index:2147482401!important}
 html:has(#se476StartupGate:not([hidden])) #swWheelyLaunch{display:none!important}
 @media(max-width:620px){html #swWheelyLaunch{bottom:calc(72px + env(safe-area-inset-bottom))!important}}
+
+/* SE563: explicit hit targets and clearance above native bottom controls,
+   including Android's desktop-site layout (wide CSS viewport + coarse touch). */
+html #swWheelyLaunch:not(.sw-away),html #seChatToggle{pointer-events:auto!important;touch-action:none!important;user-select:none;-webkit-tap-highlight-color:transparent;min-width:48px;min-height:48px;box-sizing:border-box}
+@media(max-width:620px),(any-pointer:coarse){
+ html #swWheelyLaunch,html #seChatToggle{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+}
+@media(min-width:621px) and (any-pointer:coarse){
+ html #swWheelyLaunch{width:clamp(56px,8vw,84px)!important;height:clamp(56px,8vw,84px)!important}
+ html #seChatToggle{min-height:clamp(56px,8vw,84px);font-size:clamp(14px,2vw,21px)}
+}

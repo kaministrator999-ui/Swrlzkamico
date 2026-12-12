@@ -75,4 +75,9 @@ def apply(module, served, repo):
     if served.count(b"</head>")!=1:
         raise ValueError("SE562 editor head anchor drift")
     served=served.replace(b"</head>",b'<style id="se562-wheely">'+css+b'\n'+override+b'</style></head>',1)
+    # Install launcher-only input ownership before the native editor listeners.
+    touch=(runtime/"engine_wheely_touch_v11_563.js").read_bytes()
+    if served.count(b"<head>")!=1:
+        raise ValueError("SE563 early input anchor drift")
+    served=served.replace(b"<head>",b'<head><script id="se563-launcher-input">'+touch+b'</script>',1)
     return module,served

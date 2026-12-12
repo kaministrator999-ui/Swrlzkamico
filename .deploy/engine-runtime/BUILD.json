@@ -1,12 +1,12 @@
 {
-  "reason": "SE562: restore exact OVH integrated §C and shared §wheely editor navigation",
+  "reason": "SE563: restore real touchscreen activation of §wheely and integrated §C",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Existing sealed runtime and native starter/extrusion tests plus actual Chat and wheel clicks on canonical OVH origin in phone, desktop and Quest-like viewports with isolated Chat destination.",
-  "attempt": 11,
-  "authorization": "Owner requested restoration. Existing approved BUILD.json push trigger used because available connector does not expose workflow_dispatch.",
-  "previousFailure": "Runtime rebuild reinstated retired HF-only parent allowlist and omitted editor §wheely.",
-  "sourceCommit": "fdd565829f234ea12765d9bd3cde8a03314df9ab",
+  "validation": "Actual touchscreen taps and drag cancellation in narrow phone and wide Android desktop-site viewport; center hit testing, mouse/Quest-window parity, wheel workspace and integrated Chat navigation, existing sealed runtime QA.",
+  "attempt": 12,
+  "authorization": "Owner reported visible but non-selectable controls. Existing BUILD.json runtime delivery push trigger; manual dispatch unavailable in connector.",
+  "previousFailure": "SE562 tested click() in touch context but not actual touch; wide phone layout overlapped native bottom controls.",
+  "sourceCommit": "6136f910b951fdfe13fe442d0616ab56c9b8eda8",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE562 exact-origin account bridge and shared wheel adapter"
+  "hotfix": "SE563 launcher-only early touch ownership and coarse-pointer positioning"
 }
