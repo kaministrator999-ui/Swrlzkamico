@@ -40,6 +40,52 @@ def private_index_path():
     # No path from chat text, model output, or request payload.
     return Path(os.environ.get("SWRLZ_MODEL_LIBRARY_INDEX",str(Path.home()/".local/state/swrlz-model-library/index.json")))
 
+ROLE_PATTERNS={
+ "trunk":r"\b(torso|trunk|chest|body|abdomen|plastron)\b",
+ "head":r"\b(skull|head|face)\b",
+ "limb":r"\b(leg|legs|limb|limbs|thigh|foreleg|hindleg|arm|arms)\b",
+ "contact":r"\b(paw|paws|hoof|hooves|foot|feet|boot|boots)\b",
+ "wing":r"\b(wing|wings|fin|fins)\b",
+ "tail":r"\btail\b",
+ "core":r"\b(core|foundation|plinth|shaft|handle|base)\b",
+ "layer":r"\b(armor|armour|plate|plates|shell|cloth|hair|feather|feathers)\b",
+}
+
+def spatial_summary(components):
+    # Only use bounds that can be mapped exactly by translation. Do not
+    # present rotated local AABBs as actual world geometry.
+    boxes=[]
+    if not isinstance(components,list):return {}
+    for c in components[:2000]:
+        if not isinstance(c,dict) or c.get("rotation")!=[0,0,0] or c.get("scale")!=[1,1,1]:continue
+        try:
+            b=c["bounds"];p=c["position"]
+            if len(b)!=3 or len(p)!=3 or any(len(axis)!=2 for axis in b):continue
+            if not all(type(v) in (int,float) and math.isfinite(v) and abs(v)<1e6 for v in [*p,*[x for axis in b for x in axis]]):continue
+            bounds=[[axis[0]+p[k],axis[1]+p[k]] for k,axis in enumerate(b)]
+            if any(lo>hi for lo,hi in bounds):continue
+            role=next((k for k,pattern in ROLE_PATTERNS.items() if re.search(pattern,str(c.get("name",""))[:160],re.I)),None)
+            if role:boxes.append((role,bounds))
+        except (KeyError,TypeError,ValueError,IndexError):continue
+    trunks=[b for role,b in boxes if role=="trunk"]
+    if not trunks:return {}
+    trunk=max(trunks,key=lambda b:math.prod(max(0,hi-lo) for lo,hi in b))
+    spans=[hi-lo for lo,hi in trunk]
+    size=max(spans)
+    if size<=1e-6:return {}
+    center=[(lo+hi)/2 for lo,hi in trunk]
+    out={"trunkSizeXYZ":[round(x/size,2) for x in spans]}
+    for role in ("head","limb","contact","wing","tail"):
+        bs=[b for r,b in boxes if r==role]
+        if not bs:continue
+        # Select largest examples, not all small cosmetic layers.
+        bs=sorted(bs,key=lambda b:math.prod(max(0,hi-lo) for lo,hi in b),reverse=True)[:4]
+        out[role]=[{"size":[round((hi-lo)/size,2) for lo,hi in b],
+                    "centerOffset":[round(((lo+hi)/2-center[k])/size,2) for k,(lo,hi) in enumerate(b)],
+                    "trunkAabbOverlap":all(max(x[0],y[0])<=min(x[1],y[1]) for x,y in zip(b,trunk))}
+                   for b in bs]
+    return out
+
 def read_index(path=None):
     try:
         p=Path(path) if path is not None else private_index_path()
@@ -58,7 +104,7 @@ def read_index(path=None):
             if tag not in TAGS:continue
             n=row.get("parts")
             if type(n) is not int or not 1<=n<=100000:continue
-            clean.append({"category":tag,"parts":n})
+            clean.append({"category":tag,"parts":n,"spatial":spatial_summary(row.get("components"))})
         return clean
     except (OSError,ValueError,TypeError,RecursionError):return []
 
@@ -79,6 +125,17 @@ def retrieve(prompt,prior=None,index_path=None):
     for tag in selected:
         if counts[tag]:
             lines.append("Local library contains "+str(counts[tag])+" indexed "+tag+" references; their detail counts are evidence, not required output counts.")
+            examples=[r["spatial"] for r in rows if r["category"]==tag and r["spatial"]]
+            # Choose at most two structurally distinct examples. AABB overlap
+            # is evidence of proximity, not proof of connected mesh surfaces.
+            seen=set();chosen=[]
+            for example in examples:
+                key=json.dumps(example.get("trunkSizeXYZ"),separators=(",",":"))
+                if key in seen:continue
+                seen.add(key);chosen.append(example)
+                if len(chosen)==2:break
+            if chosen:
+                lines.append("Measured anonymous reference proportions (XYZ relative to longest trunk axis; centers relative to trunk center; AABB overlap only, not surface contact; adapt, never copy): "+json.dumps(chosen,separators=(",",":")))
     return "\nRelevant spatial construction knowledge (reference evidence, not a recipe; adapt to user request and current tool budgets): "+" ".join(lines)
 
 def analyze(path,category):
@@ -162,6 +219,11 @@ def selftest():
         fixture["parts"][0]["topologyMesh"]["positions"][3]=2
         g.write_text(json.dumps(fixture))
         assert revision_delta(f,g)["changedGeometry"]==["a"]
+        sample=[{"name":"torso","bounds":[[-1,1],[-.5,.5],[-2,2]],"position":[0,1,0],"rotation":[0,0,0],"scale":[1,1,1]},
+                {"name":"head","bounds":[[-.5,.5],[-.5,.5],[-.5,.5]],"position":[0,1,2],"rotation":[0,0,0],"scale":[1,1,1]}]
+        p.write_text(json.dumps({"schema":VERSION,"records":[{"category":"quadruped","parts":2,"components":sample}]}))
+        x=retrieve("create a goat",index_path=p)
+        assert "Measured anonymous reference proportions" in x and '"trunkSizeXYZ":[0.5,0.25,1.0]' in x and '"trunkAabbOverlap":true' in x
     print("SWRLZ_NATIVE_MODEL_LIBRARY_FIXTURES_OK")
 
 if __name__=="__main__":

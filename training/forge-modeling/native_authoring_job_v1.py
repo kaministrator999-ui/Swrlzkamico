@@ -150,7 +150,7 @@ def planned_new_program(generate,prompt,repair=None,state=None):
     repairs=[]
     program=assemble_design(design,params,repairs)
     for repair in repairs:
-        yield {"type":"STATUS","phase":"NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","reason":"Normalized inferred perimeter for "+repair["id"]+" ("+repair["reason"]+"); "+str(repair["vertices"])+" distinct vertices preserved."}
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","reason":"Normalized inferred local geometry for "+repair["id"]+" ("+repair["reason"]+"); "+str(repair["vertices"])+" distinct vertices preserved."}
     return program
 
 def error_reason(exc):
@@ -355,7 +355,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # Critique is untrusted model output; only typed, validated mesh edits
         # can be applied. No tools, filesystem, network or saved scene writes.
         inspection={"priority":review["feedback"],"defects":review.get("defects",[])[:4]}
-        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the highest priority defects with coordinated geometry edits; address the primary silhouette before secondary details. Use translate for disconnected joints, resize for incorrect proportions, and replacement only for incorrect shapes. Replacement geometry uses existing part local coordinates; preserve its local center unless deliberately fixing placement. Add neck or joint geometry where missing; make adjoining surfaces overlap slightly. Keep organic volumes curved, never substitute boxes for organic bodies or heads unless requested. Preserve all unaffected parts, required colors and details. Do not remove existing components."
+        instruction=prompt[:2000]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the highest priority defects with coordinated geometry edits; address the primary silhouette before secondary details. Use translate for disconnected joints, resize for incorrect proportions, and replacement only for incorrect shapes. A tube path needs at least two distinct points along its intended direction; do not use repeated coordinates to encode thickness. If a tube has no direction, use a distinct endpoint or a different suitable shape. Replacement geometry uses existing part local coordinates; preserve its local center unless deliberately fixing placement. Add neck or joint geometry where missing; make adjoining surfaces overlap slightly. Keep organic volumes curved, never substitute boxes for organic bodies or heads unless requested. Preserve all unaffected parts, required colors and details. Do not remove existing components."
         # Keep each autonomous correction bounded: a single targeted mesh edit
         # should not monopolize the resident coder after the first verified
         # render + Vision checkpoint. Unsupported/truncated edits leave the

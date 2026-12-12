@@ -111,13 +111,34 @@ def norm(v):
     if s<1e-7:fail("ZERO_VECTOR")
     return [a/s for a in v]
 def cross(a,b):return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+def normalize_tube_path(points):
+    # Avoid coincident rings at the native coordinate precision.
+    clean=[]
+    for p in points:
+        if not clean or math.dist(p,clean[-1])>1e-5:clean.append(list(p))
+    if len(clean)<2:fail("TUBE_PATH_NO_DIRECTION")
+    return clean
+
 def tube_rings(points,radius,n):
-    rings=[]
+    points=normalize_tube_path(points)
+    rings=[];previous_u=None
     for i,p in enumerate(points):
         a=points[max(0,i-1)];b=points[min(len(points)-1,i+1)]
-        t=norm([b[j]-a[j] for j in range(3)])
-        ref=[0,1,0] if abs(t[1])<.85 else [1,0,0]
-        u=norm(cross(t,ref));v=cross(t,u)
+        tangent=[b[j]-a[j] for j in range(3)]
+        # At a reversal the centered tangent can cancel. Use the adjacent
+        # nonzero segment rather than abandoning the whole component.
+        if sum(x*x for x in tangent)<1e-14:
+            tangent=[b[j]-p[j] for j in range(3)] if i+1<len(points) else [p[j]-a[j] for j in range(3)]
+        t=norm(tangent)
+        u=None
+        if previous_u is not None:
+            dot=sum(x*y for x,y in zip(previous_u,t))
+            projected=[x-dot*y for x,y in zip(previous_u,t)]
+            if sum(x*x for x in projected)>1e-10:u=norm(projected)
+        if u is None:
+            axis=min(range(3),key=lambda k:abs(t[k]))
+            u=norm(cross(t,[float(k==axis) for k in range(3)]))
+        v=cross(t,u);previous_u=u
         rings.append([[p[j]+radius*(u[j]*math.cos(2*math.pi*k/n)+v[j]*math.sin(2*math.pi*k/n)) for j in range(3)] for k in range(n)])
     return rings
 def sequence(v,minn=2,maxn=MAX_POINTS):
@@ -453,6 +474,18 @@ def fitted_geometry(row,args,repairs=None):
         "plate":lambda:[args[0],.1,0],
         "helix":lambda:[[0,0,0],1,.2,args[0],.025],
     }[shape]()
+    if shape=="tube":
+        pts=[vec(x) for x in sequence(local[0])]
+        try:clean=normalize_tube_path(pts)
+        except ValueError as exc:
+            if str(exc)!="TUBE_PATH_NO_DIRECTION":raise
+            # A validated spatial plan supplies the missing axis.
+            axis=max(range(3),key=lambda k:size[k])
+            clean=[[(-.5 if k==axis else 0) for k in range(3)],[(.5 if k==axis else 0) for k in range(3)]]
+            if repairs is not None:repairs.append({"id":ident,"reason":"TUBE_PATH_PLAN_AXIS","vertices":len(clean)})
+        else:
+            if len(clean)!=len(pts) and repairs is not None:repairs.append({"id":ident,"reason":"TUBE_PATH_DUPLICATE_POINT","vertices":len(clean)})
+        local=[clean,*local[1:]]
     if shape=="plate":
         try:mesh_plate(local[0],.1,0)
         except ValueError as exc:
@@ -764,6 +797,17 @@ def selftest():
     changed,_,_,receipt=apply({"ops":[["resize","orb",[1.1,1,1]]]},doc)
     assert receipt["changedPartIds"]==["orb"] and changed["parts"][0]==doc["parts"][0]
     print("SWRLZ_NATIVE_RESIZE_RANGE_FIXTURES_OK")
+    path=[[0,0,0],[0,0,0],[0,.4,0],[0,.4,0],[.2,.8,0]]
+    assert len(tube_rings(path,.05,8))==3
+    assert len(tube_rings([[0,0,0],[0,.4,0],[0,0,0]],.05,8))==3
+    repairs=[]
+    p=fitted_geometry(["fixture-tube","tube","gold","metal",[0,.6,0],[.2,1,.2]],[[[0,0,0],[0,0,0]],.05,8],repairs)
+    assert repairs[0]["reason"]=="TUBE_PATH_PLAN_AXIS"
+    assert abs(max(p["topologyMesh"]["positions"][1::3])-min(p["topologyMesh"]["positions"][1::3])-1)<1e-5
+    try:tube_rings([[0,0,0],[0,0,0]],.05,8)
+    except ValueError as exc:assert str(exc)=="TUBE_PATH_NO_DIRECTION"
+    else:raise AssertionError("Unspecified tube direction silently invented")
+    print("SWRLZ_NATIVE_TUBE_PATH_FIXTURES_OK")
     scoped=modeling_grammar(True,["base","orb","trim","add1-1-head"])
     assert "slot-32 ::= operation-32" in scoped and "edit-remove ::=" not in scoped
     assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("replace-box ::="))

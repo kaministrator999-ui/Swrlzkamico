@@ -123,6 +123,30 @@ window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
  snapshot:()=>{const d=model();return d?structuredClone(d):null},
  ids:()=>modelRoot2?.children.filter(o=>o.isMesh&&o.userData?.atelierId).map(o=>o.userData.atelierId)||[],
  markCanvas:()=>{if(!renderer2?.domElement||!modelRoot2)return false;renderer2.domElement.setAttribute('data-swrlz-native-capture','true');return true},
+ captureFrame:quality=>new Promise((resolve,reject)=>{
+   const r=renderer2,canvas=r?.domElement;
+   if(!canvas||!modelRoot2||typeof r.render!=='function'){reject(Error('Native framebuffer unavailable'));return}
+   const original=r.render;
+   let timer;
+   const cleanup=()=>{clearTimeout(timer);if(r.render===wrapped)r.render=original};
+   function wrapped(scene,camera,...args){
+     let result;
+     try{
+       result=original.call(this,scene,camera,...args);
+       // Capture the native onscreen drawing buffer before browser compositing
+       // or WebGL buffer clearing. The actual model scene must be rendered.
+       let root=modelRoot2;while(root?.parent)root=root.parent;
+       if(scene!==root||r.getRenderTarget()!==null)return result;
+       const data=canvas.toDataURL('image/jpeg',quality);
+       cleanup();
+       if(!data.startsWith('data:image/jpeg;base64,')||canvas.width<64||canvas.height<64)reject(Error('Invalid native framebuffer'));
+       else resolve({jpeg:data.split(',')[1],width:canvas.width,height:canvas.height});
+     }catch(e){cleanup();reject(e);throw e}
+     return result;
+   }
+   timer=setTimeout(()=>{cleanup();reject(Error('Native framebuffer frame timeout'))},8000);
+   r.render=wrapped;
+ }),
  textureStatus:()=>{
    const expected=(model()?.parts||[]).filter(p=>!!p.uvPaintPNG);
    let activeUploaded=0,failed=0;
@@ -146,6 +170,13 @@ def capture_module(original):
     patched=text.replace(CAPTURE_ANCHOR,CAPTURE_ANCHOR+CAPTURE_PROBE,1).encode()
     require(len(patched)<=MAX_ASSET,"Native capture module budget")
     return patched
+
+def framebuffer_jpeg(page,quality):
+    frame=page.evaluate("q=>window.SWRLZ_NATIVE_CAPTURE_PROBE.captureFrame(q)",quality)
+    require(64<=frame["width"]<=8192 and 64<=frame["height"]<=8192,"Native framebuffer dimensions invalid")
+    raw=base64.b64decode(frame["jpeg"],validate=True)
+    require(raw[:2]==b"\xff\xd8" and 500<len(raw)<MAX_ASSET,"Native framebuffer JPEG missing")
+    return raw
 
 def render(doc,stats):
     global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS
@@ -295,7 +326,7 @@ def render(doc,stats):
             page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
             page.wait_for_timeout(180)
             _CAPTURE_PHASE="wireframe-capture"
-            wire_raw=canvas.screenshot(type="jpeg",quality=65,timeout=12000,scale="css")
+            wire_raw=framebuffer_jpeg(page,.82)
             wire=page.evaluate("""src=>new Promise((ok,bad)=>{
                 const im=new Image();im.onerror=bad;im.onload=()=>{
                     const c=document.createElement('canvas');c.width=420;c.height=Math.max(1,Math.round(im.height*420/im.width));
@@ -338,11 +369,12 @@ def render(doc,stats):
                 page.wait_for_function("preset=>window.SWYRL_ENGINE_MODEL_CAMERA?.inspect?.()?.view===preset",arg=preset)
                 page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
                 page.wait_for_timeout(180)
-                raw=canvas.screenshot(type="jpeg",quality=72,timeout=12000,scale="css")
+                raw=framebuffer_jpeg(page,.85)
                 require(raw[:2]==b"\xff\xd8" and len(raw)>500,"Native viewport JPEG missing")
                 frames.append(base64.b64encode(raw).decode())
                 views.append({"view":label,"sha256":sha(raw)})
             require(len({v["sha256"] for v in views})>=3,"Native views did not change")
+            print("SWRLZ_NATIVE_FRAMEBUFFER_CAPTURE_OK wireframe+four-material-views",file=sys.stderr,flush=True)
             require(sha(original_runtime)==manifest["assets"][RUNTIME]["sha256"] and served.get(RUNTIME)==sha(runtime_for_capture),"Native capture source receipt mismatch")
             # Compose only captured native viewport pixels; no 3D scene is rendered here.
             _CAPTURE_PHASE="preview-composite"
