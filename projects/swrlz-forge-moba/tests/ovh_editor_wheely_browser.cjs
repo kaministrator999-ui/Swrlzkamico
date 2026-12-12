@@ -24,6 +24,11 @@ exports.verify=async function(browser,root,out){
    if(await page.locator('#seReleaseNotesDialog[open]').count())await page.locator('#seReleaseNotesClose').click();
    const launch=page.locator('#swWheelyLaunch'),toggle=page.locator('#seChatToggle'),panel=page.locator('#seChatAccountPanel'),wheel=page.locator('#swWheely');
    const activate=async locator=>cfg.hasTouch?locator.tap({timeout:15000}):locator.click({timeout:15000});
+   const openWheel=async()=>{
+    await activate(launch);
+    await page.waitForFunction(()=>{const w=document.getElementById('swWheely');return w&&!w.hidden&&!w.inert&&w.classList.contains('sw-open')},null,{timeout:15000});
+    assert.equal(await launch.getAttribute('aria-expanded'),'true');
+   };
    const hit=async locator=>assert(await locator.evaluate(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}),'Launcher center is intercepted by another layer');
    await launch.waitFor({state:'visible'});await toggle.waitFor({state:'visible'});
    await hit(launch);await hit(toggle);
@@ -43,18 +48,22 @@ exports.verify=async function(browser,root,out){
    assert(requests.some(u=>u.startsWith(chat+'/?forgeEmbed=1')),'No exact OVH Chat iframe request');
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-chat.png')});
    await activate(page.locator('#seChatClose'));await panel.waitFor({state:'hidden'});
-   await activate(launch);await wheel.waitFor({state:'visible'});
+   await openWheel();
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-wheel.png')});
    await activate(wheel.getByRole('button',{name:'§C Chat',exact:true}));await panel.waitFor({state:'visible'});
    await activate(page.locator('#seChatClose'));await panel.waitFor({state:'hidden'});
-   await activate(launch);await activate(wheel.getByRole('button',{name:'Open Game Engine',exact:true}));
+   await openWheel();await activate(wheel.getByRole('button',{name:'Open Game Engine',exact:true}));
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STUDIOS.active()==='game');
-   await activate(launch);await activate(wheel.getByRole('button',{name:'Open Modeling',exact:true}));
+   await openWheel();await activate(wheel.getByRole('button',{name:'Open Modeling',exact:true}));
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STUDIOS.active()==='modeler');
    await wheel.waitFor({state:'hidden'});
    assert.equal(errors.length,0,errors.join('\n'));
    receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
-  }catch(e){await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-failure.png'),timeout:5000}).catch(()=>{});throw e}
+  }catch(e){
+   const diag=await page.evaluate(()=>({input:window.SWYRL_ENGINE_LAUNCHER_INPUT_564?.inspect(),wheel:{hidden:document.getElementById('swWheely')?.hidden,inert:document.getElementById('swWheely')?.inert,classes:document.getElementById('swWheely')?.className,expanded:document.getElementById('swWheelyLaunch')?.getAttribute('aria-expanded'),cards:[...document.querySelectorAll('#swWheely .sw-wheel-card')].map(b=>({name:b.getAttribute('aria-label'),hidden:b.hidden}))},chat:document.getElementById('seChatToggle')?.getAttribute('aria-expanded')})).catch(()=>null);
+   console.error('SE564_NAVIGATION_FAILURE',cfg.name,JSON.stringify(diag));
+   fs.writeFileSync(path.join(out,'se564-'+cfg.name+'-diagnostic.json'),JSON.stringify(diag,null,2));
+   await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-failure.png'),timeout:5000}).catch(()=>{});throw e}
   finally{await page.close()}
  }
  fs.writeFileSync(path.join(out,'se562-navigation-receipt.json'),JSON.stringify(receipts,null,2));

@@ -125,7 +125,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
     module, served = engine_wheely(module, served, Path(__file__).resolve().parents[3])
     if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
         raise ValueError("SE562 delivery exceeds file budget")
-    receipt["editorNavigationDelivery"] = {"version":"SE562","exactOvhChatOrigin":True,"sharedWheely":True}
+    receipt["editorNavigationDelivery"] = {"version":"SE564","exactOvhChatOrigin":True,"sharedWheely":True,"touchGestureOwnership":True}
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -157,7 +157,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),

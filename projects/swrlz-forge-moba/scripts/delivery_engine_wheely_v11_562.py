@@ -63,6 +63,17 @@ def apply(module, served, repo):
         if shared.count(old)!=1:
             raise ValueError("SE562 wheel source anchor drift: "+old[:100])
         shared=shared.replace(old,new,1)
+    # SE564: invalidate an old close callback before a new opening; no
+    # late animation cleanup may clear a newly mounted editor wheel.
+    lifecycle = [
+      ('let visible=false, list=[]', 'let closeEpoch=0; let visible=false, list=[]'),
+      ('if(visible)return;attachment?.reconcile();', 'if(visible)return;++closeEpoch;attachment?.reconcile();'),
+      ('setTimeout(()=>{if(!visible){overlay.hidden=true;', 'const epoch=++closeEpoch;setTimeout(()=>{if(!visible&&epoch===closeEpoch){overlay.hidden=true;')
+    ]
+    for old,new in lifecycle:
+        if shared.count(old)!=1:
+            raise ValueError("SE564 lifecycle anchor drift: "+old)
+        shared=shared.replace(old,new,1)
     marker="/* Account/thread-scoped local drafts."
     if shared.count(marker)!=1:
         raise ValueError("SE562 wheel component boundary drift")
