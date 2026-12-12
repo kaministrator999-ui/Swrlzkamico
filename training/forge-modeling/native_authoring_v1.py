@@ -181,28 +181,20 @@ def modeling_grammar(revision=False,prior_ids=None):
     scoped=revision and prior_ids is not None
     ids=sorted(set(key(v) for v in prior_ids)) if scoped else []
     if scoped and not ids:fail("EMPTY_MODEL")
-    defs=[];names=[];next_names=[]
+    defs=[];names=[];shared=[]
     for kind in INFERRED_SHAPES:
         sig=BASE_SIGNATURE+GEOMETRY_SIGNATURES[kind]
-        name="shape-"+kind
-        if scoped:
-            names.append(name);defs.append(rule(name,kind,(("id","new-id"),)+sig[1:]))
-            next_name=name+"-next"
-            next_names.append(next_name);defs.append(rule(next_name,kind,(("id","new-id-next"),)+sig[1:]))
-        else:
+        if not scoped:
+            name="shape-"+kind
             names.append(name);defs.append(rule(name,kind,sig))
         if revision:
-            name="replace-"+kind;names.append(name)
+            name="replace-"+kind;names.append(name);shared.append(name)
             defs.append(rule(name,"replace:"+kind,(("id","existing-id"),)+sig[1:] if scoped else sig))
-            if scoped:next_names.append(name)
     if revision:
         for kind,sig in EDIT_SIGNATURES.items():
-            # A generic or visual continuation must preserve existing components.
-            # Explicit user-directed removal still uses the ordinary revision grammar.
             if scoped and kind=="remove":continue
-            name="edit-"+kind;names.append(name)
+            name="edit-"+kind;names.append(name);shared.append(name)
             defs.append(rule(name,kind,tuple((k,"existing-id" if k=="target" else t) for k,t in sig) if scoped else sig))
-            if scoped:next_names.append(name)
     prefix=r'''root ::= "{" ws "\"name\"" ws ":" ws title "," ws "\"ops\"" ws ":" ws "[" ws op ("," ws op){0,8} "]" ws "}" ws
 ws ::= [ \t\r\n]?
 title ::= "\"" [^"\\\x00-\x1f]{1,80} "\"" ws
@@ -224,15 +216,23 @@ path3 ::= "[" ws vec3 "," ws vec3 ("," ws vec3){0,8} "]" ws
 outline ::= "[" ws vec2 "," ws vec2 "," ws vec2 ("," ws vec2){0,9} "]" ws
 '''
     if scoped:
-        # Each of the two operation slots has a disjoint namespace. Existing
-        # targets are literal alternatives, never free-form guessed IDs.
+        # Preserve the existing program budget, with a disjoint ID namespace
+        # for every operation slot, rather than only two operations.
         stem=refinement_id_prefix(ids)
-        prefix=prefix.replace('op ("," ws op){0,8}','op ("," ws op-next)?',1)
-        defs.extend([
-            "existing-id ::= ("+" | ".join(lit(v) for v in ids)+") ws",
-            "new-id ::= "+json.dumps('"'+stem+"1-")+' [A-Za-z0-9_-]{1,32} '+json.dumps('"')+" ws",
-            "new-id-next ::= "+json.dumps('"'+stem+"2-")+' [A-Za-z0-9_-]{1,32} '+json.dumps('"')+" ws",
-            "op-next ::= "+" | ".join(next_names)])
+        defs.append("existing-id ::= ("+" | ".join(lit(v) for v in ids)+") ws")
+        prefix=prefix.replace('op ("," ws op){0,8}','slot-1',1)
+        for slot in range(1,MAX_PARTS+1):
+            suffix=str(slot);id_rule="new-id-"+suffix
+            defs.append(id_rule+" ::= "+json.dumps('"'+stem+suffix+"-")+' [A-Za-z0-9_-]{1,32} '+json.dumps('"')+" ws")
+            choices=list(shared)
+            for kind in INFERRED_SHAPES:
+                name="shape-"+kind+"-"+suffix
+                defs.append(rule(name,kind,(("id",id_rule),)+(BASE_SIGNATURE+GEOMETRY_SIGNATURES[kind])[1:]))
+                choices.append(name)
+            defs.append("operation-"+suffix+" ::= "+" | ".join(choices))
+            tail=' ("," ws slot-'+str(slot+1)+')?' if slot<MAX_PARTS else ""
+            defs.append("slot-"+suffix+" ::= operation-"+suffix+tail)
+        return prefix+"\n".join(defs)+"\n"
     return prefix+"op ::= "+" | ".join(names)+"\n"+"\n".join(defs)+"\n"
 
 # Design first, geometry second. Palette words carry a stable meaning through
@@ -752,11 +752,12 @@ def selftest():
     assert receipt["changedPartIds"]==["orb"] and changed["parts"][0]==doc["parts"][0]
     print("SWRLZ_NATIVE_RESIZE_RANGE_FIXTURES_OK")
     scoped=modeling_grammar(True,["base","orb","trim","add1-1-head"])
-    assert "op-next" in scoped and "edit-remove ::=" not in scoped
+    assert "slot-32 ::= operation-32" in scoped and "edit-remove ::=" not in scoped
     assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("replace-box ::="))
     assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("edit-resize ::="))
-    assert "new-id " in next(l for l in scoped.splitlines() if l.startswith("shape-box ::="))
-    assert "new-id-next " in next(l for l in scoped.splitlines() if l.startswith("shape-box-next ::="))
+    assert "new-id-1 " in next(l for l in scoped.splitlines() if l.startswith("shape-box-1 ::="))
+    assert "new-id-3 " in next(l for l in scoped.splitlines() if l.startswith("shape-box-3 ::="))
+    assert "add2-32-" in scoped
     assert "add2-1-" in scoped and "add2-2-" in scoped
     before=copy.deepcopy(doc);fixes=[]
     near={"ops":[["box","add1-1-foot","#1122aa","matte",[0,.1,0],[.1,.2,.1]]]}
@@ -771,6 +772,10 @@ def selftest():
             assert exc.repair_data["studioMinY"]<.04 and exc.repair_data["requiredUpwardShift"]>0
         else:raise AssertionError("Large floor violation or old-part movement accepted")
         assert doc==before
+    batch={"ops":[["box","add1-"+str(n)+"-detail","#1122aa","matte",[0,.5+n*.1,0],[.1,.1,.1]] for n in range(1,7)]}
+    multi,_,_,delta=apply(batch,doc,refinement=True,floor_repairs=[])
+    assert len(delta["addedPartIds"])==6 and multi["parts"][:len(doc["parts"])]==doc["parts"]
+    print("SWRLZ_NATIVE_MULTI_OPERATION_FIXTURES_OK")
     print("SWRLZ_NATIVE_REFINEMENT_CONSTRAINT_FIXTURES_OK")
     collision={"ops":[["ellipsoid","orb","#1122aa","gloss",[0,1,0],[.2,.3,.2]]]}
     try:apply(collision,doc)

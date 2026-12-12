@@ -1132,6 +1132,38 @@ def patch_vision_capacity_gate(installed,canonical):
     return result
 
 
+def patch_wheel_account(source):
+    marker="SWRLZ_WHEEL_ACCOUNT_CARD_V1"
+    if marker in source:return source
+    from html.parser import HTMLParser
+    class Locate(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.card=None;self.depth=0;self.end=None;self.panes=[]
+        def handle_starttag(self,tag,attrs):
+            attrs=dict(attrs)
+            if tag=="section" and attrs.get("data-settings-pane")=="you":self.panes.append(self.getpos())
+            if tag=="div" and attrs.get("id")=="accountCard":
+                if self.card is not None:raise ValueError("Duplicate account card")
+                self.card=self.getpos();self.depth=1
+            elif tag=="div" and self.depth:self.depth+=1
+        def handle_endtag(self,tag):
+            if tag=="div" and self.depth:
+                self.depth-=1
+                if self.depth==0:self.end=self.getpos()
+    p=Locate();p.feed(source)
+    if not p.card or not p.end or len(p.panes)!=1:raise RuntimeError("Live account card or You pane drift")
+    offsets=[0]
+    for line in source.splitlines(keepends=True):offsets.append(offsets[-1]+len(line))
+    pos=lambda x:offsets[x[0]-1]+x[1]
+    lo=pos(p.card);hi=source.index(">",pos(p.end))+1
+    pane=source.index(">",pos(p.panes[0]))+1
+    card=source[lo:hi]
+    for id in ("accountName","accountMeta","accountAvatar","accountAction","googleSlot"):
+        if card.count('id="'+id+'"')!=1:raise RuntimeError("Account card control missing: "+id)
+    if pane>=lo:raise RuntimeError("Unexpected account panel ordering")
+    return source[:pane]+"\n<!-- "+marker+" -->\n"+card+"\n"+source[pane:lo]+source[hi:]
+
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
@@ -1184,7 +1216,7 @@ def deploy_native_worker(rev):
         if start<0 or before[start+len("<script>"):marker].strip():
             raise RuntimeError("Native packet UI script boundary drift")
         before=before[:start]+"<script>\n"+script+"\n</script>"+before[end:]
-    before=patch_stop_status_gate(patch_conversation_refresh(patch_composer_double_enter(before)))
+    before=patch_wheel_account(patch_stop_status_gate(patch_conversation_refresh(patch_composer_double_enter(before))))
     updates[ui]=before.encode()
     originals={p:p.read_bytes() if p.exists() else None for p in updates}
     for p,data in updates.items():
@@ -1255,6 +1287,8 @@ while True:
         with urllib.request.urlopen(base+"/chat/%C2%A7wyrlz/",timeout=10) as r:
             served=r.read(8*1024*1024)
             if b"SWRLZ_STOP_STATUS_GATE_V2" not in served:raise RuntimeError("Stop gate not served")
+            if b"SWRLZ_WHEEL_ACCOUNT_CARD_V1" not in served:raise RuntimeError("Account card migration not served")
+            print("SWRLZ_WHEEL_ACCOUNT_CARD_LIVE_OK",flush=True)
         stop_browser_qa="""import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright

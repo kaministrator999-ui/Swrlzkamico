@@ -24,7 +24,16 @@ def render_command(prompt):
     match=re.match(r"^\s*@render(?=$|\s|:)(?:\s*:\s*|\s*)",prompt,re.I)
     return prompt[match.end():].strip() if match else None
 
+def guided_continuation(prompt):
+    if not isinstance(prompt,str) or len(prompt)>16000:return False
+    first=prompt.split("\n",1)[0]
+    return bool(re.match(r"^\s*(?:please\s+)?(?:continue\s+(?:refining|editing|improving|working\s+on)|refine|improve|revise)\s+(?:the\s+)?(?:existing|previous|current|same)\b[^.!?\n]{0,140}\b(?:model|geometry|mesh|asset)\b",first,re.I)) and not UNRELATED.search(first)
+
+def modeling_continuation(prompt):
+    return isinstance(prompt,str) and (bool(re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I)) or guided_continuation(prompt))
+
 def revision_request(prompt):
+    if guided_continuation(prompt):return True
     if not isinstance(prompt,str) or len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt):
         return False
     return bool(ACTION.search(prompt) and (REFERENCE.search(prompt) or re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I)))
@@ -149,7 +158,7 @@ def select_prior(thread,prompt):
     history=thread.get("messages")
     if not isinstance(history,list):return None
     # Unqualified "continue" applies only to an immediately preceding model reply.
-    if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I):
+    if modeling_continuation(prompt):
         assistant=next((m for m in reversed(history) if isinstance(m,dict) and m.get("role")=="assistant"),None)
         # A failed native revision explicitly retains the last verified packet.
         # Recover it only after that exact failure receipt; unrelated turns
@@ -164,7 +173,7 @@ def patch_station(source):
     """Use full owner-scoped thread before its bounded inference projection."""
     import ast
     marker="# SWRLZ_NATIVE_REVISION_STATION_V1"
-    if marker in source:return source
+    if marker in source:return patch_overlap_route(source)
     tree=ast.parse(source)
     fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="send")
     hist=[n for n in ast.walk(fn) if isinstance(n,ast.Assign) and ast.unparse(n)=="history = _history_projection(t)"]
@@ -176,7 +185,38 @@ def patch_station(source):
     ind=" "*hist[0].col_offset
     lines[hist[0].lineno-1:hist[0].lineno-1]=[ind+"from native_revision_v1 import select_prior as _select_native_prior\n",ind+"_native_prior = _select_native_prior(t,prompt)\n"]
     result="".join(lines);compile(result,"station.py","exec")
-    return result
+    return patch_overlap_route(result)
+
+def patch_overlap_route(source):
+    import ast
+    marker="# SWRLZ_NATIVE_MODEL_OVERLAP_GATE_V1"
+    if marker in source:return source
+    tree=ast.parse(source)
+    fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="send")
+    calls=[n for n in ast.walk(fn) if isinstance(n,ast.Call) and ast.unparse(n.func)=="project_work_registry.is_overlap_question"]
+    if not calls:return source
+    if len(calls)!=2 or any(ast.unparse(c)!="project_work_registry.is_overlap_question(prompt)" for c in calls):raise ValueError("NATIVE_OVERLAP_SOURCE_DRIFT")
+    lines=source.splitlines(keepends=True)
+    for n in sorted(calls,key=lambda n:(n.lineno,n.col_offset),reverse=True):
+        if n.lineno!=n.end_lineno:raise ValueError("NATIVE_OVERLAP_MULTILINE_DRIFT")
+        line=lines[n.lineno-1];original="project_work_registry.is_overlap_question(prompt)"
+        if line.count(original)!=1:raise ValueError("NATIVE_OVERLAP_CALL_DRIFT")
+        lines[n.lineno-1]=line.replace(original,"(_native_prior is None and not _explicit_native_request(prompt) and "+original+")",1)
+    s="".join(lines)
+    tree=ast.parse(s);fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="send")
+    goals=[n for n in ast.walk(fn) if isinstance(n,ast.Call) and ast.unparse(n.func)=="project_work_registry.declared_goal"]
+    if len(goals)!=1 or ast.unparse(goals[0])!="project_work_registry.declared_goal(prompt)":raise ValueError("NATIVE_DECLARATION_SOURCE_DRIFT")
+    lines=s.splitlines(keepends=True);n=goals[0]
+    lines[n.lineno-1]=lines[n.lineno-1].replace("project_work_registry.declared_goal(prompt)","(_native_prior is None and not _explicit_native_request(prompt) and project_work_registry.declared_goal(prompt))",1)
+    anchors=[n for n in ast.walk(fn) if isinstance(n,ast.Assign) and ast.unparse(n).startswith("_native_prior = _select_native_prior(")]
+    if len(anchors)!=1:raise ValueError("NATIVE_PRIOR_ROUTE_DRIFT")
+    n=anchors[0];ind=" "*n.col_offset
+    lines[n.lineno:n.lineno]=[ind+marker+"\n",ind+"from native_revision_v1 import explicit_native_request as _explicit_native_request\n"]
+    result="".join(lines);compile(result,"station.py","exec");return result
+
+def explicit_native_request(prompt):
+    from swrlz_native_route import native_intent,RECIPE_ONLY
+    return render_command(prompt) is not None or guided_continuation(prompt) or bool(native_intent(prompt) and not RECIPE_ONLY.search(prompt))
 
 def patch_router(source):
     from swrlz_native_route import _insert
@@ -203,6 +243,9 @@ def selftest():
     assert l3["changedPartIds"]==["crystal"] and all(a==b for a,b in zip(d2["parts"],d3["parts"]) if a["id"]!="crystal")
     assert prepare(p2,"Render it again")[0]==raw2
     assert revision_request("Make the blades wider") and revision_request("continue")
+    assert modeling_continuation("Continue refining the existing editable sheep model toward realistic animal anatomy.\n"+("Correct geometry and compare. "*100))
+    assert not modeling_continuation("Continue refining the existing GitHub project model")
+    assert not modeling_continuation("Continue checking whether our projects overlap")
     assert render_command("  @Render: dragon\nstone wings")=="dragon\nstone wings"
     assert render_command("@render") == "" and render_command("@renderer test") is None and render_command("Explain @render") is None
     assert select_prior({"messages":[]},"@render a lantern") is None
@@ -217,6 +260,15 @@ def selftest():
     patched=patch_router(router)
     assert patch_router(patched)==patched
     assert "payload.pop('_native_revision_packet_v1',None)" in patched
+    fixture="def send(prompt,t):\n    _native_prior = _select_native_prior(t,prompt)\n    if project_work_registry.is_overlap_question(prompt):return 'overlap'\n    if not project_work_registry.is_overlap_question(prompt) and project_work_registry.declared_goal(prompt):return 'declared'\n    return 'native'\n"
+    candidate=patch_overlap_route(fixture)
+    assert patch_overlap_route(candidate)==candidate
+    from types import SimpleNamespace
+    ns={"_select_native_prior":lambda t,p:t,"project_work_registry":SimpleNamespace(is_overlap_question=lambda p:True,declared_goal=lambda p:True)}
+    exec(candidate,ns)
+    assert ns["send"]("Continue refining the existing editable sheep model.",{})=="native"
+    assert ns["send"]("Do our project declarations overlap?",None)=="overlap"
+    print("SWRLZ_NATIVE_OVERLAP_GATE_FIXTURES_OK")
     print("SWRLZ_NATIVE_REVISION_FIXTURES_OK")
 
 if __name__=="__main__":selftest()
