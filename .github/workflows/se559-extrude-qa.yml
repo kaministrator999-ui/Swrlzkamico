@@ -1,4 +1,4 @@
-name: SE559 isolated live extrusion Chromium QA
+name: SE559 isolated extrusion Chromium QA
 on:
   push:
     branches: [qa/se559-extrude-browser]
@@ -7,17 +7,44 @@ permissions:
   contents: read
 jobs:
   qa:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Rebuild and verify exact promoted runtime
+        run: |
+          set -euo pipefail
+          P=projects/swrlz-forge-moba
+          python "$P/scripts/verify_v11_552_release.py" --output dist/engine-runtime
+          python "$P/scripts/package_static_delivery_v11_552.py" --output dist/engine-runtime
+          python - <<'PY'
+          import hashlib,json,shutil
+          from pathlib import Path
+          dist=Path('dist/engine-runtime')
+          uv=Path('.deploy/engine-uv/payload')
+          m=json.loads((uv/'manifest.json').read_text())
+          for rel,rec in m['assets'].items():
+              p=uv/'overlay'/rel
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==rec['sha256']
+              shutil.copyfile(p,dist/rel)
+          overlay=Path('.deploy/engine-runtime/payload')
+          manifest=json.loads((overlay/'manifest.json').read_text())
+          expected='4288c922a4bff47845f02c5c7e151f416496e18dd64de9667b35ef6f9a7a2ccc'
+          assert hashlib.sha256((dist/'swrlz-engine-v11.552.js').read_bytes()).hexdigest()==expected
+          assert hashlib.sha256((overlay/'overlay/swrlz-engine-v11.552.js').read_bytes()).hexdigest()==expected
+          print('SE559 exact promoted runtime hash verified:',expected)
+          PY
       - name: Install pinned Chromium
         run: |
           npm install playwright@1.51.1 --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Test live extrusion in three viewports
+      - name: Test exact promoted runtime in three viewports
         run: |
           cat > extrude-qa.cjs <<'SWRLZ_TEST'
           'use strict';
@@ -33,6 +60,15 @@ jobs:
           const inspect=()=>page.evaluate(()=>window.SWYRL_ENGINE_MODEL_WORKSHOP.inspect());
           const click=async s=>page.locator(s).click({timeout:12000});
           try{
+          const path=require('node:path'),root=path.resolve('dist/engine-runtime');
+          const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary'};
+          await page.route(u=>u.origin===origin,async route=>{
+            const rel=decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\\/+/,'')||'index.html';
+            const f=path.resolve(root,rel);
+            if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return route.fulfill({status:404,body:'Not found'});
+            return route.fulfill({status:200,body:fs.readFileSync(f),contentType:mime[path.extname(f)]||'application/octet-stream'});
+          });
+          report.target='exact promoted package on routed production origin (not live authenticated session)';
           await page.goto(origin+'/modeler.html?extrudeqa='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
           await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready,null,{timeout:40000});
           if(await page.locator('#se476StartupGate').isVisible())await click('#se476ContinueLocal');
@@ -50,7 +86,7 @@ jobs:
           const amount=page.locator('#se451AmountNumber');
           await amount.waitFor({state:'visible',timeout:12000});
           await amount.fill('0.5');await page.waitForFunction(()=>window.SWYRL_ENGINE_MODEL_WORKSHOP.inspect().preview.active,null,{timeout:12000});
-          const details=page.locator('details').filter({has:page.locator('#modelAtelierWorkshopExtrudeU')});await details.locator('summary').click();
+          const details=page.locator('details').filter({has:page.locator('#modelAtelierWorkshopExtrudeU')});if(!(await details.evaluate(el=>el.open)))await details.locator('summary').click();
           await shot('cap-menu');
           const input=async (id,value)=>{const loc=page.locator('#modelAtelierWorkshopExtrude'+id);await loc.fill(String(value));await loc.dispatchEvent('change');await page.waitForTimeout(150);check('cap control '+id,await page.locator('#se559CapStatus').innerText().then(t=>/updated/i.test(t)));};
           for(const [id,value] of [['Scale',.6],['Left',.9],['Right',1.1],['U',1.2],['V',.8],['Segments',4],['Curve',2],['X',.02],['Y',.02],['Z',.02],['TiltX',3],['TiltY',3],['TiltZ',5]])await input(id,value);
