@@ -173,8 +173,13 @@ def patch_station(source):
     persist=fn("_persist_chat_snapshot")
     guards=[n for n in ast.walk(persist) if isinstance(n,ast.If) and ast.unparse(n.test)=="not owner.startswith('google:')" and len(n.body)==1 and isinstance(n.body[0],ast.Return) and ast.unparse(n.body[0])=="return True"]
     if len(guards)!=1:raise ValueError("GUEST_SAVE_GUARD_DRIFT")
-    n=guards[0].body[0];ind=" "*n.col_offset
-    insert.append((n.lineno-1,n.end_lineno,[ind+"from native_guest_chat_v1 import save_snapshot as _save_guest_snapshot\n",ind+"return _save_guest_snapshot(s,expected_revision,_sessions,"+repr(owner)+")\n"]))
+    # Replace the whole guard, not the return's physical line: the installed
+    # Station uses an inline suite, while older sources use a multiline suite.
+    n=guards[0];ind=" "*n.col_offset
+    insert.append((n.lineno-1,n.end_lineno,[
+        ind+"if not owner.startswith('google:'):\n",
+        ind+"    from native_guest_chat_v1 import save_snapshot as _save_guest_snapshot\n",
+        ind+"    return _save_guest_snapshot(s,expected_revision,_sessions,"+repr(owner)+")\n"]))
     restore=fn("_restore_chat_from_store")
     n=restore.body[-1]
     if ast.unparse(n)!="return None":raise ValueError("GUEST_RESTORE_DRIFT")
@@ -184,7 +189,54 @@ def patch_station(source):
     for lo,hi,rows in sorted(insert,reverse=True):lines[lo:hi]=rows
     result="".join(lines);compile(result,"station.py","exec");return result
 
+def check_patch():
+    source="""def _session(request):
+    _, user = _account_session(request)
+    owner = str((user or {}).get('id') or 'guest')
+    if owner.startswith('google:'):
+        key = 'account-test'
+        with _lock:
+            if key not in _sessions:
+                stored = account_chat_store.load_chat(owner)
+                _sessions[key] = stored or {'revision':0,'currentId':'','threads':[],'activeGeneration':None,'ownerGoogleId':owner}
+            return key,_sessions[key]
+    key=request.cookies.get('station')
+    with _lock:
+        if not key or key not in _sessions or _sessions[key].get('ownerGoogleId')!='guest':
+            key=uuid.uuid4().hex
+            _sessions[key]={'revision':0,'currentId':'','threads':[],'activeGeneration':None,'ownerGoogleId':'guest'}
+        return key,_sessions[key]
+
+def _persist_chat_snapshot(s,expected_revision):
+    owner=str(s.get('ownerGoogleId') or '')
+    if not owner.startswith('google:'):return True
+    return account_chat_store.save_chat(owner,s,expected_revision)
+
+def _restore_chat_from_store(s):
+    owner=str(s.get('ownerGoogleId') or '')
+    if owner.startswith('google:'):
+        fresh=account_chat_store.load_chat(owner)
+        if fresh:s.update(fresh)
+        return fresh
+    return None
+"""
+    for fixture in (source,source.replace("if not owner.startswith('google:'):return True","if not owner.startswith('google:'):\n        return True")):
+        result=patch_station(fixture)
+        assert patch_station(result)==result
+        tree=ast.parse(result)
+        funcs={n.name:n for n in tree.body if isinstance(n,ast.FunctionDef)}
+        save=funcs["_persist_chat_snapshot"]
+        guard=next(n for n in save.body if isinstance(n,ast.If))
+        assert len(guard.body)==2 and isinstance(guard.body[0],ast.ImportFrom)
+        assert ast.unparse(guard.body[1])=="return _save_guest_snapshot(s, expected_revision, _sessions, 'guest')"
+        assert ast.unparse(save.body[-1])=="return account_chat_store.save_chat(owner, s, expected_revision)"
+        assert "_load_guest_snapshot" in ast.unparse(funcs["_session"])
+        assert "_restore_guest_snapshot" in ast.unparse(funcs["_restore_chat_from_store"])
+        compile(result,"station.py","exec")
+    print("SWRLZ_GUEST_CHAT_PATCH_FIXTURES_OK",flush=True)
+
 def selftest():
+    check_patch()
     with tempfile.TemporaryDirectory() as root:
         key=b"k"*32;owner="guest";token="a"*32
         store=GuestStore(root,key,owner)
