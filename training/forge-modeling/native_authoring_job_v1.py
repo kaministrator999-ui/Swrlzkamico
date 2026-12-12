@@ -5,6 +5,7 @@ import ast
 import json
 import re
 from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements,finish_materials,refinement_id_prefix
+from native_model_library_v1 import retrieve as spatial_reference_knowledge
 
 # Keep the native task separate from ordinary conversational response
 # classifiers, code-answer contracts, repair retries, and nested adapters.
@@ -73,6 +74,10 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
         instruction+="\nRevision rules: the listed IDs are reserved. For new geometry use a new unique ID. To modify existing geometry use an edit targeting its exact ID, or replace:<shape> with its exact ID. Never create a plain shape using a reserved ID. Resize factors multiply current local extents, are not world coordinates, and must each be 0.2 to 5 inclusive. Prefer small multipliers near 1; use translate for movement and add a new shape for missing anatomy."
         if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I):
             instruction+="\nContinue the existing asset, not a new asset. Existing model name: "+json.dumps(str(prior.get("name",""))[:100])+". Inspect the listed parts and their bounds; make coordinated refinements to incomplete shape, proportions and missing detail within the validated program budget. Preserve unrelated geometry."
+    knowledge=spatial_reference_knowledge(prompt,prior)
+    if knowledge:
+        instruction+=knowledge
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_REFERENCE_KNOWLEDGE","reason":"Retrieved relevant spatial construction knowledge for the editable model."}
     payload={"prompt":instruction,"history":[],"revision":prior is not None}
     if prior is not None and (refinement or is_continuation(prompt)):
         ids=[p["id"] for p in prior["parts"]]
@@ -114,6 +119,10 @@ def collect_output(generate,payload):
 
 def planned_new_program(generate,prompt,repair=None,state=None):
     instruction="User request: "+json.dumps(prompt[:4000],ensure_ascii=False)
+    knowledge=spatial_reference_knowledge(prompt)
+    if knowledge:
+        instruction+=knowledge
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_REFERENCE_KNOWLEDGE","reason":"Retrieved relevant spatial construction knowledge for the component plan."}
     required=palette_requirements(prompt)
     if required:instruction+="\nExplicit required palette words: "+", ".join(required)+". Include each in the component plan."
     if len(prompt.split())<=8:instruction+="\nA short prompt does not imply low-detail geometry. Infer the recognizable anatomy or functional construction. Use as many purposeful components as needed within the budget. For organic objects prefer curved tapered volumes, bent tubes and irregular outlines; avoid box bodies unless requested. Attach limbs, neck, tail and other features to their parent surfaces. A statue normally has a coherent pose and stone-like material unless specified otherwise."
@@ -506,6 +515,7 @@ def author_events(prompt,prior,generate,request_id="",thread_id="",history=None)
 
 def visible_steps(events):
     labels={
+        "NATIVE_MODEL_REFERENCE_KNOWLEDGE":"Retrieve relevant spatial construction knowledge",
         "NATIVE_MODEL_DESIGN":"Plan component layout",
         "NATIVE_MODEL_DESIGN_OK":"Component layout validated",
         "NATIVE_MODEL_CONSTRUCTION":"Construct native geometry",

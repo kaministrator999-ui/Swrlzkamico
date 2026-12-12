@@ -14,6 +14,7 @@ on:
       - 'training/forge-modeling/native_authoring_v1.py'
       - 'training/forge-modeling/native_vision_preflight.py'
       - 'training/forge-modeling/native_authoring_job_v1.py'
+      - 'training/forge-modeling/native_model_library_v1.py'
       - 'training/forge-modeling/native_job_controls_v1.py'
       - 'training/forge-modeling/swrlz_native_job.py'
       - 'training/forge-modeling/swrlz_native_geometry.py'
@@ -64,6 +65,7 @@ jobs:
           node --check scripts/wheely.js
           python3 training/forge-modeling/swrlz_native_job.py
           python3 training/forge-modeling/native_authoring_v1.py
+          python3 training/forge-modeling/native_model_library_v1.py --selftest
           python3 training/forge-modeling/native_authoring_job_v1.py
           python3 training/forge-modeling/native_revision_v1.py
           python3 -m py_compile training/forge-modeling/native_guest_chat_v1.py
