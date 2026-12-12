@@ -1174,9 +1174,12 @@ def deploy_native_worker(rev):
     author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
     control_helpers=runpy.run_path(str(helper_dir/"native_job_controls_v1.py"))
     control_helpers["selftest"]()
-    import native_authoring_v1,native_authoring_job_v1
+    import native_authoring_v1,native_authoring_job_v1,native_revision_v1
+    from native_guest_chat_v1 import patch_station as patch_guest_station
     native_authoring_v1.selftest()
     native_authoring_job_v1.selftest()
+    native_revision_v1.selftest()
+    subprocess.run([PYTHON,str(helper_dir/"native_guest_chat_v1.py")],check=True,timeout=20)
     # JavaScript fixture runs on the GitHub runner (Node is not installed on OVH).
     job=runpy.run_path(str(helper_dir/"swrlz_native_job.py"))
     geometry=runpy.run_path(str(helper_dir/"swrlz_native_geometry.py"))
@@ -1186,14 +1189,16 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py","native_job_controls_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
         raise RuntimeError("Live native route missing")
     updates[router]=author_helpers["patch_router"](revision_helpers["patch_router"](route_helpers["patch_router_history"](router_before))).encode()
     station=PREVIEW/"station.py"
-    updates[station]=control_helpers["patch_station"](revision_helpers["patch_station"](station.read_text())).encode()
+    station_before=station.read_text()
+    guest_durability_new="SWRLZ_GUEST_CHAT_DURABILITY_V1" not in station_before
+    updates[station]=patch_guest_station(control_helpers["patch_station"](revision_helpers["patch_station"](station_before))).encode()
     # Patch the already-installed Vision module in place with exact drift
     # checks. Never replace its other routing/auth/lease logic.
     vision_runtime=PREVIEW/"swrlz_vision_runtime.py"
@@ -1435,7 +1440,8 @@ with sync_playwright() as pw:
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
                 print("SWRLZ_NATIVE_WORKER_WIREFRAME_JPEG "+packet["wireframeJpeg"],file=sys.stderr,flush=True)
             return packet
-        simple=native_probe("simple-lantern","@render a lantern.","authored",checkpoint_action="stop_next")
+        simple_session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-guest-durable-"+str(uuid.uuid4()))
+        simple=native_probe("simple-lantern","@render a lantern.","authored",session=simple_session,checkpoint_action="stop_next")
         if simple.get("checkpoint",{}).get("number")!=1:
             raise RuntimeError("Native first checkpoint stop was not preserved")
         if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
@@ -1504,6 +1510,23 @@ with sync_playwright() as pw:
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js"),str(ui)],
             input=json.dumps(recolored,ensure_ascii=False).encode(),check=True,timeout=70)
         print("SWRLZ_NATIVE_EXPLICIT_RENDER_LIVE_OK",flush=True)
+        if guest_durability_new:
+            # Prove the exact native packet survived an actual service restart.
+            # The synthetic guest jar is never an authenticated account.
+            opener,tid=simple_session
+            def guest_thread(opener):
+                with opener.open(base+"/api/lalm_station/sync",timeout=10) as r:
+                    snapshot=json.load(r)
+                threads=snapshot.get("threads") or (snapshot.get("state") or {}).get("threads") or []
+                return next((t for t in threads if t.get("id")==tid),None),snapshot.get("activeGeneration")
+            before,_=guest_thread(opener)
+            if not before or not any(simple["geometry"]["sha256"] in str(m.get("text") or m.get("content") or "") for m in before.get("messages",[])):raise RuntimeError("Native guest snapshot not committed")
+            restart()
+            after,active=guest_thread(opener)
+            if before!=after or active is not None:raise RuntimeError("Guest checkpoint not restored across restart")
+            stranger=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+            if guest_thread(stranger)[0] is not None:raise RuntimeError("Guest checkpoint isolation failed")
+            print("SWRLZ_GUEST_CHAT_RESTART_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
     except Exception:
         for p in reversed(changed):
@@ -1522,7 +1545,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:

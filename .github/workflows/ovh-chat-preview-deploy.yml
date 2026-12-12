@@ -10,6 +10,7 @@ on:
       - 'training/forge-modeling/swrlz_native_route.py'
       - 'training/forge-modeling/swrlz_native_worker.py'
       - 'training/forge-modeling/native_revision_v1.py'
+      - 'training/forge-modeling/native_guest_chat_v1.py'
       - 'training/forge-modeling/native_authoring_v1.py'
       - 'training/forge-modeling/native_vision_preflight.py'
       - 'training/forge-modeling/native_authoring_job_v1.py'
@@ -64,6 +65,8 @@ jobs:
           python3 training/forge-modeling/swrlz_native_job.py
           python3 training/forge-modeling/native_authoring_v1.py
           python3 training/forge-modeling/native_authoring_job_v1.py
+          python3 training/forge-modeling/native_revision_v1.py
+          python3 -m py_compile training/forge-modeling/native_guest_chat_v1.py
           python3 -c "import runpy; runpy.run_path('scripts/ovh_chat_preview_deploy.py')['check_stop_status_gate']()"
           python3 training/forge-modeling/native_vision_preflight.py
           python3 -m py_compile scripts/ovh_wheely_deploy.py scripts/qa_wheely.py scripts/ovh_vision_stage.py scripts/ovh_vision_connect.py scripts/ovh_vision_runtime.py scripts/qa_vision_isolated.py scripts/ovh_vision_benchmark.py scripts/ovh_vision_warm_deploy.py scripts/ovh_vision_scheduler_deploy.py scripts/ovh_boot_metrics_inspect.py scripts/ovh_boot_metrics_admin.py scripts/test_ovh_boot_metrics_admin.py
@@ -117,7 +120,7 @@ jobs:
           grep -Eq '^SWRLZ_PINNED_RESTORE_OK [0-9a-f]{40}$' "$d/build-result"
           grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/build-result"
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
-          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^(training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_vision_preflight\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py|native_job_controls_v1\.py)|scripts/ovh_vision_runtime\.py)$'; then
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^(training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_guest_chat_v1\.py|native_vision_preflight\.py|native_packet_ui_v1\.js|native_packet_ui_qa\.py|native_job_controls_v1\.py)|scripts/ovh_vision_runtime\.py)$'; then
             grep -Fxq SWRLZ_NATIVE_WORKER_LIVE_OK "$d/build-result"
             grep -Fxq SWRLZ_NATIVE_AUTHORING_LIVE_OK "$d/build-result"
             grep "^SWRLZ_NATIVE_AUTHORING_LIVE_OK" "$d/build-result"

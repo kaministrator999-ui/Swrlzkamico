@@ -573,6 +573,12 @@ def patch_router(source):
     old_explicit="yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'))"
     new_explicit="yield from _explicit_render_events(_explicit_render,payload.get('_native_revision_packet_v1'),request_id=payload.get('requestId',''),thread_id=payload.get('threadId',''))"
     source=source.replace(old_explicit,new_explicit)
+    source=_insert(source,"dispatch", """if isinstance(payload,dict) and not payload.get('_native_revision_packet_v1'):
+    from native_revision_v1 import guided_continuation as _guided_continuation
+    if _guided_continuation(payload.get('prompt','')) and not any(payload.get(k) for k in ('githubAction','githubStart','githubSourceChangeTask','sourceChangeIdentity','githubChatFileAction','githubDirectTestTxt')):
+        yield {'type':'DELTA','text':'No verified editable native model was found in this conversation. Resume from an existing native model checkpoint or start an explicit @render request.'}
+        yield {'type':'COMPLETE'}
+        return""","guided_continuation as _guided_native_continuation","SWRLZ_GUIDED_NATIVE_PRIOR_GATE_V1",module="native_revision_v1")
     # Separate marker upgrades already-installed routers without replacing the
     # previously verified natural-language route or unrelated dispatch hooks.
     return _insert(source,"dispatch", """if isinstance(payload,dict):
@@ -739,7 +745,7 @@ def selftest():
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"fixture"}
         return {"verdict":"revise","feedback":"Raise the orb","reviewedWireframeSha256":"a"*64,"correction":"not-applied"}
     def fake_edit(payload):
-        assert payload.get("max_tokens")==520 and "Raise the orb" in payload["prompt"]
+        assert payload.get("max_tokens")==860 and "Raise the orb" in payload["prompt"]
         yield {"type":"DELTA","text":'{"name":"Lamp","ops":[["translate","orb",[0,0.1,0]]]}'}
         yield {"type":"COMPLETE"}
     before=json.dumps(doc,sort_keys=True)
