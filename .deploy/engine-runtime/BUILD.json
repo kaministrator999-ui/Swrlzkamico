@@ -1,12 +1,12 @@
 {
-  "reason": "SE559: integrate cap scaling, local width and height, offsets, tilt, segments and taper into existing Extrude face flyout",
+  "reason": "SE560: promote browser-verified extrusion flyout stacking correction",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "8 native geometry regression cases passed against actual staged runtime; rebuild exact approved sealed base, apply documented delivery transform, validate again, require Chromium real starter card QA, then promote via restricted OVH runtime gate.",
-  "attempt": 8,
-  "authorization": "Owner requested §E extrusion enhancement through GitHub. Existing runtime staging and promotion workflow only.",
-  "previousFailure": "Guided extrusion depth changes discarded cap transforms; modifiers were outside the guided flyout.",
-  "sourceCommit": "7e4226e8ea4dcbddf628123cb3c27226a5f09ccf",
+  "validation": "Preserve sealed source and SE559 geometry; require existing starter/UV Chromium QA plus three-viewport extrusion interaction QA before staging and restricted OVH promotion.",
+  "attempt": 9,
+  "authorization": "Owner authorized promotion of the verified correction. Existing runtime delivery workflow; dispatch connector unavailable, use existing push trigger.",
+  "previousFailure": "Desktop camera settings and References intercepted Extrude pointer events; corrected scoped menu stacking passed isolated QA run 48933568848.",
+  "sourceCommit": "b72217e6acd1b59c8b5c26eccc2a98aabe7cc838",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "scripts/ovh_extrude_cap_delivery.cjs"
+  "hotfix": "SE560 scoped delivery CSS; projects/swrlz-forge-moba/tests/ovh_extrude_cap_browser.cjs"
 }
