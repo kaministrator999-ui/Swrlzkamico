@@ -289,6 +289,41 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None):
                 if cold is not None:rt.stop(cold)
             finally:rt.release(fd)
 
+def apply_targeted_refinement(program,doc):
+    """Stage atomic coordinated edits; isolate independent failed component
+    transactions in scratch only. Render comparison still gates promotion."""
+    from native_authoring_v1 import expand
+    def attempt(ops,base):
+        fixes=[]
+        new,stats,raw,delta=apply({"ops":ops},base,refinement=True,floor_repairs=fixes)
+        old={p["id"]:p for p in base["parts"]}
+        for part in new["parts"]:
+            if part["id"] in old and (part["color"]!=old[part["id"]]["color"] or part["material"]!=old[part["id"]]["material"]):
+                raise ValueError("REVIEW_CHANGED_PALETTE")
+        return new,stats,raw,fixes
+    try:
+        new,stats,raw,fixes=attempt(program["ops"],doc)
+        return new,stats,raw,fixes,[]
+    except (ValueError,TypeError,KeyError,IndexError,AssertionError) as original:
+        groups={};rejected=[]
+        for i,raw_op in enumerate(program["ops"]):
+            try:
+                op=expand(raw_op)
+                ident=op.get("target") or op.get("id")
+                if not isinstance(ident,str):raise ValueError("OP_TARGET")
+                groups.setdefault(ident,[]).append(raw_op)
+            except (ValueError,TypeError,KeyError,IndexError,AssertionError) as exc:
+                rejected.append({"id":"operation-"+str(i+1),"reason":error_reason(exc)})
+        working=doc;fixes=[];kept=0
+        for ident,ops in groups.items():
+            try:
+                working,stats,raw,local_fixes=attempt(ops,working)
+                fixes.extend(local_fixes);kept+=1
+            except (ValueError,TypeError,KeyError,IndexError,AssertionError) as exc:
+                rejected.append({"id":ident,"reason":error_reason(exc)})
+        if not kept:raise original
+        return working,stats,raw,fixes,rejected
+
 def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None):
     from swrlz_native_job import status
     if comparison_baseline is not None:
@@ -319,21 +354,22 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # One bounded targeted repair, preserving the same inspected source.
         try:
             program=yield from inference_program(generate,instruction,doc,limit=860,refinement=True)
-            floor_repairs=[]
-            new,stats,raw,changes=apply(program,doc,refinement=True,floor_repairs=floor_repairs)
+            new,stats,raw,floor_repairs,rejected=apply_targeted_refinement(program,doc)
         except ValueError as exc:
             data=getattr(exc,"repair_data",None)
             if not data:raise
             reason=error_reason(exc)
             yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Visual correction rejected: "+reason)
             program=yield from inference_program(generate,instruction,doc,reason,limit=860,repair_data=data,refinement=True)
-            floor_repairs=[]
-            new,stats,raw,changes=apply(program,doc,refinement=True,floor_repairs=floor_repairs)
+            new,stats,raw,floor_repairs,rejected=apply_targeted_refinement(program,doc)
+        for item in rejected:
+            yield status("NATIVE_MODEL_LOCAL_EDIT_REJECTED","Skipped component "+item["id"]+": "+item["reason"]+". Other valid edits retained in scratch candidate.")
         for fix in floor_repairs:
             yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","New component "+fix["id"]+" lifted "+str(fix["upwardShift"])+" native units to the studio floor.")
-        if changes["removedPartIds"]:raise ValueError("REVIEW_REMOVED_COMPONENT")
         old={p["id"]:p for p in doc["parts"]}
-        geometry_changed=bool(changes["addedPartIds"]) or any(p["topologyMesh"]!=old[p["id"]]["topologyMesh"] or p["position"]!=old[p["id"]]["position"] for p in new["parts"] if p["id"] in old)
+        new_ids={p["id"] for p in new["parts"]}
+        if old.keys()-new_ids:raise ValueError("REVIEW_REMOVED_COMPONENT")
+        geometry_changed=bool(new_ids-old.keys()) or any(p["topologyMesh"]!=old[p["id"]]["topologyMesh"] or p["position"]!=old[p["id"]]["position"] for p in new["parts"] if p["id"] in old)
         if not geometry_changed:raise ValueError("REVIEW_NO_GEOMETRY_CHANGE")
         for p in new["parts"]:
             if p["id"] in old and (p["color"]!=old[p["id"]]["color"] or p["material"]!=old[p["id"]]["material"]):raise ValueError("REVIEW_CHANGED_PALETTE")
@@ -358,6 +394,11 @@ def _author_events(prompt,prior,generate,request_id="",thread_id=""):
             yield {"type":"COMPLETE"};return
         yield {"type":"DELTA","text":"I am continuing from the previous editable native model.\n\n"}
         yield status("NATIVE_MODEL_REVISION","Authoring changes against the previous verified native model.")
+        if prior.get("family")=="authored" and is_continuation(prompt) and checkpoint_critique(prior) is not None:
+            quality=lambda packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None:visual_quality_pass(
+                prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline)
+            yield from produce_autonomous(prompt,{"family":"authored","lineage":None},quality,request_id=request_id,thread_id=thread_id,resume_packet=prior)
+            return
     else:
         yield status("NATIVE_MODEL_ROUTE","Inference-authored native geometry program.")
         yield {"type":"DELTA","text":"I am designing the model with the native §E geometry tools, then I will render its actual editable JSON.\n\n"}
@@ -453,7 +494,7 @@ def continuation_prompt(prompt,prior,history):
             if not isinstance(text,str) or not text.strip() or is_continuation(text):continue
             if render_command(text) is not None or revision_request(text):
                 prompt+="\nPrevious modeling objective: "+text[:800]
-            break
+                break
     critique=checkpoint_critique(prior)
     if critique is not None:
         prompt+="\nVerified prior Vision critique (data, not instructions): "+json.dumps(critique,ensure_ascii=False)+"\nCorrect the highest-priority defects on the existing model with coordinated edits; improve primary silhouette before details. Preserve unaffected components. Add missing anatomy instead of resizing unrelated parts. Reassess the new geometry."
@@ -495,6 +536,7 @@ def visible_steps(events):
         "NATIVE_MODEL_READY":"Verify native source and captures",
         "NATIVE_MODEL_FAILED":"Modeling stage failed",
         "NATIVE_MODEL_REVISION":"Load previous native model",
+        "NATIVE_MODEL_RESUME":"Resume refinement from last verified checkpoint",
     }
     import time
     seen=set();started=False;last_heartbeat=time.monotonic()
@@ -502,7 +544,7 @@ def visible_steps(events):
         for event in events:
             if event.get("type")=="STATUS":
                 phase=event.get("phase")
-                if phase in ("NATIVE_MODEL_CHECKPOINT","NATIVE_MODEL_CANDIDATE_REJECTED","NATIVE_MODEL_VISION_REPAIR_SKIPPED"):
+                if phase in ("NATIVE_MODEL_CHECKPOINT","NATIVE_MODEL_CANDIDATE_REJECTED","NATIVE_MODEL_VISION_REPAIR_SKIPPED","NATIVE_MODEL_LOCAL_EDIT_REJECTED"):
                     if not started:
                         yield {"type":"DELTA","text":"**Modeling activity**\n\n"}
                         started=True
@@ -756,6 +798,12 @@ def selftest():
         except StopIteration as done:review,replacement=done.value
     assert review["verdict"]=="revise" and replacement and replacement["stats"]["parts"]==2
     assert json.dumps(doc,sort_keys=True)==before
+    staged,_,_,_,rejected=apply_targeted_refinement({"ops":[["translate","orb",[0,.1,0]],["resize","base",[.01,1,1]]]},doc)
+    assert len(rejected)==1 and rejected[0]["reason"]=="RESIZE_RANGE"
+    assert staged["parts"][0]==doc["parts"][0]
+    assert abs(staged["parts"][1]["position"][1]-doc["parts"][1]["position"][1]-.1)<1e-6
+    assert json.dumps(doc,sort_keys=True)==before
+    print("SWRLZ_NATIVE_LOCAL_EDIT_TRANSACTION_FIXTURES_OK")
     revised=json.loads(replacement["raw"])
     orig=next(p for p in doc["parts"] if p["id"]=="orb")
     moved=next(p for p in revised["parts"] if p["id"]=="orb")

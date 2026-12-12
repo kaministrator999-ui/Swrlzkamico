@@ -397,7 +397,7 @@ def refinement_improved(review,comparison,baseline,candidate):
             and comparison.get("candidatePreviewSha256")==candidate.get("previewSha256")
             and bool(baseline.get("previewSha256")) and bool(candidate.get("previewSha256")))
 
-def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
+def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume_packet=None):
     """Publish only independently reviewed, non-regressing checkpoints.
 
     Candidate captures are disposable until Vision verifies improvement against
@@ -412,23 +412,33 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
             yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Quality review failed; retaining unreviewed geometry.")
             return {"verdict":"unavailable","feedback":"","correction":"not-applied","reason":"INSPECTION_EXCEPTION"}
     try:
-        try:packet=yield from capture_native_packet("authored",revision)
+        try:
+            if resume_packet is not None:
+                import copy
+                from native_revision_v1 import source_document
+                source_document(resume_packet)
+                packet=copy.deepcopy(resume_packet)
+                yield status("NATIVE_MODEL_RESUME","Resume refinement from the exact verified checkpoint.")
+            else:packet=yield from capture_native_packet("authored",revision)
         except Exception:
             yield status("NATIVE_MODEL_FAILED","Initial native render did not produce verified geometry.")
             yield {"type":"DELTA","text":"Native rendering failed before a verified checkpoint; no render is claimed."}
             yield {"type":"COMPLETE"}
             return
-        review=yield from inspect(packet)
+        review=(dict(packet["qualityReview"]) if resume_packet is not None else (yield from inspect(packet)))
         number=1
+        if resume_packet is not None:
+            number=max(1,int(packet.get("checkpoint",{}).get("number",packet.get("lineage",{}).get("revision",1))))
+        max_checkpoints=number+MAX_AUTONOMOUS_CHECKPOINTS-1
         attempts=0
         deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
         halted=False
         while not halted:
-            can_refine=(number<MAX_AUTONOMOUS_CHECKPOINTS and attempts<MAX_AUTONOMOUS_ATTEMPTS
+            can_refine=(number<max_checkpoints and attempts<MAX_AUTONOMOUS_ATTEMPTS
                         and time.monotonic()<deadline)
             packet["qualityReview"]=review
             packet["visualReview"]="vision-"+review["verdict"]
-            packet["checkpoint"]={"number":number,"maxCheckpoints":MAX_AUTONOMOUS_CHECKPOINTS,
+            packet["checkpoint"]={"number":number,"maxCheckpoints":max_checkpoints,
                 "requestId":request_id if isinstance(request_id,str) else "",
                 "threadId":thread_id if isinstance(thread_id,str) else "",
                 "state":("accepted" if review["verdict"]=="acceptable" else
@@ -436,7 +446,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
                 "refinementPending":review["verdict"]!="acceptable",
                 "sourceSha256":packet["geometry"]["sha256"]}
             yield status("NATIVE_MODEL_READY","Native source, wireframe, and four material captures verified; checkpoint "+str(number)+".")
-            yield from _checkpoint_packet_events(packet,number,MAX_AUTONOMOUS_CHECKPOINTS)
+            yield from _checkpoint_packet_events(packet,number,max_checkpoints)
             decision=checkpoint_control(request_id,thread_id)
             if decision["mode"] in ("pause_next","stop_next"):
                 yield status("NATIVE_MODEL_PAUSED" if decision["mode"]=="pause_next" else "NATIVE_MODEL_STOPPED",
@@ -480,7 +490,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id=""):
                     if not refinement_improved(candidate_review,comparison,packet,latest):
                         retry_hint="Previous attempt did not improve the retained geometry. "+str(comparison.get("feedback",""))[:220]+" Try a different minimal correction."
                         raise ValueError("CANDIDATE_NOT_IMPROVED")
-                    latest["lineage"]={"revision":number+1,"parentSha256":packet["geometry"]["sha256"],
+                    latest["lineage"]={"revision":packet.get("lineage",{}).get("revision",number)+1,"parentSha256":packet["geometry"]["sha256"],
                         "operation":{"op":"vision-guided-targeted-revision"},
                         "changedPartIds":changed,"addedPartIds":added,"removedPartIds":removed,
                         "preservedParts":len(before)-len(changed)}

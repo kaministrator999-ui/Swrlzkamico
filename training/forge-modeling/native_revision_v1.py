@@ -30,10 +30,11 @@ def guided_continuation(prompt):
     return bool(re.match(r"^\s*(?:please\s+)?(?:continue\s+(?:refining|editing|improving|working\s+on)|refine|improve|revise)\s+(?:the\s+)?(?:existing|previous|current|same)\b[^.!?\n]{0,140}\b(?:model|geometry|mesh|asset)\b",first,re.I)) and not UNRELATED.search(first)
 
 def modeling_continuation(prompt):
-    return isinstance(prompt,str) and (bool(re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I)) or guided_continuation(prompt))
+    if not isinstance(prompt,str):return False
+    return guided_continuation(prompt) or bool(re.fullmatch(r"\s*(?:please\s+)?(?:continue|try again|keep working|keep refining|keep improving|continue refining|continue improving)(?:\s*[,;]?\s*(?:continue|refining|improving|the model|where you left off|from where you left off|where we left off))*\s*[.!]?\s*",prompt.split("\n",1)[0],re.I))
 
 def revision_request(prompt):
-    if guided_continuation(prompt):return True
+    if modeling_continuation(prompt):return True
     if not isinstance(prompt,str) or len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt):
         return False
     return bool(ACTION.search(prompt) and (REFERENCE.search(prompt) or re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt,re.I)))
@@ -157,15 +158,28 @@ def select_prior(thread,prompt):
         except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
     history=thread.get("messages")
     if not isinstance(history,list):return None
-    # Unqualified "continue" applies only to an immediately preceding model reply.
+    # Only the current owner/thread's verified packet is authoritative.
+    # Skip known failed modeling/search replies but never cross a topic change.
     if modeling_continuation(prompt):
-        assistant=next((m for m in reversed(history) if isinstance(m,dict) and m.get("role")=="assistant"),None)
-        # A failed native revision explicitly retains the last verified packet.
-        # Recover it only after that exact failure receipt; unrelated turns
-        # still cannot implicitly resume an older model.
-        receipt=(assistant.get("text") or assistant.get("content")) if assistant else None
-        retained=isinstance(receipt,str) and re.search(r"The modeling program could not be completed \([A-Z_]{1,80}\)\. The previous model remains unchanged\.",receipt)
-        if not retained:history=[assistant] if assistant else []
+        from swrlz_native_job import PACKET_START
+        for row in reversed(history[-40:]):
+            if not isinstance(row,dict):continue
+            value=row.get("text") or row.get("content") or ""
+            if not isinstance(value,str):break
+            if row.get("role")=="user":
+                if modeling_continuation(value) or value==prompt:continue
+                break
+            if row.get("role")!="assistant":continue
+            if PACKET_START in value:
+                try:return last_packet([row])
+                except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
+            if ("Private conversation search encountered a temporary storage or indexing error." in value
+                or "[Native model and render attached to this earlier message.]" in value
+                or "Refinement is incomplete." in value
+                or re.search(r"The modeling program could not be completed \([A-Z_]{1,80}\)\. The previous model remains unchanged\.",value)):
+                continue
+            break
+        return None
     try:return last_packet(history)
     except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
 
@@ -243,6 +257,20 @@ def selftest():
     assert l3["changedPartIds"]==["crystal"] and all(a==b for a,b in zip(d2["parts"],d3["parts"]) if a["id"]!="crystal")
     assert prepare(p2,"Render it again")[0]==raw2
     assert revision_request("Make the blades wider") and revision_request("continue")
+    assert modeling_continuation("Keep refining continue where you left off")
+    assert not modeling_continuation("Continue checking my imported conversations")
+    from swrlz_native_job import PACKET_START,PACKET_END
+    row={"role":"assistant","text":PACKET_START+"fixture"+PACKET_END}
+    history=[row,{"role":"user","text":"Keep refining continue where you left off"},{"role":"assistant","text":"Private conversation search encountered a temporary storage or indexing error."},{"role":"user","text":"Continue"},{"role":"assistant","text":"[Native model and render attached to this earlier message.]"}]
+    original=globals()["last_packet"]
+    try:
+        globals()["last_packet"]=lambda rows:p if rows==[row] else None
+        assert select_prior({"messages":history},"Continue")==p
+        assert select_prior({"messages":history},"Keep refining continue where you left off")==p
+        assert select_prior({"messages":history+[{"role":"user","text":"What is the weather?"},{"role":"assistant","text":"A weather answer."}]},"Continue") is None
+        assert select_prior({"messages":history+[{"role":"user","text":"@render a new model"}]},"Continue") is None
+    finally:globals()["last_packet"]=original
+    print("SWRLZ_NATIVE_CONTEXT_RESUME_FIXTURES_OK")
     assert modeling_continuation("Continue refining the existing editable sheep model toward realistic animal anatomy.\n"+("Correct geometry and compare. "*100))
     assert not modeling_continuation("Continue refining the existing GitHub project model")
     assert not modeling_continuation("Continue checking whether our projects overlap")
