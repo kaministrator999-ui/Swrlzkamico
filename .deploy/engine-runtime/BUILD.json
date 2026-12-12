@@ -1,12 +1,12 @@
 {
-  "reason": "SE561: two-click illustrated primitive creation directly in Meshes",
+  "reason": "SE562: restore exact OVH integrated §C and shared §wheely editor navigation",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Existing sealed engine and cap regression, starter/UV QA, plus real menu clicks to create Sphere, Cylinder, Cone and Cube and verify native selection in all three Chromium configurations before promotion.",
-  "attempt": 10,
-  "authorization": "Owner requested direct mesh creation via GitHub. Existing runtime workflow push trigger used because manual dispatch connector returned HTTP 429.",
-  "previousFailure": "Primitive creation buried behind Select & organize and Settings. Previous test used workshop API instead of real user-facing controls.",
-  "sourceCommit": "fa8451c1cecc2364b34ab6f5a1d10b82b8025f13",
+  "validation": "Existing sealed runtime and native starter/extrusion tests plus actual Chat and wheel clicks on canonical OVH origin in phone, desktop and Quest-like viewports with isolated Chat destination.",
+  "attempt": 11,
+  "authorization": "Owner requested restoration. Existing approved BUILD.json push trigger used because available connector does not expose workflow_dispatch.",
+  "previousFailure": "Runtime rebuild reinstated retired HF-only parent allowlist and omitted editor §wheely.",
+  "sourceCommit": "fdd565829f234ea12765d9bd3cde8a03314df9ab",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE561 native quick-create cards and UI-based extrusion fixture"
+  "hotfix": "SE562 exact-origin account bridge and shared wheel adapter"
 }

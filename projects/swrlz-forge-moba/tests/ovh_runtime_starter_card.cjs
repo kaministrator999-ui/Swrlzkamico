@@ -114,6 +114,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
   await page.waitForFunction(()=>!document.getElementById('se552UVHost')&&window.SWYRL_ENGINE_UV_NUMBERING.inspect().labels>=1);
   assert.equal(errors.filter(x=>/ReferenceError|TypeError|SyntaxError/.test(x)).length,0,errors.join('\n'));
   await page.screenshot({path:path.join(output,'native-numbered-model.png')});
+  await require('./ovh_editor_wheely_browser.cjs').verify(browser,root,output);
   fs.writeFileSync(path.join(output,'receipt.json'),JSON.stringify({origin,hash,info,labels,errors,realStarterCard:true,accountMode:accountOrigin?'legacy-account-origin':'explicit-local-workspace',accountIntegrationVerified:false},null,2));
   console.log('SE556_NUMBERED_MODEL_UV_BROWSER_PASS',JSON.stringify({live,labels}));
   console.log('SE555_DELIVERED_BROWSER_BOOT_PASS',JSON.stringify({live,info,errors:errors.slice(0,5)}));

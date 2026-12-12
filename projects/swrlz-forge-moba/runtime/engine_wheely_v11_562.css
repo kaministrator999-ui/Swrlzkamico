@@ -1,0 +1,8 @@
+/* Native editor positions; do not enable the Chat spectral body theme. */
+html #swWheelyLaunch{position:fixed!important;top:auto!important;left:calc(12px + env(safe-area-inset-left))!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;transform:none!important;width:48px!important;height:48px!important;border:1px solid #a58bdc!important;border-radius:50%!important;z-index:2147482199!important;line-height:1!important;padding:0!important}
+html #swWheelyLaunch.sw-away{opacity:0!important;pointer-events:none!important;transform:scale(.6)!important}
+html #swWheely{z-index:2147482400!important}
+html #swWheely[hidden]{display:none!important}
+html .sw-wheel-flight,html .sw-wheel-arrival{z-index:2147482401!important}
+html:has(#se476StartupGate:not([hidden])) #swWheelyLaunch{display:none!important}
+@media(max-width:620px){html #swWheelyLaunch{bottom:calc(72px + env(safe-area-inset-bottom))!important}}

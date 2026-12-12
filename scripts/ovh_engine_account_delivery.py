@@ -21,8 +21,8 @@ def sub_once(s,pattern,replace,label):
     if n!=1:raise ValueError(f"{label}: expected one anchor, got {n}")
     return out
 
-def patch_module(raw):
-    assert meta(raw)["sha256"]==BASE_MODULE
+def patch_module(raw, expected_sha=BASE_MODULE):
+    assert meta(raw)["sha256"]==expected_sha
     s=raw.decode("utf-8")
     if not re.search(r'CHAT_ORIGIN=["\']'+re.escape(OLD_CHAT)+r'["\']',s):
         raise ValueError("Missing original Chat authority")
