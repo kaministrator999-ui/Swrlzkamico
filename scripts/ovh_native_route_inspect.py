@@ -387,5 +387,38 @@ def inspect_cancellation():
             emit("CANCEL_UI",{"line":k+1,"source":row[:600]})
     print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
 
+def inspect_continuity():
+    # Installed source only, not user session values, database rows or cookies.
+    for name in ("station.py","model_router.py","lfm2_700m_engine.py"):
+        raw=(ROOT/name).read_bytes()
+        if len(raw)>8*1024*1024:raise RuntimeError("Source audit budget")
+        tree=ast.parse(raw)
+        emit("CONTINUITY_SOURCE",{"file":name,"sha256":hashlib.sha256(raw).hexdigest()})
+        relevant=re.compile(r"overlap|declarat|project.work|account.chat|_session|_snapshot|guest|persist|restore|history_projection|native_prior",re.I)
+        for node in tree.body:
+            if not isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef)):continue
+            src=ast.unparse(node)
+            if not relevant.search(node.name) and not (node.name in ("send","_run","dispatch","generate_events") and relevant.search(src)):continue
+            # Preserve only known structural field and route names.
+            for c in ast.walk(node):
+                if isinstance(c,ast.Constant) and isinstance(c.value,str) and re.fullmatch(r"(?:threads|messages|currentThreadId|activeThreadId|activeGeneration|requestId|threadId|createdAt|updatedAt|terminal|terminalType|phase|status|role|text|content|meta|id|guest|user|account|[A-Za-z0-9_-]{0,40}(?:overlap|declaration|projectWork)[A-Za-z0-9_-]{0,40})",c.value,re.I):
+                    SAFE_STRINGS.add(c.value)
+            masked=ast.unparse(Mask().visit(ast.parse(src).body[0]))
+            if len(masked)<=8500:emit("CONTINUITY_FN",{"file":name,"name":node.name,"line":node.lineno,"source":masked})
+            else:
+                rows=[]
+                for sub in ast.walk(node):
+                    if isinstance(sub,ast.If):expr=sub.test
+                    elif isinstance(sub,(ast.Assign,ast.AnnAssign,ast.Expr,ast.Return)):expr=sub
+                    else:continue
+                    v=ast.unparse(expr)
+                    if len(v)>2200 or not relevant.search(v):continue
+                    masked_row=ast.unparse(Mask().visit(ast.parse(v).body[0]))
+                    rows.append({"line":sub.lineno,"source":masked_row[:1300]})
+                emit("CONTINUITY_FN",{"file":name,"name":node.name,"line":node.lineno,"rows":rows[:100]})
+    ui=(ROOT/"chat/§wyrlz/index.html").read_text()
+    emit("CONTINUITY_UI",{"accountCard":ui.count('id="accountCard"'),"googleSlot":ui.count('id="googleSlot"'),"accountAction":ui.count('id="accountAction"'),"profilePane":ui.count('data-settings-pane="you"'),"wheelProfile":'activateSettingsPane("you")' in ui})
+    print("SWRLZ_NATIVE_ROUTE_INSPECT_OK",flush=True)
+
 if __name__=="__main__":
-    inspect_cancellation()
+    inspect_continuity()
