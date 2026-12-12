@@ -40,6 +40,21 @@ jobs:
           assert hashlib.sha256((overlay/'overlay/swrlz-engine-v11.552.js').read_bytes()).hexdigest()==expected
           print('SE559 exact promoted runtime hash verified:',expected)
           PY
+      - name: Apply candidate scoped menu layer fix
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          css=b"""<style id="se560-menu-layer">
+          html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-body>#se474ToolFlyout{z-index:10000!important}
+          html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-body>#se474SpecificModes{z-index:9998!important}
+          html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-body>#se477SelectionShapes{z-index:9999!important}
+          </style>"""
+          for name in ('index.html','modeler.html'):
+              p=Path('dist/engine-runtime')/name
+              data=p.read_bytes()
+              assert data.count(b'</head>')==1
+              p.write_bytes(data.replace(b'</head>',css+b'</head>',1))
+          PY
       - name: Install pinned Chromium
         run: |
           npm install playwright@1.51.1 --no-audit --no-fund
@@ -68,7 +83,7 @@ jobs:
             if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return route.fulfill({status:404,body:'Not found'});
             return route.fulfill({status:200,body:fs.readFileSync(f),contentType:mime[path.extname(f)]||'application/octet-stream'});
           });
-          report.target='exact promoted package on routed production origin (not live authenticated session)';
+          report.target='promoted package plus scoped candidate menu stacking fix; not production';
           await page.goto(origin+'/modeler.html?extrudeqa='+Date.now(),{waitUntil:'domcontentloaded',timeout:45000});
           await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready,null,{timeout:40000});
           if(await page.locator('#se476StartupGate').isVisible())await click('#se476ContinueLocal');
@@ -77,6 +92,7 @@ jobs:
           check('native runtime boot',await page.evaluate(()=>!!window.SWYRL_ENGINE_MODEL_WORKSHOP));
           const created=await page.evaluate(()=>window.SWYRL_ENGINE_MODEL_WORKSHOP.create('box'));check('native cube fixture',created?.ok);
           await page.locator('#modelAtelierToolRail > button').filter({hasText:/^Sculpt$/}).first().click({timeout:12000});await shot('sculpt-menu');
+          const hit=await page.locator('#se474ToolFlyout button[data-se474-value="Extrude"]').evaluate(el=>{const r=el.getBoundingClientRect(),p=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {clickable:el.contains(p),hit:p?.outerHTML.slice(0,200),layer:getComputedStyle(el.closest('#se474ToolFlyout')).zIndex,scene:getComputedStyle(document.querySelector('.atelier-scene')).zIndex}});report.menuHit=hit;console.log(cfg.name,'menu hit',JSON.stringify(hit));check('Extrude button owns pointer target',hit.clickable);
           await click('#se474ToolFlyout button[data-se474-value="Extrude"]');await shot('extrude-selection');
           await click('button[data-se474-value="face"]');check('face mode via real tool menu',(await inspect()).selection.mode==='face');
           if(await page.locator('#se480MakeEditable').isVisible())await click('#se480MakeEditable');
