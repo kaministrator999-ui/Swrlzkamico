@@ -1,12 +1,12 @@
 {
-  "reason": "SE560: promote browser-verified extrusion flyout stacking correction",
+  "reason": "SE561: two-click illustrated primitive creation directly in Meshes",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Preserve sealed source and SE559 geometry; require existing starter/UV Chromium QA plus three-viewport extrusion interaction QA before staging and restricted OVH promotion.",
-  "attempt": 9,
-  "authorization": "Owner authorized promotion of the verified correction. Existing runtime delivery workflow; dispatch connector unavailable, use existing push trigger.",
-  "previousFailure": "Desktop camera settings and References intercepted Extrude pointer events; corrected scoped menu stacking passed isolated QA run 48933568848.",
-  "sourceCommit": "b72217e6acd1b59c8b5c26eccc2a98aabe7cc838",
+  "validation": "Existing sealed engine and cap regression, starter/UV QA, plus real menu clicks to create Sphere, Cylinder, Cone and Cube and verify native selection in all three Chromium configurations before promotion.",
+  "attempt": 10,
+  "authorization": "Owner requested direct mesh creation via GitHub. Existing runtime workflow push trigger used because manual dispatch connector returned HTTP 429.",
+  "previousFailure": "Primitive creation buried behind Select & organize and Settings. Previous test used workshop API instead of real user-facing controls.",
+  "sourceCommit": "fa8451c1cecc2364b34ab6f5a1d10b82b8025f13",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE560 scoped delivery CSS; projects/swrlz-forge-moba/tests/ovh_extrude_cap_browser.cjs"
+  "hotfix": "SE561 native quick-create cards and UI-based extrusion fixture"
 }
