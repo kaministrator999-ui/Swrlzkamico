@@ -28,7 +28,7 @@ def apply(module, served, repo):
     ],
     [
         "shortcut(\"sw-down\",\"◎\",\"Profile\"",
-        "shortcut(\"sw-down\",\"⌕\",\"Find tool\""
+        "shortcut(\"sw-down\",\"◎\",\"Account\""
     ],
     [
         "searchInput.placeholder=\"Search chats\";searchInput.setAttribute(\"aria-label\",\"Search chats\")",

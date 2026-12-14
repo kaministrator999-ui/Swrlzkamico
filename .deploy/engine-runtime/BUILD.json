@@ -1,12 +1,12 @@
 {
-  "reason": "SE565: restore original Modeling crown; keep and drag independent workspace launcher",
+  "reason": "SE566: global top crown navigation and draggable contextual studio tools",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Existing runtime and Extrude gates plus crown hit-test, native primitive creation, real touch/mouse drag and studio-switch position checks across four viewport profiles.",
-  "attempt": 14,
-  "authorization": "Owner explicitly requested original crown restored, separate bottom wheel kept and draggable.",
+  "validation": "Retain Model Forge, primitive, extrusion, startup and Chat QA; verify top crown ownership, drag isolation, per-studio restore and native world-builder tool menu in Chromium.",
+  "attempt": 15,
+  "authorization": "Owner explicitly requested global crown for projects/all studios/world builder and draggable contextual studio tool launcher. Existing BUILD.json delivery trigger.",
   "previousFailure": "Run 48993833823: touchscreen navigation timed out selecting Open Game Engine after opening Chat from the wheel and closing Chat.",
-  "sourceCommit": "c3d514ba2b8cd39e1cafb316e8b6103bff280d68",
+  "sourceCommit": "6c9ca03e1efc27a711c59e1b7cabb58705ae8e19",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE565 durable crown delivery + workspace launcher drag; retain integrated Chat and native tools"
+  "hotfix": "SE566 fixed global crown + studio-local draggable wheel; native navigation and tool adapters"
 }

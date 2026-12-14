@@ -125,7 +125,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
     module, served = engine_wheely(module, served, Path(__file__).resolve().parents[3])
     if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
         raise ValueError("SE562 delivery exceeds file budget")
-    receipt["editorNavigationDelivery"] = {"version":"SE565","exactOvhChatOrigin":True,"sharedWheely":True,"touchGestureOwnership":True,"draggableWorkspaceLauncher":True}
+    receipt["editorNavigationDelivery"] = {"version":"SE566","exactOvhChatOrigin":True,"sharedWheely":True,"touchGestureOwnership":True,"fixedGlobalNavigation":True,"draggableStudioTools":True}
     # Restore the exact Model Studio crown lineage and its native Model Forge
     # bridge, previously delivered in the December 4 sealed runtime overlay.
     # Keep this transform in the recurring build, not just the generated HTML.
@@ -143,7 +143,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
     served = served.replace(b"</body>", b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n</body>', 1)
     if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
         raise ValueError("SE565 delivery exceeds file budget")
-    receipt["modelingCrownDelivery"] = {"version":"SE565","sourceSha256":digest(wheel),"nativeForgeBridge":True,"workspaceWheelRetained":True}
+    receipt["modelingCrownDelivery"] = {"version":"SE566","sourceSha256":digest(wheel),"nativeForgeBridge":True,"workspaceWheelRetained":True,"contextualModelingLauncher":True}
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -175,7 +175,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag+SE566-global-context-split",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),
