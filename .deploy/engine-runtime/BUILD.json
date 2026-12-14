@@ -1,12 +1,12 @@
 {
-  "reason": "SE566: global top crown navigation and draggable contextual studio tools",
+  "reason": "SE567: anchor the existing global jewel in the crown; isolate draggable studio tools",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Retain Model Forge, primitive, extrusion, startup and Chat QA; verify top crown ownership, drag isolation, per-studio restore and native world-builder tool menu in Chromium.",
-  "attempt": 15,
-  "authorization": "Owner explicitly requested global crown for projects/all studios/world builder and draggable contextual studio tool launcher. Existing BUILD.json delivery trigger.",
-  "previousFailure": "Run 48993833823: touchscreen navigation timed out selecting Open Game Engine after opening Chat from the wheel and closing Chat.",
-  "sourceCommit": "6c9ca03e1efc27a711c59e1b7cabb58705ae8e19",
+  "validation": "Chromium: exact crown center and parent, no overlapping launchers, one visible contextual launcher, content-versioned module, local drag and studio switch, existing native tools and Chat.",
+  "attempt": 16,
+  "authorization": "Owner explicitly requested the top fixed crown §, only the second studio § draggable, and deployment through the existing OVH delivery workflow.",
+  "previousFailure": "SE566 passed staged Chromium but owner reported two § buttons overlapping bottom-left on Android. Remove old floating global CSS and prevent mixed-version HTML/module.",
+  "sourceCommit": "e772e957c68dac1435ade3dc4c49b4772d1dc928",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE566 fixed global crown + studio-local draggable wheel; native navigation and tool adapters"
+  "hotfix": "SE567 fixed crown jewel placement and content-addressed module URL"
 }

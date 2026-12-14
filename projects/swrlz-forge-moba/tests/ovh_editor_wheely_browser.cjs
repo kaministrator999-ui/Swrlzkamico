@@ -30,11 +30,29 @@ exports.verify=async function(browser,root,out){
     assert.equal(await launch.getAttribute('aria-expanded'),'true');
    };
    const hit=async locator=>assert(await locator.evaluate(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}),'Launcher center is intercepted by another layer');
+   const layout=async local=>{
+    const state=await page.evaluate(localId=>{
+     const top=document.getElementById('swWheelyLaunch'),host=top?.parentElement,context=document.getElementById(localId),chat=document.getElementById('seChatToggle');
+     const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
+     const shown=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
+     return {parent:host?.id,position:getComputedStyle(top).position,top:rect(top),host:rect(host),local:rect(context),chat:rect(chat),visibleLocal:['seModelWheelLaunch','seStudioToolLaunch'].filter(id=>shown(document.getElementById(id))),globalCount:document.querySelectorAll('#swWheelyLaunch').length,dragged:top.hasAttribute('data-se565-positioned')};
+    },await local.getAttribute('id'));
+    const overlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+    assert.equal(state.globalCount,1);assert.equal(state.position,'absolute');assert(!state.dragged,'Global launcher inherited floating state');
+    assert(['seModelWheelCrown','seGlobalWheelCrown'].includes(state.parent));assert(state.top.w>=44&&state.top.h>=44,'Global launcher collapsed');
+    assert(Math.abs(state.top.x+state.top.w/2-state.host.x-state.host.w/2)<3,'Global § is not centered on crown');
+    assert(Math.abs(state.top.y-state.host.y)<12,'Global § is outside crown top');
+    assert.deepEqual(state.visibleLocal,[await local.getAttribute('id')]);assert(!overlap(state.top,state.local)&&!overlap(state.top,state.chat)&&!overlap(state.local,state.chat),'Launcher bounds overlap');
+    await hit(launch);await hit(local);await hit(toggle);return state;
+   };
    await launch.waitFor({state:'visible'});await toggle.waitFor({state:'visible'});
    const crown=page.locator('#seModelWheelLaunch'),modelWheel=page.locator('#seModelWheel');
    await crown.waitFor({state:'visible',timeout:30000});await hit(crown);
    await page.waitForFunction(()=>document.getElementById('swWheelyLaunch')?.parentElement?.id==='seModelWheelCrown');
-   const top=await launch.boundingBox();assert(top.y<120,'Global navigation is not in the top crown');await hit(launch);
+   const top=await launch.boundingBox();assert(top.y<120,'Global navigation is not in the top crown');await layout(crown);
+   const moduleUrl=await page.evaluate(()=>[...document.scripts].map(s=>s.src).find(s=>s.includes('/swrlz-engine-v11.552.js')));
+   const digest=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'swrlz-engine-v11.552.js'))).digest('hex');
+   assert.equal(new URL(moduleUrl).searchParams.get('v'),digest,'HTML and module versions are not coupled');
    assert.deepEqual(await page.evaluate(()=>window.SWYRL_ENGINE_WHEELY_562.inspect().navigation),['game','modeler','rig','animate','particles','materials']);
    assert.equal(await page.locator('#seModelWheelCrown').count(),1);
    await page.screenshot({path:path.join(out,'se565-'+cfg.name+'-crown.png')});
@@ -64,6 +82,7 @@ exports.verify=async function(browser,root,out){
    assert(Math.hypot(moved.x-original.x,moved.y-original.y)>12,'Floating § did not drag');
    assert.equal(await crown.getAttribute('aria-expanded'),'false','Dragging must not open the local tool wheel');
    await hit(crown);const topAfter=await launch.boundingBox();assert(Math.abs(topAfter.x-top.x)<3&&Math.abs(topAfter.y-top.y)<3,'Global navigation moved during local drag');
+   await layout(crown);
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-launchers.png')});
    await activate(toggle);await panel.waitFor({state:'visible'});
    await page.waitForFunction(o=>document.getElementById('seChatFrame').src.startsWith(o+'/?forgeEmbed=1'),chat);
@@ -77,16 +96,17 @@ exports.verify=async function(browser,root,out){
    await openWheel();await activate(wheel.getByRole('button',{name:'Open Game Engine',exact:true}));
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STUDIOS.active()==='game');
    await page.waitForFunction(()=>document.getElementById('swWheelyLaunch')?.parentElement?.id==='seGlobalWheelCrown');
-   const local=page.locator('#seStudioToolLaunch'),localWheel=page.locator('#seStudioToolWheel');await local.waitFor({state:'visible'});await hit(local);await activate(local);await localWheel.waitFor({state:'visible'});assert(await localWheel.getByRole('button',{name:'Add objects',exact:true}).isEnabled(),'World builder contextual action missing');await page.screenshot({path:path.join(out,'se566-'+cfg.name+'-world-tools.png')});await activate(localWheel.getByRole('button',{name:'Close active studio tools'}));
+   const local=page.locator('#seStudioToolLaunch'),localWheel=page.locator('#seStudioToolWheel');await local.waitFor({state:'visible'});await layout(local);await activate(local);await localWheel.waitFor({state:'visible'});assert(await localWheel.getByRole('button',{name:'Add objects',exact:true}).isEnabled(),'World builder contextual action missing');await page.screenshot({path:path.join(out,'se566-'+cfg.name+'-world-tools.png')});await activate(localWheel.getByRole('button',{name:'Close active studio tools'}));
    await openWheel();await activate(wheel.getByRole('button',{name:'Open Modeling',exact:true}));
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STUDIOS.active()==='modeler');
    await wheel.waitFor({state:'hidden'});
    await crown.waitFor({state:'visible'});await hit(crown);
    await page.waitForFunction(()=>document.getElementById('swWheelyLaunch')?.parentElement?.id==='seModelWheelCrown');
+   await layout(crown);
    const afterSwitch=await crown.boundingBox();
    assert(Math.abs(afterSwitch.x-moved.x)<3&&Math.abs(afterSwitch.y-moved.y)<3,'Model studio launcher position was not restored');
    assert.equal(errors.length,0,errors.join('\n'));
-   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
+   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,centeredNonOverlappingLaunchers:true,contentVersionedModule:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
   }catch(e){
    const diag=await page.evaluate(()=>({input:window.SWYRL_ENGINE_LAUNCHER_INPUT_564?.inspect(),wheel:{hidden:document.getElementById('swWheely')?.hidden,inert:document.getElementById('swWheely')?.inert,classes:document.getElementById('swWheely')?.className,expanded:document.getElementById('swWheelyLaunch')?.getAttribute('aria-expanded'),cards:[...document.querySelectorAll('#swWheely .sw-wheel-card')].map(b=>({name:b.getAttribute('aria-label'),hidden:b.hidden}))},chat:document.getElementById('seChatToggle')?.getAttribute('aria-expanded')})).catch(()=>null);
    console.error('SE564_NAVIGATION_FAILURE',cfg.name,JSON.stringify(diag));

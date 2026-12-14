@@ -1,29 +1,26 @@
 /* Native editor positions; do not enable the Chat spectral body theme. */
-html #swWheelyLaunch{position:fixed!important;top:auto!important;left:calc(12px + env(safe-area-inset-left))!important;right:auto!important;bottom:calc(18px + env(safe-area-inset-bottom))!important;transform:none!important;width:48px!important;height:48px!important;border:1px solid #a58bdc!important;border-radius:50%!important;z-index:2147482199!important;line-height:1!important;padding:0!important}
+/* SE567: engine-global navigation never uses a viewport-floating launcher. */
+html #swWheelyLaunch{display:none!important}
 html #swWheelyLaunch.sw-away{opacity:0!important;pointer-events:none!important;transform:scale(.6)!important}
 html #swWheely{z-index:2147482400!important}
 html #swWheely[hidden]{display:none!important}
 html .sw-wheel-flight,html .sw-wheel-arrival{z-index:2147482401!important}
 html:has(#se476StartupGate:not([hidden])) #swWheelyLaunch{display:none!important}
-@media(max-width:620px){html #swWheelyLaunch{bottom:calc(72px + env(safe-area-inset-bottom))!important}}
 
 /* SE563: explicit hit targets and clearance above native bottom controls,
    including Android's desktop-site layout (wide CSS viewport + coarse touch). */
 html #swWheelyLaunch:not(.sw-away),html #seChatToggle{pointer-events:auto!important;touch-action:none!important;user-select:none;-webkit-tap-highlight-color:transparent;min-width:48px;min-height:48px;box-sizing:border-box}
 @media(max-width:620px),(any-pointer:coarse){
- html #swWheelyLaunch,html #seChatToggle{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+ html #seChatToggle{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
 }
 @media(min-width:621px) and (any-pointer:coarse){
- html #swWheelyLaunch{width:clamp(56px,8vw,84px)!important;height:clamp(56px,8vw,84px)!important}
  html #seChatToggle{min-height:clamp(56px,8vw,84px);font-size:clamp(14px,2vw,21px)}
 }
 
-/* SE565: only the workspace launcher is draggable; crown and Chat remain fixed. */
-html #swWheelyLaunch[data-se565-positioned]{top:var(--se565-y)!important;left:var(--se565-x)!important;right:auto!important;bottom:auto!important;cursor:grab}
-html #swWheelyLaunch[data-se565-dragging]{cursor:grabbing}
-
 /* SE566: global crown stays fixed; only the studio-specific launcher drags. */
-html :is(#seModelWheelCrown,#seGlobalWheelCrown)>#swWheelyLaunch{position:relative!important;inset:auto!important;transform:none!important;grid-column:2;grid-row:1;justify-self:center;align-self:start;width:clamp(48px,8.8vw,64px)!important;height:clamp(52px,10vw,68px)!important;min-width:48px!important;min-height:48px!important;margin:-4px 0 0!important;padding:0!important;border:1px solid #d8b6ff!important;border-top:0!important;border-radius:0 0 50% 50%!important;background:linear-gradient(155deg,#4a326b,#251b42)!important;color:#f1dcff!important;font:400 clamp(32px,5.5vw,43px)/1 system-ui,sans-serif!important;box-shadow:0 4px 15px #b477ffbb,inset 0 -5px 14px #bda0ef55!important;z-index:3!important;cursor:pointer}
+html :is(#seModelWheelCrown,#seGlobalWheelCrown)>#swWheelyLaunch{display:grid!important;place-items:center;position:absolute!important;top:-4px!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important;width:clamp(48px,8.8vw,64px)!important;height:clamp(52px,10vw,68px)!important;min-width:48px!important;min-height:48px!important;margin:0!important;padding:0!important;border:1px solid #d8b6ff!important;border-top:0!important;border-radius:0 0 50% 50%!important;background:linear-gradient(155deg,#4a326b,#251b42)!important;color:#f1dcff!important;font:400 clamp(32px,5.5vw,43px)/1 system-ui,sans-serif!important;box-shadow:0 4px 15px #b477ffbb,inset 0 -5px 14px #bda0ef55!important;z-index:3!important;cursor:pointer}
+/* Match the original jewel proportions on wide/coarse Android layouts. */
+@media(min-width:621px) and (any-pointer:coarse){html #seModelWheelCrown>#swWheelyLaunch{width:clamp(54px,8.8vw,86px)!important;height:clamp(60px,10vw,94px)!important;font-size:clamp(39px,6.6vw,62px)!important}}
 html #seGlobalWheelCrown{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);align-items:center;flex:0 0 auto;grid-column:1/-1;width:min(96%,680px);min-width:180px;max-width:100%;height:64px;box-sizing:border-box;margin:6px auto;padding:0 12px;border:1px solid #c7a5ff;border-radius:34px;background:linear-gradient(145deg,#162741,#191b36 58%,#30204b);box-shadow:0 0 3px #e9c3ff,0 0 12px #ad79ff88,inset 0 0 15px #b589ff42;color:#f3e9ff}
 html #seGlobalWheelCrown[hidden]{display:none!important}
 html #seGlobalWheelCrown[data-se566-floating]{position:fixed;z-index:2147482198;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(90vw,540px)}
