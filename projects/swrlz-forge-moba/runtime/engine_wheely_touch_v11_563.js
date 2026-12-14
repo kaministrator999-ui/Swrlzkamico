@@ -1,6 +1,11 @@
 /* SE566: drag only contextual tools; persist position by studio. Fixed global crown and Chat retain tap isolation. */
 (()=> {
   if(location.origin!=="https://swrlz-engine.duckdns.org")return;
+  // Layout capability is captured once; pointer media may change on hybrid devices
+  // or when a CDP touch session is attached/detached. Never reflow fixed launchers
+  // merely because the active input source changed.
+  const touchLayout=(navigator.maxTouchPoints||0)>0||matchMedia("(any-pointer:coarse)").matches;
+  document.documentElement.toggleAttribute("data-se567-touch-layout",touchLayout);
   const selector="#swWheelyLaunch:not(.sw-away),#seChatToggle,#seModelWheelLaunch,#seStudioToolLaunch";
   const get=e=>e.target instanceof Element?e.target.closest(selector):null;
   let pending=null,last=null;

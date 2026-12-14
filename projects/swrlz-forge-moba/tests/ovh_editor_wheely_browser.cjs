@@ -35,7 +35,7 @@ exports.verify=async function(browser,root,out){
      const top=document.getElementById('swWheelyLaunch'),host=top?.parentElement,context=document.getElementById(localId),chat=document.getElementById('seChatToggle');
      const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
      const shown=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none');
-     return {parent:host?.id,position:getComputedStyle(top).position,top:rect(top),host:rect(host),local:rect(context),chat:rect(chat),visibleLocal:['seModelWheelLaunch','seStudioToolLaunch'].filter(id=>shown(document.getElementById(id))),globalCount:document.querySelectorAll('#swWheelyLaunch').length,dragged:top.hasAttribute('data-se565-positioned')};
+     return {parent:host?.id,position:getComputedStyle(top).position,top:rect(top),host:rect(host),local:rect(context),chat:rect(chat),visibleLocal:['seModelWheelLaunch','seStudioToolLaunch'].filter(id=>shown(document.getElementById(id))),globalCount:document.querySelectorAll('#swWheelyLaunch').length,dragged:top.hasAttribute('data-se565-positioned'),touchLayout:document.documentElement.hasAttribute('data-se567-touch-layout'),coarse:matchMedia('(any-pointer:coarse)').matches};
     },await local.getAttribute('id'));
     const overlap=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
     assert.equal(state.globalCount,1);assert.equal(state.position,'absolute');assert(!state.dragged,'Global launcher inherited floating state');
@@ -65,6 +65,7 @@ exports.verify=async function(browser,root,out){
    // Primitive creation can reflow the header. Measure immediately before the gesture,
    // not against the startup layout before opening the modeling wheel.
    const beforeDrag=await layout(crown);
+   assert.equal(beforeDrag.touchLayout,cfg.hasTouch,'Initial touch layout capability does not match browser configuration');
    const original=await crown.boundingBox();
    // Real pointer/touch input, never dispatchEvent or force-click.
    if(cfg.hasTouch){
@@ -86,6 +87,11 @@ exports.verify=async function(browser,root,out){
    const movement={before:beforeDrag,after:afterDrag};
    console.log('SE567_LAUNCHER_DRAG_GEOMETRY',cfg.name,JSON.stringify(movement));
    assert.equal(afterDrag.parent,beforeDrag.parent,'Global launcher changed crown during local drag');
+   assert.equal(afterDrag.touchLayout,beforeDrag.touchLayout,'Touch layout capability changed during gesture');
+   for(const key of ['x','y','w','h']){
+    assert(Math.abs(afterDrag.top[key]-beforeDrag.top[key])<3,'Global launcher geometry changed: '+JSON.stringify(movement));
+    assert(Math.abs(afterDrag.chat[key]-beforeDrag.chat[key])<3,'Chat launcher geometry changed: '+JSON.stringify(movement));
+   }
    assert(Math.abs(afterDrag.top.x-beforeDrag.top.x)<3&&Math.abs(afterDrag.top.y-beforeDrag.top.y)<3,'Global navigation moved during local drag: '+JSON.stringify(movement));
    assert(Math.abs((afterDrag.top.x-afterDrag.host.x)-(beforeDrag.top.x-beforeDrag.host.x))<3&&Math.abs((afterDrag.top.y-afterDrag.host.y)-(beforeDrag.top.y-beforeDrag.host.y))<3,'Global launcher moved relative to its crown: '+JSON.stringify(movement));
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-launchers.png')});
@@ -111,7 +117,7 @@ exports.verify=async function(browser,root,out){
    const afterSwitch=await crown.boundingBox();
    assert(Math.abs(afterSwitch.x-moved.x)<3&&Math.abs(afterSwitch.y-moved.y)<3,'Model studio launcher position was not restored');
    assert.equal(errors.length,0,errors.join('\n'));
-   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,centeredNonOverlappingLaunchers:true,contentVersionedModule:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
+   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,centeredNonOverlappingLaunchers:true,contentVersionedModule:true,stableTouchLayout:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
   }catch(e){
    const diag=await page.evaluate(()=>({input:window.SWYRL_ENGINE_LAUNCHER_INPUT_564?.inspect(),wheel:{hidden:document.getElementById('swWheely')?.hidden,inert:document.getElementById('swWheely')?.inert,classes:document.getElementById('swWheely')?.className,expanded:document.getElementById('swWheelyLaunch')?.getAttribute('aria-expanded'),cards:[...document.querySelectorAll('#swWheely .sw-wheel-card')].map(b=>({name:b.getAttribute('aria-label'),hidden:b.hidden}))},chat:document.getElementById('seChatToggle')?.getAttribute('aria-expanded')})).catch(()=>null);
    console.error('SE564_NAVIGATION_FAILURE',cfg.name,JSON.stringify(diag));
