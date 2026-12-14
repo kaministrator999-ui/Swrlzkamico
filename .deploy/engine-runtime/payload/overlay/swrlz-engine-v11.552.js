@@ -566,7 +566,7 @@ function installWheely(adapter) {
 }
 
 
-/* SE566: one fixed global crown and one active-studio tool launcher. */
+/* SE567: global launcher is crown-owned; only active-studio tools may float. */
 if(location.origin==="https://swrlz-engine.duckdns.org"){
   const boot=()=>{
     if(document.getElementById("swWheelyLaunch"))return true;
@@ -628,6 +628,8 @@ if(location.origin==="https://swrlz-engine.duckdns.org"){
     }
     const wheel=installWheely({engine:true,theme:false,historyNode:document.body,threads:()=>entries,active,select,newChat:chat,settings:projects,profile:()=>document.dispatchEvent(new Event("swrlz:open-account")),closeOther:()=>{closeChat();closeContext();window.SWYRL_ENGINE_MODEL_WHEELIE?.close?.(false)}});
     const launch=q("#swWheelyLaunch");launch.setAttribute("aria-label","Open global engine navigation");
+    // Never inherit obsolete floating state from earlier launcher implementations.
+    delete launch.dataset.se565Positioned;delete launch.dataset.se565Dragging;launch.style.removeProperty("--se565-x");launch.style.removeProperty("--se565-y");
     const crown=make("div","se566-global-crown",document.body);crown.id="seGlobalWheelCrown";crown.hidden=true;
     const art=document.createElementNS("http://www.w3.org/2000/svg","svg");art.setAttribute("viewBox","0 0 400 72");art.setAttribute("preserveAspectRatio","none");art.setAttribute("aria-hidden","true");
     art.innerHTML='<defs><linearGradient id="seGlobalCrownLight"><stop stop-color="#72dfff" stop-opacity=".15"/><stop offset=".5" stop-color="#f3d2ff"/><stop offset="1" stop-color="#76ebff" stop-opacity=".15"/></linearGradient></defs><g fill="none" stroke-linecap="round"><path d="M4 14 Q52 8 112 8 C170 8 165 51 200 51 C235 51 230 8 288 8 Q350 8 396 14" stroke="url(#seGlobalCrownLight)" stroke-width="2"/><path d="M23 4 C108 21 140 -8 170 22 Q200 72 230 22 C260 -8 292 21 377 4" stroke="#a68be4" stroke-width=".8"/><path d="M153 30 A47 35 0 0 0 247 30 M144 32 A56 42 0 0 0 256 32" stroke="#ba91f5" stroke-dasharray="2 5" opacity=".6"/><circle cx="200" cy="63" r="1.8" fill="#a9efff"/></g>';crown.append(art);

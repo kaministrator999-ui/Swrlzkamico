@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
     "index.html": {
-      "sha256": "fe04a4b8c8b41bd6751474e49e5a70b22a25b98c57c33c0cb99cff2058ef89db",
-      "bytes": 813437
+      "sha256": "07e697b5fc987578b1311a6dd565db20d990d9a108be87d6d6eb4a322bf01684",
+      "bytes": 813770
     },
     "modeler.html": {
-      "sha256": "fe04a4b8c8b41bd6751474e49e5a70b22a25b98c57c33c0cb99cff2058ef89db",
-      "bytes": 813437
+      "sha256": "07e697b5fc987578b1311a6dd565db20d990d9a108be87d6d6eb4a322bf01684",
+      "bytes": 813770
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "420c58ec36880728c8133a63f70455ffb552d20e9435e02bf9595f4e1cee2c6b",
-      "bytes": 9671788
+      "sha256": "033cf3d0f48c2d817317f4a5a3469eab4b84d056ecdaf02f671e1c05131d7581",
+      "bytes": 9672041
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
@@ -79,6 +79,6 @@
     "accountMode": "explicit-local-workspace",
     "accountIntegrationVerified": false
   },
-  "sourceCommit": "608df3505db48e9b3ca4c993caee604d97580c2f",
-  "browserRun": "49216945053"
+  "sourceCommit": "a7e38b5a23c5744e82ca4bfdb97ee70f9240a834",
+  "browserRun": "49230553941"
 }
