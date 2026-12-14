@@ -1,12 +1,12 @@
 {
-  "reason": "SE564: prevent retargeted compatibility clicks and guard wheel reopening",
+  "reason": "SE565: restore original Modeling crown; keep and drag independent workspace launcher",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "SE563 genuine touchscreen tests retained, require open wheel state and capture launcher gesture and wheel diagnostics on failure; existing sealed runtime QA.",
-  "attempt": 13,
-  "authorization": "Owner reported visible but non-selectable controls. Existing BUILD.json runtime delivery push trigger; manual dispatch unavailable in connector.",
+  "validation": "Existing runtime and Extrude gates plus crown hit-test, native primitive creation, real touch/mouse drag and studio-switch position checks across four viewport profiles.",
+  "attempt": 14,
+  "authorization": "Owner explicitly requested original crown restored, separate bottom wheel kept and draggable.",
   "previousFailure": "Run 48993833823: touchscreen navigation timed out selecting Open Game Engine after opening Chat from the wheel and closing Chat.",
-  "sourceCommit": "89d3456a41aa85dfea4e23e221fb82de87f47071",
+  "sourceCommit": "c3d514ba2b8cd39e1cafb316e8b6103bff280d68",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE564 gesture-scoped compatibility click guard and close epoch"
+  "hotfix": "SE565 durable crown delivery + workspace launcher drag; retain integrated Chat and native tools"
 }

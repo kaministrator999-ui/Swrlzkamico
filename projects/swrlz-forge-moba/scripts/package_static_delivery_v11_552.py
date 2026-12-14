@@ -125,7 +125,25 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
     module, served = engine_wheely(module, served, Path(__file__).resolve().parents[3])
     if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
         raise ValueError("SE562 delivery exceeds file budget")
-    receipt["editorNavigationDelivery"] = {"version":"SE564","exactOvhChatOrigin":True,"sharedWheely":True,"touchGestureOwnership":True}
+    receipt["editorNavigationDelivery"] = {"version":"SE565","exactOvhChatOrigin":True,"sharedWheely":True,"touchGestureOwnership":True,"draggableWorkspaceLauncher":True}
+    # Restore the exact Model Studio crown lineage and its native Model Forge
+    # bridge, previously delivered in the December 4 sealed runtime overlay.
+    # Keep this transform in the recurring build, not just the generated HTML.
+    repo = Path(__file__).resolve().parents[3]
+    import sys
+    sys.path.insert(0, str(repo/"scripts"))
+    from ovh_model_forge_roundtrip_candidate import RENDER, NATIVE, once, large_texture_runtime
+    module_text = module.decode("utf-8")
+    module_text = once(module_text, "function modelSnapshot(){", RENDER+"\nfunction modelSnapshot(){")
+    module_text = once(module_text, "window.SWYRL_ENGINE_WORKSPACES=controller;", "window.SWYRL_ENGINE_WORKSPACES=controller;"+NATIVE+"\n")
+    module = large_texture_runtime(module_text).encode("utf-8")
+    wheel = (quick_root/"model_wheelie_candidate.js").read_bytes()
+    if served.count(b"</body>") != 1 or b'id="seModelWheelieCandidate"' in served or b"</script" in wheel.lower():
+        raise ValueError("SE565 modeling crown delivery anchor drift")
+    served = served.replace(b"</body>", b'<script id="seModelWheelieCandidate">'+wheel+b'</script>\n</body>', 1)
+    if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
+        raise ValueError("SE565 delivery exceeds file budget")
+    receipt["modelingCrownDelivery"] = {"version":"SE565","sourceSha256":digest(wheel),"nativeForgeBridge":True,"workspaceWheelRetained":True}
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -157,7 +175,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),

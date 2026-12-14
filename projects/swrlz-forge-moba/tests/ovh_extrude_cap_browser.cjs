@@ -26,6 +26,11 @@ if(await page.locator('#se476StartupGate').isVisible())await click('#se476Contin
 await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.finished&&window.SWYRL_ENGINE_PROGRESSIVE_RAIL_475?.inspect?.()?.mounted,null,{timeout:30000});
 if(await page.locator('#seReleaseNotesDialog[open]').count())await click('#seReleaseNotesClose');
 check('native runtime boot',await page.evaluate(()=>!!window.SWYRL_ENGINE_MODEL_WORKSHOP));
+// Keep the original native-rail regression coverage via the crown's Studio controls.
+await click('#seModelWheelLaunch');
+await click('#seModelWheel [data-family="Studio"]');
+await page.locator('#seModelWheel .se-wheel-tool').filter({hasText:/^Studio controls$/}).click({timeout:12000});
+check('native studio controls accessible from crown',await page.locator('#modelAtelierPanel .atelier-head').getAttribute('data-se-wheel-studio-open')==='true');
 const meshes=page.locator('#modelAtelierToolRail > button').filter({hasText:/^Meshes$/}).first();
 let prior=(await inspect()).selection.partId;
 for(const [kind,name] of [['sphere','Sphere'],['cylinder','Cylinder'],['cone','Cone'],['box','Cube']]){

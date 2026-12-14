@@ -17,3 +17,7 @@ html #swWheelyLaunch:not(.sw-away),html #seChatToggle{pointer-events:auto!import
  html #swWheelyLaunch{width:clamp(56px,8vw,84px)!important;height:clamp(56px,8vw,84px)!important}
  html #seChatToggle{min-height:clamp(56px,8vw,84px);font-size:clamp(14px,2vw,21px)}
 }
+
+/* SE565: only the workspace launcher is draggable; crown and Chat remain fixed. */
+html #swWheelyLaunch[data-se565-positioned]{top:var(--se565-y)!important;left:var(--se565-x)!important;right:auto!important;bottom:auto!important;cursor:grab}
+html #swWheelyLaunch[data-se565-dragging]{cursor:grabbing}
