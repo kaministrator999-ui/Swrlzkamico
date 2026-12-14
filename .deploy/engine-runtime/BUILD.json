@@ -1,12 +1,12 @@
 {
-  "reason": "SE567: stable touch layout capability for fixed global crown and Chat",
+  "reason": "SE567: preserve browser-verified crown fix and restore installed OVH publisher module contract",
   "baseline": "897e3fd854f2c0ece60d02bd160b423c911787b5",
   "uvCandidate": "05b2f1197dd0728a3690b6e4ad9b7c98dc67c75e",
-  "validation": "Preserve all SE567 tests and 3px tolerances; assert both fixed launchers retain x/y/width/height across touch drag and CDP detach; log media state.",
-  "attempt": 18,
+  "validation": "Retain every launcher layout, gesture, native tool and Chat QA check; assert canonical module tag at packaging, Chromium and staging. Preserve installed server gate and authorized five-file payload.",
+  "attempt": 19,
   "authorization": "Owner explicitly requested the top fixed crown §, only the second studio § draggable, and deployment through the existing OVH delivery workflow.",
-  "previousFailure": "Run 49228629167: Android desktop-site crown host remained at (11,10), while global jewel shrank 86x94 to 64x68 after CDP touch; Chat also resized and shifted. Dynamic any-pointer media was changing. Stabilize capability at document start.",
-  "sourceCommit": "c3b77e7400d8fe7d2824a95aafa8d369da17a888",
+  "previousFailure": "Run 49230553941: all four Chromium configurations and staging passed; production publisher rejected versioned module URL because it requires literal canonical script tag.",
+  "sourceCommit": "79a6baac307584af7a3d5cf0c77d2ffa21446024",
   "sourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
-  "hotfix": "SE567 crown anchor + content-versioned module + stable touch capability"
+  "hotfix": "SE567 fixed crown anchor + stable touch layout + canonical publisher module URL"
 }

@@ -144,14 +144,10 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
     if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
         raise ValueError("SE565 delivery exceeds file budget")
     receipt["modelingCrownDelivery"] = {"version":"SE566","sourceSha256":digest(wheel),"nativeForgeBridge":True,"workspaceWheelRetained":True,"contextualModelingLauncher":True}
-    # SE567: a new HTML crown must never load an older cached launcher module.
-    # Keep the canonical filename, but couple the URL to the final module bytes.
+    # The installed OVH publisher authorizes the literal canonical module tag.
+    # Keep that contract; cache policy changes require a separate server release.
     if served.count(TAG) != 1:
-        raise ValueError("SE567 module version anchor drift")
-    versioned_tag = TAG.replace(b'">' + b'</script>', b'?v='+digest(module).encode('ascii')+b'">' + b'</script>')
-    if versioned_tag == TAG:
-        raise ValueError("SE567 module version was not inserted")
-    served = served.replace(TAG, versioned_tag, 1)
+        raise ValueError("SE567 canonical module entry contract drift")
     (root/"index.html").write_bytes(served)
     (root/"modeler.html").write_bytes(served)
     (root/MODULE).write_bytes(module)
@@ -183,7 +179,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag+SE566-global-context-split+SE567-crown-anchor-cache-key",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag+SE566-global-context-split+SE567-crown-anchor-stable-touch",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),

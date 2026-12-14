@@ -50,9 +50,8 @@ exports.verify=async function(browser,root,out){
    await crown.waitFor({state:'visible',timeout:30000});await hit(crown);
    await page.waitForFunction(()=>document.getElementById('swWheelyLaunch')?.parentElement?.id==='seModelWheelCrown');
    const top=await launch.boundingBox();assert(top.y<120,'Global navigation is not in the top crown');await layout(crown);
-   const moduleUrl=await page.evaluate(()=>[...document.scripts].map(s=>s.src).find(s=>s.includes('/swrlz-engine-v11.552.js')));
-   const digest=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'swrlz-engine-v11.552.js'))).digest('hex');
-   assert.equal(new URL(moduleUrl).searchParams.get('v'),digest,'HTML and module versions are not coupled');
+   const moduleUrl=await page.evaluate(()=>[...document.scripts].filter(s=>s.type==='module'&&s.getAttribute('src')==='./swrlz-engine-v11.552.js').map(s=>s.src));
+   assert.deepEqual(moduleUrl,[engine+'/swrlz-engine-v11.552.js'],'OVH publisher canonical module contract must be preserved');
    assert.deepEqual(await page.evaluate(()=>window.SWYRL_ENGINE_WHEELY_562.inspect().navigation),['game','modeler','rig','animate','particles','materials']);
    assert.equal(await page.locator('#seModelWheelCrown').count(),1);
    await page.screenshot({path:path.join(out,'se565-'+cfg.name+'-crown.png')});
@@ -117,7 +116,7 @@ exports.verify=async function(browser,root,out){
    const afterSwitch=await crown.boundingBox();
    assert(Math.abs(afterSwitch.x-moved.x)<3&&Math.abs(afterSwitch.y-moved.y)<3,'Model studio launcher position was not restored');
    assert.equal(errors.length,0,errors.join('\n'));
-   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,centeredNonOverlappingLaunchers:true,contentVersionedModule:true,stableTouchLayout:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
+   receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,centeredNonOverlappingLaunchers:true,canonicalPublisherModule:true,stableTouchLayout:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
   }catch(e){
    const diag=await page.evaluate(()=>({input:window.SWYRL_ENGINE_LAUNCHER_INPUT_564?.inspect(),wheel:{hidden:document.getElementById('swWheely')?.hidden,inert:document.getElementById('swWheely')?.inert,classes:document.getElementById('swWheely')?.className,expanded:document.getElementById('swWheelyLaunch')?.getAttribute('aria-expanded'),cards:[...document.querySelectorAll('#swWheely .sw-wheel-card')].map(b=>({name:b.getAttribute('aria-label'),hidden:b.hidden}))},chat:document.getElementById('seChatToggle')?.getAttribute('aria-expanded')})).catch(()=>null);
    console.error('SE564_NAVIGATION_FAILURE',cfg.name,JSON.stringify(diag));

@@ -34,6 +34,10 @@ assert receipt['finalSha256']==source_manifest['finalSha256']
 assert sha(dist/'index.html')==receipt['staticDelivery']['indexSha256']
 assert sha(dist/'modeler.html')==receipt['staticDelivery']['modelerSha256']
 assert sha(dist/files[2])==receipt['staticDelivery']['moduleSha256']
+# Mirror the installed publisher's entry contract before committing a staged payload.
+entry=(dist/'index.html').read_bytes()
+assert entry==(dist/'modeler.html').read_bytes(),'Publisher contract: entry pages differ'
+assert entry.count(b'<script type="module" src="./swrlz-engine-v11.552.js"></script>')==1,'Publisher contract: expected canonical module tag missing or duplicated'
 assets={}
 for rel in files:
     p=dist/rel; dest=stage/'overlay'/rel
