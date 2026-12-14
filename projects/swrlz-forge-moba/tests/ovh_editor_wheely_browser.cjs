@@ -62,10 +62,11 @@ exports.verify=async function(browser,root,out){
    await page.screenshot({path:path.join(out,'se565-'+cfg.name+'-model-wheel.png')});
    await activate(modelWheel.locator('[data-primitive="box"]'));await modelWheel.waitFor({state:'hidden'});
    assert(await page.evaluate(()=>window.SWYRL_ENGINE_MODEL_WORKSHOP.inspect().selection.triangleCount>0),'Native primitive not created');
-   await hit(launch);
-   await hit(launch);await hit(toggle);
-   // Real pointer/touch input, never dispatchEvent or force-click.
+   // Primitive creation can reflow the header. Measure immediately before the gesture,
+   // not against the startup layout before opening the modeling wheel.
+   const beforeDrag=await layout(crown);
    const original=await crown.boundingBox();
+   // Real pointer/touch input, never dispatchEvent or force-click.
    if(cfg.hasTouch){
     const box=original,x=box.x+box.width/2,y=box.y+box.height/2;
     const cdp=await page.context().newCDPSession(page);
@@ -81,8 +82,12 @@ exports.verify=async function(browser,root,out){
    const moved=await crown.boundingBox();
    assert(Math.hypot(moved.x-original.x,moved.y-original.y)>12,'Floating § did not drag');
    assert.equal(await crown.getAttribute('aria-expanded'),'false','Dragging must not open the local tool wheel');
-   await hit(crown);const topAfter=await launch.boundingBox();assert(Math.abs(topAfter.x-top.x)<3&&Math.abs(topAfter.y-top.y)<3,'Global navigation moved during local drag');
-   await layout(crown);
+   const afterDrag=await layout(crown);
+   const movement={before:beforeDrag,after:afterDrag};
+   console.log('SE567_LAUNCHER_DRAG_GEOMETRY',cfg.name,JSON.stringify(movement));
+   assert.equal(afterDrag.parent,beforeDrag.parent,'Global launcher changed crown during local drag');
+   assert(Math.abs(afterDrag.top.x-beforeDrag.top.x)<3&&Math.abs(afterDrag.top.y-beforeDrag.top.y)<3,'Global navigation moved during local drag: '+JSON.stringify(movement));
+   assert(Math.abs((afterDrag.top.x-afterDrag.host.x)-(beforeDrag.top.x-beforeDrag.host.x))<3&&Math.abs((afterDrag.top.y-afterDrag.host.y)-(beforeDrag.top.y-beforeDrag.host.y))<3,'Global launcher moved relative to its crown: '+JSON.stringify(movement));
    await page.screenshot({path:path.join(out,'se562-'+cfg.name+'-launchers.png')});
    await activate(toggle);await panel.waitFor({state:'visible'});
    await page.waitForFunction(o=>document.getElementById('seChatFrame').src.startsWith(o+'/?forgeEmbed=1'),chat);
