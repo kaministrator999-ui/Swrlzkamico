@@ -4,12 +4,12 @@
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
     "index.html": {
-      "sha256": "07e697b5fc987578b1311a6dd565db20d990d9a108be87d6d6eb4a322bf01684",
-      "bytes": 813770
+      "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
+      "bytes": 813703
     },
     "modeler.html": {
-      "sha256": "07e697b5fc987578b1311a6dd565db20d990d9a108be87d6d6eb4a322bf01684",
-      "bytes": 813770
+      "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
+      "bytes": 813703
     },
     "swrlz-engine-v11.552.js": {
       "sha256": "033cf3d0f48c2d817317f4a5a3469eab4b84d056ecdaf02f671e1c05131d7581",
@@ -79,6 +79,6 @@
     "accountMode": "explicit-local-workspace",
     "accountIntegrationVerified": false
   },
-  "sourceCommit": "a7e38b5a23c5744e82ca4bfdb97ee70f9240a834",
-  "browserRun": "49230553941"
+  "sourceCommit": "5888819475cc97412b9551404522851ee3fdc6a4",
+  "browserRun": "49236337189"
 }
