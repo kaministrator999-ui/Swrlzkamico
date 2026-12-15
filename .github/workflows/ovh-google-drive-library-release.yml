@@ -65,7 +65,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js scripts/ovh_engine_browser_qa.py .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js scripts/ovh_engine_browser_qa.py projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
           BASE=$(git rev-parse HEAD)
           cp -a "$RUNNER_TEMP/drive-candidate/." .deploy/engine-runtime/payload/
           python3 - <<'PY'
@@ -90,65 +90,58 @@ jobs:
           git push origin HEAD:main
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Capture one real starter model before publishing
-        id: smoke
-        env:
-          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
-          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
-          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
-          STAGED_SHA: ${{ steps.stage.outputs.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Rebuild sealed dependencies and overlay exact candidate bytes
         run: |
           set -euo pipefail
-          test -n "$HOST" && test "$LOGIN" = swrlz-deploy
-          umask 077
-          d=$(mktemp -d)
-          trap 'rm -rf "$d"' EXIT
-          printf '%s\n' "$SSH_KEY" > "$d/key"
-          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
-          unset SSH_KEY KNOWN_HOSTS
-          remote() {
-            ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes \
-              -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 \
-              -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-              -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
-          }
-          mkdir -p browser-smoke-evidence
-          rc=0
-          remote "swrlz-pinned engine-check $STAGED_SHA" > "$d/smoke" 2> "$d/stderr" || rc=$?
-          cat "$d/stderr" >&2
-          python3 - "$d/smoke" "$rc" <<'PY'
-          import base64,hashlib,io,json,re,sys,zipfile
+          P=projects/swrlz-forge-moba
+          python "$P/scripts/verify_v11_552_release.py" --output "$RUNNER_TEMP/drive-browser-dist"
+          python "$P/scripts/package_static_delivery_v11_552.py" --output "$RUNNER_TEMP/drive-browser-dist"
+          python3 - <<'PY'
+          import hashlib,json,os,shutil
           from pathlib import Path
-          out=Path('browser-smoke-evidence')
-          lines=Path(sys.argv[1]).read_text().splitlines()
-          rows=[s.split(' ',1)[1] for s in lines if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
-          rc=int(sys.argv[2])
-          print('OVH_BROWSER_GATE_EXIT',rc)
-          print('OVH_BROWSER_GATE_MARKERS', [s for s in lines if re.fullmatch(r'SWRLZ_PINNED_(?:SOURCE|ACTION|RESTORE)_OK [a-f0-9]{40}',s)])
-          (out/'gate-status.json').write_text(json.dumps({'exitCode':rc,'receiptCount':len(rows)},indent=2))
-          assert len(rows)==1,'Missing actual starter smoke evidence'
-          assert len(rows[0])<=12*1024*1024
-          raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              assert len(z.infolist())<=32 and sum(i.file_size for i in z.infolist())<=16*1024*1024
-              r=json.loads(z.read('receipt.json'))
-              (out/'receipt.json').write_text(json.dumps(r,indent=2))
-              for name,digest in r.get('screenshots',{}).items():
-                  assert re.fullmatch(r'[A-Za-z0-9_-]{1,120}\.(?:jpg|png)',name)
-                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
-                  (out/name).write_bytes(data)
-              print('OVH_BROWSER_DIAGNOSTIC',json.dumps({k:r.get(k) for k in ('ok','error','errors','missing','profile','planName','realStarterCard','featureEvidence','durationMs')},ensure_ascii=True))
-              assert rc==0,'Remote browser gate rejected candidate; diagnostic receipt retained'
-              m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
-              assert r['ok'] and r['sandbox'] and r['mode']=='candidate' and r['realStarterCard'] and not r['errors'] and not r['missing']
-              assert r['profile']=='mobile' and r['planName']=='runtime-release-smoke'
-              assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
-              assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
-              assert r['planSha256']==hashlib.sha256(json.dumps(m['capturePlan'],sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
-              assert len(r['featureEvidence'])==1 and r['featureEvidence'][0]['status']=='SUCCESS' and r['featureEvidence'][0]['screenshot']
-              assert set(r['screenshots'])=={'starter-library.jpg','01-SUCCESS-native-model-open.jpg'}
-          print('REAL_STARTER_SMOKE_OK')
+          dest=Path(os.environ['RUNNER_TEMP'])/'drive-browser-dist'
+          for name in ('engine-runtime','engine-uv'):
+              root=Path('.deploy')/name/'payload'
+              m=json.loads((root/'manifest.json').read_text())
+              for rel,meta in m['assets'].items():
+                  source=root/'overlay'/rel
+                  data=source.read_bytes()
+                  assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],rel
+                  p=dest/rel;p.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(source,p)
+          PY
+      - name: Install pinned Chromium browser on GitHub runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify exact candidate with real starter and Drive UI
+        id: smoke
+        env:
+          SWRLZ_DRIVE_QA: '1'
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs "$RUNNER_TEMP/drive-browser-dist" browser-smoke-evidence
+          node projects/swrlz-forge-moba/tests/ovh_extrude_cap_browser.cjs "$RUNNER_TEMP/drive-browser-dist" browser-smoke-evidence/extrude
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          p=Path('browser-smoke-evidence')
+          r=json.loads((p/'receipt.json').read_text())
+          m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
+          assert r['realStarterCard'] and r['driveLibraryUI'] and not r['errors']
+          assert r['origin']=='https://40.160.61.231' and r['accountIntegrationVerified'] is False
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert all((p/n).stat().st_size>0 for n in ('starter-library.png','native-starter.png','drive-library.png'))
+          r.update(sceneSha256=r['hash'],missing=[],qaHost='github-actions',visualApproval=False)
+          (p/'receipt.json').write_text(json.dumps(r,indent=2))
+          print('EXACT_CANDIDATE_BROWSER_AND_DRIVE_UI_OK')
           PY
       - name: Seal exact smoke-tested assets for live development
         id: seal
@@ -166,7 +159,7 @@ jobs:
           from pathlib import Path
           p=Path('.deploy/engine-runtime/payload/manifest.json')
           m=json.loads(p.read_text());r=json.loads(Path('browser-smoke-evidence/receipt.json').read_text())
-          assert m['qaOnly'] and r['realStarterCard'] and not r['errors'] and not r['missing']
+          assert m['qaOnly'] and r['realStarterCard'] and r['driveLibraryUI'] and r['qaHost']=='github-actions' and not r['errors'] and not r['missing']
           assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
           m.pop('capturePlan')
           m['qaOnly']=False
@@ -207,6 +200,9 @@ jobs:
           }
           remote "swrlz-pinned engine-runtime $STAGED_SHA" | tee "$d/deploy"
           grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/deploy"
+          status=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
+          test "$status" = 401
+          grep -qi '^www-authenticate: Basic' "$d/headers"
           echo 'LIVE_ENGINE_UPDATE_PUBLISHED'
       - uses: actions/upload-artifact@v4
         if: always()

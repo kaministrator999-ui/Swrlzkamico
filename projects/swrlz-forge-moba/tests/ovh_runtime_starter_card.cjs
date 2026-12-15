@@ -34,9 +34,13 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    served.push(name);
    return route.fulfill({status:200,body:fs.readFileSync(file),contentType:mime[path.extname(file)]||'application/octet-stream'});
   });
+  const driveQA=process.env.SWRLZ_DRIVE_QA==='1';
+  const moduleResponse=driveQA?page.waitForResponse(r=>r.url()===origin+'/swrlz-engine-v11.552.js'&&r.status()===200,{timeout:90000}):null;
   const nav=await page.goto(origin+'/modeler.html?bootcheck='+Date.now(),{waitUntil:'domcontentloaded',timeout:90000});
   assert.equal(nav.status(),200,'Expected routed engine entry document');
   assert.equal(crypto.createHash('sha256').update(await nav.body()).digest('hex'),crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'modeler.html'))).digest('hex'),'Entry document differs from tested package');
+  const delivered=driveQA?{'modeler.html':crypto.createHash('sha256').update(await nav.body()).digest('hex'),'swrlz-engine-v11.552.js':crypto.createHash('sha256').update(await (await moduleResponse).body()).digest('hex')}:null;
+  if(driveQA)assert.equal(delivered['swrlz-engine-v11.552.js'],crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'swrlz-engine-v11.552.js'))).digest('hex'));
   console.log('SWRLZ_OVH_ROUTE_ENTRY_OK',origin,served);
   await page.waitForFunction(()=>!!window.SWRLZ_FORGE_BUILD?.version &&
     !!window.SWYRL_ENGINE_UV_UNWRAP && !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready &&
@@ -95,6 +99,19 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
   await page.waitForFunction(()=>window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().active===true&&!window.SWYRL_ENGINE_CLEAN_TOPOLOGY.status().busy&&!document.getElementById('projectHub').classList.contains('show'),null,{timeout:30000});
   await page.screenshot({path:path.join(output,'native-starter.png')});
   console.log('SWRLZ_ENGINE_REAL_STARTER_CARD_PASS',hash);
+  if(driveQA){
+   await page.evaluate(()=>document.getElementById('projectHub').classList.add('show'));
+   await page.locator('#se170-tab-mine').click();
+   await page.locator('#seDriveProjects').waitFor({state:'visible'});
+   assert(await page.locator('#seDriveConnect').isEnabled(),'Drive Connect must be enabled before OAuth');
+   assert(await page.locator('#seDriveOpen').isDisabled(),'Opening must require authorization');
+   assert(await page.locator('#seDriveChoose').isDisabled(),'Picker must require authorization');
+   assert(await page.evaluate(()=>!!window.SWYRL_ENGINE_MODEL_FORGE_NATIVE?.replace&&!!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate&&!!window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel),'Native bridge missing');
+   await page.screenshot({path:path.join(output,'drive-library.png')});
+   await page.locator('#se170-tab-starter').click();
+   await page.evaluate(()=>document.getElementById('projectHub').classList.remove('show'));
+   console.log('SWRLZ_DRIVE_LIBRARY_UI_PASS');
+  }
   await page.locator('#se355UVEditorOpen').click({timeout:20000});
   await page.locator('[data-se551="expand"]').click({timeout:20000});
   await page.locator('#se552UVHost [data-se552-regions]').check({timeout:20000});
@@ -115,7 +132,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
   assert.equal(errors.filter(x=>/ReferenceError|TypeError|SyntaxError/.test(x)).length,0,errors.join('\n'));
   await page.screenshot({path:path.join(output,'native-numbered-model.png')});
   await require('./ovh_editor_wheely_browser.cjs').verify(browser,root,output);
-  fs.writeFileSync(path.join(output,'receipt.json'),JSON.stringify({origin,hash,info,labels,errors,realStarterCard:true,accountMode:accountOrigin?'legacy-account-origin':'explicit-local-workspace',accountIntegrationVerified:false},null,2));
+  fs.writeFileSync(path.join(output,'receipt.json'),JSON.stringify({origin,hash,info,labels,errors,realStarterCard:true,accountMode:accountOrigin?'legacy-account-origin':'explicit-local-workspace',accountIntegrationVerified:false,...(driveQA?{driveLibraryUI:true,served:delivered}: {})},null,2));
   console.log('SE556_NUMBERED_MODEL_UV_BROWSER_PASS',JSON.stringify({live,labels}));
   console.log('SE555_DELIVERED_BROWSER_BOOT_PASS',JSON.stringify({live,info,errors:errors.slice(0,5)}));
   }catch(e){
