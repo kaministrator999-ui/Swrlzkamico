@@ -113,16 +113,33 @@ jobs:
               -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
               -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
           }
-          remote "swrlz-pinned engine-check $STAGED_SHA" > "$d/smoke"
           mkdir -p browser-smoke-evidence
-          python3 - "$d/smoke" <<'PY'
-          import base64,hashlib,io,json,sys,zipfile
+          rc=0
+          remote "swrlz-pinned engine-check $STAGED_SHA" > "$d/smoke" 2> "$d/stderr" || rc=$?
+          cat "$d/stderr" >&2
+          python3 - "$d/smoke" "$rc" <<'PY'
+          import base64,hashlib,io,json,re,sys,zipfile
           from pathlib import Path
-          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          out=Path('browser-smoke-evidence')
+          lines=Path(sys.argv[1]).read_text().splitlines()
+          rows=[s.split(' ',1)[1] for s in lines if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          rc=int(sys.argv[2])
+          print('OVH_BROWSER_GATE_EXIT',rc)
+          print('OVH_BROWSER_GATE_MARKERS', [s for s in lines if re.fullmatch(r'SWRLZ_PINNED_(?:SOURCE|ACTION|RESTORE)_OK [a-f0-9]{40}',s)])
+          (out/'gate-status.json').write_text(json.dumps({'exitCode':rc,'receiptCount':len(rows)},indent=2))
           assert len(rows)==1,'Missing actual starter smoke evidence'
+          assert len(rows[0])<=12*1024*1024
           raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
           with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert len(z.infolist())<=32 and sum(i.file_size for i in z.infolist())<=16*1024*1024
               r=json.loads(z.read('receipt.json'))
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+              for name,digest in r.get('screenshots',{}).items():
+                  assert re.fullmatch(r'[A-Za-z0-9_-]{1,120}\.(?:jpg|png)',name)
+                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
+                  (out/name).write_bytes(data)
+              print('OVH_BROWSER_DIAGNOSTIC',json.dumps({k:r.get(k) for k in ('ok','error','errors','missing','profile','planName','realStarterCard','featureEvidence','durationMs')},ensure_ascii=True))
+              assert rc==0,'Remote browser gate rejected candidate; diagnostic receipt retained'
               m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
               assert r['ok'] and r['sandbox'] and r['mode']=='candidate' and r['realStarterCard'] and not r['errors'] and not r['missing']
               assert r['profile']=='mobile' and r['planName']=='runtime-release-smoke'
@@ -130,11 +147,7 @@ jobs:
               assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
               assert r['planSha256']==hashlib.sha256(json.dumps(m['capturePlan'],sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
               assert len(r['featureEvidence'])==1 and r['featureEvidence'][0]['status']=='SUCCESS' and r['featureEvidence'][0]['screenshot']
-              for name,digest in r['screenshots'].items():
-                  assert name in ('starter-library.jpg','01-SUCCESS-native-model-open.jpg')
-                  data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
-                  (Path('browser-smoke-evidence')/name).write_bytes(data)
-              (Path('browser-smoke-evidence')/'receipt.json').write_text(json.dumps(r,indent=2))
+              assert set(r['screenshots'])=={'starter-library.jpg','01-SUCCESS-native-model-open.jpg'}
           print('REAL_STARTER_SMOKE_OK')
           PY
       - name: Seal exact smoke-tested assets for live development

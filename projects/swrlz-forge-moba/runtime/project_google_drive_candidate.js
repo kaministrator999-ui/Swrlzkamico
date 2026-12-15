@@ -130,7 +130,8 @@
   status('Drive copy verified · '+saved.name+' · v'+saved.version+'.');
  }
  function install(){
-  const pane=node('se170-pane-mine');if(!pane)return;
+  const pane=node('se170-pane-mine'),hub=node('projectHub');
+  if(!pane||pane.hidden||!hub?.classList.contains('show'))return;
   if(node('seDriveProjects')){render();return;}
   const panel=document.createElement('section');panel.id='seDriveProjects';panel.setAttribute('aria-label','Google Drive models');
   const title=document.createElement('h3');title.className='se529-group-heading';title.textContent='Google Drive · Models';
@@ -144,7 +145,7 @@
   render();
  }
  // Public DOM/bridge integration: do not depend on private module closure names.
- document.addEventListener('click',()=>requestAnimationFrame(install),true);
+ document.addEventListener('click',()=>requestAnimationFrame(()=>{const hub=node('projectHub'),pane=node('se170-pane-mine');if(hub?.classList.contains('show')&&pane&&!pane.hidden)install();}),true);
  window.addEventListener('swrlz:project-loaded',()=>queueMicrotask(install));
  window.addEventListener('pagehide',disconnect);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else queueMicrotask(install);
