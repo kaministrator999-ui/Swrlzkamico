@@ -4,12 +4,12 @@
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
     "index.html": {
-      "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-      "bytes": 829695
+      "sha256": "f8587d1044de2ea00b51e8da0d232f59c1201df10d76645f02c42b306037dc5b",
+      "bytes": 835983
     },
     "modeler.html": {
-      "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-      "bytes": 829695
+      "sha256": "f8587d1044de2ea00b51e8da0d232f59c1201df10d76645f02c42b306037dc5b",
+      "bytes": 835983
     },
     "swrlz-engine-v11.552.js": {
       "sha256": "033cf3d0f48c2d817317f4a5a3469eab4b84d056ecdaf02f671e1c05131d7581",
@@ -42,6 +42,15 @@
     }
   },
   "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Drive overlay smoke pending"
+    ]
+  },
+  "sourceCommit": "9d6998d86ffae7ba724e0acb200b2c7136c0fee2",
+  "browserRun": 49499524239,
+  "qaOnly": true,
+  "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -95,71 +104,44 @@
       }
     }
   },
-  "sourceCommit": "9d6998d86ffae7ba724e0acb200b2c7136c0fee2",
-  "browserRun": 49499524239,
-  "qaOnly": false,
-  "priorBrowserReceipt": {
-    "origin": "https://40.160.61.231",
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "info": {
-      "version": "v11.546",
-      "startup": {
-        "ready": true,
-        "finished": false,
-        "account": "pending",
-        "rows": 0,
-        "opening": false,
-        "selection": null,
-        "default": null
-      },
-      "bridge": true,
-      "frame": null,
-      "uv": {
-        "ready": false,
-        "busy": false,
-        "seamMode": "inspect",
-        "markedSeams": 0
-      },
-      "signalLost": false
-    },
-    "labels": {
-      "enabled": true,
-      "model": true,
-      "labels": 93,
-      "target": "clean-topology-humanoid-base",
-      "selected": "clean-topology-humanoid-base",
-      "meshCount": 5,
-      "attached": true
-    },
-    "errors": [],
-    "realStarterCard": true,
-    "accountMode": "explicit-local-workspace",
-    "accountIntegrationVerified": false
-  },
   "driveLibrary": {
     "schema": "swrlz-drive-library-v1",
     "baseline": {
       "index.html": {
-        "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
-        "bytes": 813703
+        "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
+        "bytes": 829695
       },
       "modeler.html": {
-        "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
-        "bytes": 813703
+        "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
+        "bytes": 829695
       }
     },
     "candidate": {
       "index.html": {
-        "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-        "bytes": 829695
+        "sha256": "f8587d1044de2ea00b51e8da0d232f59c1201df10d76645f02c42b306037dc5b",
+        "bytes": 835983
       },
       "modeler.html": {
-        "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-        "bytes": 829695
+        "sha256": "f8587d1044de2ea00b51e8da0d232f59c1201df10d76645f02c42b306037dc5b",
+        "bytes": 835983
       }
     },
-    "visualApproval": false,
-    "publishedSource": "9d6998d86ffae7ba724e0acb200b2c7136c0fee2",
-    "releaseMode": "live-development-smoke-tested"
+    "visualApproval": false
+  },
+  "capturePlan": {
+    "schema": "swrlz-browser-capture-plan-v1",
+    "name": "runtime-release-smoke",
+    "fixture": "clean-topology-humanoid",
+    "steps": [
+      {
+        "name": "native-model-open",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelWheelLaunch"
+          }
+        ]
+      }
+    ]
   }
 }

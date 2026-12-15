@@ -11361,7 +11361,8 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
 /* Google Drive standalone model provider candidate; credentials remain in memory. */
 (function installDriveProjectPanel(createProvider) {
  'use strict';
- const SCOPE='https://www.googleapis.com/auth/drive.file';
+ const SCOPE='https://www.googleapis.com/auth/drive.file', READ='https://www.googleapis.com/auth/drive.readonly';
+ let fullRead=false,canSave=false,authorizing=false,activeTab='local',search='';
  let token='',expires=0,epoch=0,busy=false,rows=[],client=null,pickerReady=false,preparing=false,prepared=false,pickerOpen=false;
  const provider=createProvider((...args)=>fetch(...args),()=>Date.now()<expires?token:'');
  const ws=()=>window.SWYRL_ENGINE_WORKSPACES;
@@ -11377,21 +11378,47 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  let expiryTimer=null;
  const cleanError=e=>String(e?.message||e).slice(0,200);
  function disconnect(){
-  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];client=null;localPickerKey='';render();status('Drive disconnected for this session.');
+  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];client=null;localPickerKey='';fullRead=false;canSave=false;authorizing=false;render();status('Drive disconnected for this session.');
+ }
+ function activate(tab){
+  activeTab=tab;const pane=node('se170-pane-mine');if(!pane)return;
+  pane.dataset.seDriveTab=tab;
+  for(const key of ['local','account','drive']){const b=node('seDriveTab-'+key);if(b){b.setAttribute('aria-selected',String(key===tab));b.tabIndex=key===tab?0:-1;}}
+  if(tab==='drive'&&!prepared&&!preparing)void prepare();
+  render();
  }
  function render(){
   const panel=node('seDriveProjects');if(!panel)return;
-  const select=node('seDriveFiles'),selected=select.value;select.replaceChildren();
-  const opt=document.createElement('option');opt.value='';opt.textContent='Choose a Drive model';select.append(opt);
-  for(const m of rows){const o=document.createElement('option');o.value=m.id;o.textContent=m.name+' · v'+m.version;select.append(o);}
-  if(rows.some(m=>m.id===selected))select.value=selected;
-  const locked=busy||pickerOpen;
+  const locked=busy||pickerOpen||authorizing;
   node('seDriveConnect').disabled=locked||preparing||!configured()||connected();
-  node('seDriveChoose').disabled=locked||!connected()||!pickerReady;
+  node('seDriveLimited').disabled=locked||preparing||!configured()||connected();
+  node('seDriveChoose').disabled=locked||!connected()||fullRead;
   node('seDriveRefresh').disabled=locked||!connected();
-  node('seDriveOpen').disabled=locked||!connected()||!select.value;
-  node('seDriveSave').disabled=locked||!connected()||!ws()?.modelerActive?.();
+  node('seDriveSave').disabled=locked||!connected()||!canSave||!ws()?.modelerActive?.();
   node('seDriveDisconnect').disabled=!token||locked;
+  node('seDriveConnect').hidden=connected();node('seDriveLimited').hidden=connected();
+  node('seDriveChoose').hidden=!connected()||fullRead;
+  node('seDriveRefresh').hidden=!connected();node('seDriveSave').hidden=!connected();
+  node('seDriveDisconnect').hidden=!connected();
+  const list=node('seDriveCards');list.replaceChildren();
+  const matches=rows.filter(m=>m.name.toLowerCase().includes(search.toLowerCase()));
+  for(const m of matches){
+   const card=document.createElement('article');card.className='se184-project-card seDriveCard';card.dataset.driveId=m.id;
+   const preview=document.createElement('div');preview.className='se184-preview seDrivePreview';preview.setAttribute('aria-label','Generic model file icon');
+   const symbol=document.createElement('span');symbol.textContent='◇';symbol.setAttribute('aria-hidden','true');preview.append(symbol);
+   const info=document.createElement('div');info.className='se184-card-info';
+   const name=document.createElement('strong');name.textContent=m.name.replace(/\.json$/i,'');name.title=m.name;
+   const meta=document.createElement('small');meta.textContent=(Number(m.size)/1048576).toFixed(1)+' MiB · v'+m.version;
+   const kind=document.createElement('small');kind.textContent=m.appProperties?.swrlzSchema==='swyrl-model-atelier-v1'?'Native model':'JSON · validated on open';
+   info.append(name,meta,kind);
+   const actions=document.createElement('div');actions.className='se184-card-actions';
+   const openButton=document.createElement('button');openButton.type='button';openButton.textContent='Open';openButton.dataset.driveOpen=m.id;
+   openButton.disabled=locked||!connected()||!ws()?.modelerActive?.();
+   openButton.onclick=()=>void run(check=>open(m.id,check));
+   actions.append(openButton);card.append(preview,info,actions);list.append(card);
+  }
+  node('seDriveCount').textContent=connected()?matches.length+' of '+rows.length+' JSON files'+(fullRead?' · Drive discovery':' · approved files only'):'Connect to browse your Drive models.';
+  node('seDriveSearch').disabled=!connected();
  }
  async function run(task){
   if(busy||pickerOpen)return;
@@ -11401,7 +11428,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   finally{busy=false;render();}
  }
  async function refresh(check=()=>{}){
-  const fresh=await provider.list();check();rows=fresh;render();status(rows.length+' authorized native JSON file(s).');
+  const fresh=await provider.list();check();rows=fresh;render();status(rows.length?'Choose a model card to open its current revision.':'No compatible-size JSON files found.');
  }
  function script(src,ready){
   if(ready())return Promise.resolve();
@@ -11416,30 +11443,35 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(prepared||preparing||!configured())return;
   preparing=true;render();
   try{
-   await Promise.all([script('https://accounts.google.com/gsi/client',()=>!!window.google?.accounts?.oauth2),script('https://apis.google.com/js/api.js',()=>!!window.gapi?.load)]);
-   await new Promise((resolve,reject)=>{window.gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('Picker unavailable.')),timeout:15000,ontimeout:()=>reject(Error('Picker timed out.'))});});
-   pickerReady=true;prepared=true;status('Connect Google Drive to authorize individual files.');
+   await script('https://accounts.google.com/gsi/client',()=>!!window.google?.accounts?.oauth2);
+   prepared=true;status('Connect to discover Drive JSON files, or choose limited file access.');
   }catch(e){status(cleanError(e),true);}
   finally{preparing=false;render();}
  }
- function connect(){
-  if(!prepared){void prepare().then(()=>{if(prepared)status('Google Drive ready. Tap Connect Drive again to authorize.');});return;}
-  const generation=++epoch;token='';expires=0;rows=[];render();
+ function connect(discover=true){
+  if(!prepared){void prepare().then(()=>{if(prepared)status('Google Drive ready. Tap Connect again to authorize.');});return;}
+  if(authorizing)return;
+  const generation=++epoch;token='';expires=0;rows=[];fullRead=false;canSave=false;authorizing=true;render();
   client=window.google.accounts.oauth2.initTokenClient({
-   client_id:config().clientId,scope:SCOPE,include_granted_scopes:false,
+   client_id:config().clientId,scope:discover?READ+' '+SCOPE:SCOPE,include_granted_scopes:false,
    callback:response=>{
     if(generation!==epoch)return;
-    if(response.error||!response.access_token||!window.google.accounts.oauth2.hasGrantedAllScopes(response,SCOPE)){status('Drive access was not granted.',true);render();return;}
+    authorizing=false;
+    const granted=scope=>window.google.accounts.oauth2.hasGrantedAllScopes(response,scope);
+    if(response.error||!response.access_token||!(granted(READ)||granted(SCOPE))){status('Drive access was not granted.',true);render();return;}
+    fullRead=granted(READ);canSave=granted(SCOPE);
     token=response.access_token;expires=Date.now()+Math.max(0,Number(response.expires_in||0)-30)*1000;
     clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{disconnect();status('Drive session expired. Connect again.');},Math.max(0,expires-Date.now()));
     render();void run(refresh);
    },
-   error_callback:()=>{if(generation===epoch){status('Google authorization was cancelled or blocked.',true);render();}}
+   error_callback:()=>{if(generation===epoch){authorizing=false;status('Google authorization was cancelled or blocked.',true);render();}}
   });
-  try{client.requestAccessToken({prompt:'consent'});}catch(e){status(cleanError(e),true);}
+  try{client.requestAccessToken({prompt:'consent'});}catch(e){authorizing=false;status(cleanError(e),true);render();}
  }
- function choose(){
-  if(!connected()||!pickerReady||busy||pickerOpen)return;
+ async function choose(){
+  if(!connected()||fullRead||busy||pickerOpen)return;
+  if(!pickerReady){pickerOpen=true;render();try{await script('https://apis.google.com/js/api.js',()=>!!window.gapi?.load);await new Promise((resolve,reject)=>window.gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('Picker unavailable.')),timeout:15000,ontimeout:()=>reject(Error('Picker timed out.'))}));pickerReady=true;}catch(e){status(cleanError(e),true);return;}finally{pickerOpen=false;render();}}
+  if(!connected())return;
   const generation=epoch,p=window.google.picker;
   if(!pickerKey()){
    const value=window.prompt('Enter the restricted Google Picker browser API key for this session. It will not be stored or committed.');
@@ -11463,8 +11495,8 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  function assertIdle(){
   if(!native()?.snapshot||!native()?.replace)throw Error('Native Model Forge import bridge unavailable.');
  }
- async function open(check){
-  const id=node('seDriveFiles').value;if(!id)return;
+ async function open(id,check){
+  if(!id||!rows.some(m=>m.id===id))return;
   assertIdle();if(!ws()?.modelerActive?.())throw Error('Open Model Studio first.');
   const before=native().snapshot();if(!before)throw Error('Open a model workspace first.');
   const expected=JSON.stringify(before.document);
@@ -11479,6 +11511,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  }
  async function save(check){
   assertIdle();
+  if(!canSave)throw Error('Authorize file creation to save to Drive.');
   const w=ws();if(!w?.modelerActive?.())throw Error('Open Model Studio first.');
   const model=native().snapshot()?.document;
   if(!validate(model))throw Error('Open a valid model first.');
@@ -11486,23 +11519,58 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(!name?.trim()){status('Save cancelled.');return;}
   check();status('Uploading a new Drive copy…');
   const saved=await provider.saveCopy(name,model,validate);check();
-  rows=[saved,...rows.filter(m=>m.id!==saved.id)];render();node('seDriveFiles').value=saved.id;render();
+  rows=[saved,...rows.filter(m=>m.id!==saved.id)];render();
   status('Drive copy verified · '+saved.name+' · v'+saved.version+'.');
  }
  function install(){
   const pane=node('se170-pane-mine'),hub=node('projectHub');
   if(!pane||pane.hidden||!hub?.classList.contains('show'))return;
-  if(node('seDriveProjects')){render();return;}
+  if(node('seDriveProjects')){if(pane.firstElementChild!==node('seDriveTabs'))pane.prepend(node('seDriveTabs'));render();return;}
+  const tabs=document.createElement('div');tabs.id='seDriveTabs';tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Project storage');
+  for(const [key,label] of [['local','On this device'],['account','§Chat account'],['drive','Google Drive']]){
+   const tab=document.createElement('button');tab.id='seDriveTab-'+key;tab.type='button';tab.setAttribute('role','tab');tab.setAttribute('aria-selected','false');tab.textContent=label;tab.onclick=()=>activate(key);
+   tab.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const keys=['local','account','drive'];const next=e.key==='Home'?0:e.key==='End'?2:(keys.indexOf(key)+(e.key==='ArrowRight'?1:2))%3;activate(keys[next]);node('seDriveTab-'+keys[next]).focus();};
+   tabs.append(tab);
+  }
   const panel=document.createElement('section');panel.id='seDriveProjects';panel.setAttribute('aria-label','Google Drive models');
-  const title=document.createElement('h3');title.className='se529-group-heading';title.textContent='Google Drive · Models';
-  const controls=document.createElement('div');controls.className='se529-commandbar';
-  const select=document.createElement('select');select.id='seDriveFiles';select.setAttribute('aria-label','Authorized Drive model');select.addEventListener('change',render);
+  const title=document.createElement('h3');title.className='se529-group-heading';title.textContent='Google Drive models';
+  const controls=document.createElement('div');controls.className='seDriveControls';
   const button=(id,label,action)=>{const el=document.createElement('button');el.id=id;el.type='button';el.className='se529-command';el.textContent=label;el.onclick=action;return el;};
-  controls.append(button('seDriveConnect','Connect Drive',connect),button('seDriveChoose','Choose files',choose),button('seDriveRefresh','Refresh Drive',()=>void run(refresh)),button('seDriveOpen','Open latest',()=>void run(open)),button('seDriveSave','Save new copy',()=>void run(save)),button('seDriveDisconnect','Disconnect',disconnect));
+  controls.append(button('seDriveConnect','Connect & discover',()=>connect(true)),button('seDriveLimited','Limited file access',()=>connect(false)),button('seDriveChoose','Approve files',()=>void choose()),button('seDriveRefresh','Refresh',()=>void run(refresh)),button('seDriveSave','Save new copy',()=>void run(save)),button('seDriveDisconnect','Disconnect',disconnect));
+  const note=document.createElement('p');note.className='seDriveNote';note.textContent='Discover uses read-only access to Drive plus permission to create app files. Limited access uses Google Picker. Files are validated when opened; switch to Modeling to load a model.';
+  const input=document.createElement('input');input.id='seDriveSearch';input.type='search';input.placeholder='Search Drive JSON files';input.setAttribute('aria-label','Search Drive models');input.oninput=()=>{search=input.value;render();};
+  const count=document.createElement('p');count.id='seDriveCount';
   const feedback=document.createElement('p');feedback.id='seDriveStatus';feedback.setAttribute('role','status');
-  panel.append(title,controls,select,feedback);const hero=node('se529LibraryHero');if(hero)hero.after(panel);else pane.prepend(panel);
-  status(configured()?'Connect Drive to authorize your files.':'Google Drive setup is required on this deployment.');
-  render();
+  const list=document.createElement('div');list.id='seDriveCards';
+  panel.append(title,note,controls,input,count,feedback,list);pane.prepend(tabs);pane.append(panel);
+  if(!node('seDriveLibraryStyle')){
+   const style=document.createElement('style');style.id='seDriveLibraryStyle';style.textContent=`
+#se170-pane-mine #seDriveTabs{display:flex;gap:8px;margin:0 0 14px}
+#seDriveTabs button{flex:1;min-width:0;min-height:42px;padding:8px;color:#dce8f5;background:#22334a;border:1px solid #49627b;border-radius:9px;font:700 12px system-ui;cursor:pointer}
+#seDriveTabs button[aria-selected=true]{background:#523e76;border-color:#b68beb;color:#fff}
+#se170-pane-mine[data-se-drive-tab=drive]>:not(#seDriveTabs):not(#seDriveProjects),
+#se170-pane-mine[data-se-drive-tab=local]>#seDriveProjects,
+#se170-pane-mine[data-se-drive-tab=local]>#se529CloudHeading,
+#se170-pane-mine[data-se-drive-tab=local]>#se170-library-status,
+#se170-pane-mine[data-se-drive-tab=local]>.se170-project-list,
+#se170-pane-mine[data-se-drive-tab=account]>#seDriveProjects,
+#se170-pane-mine[data-se-drive-tab=account]>#se529LocalHeading,
+#se170-pane-mine[data-se-drive-tab=account]>#se184LocalCards{display:none!important}
+#seDriveProjects .seDriveControls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#seDriveProjects [hidden]{display:none!important}
+#seDriveProjects .seDriveNote,#seDriveStatus,#seDriveCount{font-size:12px;color:#b9cbdc;margin:8px 0;overflow-wrap:anywhere}
+#seDriveStatus[data-state=error]{color:#ffc1bb}
+#seDriveSearch{width:100%;box-sizing:border-box;background:#142437;color:#edf5ff;border:1px solid #526b82;border-radius:8px;padding:10px;font:14px system-ui}
+#seDriveCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:12px;margin-top:14px}
+#seDriveCards .seDrivePreview{display:grid;place-items:center;aspect-ratio:16/9;background:linear-gradient(145deg,#1e4257,#172536);color:#8edbd8;font-size:58px;line-height:1}
+#seDriveCards .se184-card-info strong{display:block;overflow-wrap:anywhere}
+#seDriveCards .se184-card-info small{display:block;margin-top:4px}
+#seDriveCards .se184-card-actions{grid-template-columns:1fr}
+#seDriveCards button:disabled{opacity:.5;cursor:not-allowed}
+`;document.head.append(style);
+  }
+  status(configured()?'Connect Drive to browse your models.':'Google Drive setup is required on this deployment.');
+  activate(activeTab);
  }
  // Public DOM/bridge integration: do not depend on private module closure names.
  document.addEventListener('click',()=>requestAnimationFrame(()=>{const hub=node('projectHub'),pane=node('se170-pane-mine');if(hub?.classList.contains('show')&&pane&&!pane.hidden)install();}),true);
@@ -11513,7 +11581,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  const ROOT='https://www.googleapis.com/drive/v3/files';
  const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
  const LIMIT=32*1024*1024;
- const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,capabilities(canDownload)';
+ const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,appProperties,capabilities(canDownload)';
  const fileId=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('Invalid Drive file ID.');return id;};
  const query=(url,params)=>url+'?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
  const eligible=m=>m&&m.trashed!==true&&typeof m.name==='string'&&/\.json$/i.test(m.name)&&!String(m.mimeType).startsWith('application/vnd.google-apps.')&&m.capabilities?.canDownload!==false&&Number.isSafeInteger(Number(m.size))&&Number(m.size)>0&&Number(m.size)<=LIMIT&&typeof m.version==='string'&&m.version.length>0;
@@ -11521,7 +11589,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   const token=getToken();
   if(!token)throw Error('Connect Google Drive first.');
   const result=await fetcher(url,{...options,headers:{...options.headers,Authorization:'Bearer '+token},redirect:'error',credentials:'omit',cache:'no-store'});
-  if(!result.ok)throw Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Select the file with Google Picker.':'Drive request failed ('+result.status+').');
+  if(!result.ok)throw Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Reconnect or approve the file with Google Picker.':'Drive request failed ('+result.status+').');
   if(getToken()!==token)throw Error('Drive connection changed during the request.');
   return result;
  }
@@ -11573,7 +11641,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
   const filename=String(name||'Untitled model').trim().replace(/[\x00-\x1f]/g,'').slice(0,140).replace(/\.json$/i,'')+'.json';
   const initiation=await request(query(UPLOAD,{uploadType:'resumable',fields:FIELDS}),{
-   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify({name:filename,mimeType:'application/json'})});
+   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify({name:filename,mimeType:'application/json',appProperties:{swrlzSchema:'swyrl-model-atelier-v1'}})});
   const session=initiation.headers.get('Location');
   if(!session||!/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files(?:\?|\/)/.test(session))throw Error('Drive returned an invalid upload session.');
   const result=await (await request(session,{method:'PUT',headers:{'Content-Type':'application/json'},body:bytes})).json();
