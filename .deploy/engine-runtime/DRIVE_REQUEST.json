@@ -1,8 +1,9 @@
 {
   "schema": "swrlz-ovh-drive-release-request-v1",
   "requestedBy": "owner via ChatGPT",
-  "sourceCommit": "4285ddb19b74a451ab8833937c74a802855a07e4",
+  "sourceCommit": "1fd4ab6208a79e56e20c3b0981542146b5a91e16",
   "operation": "build-verify-deploy",
   "reason": "Enable Google Drive Model Studio library with configured OAuth identity, explicit file consent and native import rollback; preserve existing sealed production gate.",
-  "attempt": 1
+  "attempt": 2,
+  "previousFailure": "OVH pinned Chromium smoke gate exit 1; preserve receipt and screenshots before enforcing gate status; scope Drive panel initialization to visible My Projects."
 }
