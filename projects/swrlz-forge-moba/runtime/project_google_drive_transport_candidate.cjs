@@ -3,7 +3,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
  const ROOT='https://www.googleapis.com/drive/v3/files';
  const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
  const LIMIT=32*1024*1024;
- const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,appProperties,capabilities(canDownload)';
+ const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,parents,appProperties,capabilities(canDownload)';
  const fileId=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('Invalid Drive file ID.');return id;};
  const query=(url,params)=>url+'?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
  const eligible=m=>m&&m.trashed!==true&&typeof m.name==='string'&&/\.json$/i.test(m.name)&&!String(m.mimeType).startsWith('application/vnd.google-apps.')&&m.capabilities?.canDownload!==false&&Number.isSafeInteger(Number(m.size))&&Number(m.size)>0&&Number(m.size)<=LIMIT&&typeof m.version==='string'&&m.version.length>0;
@@ -20,18 +20,30 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   if(m.id!==id)throw Error('Drive returned a different file.');
   return m;
  }
- async function list(){
-  const items=[];let pageToken='';let pages=0;
+ async function list(withFolders=false){
+  const items=[],folders=[];let pageToken='';let pages=0;
   do{
    const params={q:'trashed = false',fields:'nextPageToken,files('+FIELDS+')',pageSize:'100',orderBy:'modifiedTime desc'};
    if(pageToken)params.pageToken=pageToken;
    const body=await (await request(query(ROOT,params))).json();
    if(!Array.isArray(body.files))throw Error('Invalid Drive listing.');
-   for(const m of body.files)if(eligible(m)){fileId(m.id);items.push(m);}
+   for(const m of body.files){if(eligible(m)){fileId(m.id);items.push(m);}else if(withFolders&&m?.mimeType==='application/vnd.google-apps.folder'&&m.trashed!==true&&typeof m.name==='string'){fileId(m.id);folders.push(m);}}
    pageToken=body.nextPageToken||'';
    if(++pages>=100&&pageToken)throw Error('Drive list exceeds the safe page limit.');
   }while(pageToken);
-  return items;
+  return withFolders?{models:items,folders}:items;
+ }
+ // Include only folders that lead to visible JSONs. Missing/inaccessible parents become roots.
+ function organize(models,allFolders){
+  const known=new Map(allFolders.map(f=>[f.id,f])),folders=new Map(),childFolders=new Map(),childModels=new Map();
+  const parent=x=>(x.parents||[]).find(id=>known.has(id)&&id!==x.id)||'';
+  for(const m of models){let id=parent(m);const seen=new Set();while(id&&!seen.has(id)){seen.add(id);const f=known.get(id);if(!f)break;folders.set(id,f);id=parent(f);}}
+  const safeParent=x=>{const id=parent(x);if(!folders.has(id))return '';const seen=new Set([x.id]);let cursor=id;while(cursor){if(seen.has(cursor))return '';seen.add(cursor);cursor=parent(known.get(cursor)||{});}return id;};
+  const put=(map,key,value)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
+  for(const f of folders.values())put(childFolders,safeParent(f),f);
+  for(const m of models)put(childModels,safeParent(m),m);
+  for(const list of childFolders.values())list.sort((a,b)=>a.name.localeCompare(b.name));
+  return {folders,childFolders,childModels};
  }
  function parseModel(raw,validate){
   const model=JSON.parse(raw);
@@ -71,5 +83,5 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   if(!eligible(saved)||Number(saved.size)!==bytes.length||saved.sha256Checksum?.toLowerCase()!==hash)throw Error('Drive did not confirm the saved bytes. Refresh before creating another copy.');
   return saved;
  }
- return Object.freeze({list,meta,read,saveCopy,parseModel,eligible});
+ return Object.freeze({list,meta,read,saveCopy,parseModel,eligible,organize});
 };

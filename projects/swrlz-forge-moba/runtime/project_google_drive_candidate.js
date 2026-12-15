@@ -2,7 +2,7 @@
 (function installDriveProjectPanel(createProvider) {
  'use strict';
  const SCOPE='https://www.googleapis.com/auth/drive.file', READ='https://www.googleapis.com/auth/drive.readonly';
- let fullRead=false,canSave=false,authorizing=false,activeTab='local',search='';
+ let fullRead=false,canSave=false,authorizing=false,activeTab='local',search='',folders=[],folderPath=[],allModels=false;
  let token='',expires=0,epoch=0,busy=false,rows=[],client=null,pickerReady=false,preparing=false,prepared=false,pickerOpen=false;
  const provider=createProvider((...args)=>fetch(...args),()=>Date.now()<expires?token:'');
  const ws=()=>window.SWYRL_ENGINE_WORKSPACES;
@@ -18,7 +18,7 @@
  let expiryTimer=null;
  const cleanError=e=>String(e?.message||e).slice(0,200);
  function disconnect(){
-  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];client=null;localPickerKey='';fullRead=false;canSave=false;authorizing=false;render();status('Drive disconnected for this session.');
+  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];folders=[];folderPath=[];allModels=false;search='';client=null;localPickerKey='';fullRead=false;canSave=false;authorizing=false;render();status('Drive disconnected for this session.');
  }
  function activate(tab){
   activeTab=tab;const pane=node('se170-pane-mine');if(!pane)return;
@@ -40,8 +40,31 @@
   node('seDriveChoose').hidden=!connected()||fullRead;
   node('seDriveRefresh').hidden=!connected();node('seDriveSave').hidden=!connected();
   node('seDriveDisconnect').hidden=!connected();
-  const list=node('seDriveCards');list.replaceChildren();
-  const matches=rows.filter(m=>m.name.toLowerCase().includes(search.toLowerCase()));
+  const list=node('seDriveCards'),bread=node('seDriveBreadcrumb');list.replaceChildren();bread.replaceChildren();
+  const tree=provider.organize(rows,folders);
+  while(folderPath.length&&!tree.folders.has(folderPath.at(-1)))folderPath.pop();
+  const here=folderPath.at(-1)||'';
+  const navigate=path=>{folderPath=path;allModels=false;search='';node('seDriveSearch').value='';render();};
+  const crumb=(label,action,disabled=false)=>{const el=document.createElement('button');el.type='button';el.textContent=label;el.disabled=disabled||locked;el.onclick=action;bread.append(el);};
+  crumb('Google Drive',()=>navigate([]),!here&&!allModels);
+  if(!allModels)folderPath.forEach((id,i)=>crumb('› '+tree.folders.get(id).name,()=>navigate(folderPath.slice(0,i+1)),i===folderPath.length-1));
+  if(allModels)crumb('› All models',()=>{},true);
+  node('seDriveAll').textContent=allModels?'Folder view':'All models';node('seDriveAll').disabled=locked||!connected();
+  const input=node('seDriveSearch');input.value=search;input.placeholder=allModels?'Search all Drive models':'Search this folder';
+  const match=m=>m.name.toLowerCase().includes(search.toLowerCase());
+  const children=allModels?[]:(tree.childFolders.get(here)||[]).filter(match);
+  const matches=(allModels?rows:(tree.childModels.get(here)||[])).filter(match);
+  for(const f of children){
+   const card=document.createElement('article');card.className='se184-project-card seDriveCard seDriveFolder';card.dataset.driveFolder=f.id;
+   const preview=document.createElement('div');preview.className='se184-preview seDrivePreview';preview.setAttribute('aria-label','Folder');
+   const symbol=document.createElement('span');symbol.textContent='▰';symbol.setAttribute('aria-hidden','true');preview.append(symbol);
+   const info=document.createElement('div');info.className='se184-card-info';const title=document.createElement('strong');title.textContent=f.name;title.title=f.name;
+   const meta=document.createElement('small');meta.textContent=(tree.childFolders.get(f.id)||[]).length+' folders · '+(tree.childModels.get(f.id)||[]).length+' JSON files';
+   info.append(title,meta);
+   const actions=document.createElement('div');actions.className='se184-card-actions';
+   const enter=document.createElement('button');enter.type='button';enter.textContent='Open folder';enter.disabled=locked;enter.onclick=()=>navigate([...folderPath,f.id]);
+   actions.append(enter);card.append(preview,info,actions);list.append(card);
+  }
   for(const m of matches){
    const card=document.createElement('article');card.className='se184-project-card seDriveCard';card.dataset.driveId=m.id;
    const preview=document.createElement('div');preview.className='se184-preview seDrivePreview';preview.setAttribute('aria-label','Generic model file icon');
@@ -57,7 +80,7 @@
    openButton.onclick=()=>void run(check=>open(m.id,check));
    actions.append(openButton);card.append(preview,info,actions);list.append(card);
   }
-  node('seDriveCount').textContent=connected()?matches.length+' of '+rows.length+' JSON files'+(fullRead?' · Drive discovery':' · approved files only'):'Connect to browse your Drive models.';
+  node('seDriveCount').textContent=connected()?children.length+' folders · '+matches.length+' JSON files'+(fullRead?' · '+rows.length+' discovered total':' · approved files only'):'Connect to browse your Drive models.';
   node('seDriveSearch').disabled=!connected();
  }
  async function run(task){
@@ -68,7 +91,7 @@
   finally{busy=false;render();}
  }
  async function refresh(check=()=>{}){
-  const fresh=await provider.list();check();rows=fresh;render();status(rows.length?'Choose a model card to open its current revision.':'No compatible-size JSON files found.');
+  const fresh=await provider.list(true);check();rows=fresh.models;folders=fresh.folders;render();status(rows.length?'Browse folders or open a model card.':'No compatible-size JSON files found.');
  }
  function script(src,ready){
   if(ready())return Promise.resolve();
@@ -91,7 +114,7 @@
  function connect(discover=true){
   if(!prepared){void prepare().then(()=>{if(prepared)status('Google Drive ready. Tap Connect again to authorize.');});return;}
   if(authorizing)return;
-  const generation=++epoch;token='';expires=0;rows=[];fullRead=false;canSave=false;authorizing=true;render();
+  const generation=++epoch;token='';expires=0;rows=[];folders=[];folderPath=[];allModels=false;search='';fullRead=false;canSave=false;authorizing=true;render();
   client=window.google.accounts.oauth2.initTokenClient({
    client_id:config().clientId,scope:discover?READ+' '+SCOPE:SCOPE,include_granted_scopes:false,
    callback:response=>{
@@ -179,10 +202,11 @@
   controls.append(button('seDriveConnect','Connect & discover',()=>connect(true)),button('seDriveLimited','Limited file access',()=>connect(false)),button('seDriveChoose','Approve files',()=>void choose()),button('seDriveRefresh','Refresh',()=>void run(refresh)),button('seDriveSave','Save new copy',()=>void run(save)),button('seDriveDisconnect','Disconnect',disconnect));
   const note=document.createElement('p');note.className='seDriveNote';note.textContent='Discover uses read-only access to Drive plus permission to create app files. Limited access uses Google Picker. Files are validated when opened; switch to Modeling to load a model.';
   const input=document.createElement('input');input.id='seDriveSearch';input.type='search';input.placeholder='Search Drive JSON files';input.setAttribute('aria-label','Search Drive models');input.oninput=()=>{search=input.value;render();};
+  const nav=document.createElement('div');nav.className='seDriveNavigation';const bread=document.createElement('nav');bread.id='seDriveBreadcrumb';bread.setAttribute('aria-label','Drive folder path');const all=button('seDriveAll','All models',()=>{allModels=!allModels;search='';render();});nav.append(bread,all);
   const count=document.createElement('p');count.id='seDriveCount';
   const feedback=document.createElement('p');feedback.id='seDriveStatus';feedback.setAttribute('role','status');
   const list=document.createElement('div');list.id='seDriveCards';
-  panel.append(title,note,controls,input,count,feedback,list);pane.prepend(tabs);pane.append(panel);
+  panel.append(title,note,controls,nav,input,count,feedback,list);pane.prepend(tabs);pane.append(panel);
   if(!node('seDriveLibraryStyle')){
    const style=document.createElement('style');style.id='seDriveLibraryStyle';style.textContent=`
 #se170-pane-mine #seDriveTabs{display:flex;gap:8px;margin:0 0 14px}
@@ -201,6 +225,11 @@
 #seDriveProjects .seDriveNote,#seDriveStatus,#seDriveCount{font-size:12px;color:#b9cbdc;margin:8px 0;overflow-wrap:anywhere}
 #seDriveStatus[data-state=error]{color:#ffc1bb}
 #seDriveSearch{width:100%;box-sizing:border-box;background:#142437;color:#edf5ff;border:1px solid #526b82;border-radius:8px;padding:10px;font:14px system-ui}
+#seDriveProjects .seDriveNavigation{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;flex-wrap:wrap}
+#seDriveBreadcrumb{display:flex;gap:4px;flex-wrap:wrap;min-width:0}
+#seDriveBreadcrumb button{background:#24364b;color:#dce8f5;border:1px solid #526b82;border-radius:6px;padding:7px 9px;cursor:pointer;overflow-wrap:anywhere;max-width:100%}
+#seDriveBreadcrumb button:disabled{opacity:.8;cursor:default}
+#seDriveCards .seDriveFolder .seDrivePreview{color:#f0c675;background:linear-gradient(145deg,#514329,#252b3a)}
 #seDriveCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:12px;margin-top:14px}
 #seDriveCards .seDrivePreview{display:grid;place-items:center;aspect-ratio:16/9;background:linear-gradient(145deg,#1e4257,#172536);color:#8edbd8;font-size:58px;line-height:1}
 #seDriveCards .se184-card-info strong{display:block;overflow-wrap:anywhere}
@@ -221,7 +250,7 @@
  const ROOT='https://www.googleapis.com/drive/v3/files';
  const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
  const LIMIT=32*1024*1024;
- const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,appProperties,capabilities(canDownload)';
+ const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,parents,appProperties,capabilities(canDownload)';
  const fileId=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('Invalid Drive file ID.');return id;};
  const query=(url,params)=>url+'?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
  const eligible=m=>m&&m.trashed!==true&&typeof m.name==='string'&&/\.json$/i.test(m.name)&&!String(m.mimeType).startsWith('application/vnd.google-apps.')&&m.capabilities?.canDownload!==false&&Number.isSafeInteger(Number(m.size))&&Number(m.size)>0&&Number(m.size)<=LIMIT&&typeof m.version==='string'&&m.version.length>0;
@@ -238,18 +267,30 @@
   if(m.id!==id)throw Error('Drive returned a different file.');
   return m;
  }
- async function list(){
-  const items=[];let pageToken='';let pages=0;
+ async function list(withFolders=false){
+  const items=[],folders=[];let pageToken='';let pages=0;
   do{
    const params={q:'trashed = false',fields:'nextPageToken,files('+FIELDS+')',pageSize:'100',orderBy:'modifiedTime desc'};
    if(pageToken)params.pageToken=pageToken;
    const body=await (await request(query(ROOT,params))).json();
    if(!Array.isArray(body.files))throw Error('Invalid Drive listing.');
-   for(const m of body.files)if(eligible(m)){fileId(m.id);items.push(m);}
+   for(const m of body.files){if(eligible(m)){fileId(m.id);items.push(m);}else if(withFolders&&m?.mimeType==='application/vnd.google-apps.folder'&&m.trashed!==true&&typeof m.name==='string'){fileId(m.id);folders.push(m);}}
    pageToken=body.nextPageToken||'';
    if(++pages>=100&&pageToken)throw Error('Drive list exceeds the safe page limit.');
   }while(pageToken);
-  return items;
+  return withFolders?{models:items,folders}:items;
+ }
+ // Include only folders that lead to visible JSONs. Missing/inaccessible parents become roots.
+ function organize(models,allFolders){
+  const known=new Map(allFolders.map(f=>[f.id,f])),folders=new Map(),childFolders=new Map(),childModels=new Map();
+  const parent=x=>(x.parents||[]).find(id=>known.has(id)&&id!==x.id)||'';
+  for(const m of models){let id=parent(m);const seen=new Set();while(id&&!seen.has(id)){seen.add(id);const f=known.get(id);if(!f)break;folders.set(id,f);id=parent(f);}}
+  const safeParent=x=>{const id=parent(x);if(!folders.has(id))return '';const seen=new Set([x.id]);let cursor=id;while(cursor){if(seen.has(cursor))return '';seen.add(cursor);cursor=parent(known.get(cursor)||{});}return id;};
+  const put=(map,key,value)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(value);};
+  for(const f of folders.values())put(childFolders,safeParent(f),f);
+  for(const m of models)put(childModels,safeParent(m),m);
+  for(const list of childFolders.values())list.sort((a,b)=>a.name.localeCompare(b.name));
+  return {folders,childFolders,childModels};
  }
  function parseModel(raw,validate){
   const model=JSON.parse(raw);
@@ -289,5 +330,5 @@
   if(!eligible(saved)||Number(saved.size)!==bytes.length||saved.sha256Checksum?.toLowerCase()!==hash)throw Error('Drive did not confirm the saved bytes. Refresh before creating another copy.');
   return saved;
  }
- return Object.freeze({list,meta,read,saveCopy,parseModel,eligible});
+ return Object.freeze({list,meta,read,saveCopy,parseModel,eligible,organize});
 });

@@ -110,7 +110,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'fixture-only',expires_in:3600,scope:o.scope})}),hasGrantedAllScopes:(r,s)=>r.scope.split(' ').includes(s)}}}"}));
    await page.route('https://www.googleapis.com/drive/v3/files?*',route=>{
     assert.equal(route.request().headers().authorization,'Bearer fixture-only');
-    return route.fulfill({json:{files:[{id:'qa_model_1',name:'Nyxen fixture.json',size:'21226638',version:'7',mimeType:'application/json'},{id:'qa_other',name:'Corvin fixture.json',size:'524288',version:'3',mimeType:'application/json'},{id:'qa_pdf',name:'not a model.pdf',size:'1024',version:'1',mimeType:'application/pdf'}]}});
+    return route.fulfill({json:{files:[{id:'qa_folder',name:'Characters',mimeType:'application/vnd.google-apps.folder'},{id:'qa_nested',name:'Nyxen',parents:['qa_folder'],mimeType:'application/vnd.google-apps.folder'},{id:'qa_model_1',name:'Nyxen fixture.json',parents:['qa_nested'],size:'21226638',version:'7',mimeType:'application/json'},{id:'qa_other',name:'Corvin fixture.json',parents:['qa_nested'],size:'524288',version:'3',mimeType:'application/json'},{id:'qa_pdf',name:'not a model.pdf',size:'1024',version:'1',mimeType:'application/pdf'}]}});
    });
    await page.locator('#seDriveTab-drive').click();
    await page.locator('#seDriveProjects').waitFor({state:'visible'});
@@ -118,7 +118,12 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    await page.waitForFunction(()=>!document.getElementById('seDriveConnect').disabled);
    assert.equal(await page.locator('#seDriveCards article').count(),0);
    await page.locator('#seDriveConnect').click();
+   await page.locator('[data-drive-folder="qa_folder"]').waitFor();
+   assert.equal(await page.locator('#seDriveCards [data-drive-open]').count(),0);
+   await page.locator('[data-drive-folder="qa_folder"] button').click();
+   await page.locator('[data-drive-folder="qa_nested"] button').click();
    await page.waitForFunction(()=>document.querySelectorAll('#seDriveCards article').length===2);
+   assert.match(await page.locator('#seDriveBreadcrumb').innerText(),/Characters.*Nyxen/s);
    assert(await page.locator('#seDriveChoose').isHidden(),'Discovery should not require Picker');
    assert.equal(await page.locator('#seDriveCards [data-drive-open]').count(),2);
    await page.locator('#seDriveSearch').fill('Nyxen');
@@ -126,6 +131,11 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    await page.locator('#seDriveSearch').fill('');
    assert(await page.evaluate(()=>!!window.SWYRL_ENGINE_MODEL_FORGE_NATIVE?.replace&&!!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate&&!!window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel),'Native bridge missing');
    await page.screenshot({path:path.join(output,'drive-library.png')});
+   await page.locator('#seDriveBreadcrumb button').first().click();
+   assert.equal(await page.locator('[data-drive-folder="qa_folder"]').count(),1);
+   await page.screenshot({path:path.join(output,'drive-folders.png')});
+   await page.locator('#seDriveAll').click();
+   assert.equal(await page.locator('#seDriveCards [data-drive-open]').count(),2);
    await page.locator('#seDriveDisconnect').click();
    assert.equal(await page.locator('#seDriveCards article').count(),0);
    await page.locator('#se170-tab-starter').click();

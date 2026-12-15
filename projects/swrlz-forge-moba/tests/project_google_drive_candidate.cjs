@@ -15,5 +15,12 @@ const good={id:'model_1',name:'Nyxen.json',mimeType:'application/json',size:'212
  assert.equal(p.parseModel('{"schema":"swyrl-model-atelier-v1","parts":[{}]}',()=>true).parts.length,1);
  await assert.rejects(()=>p.meta('../secret'),/Invalid Drive file ID/);
  token='';await assert.rejects(()=>p.list(),/Connect Google Drive/);
+ const f=(id,name,parents=[])=>({id,name,parents,mimeType:'application/vnd.google-apps.folder'});
+ const tree=p.organize([{...good,parents:['nested']},{...good,id:'root_model'},{...good,id:'limited',parents:['unavailable']}],[f('top','Top'),f('nested','Nested',['top']),f('empty','Empty')]);
+ assert.deepEqual(tree.childFolders.get('').map(x=>x.id),['top']);
+ assert.deepEqual(tree.childFolders.get('top').map(x=>x.id),['nested']);
+ assert.deepEqual(tree.childModels.get('nested').map(x=>x.id),['model_1']);
+ assert.deepEqual(tree.childModels.get('').map(x=>x.id),['root_model','limited']);
+ assert.equal(tree.folders.has('empty'),false);
  console.log('Drive transport candidate tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1});
