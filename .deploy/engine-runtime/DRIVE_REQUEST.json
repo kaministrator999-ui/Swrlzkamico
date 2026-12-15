@@ -1,0 +1,8 @@
+{
+  "schema": "swrlz-ovh-drive-release-request-v1",
+  "requestedBy": "owner via ChatGPT",
+  "sourceCommit": "4285ddb19b74a451ab8833937c74a802855a07e4",
+  "operation": "build-verify-deploy",
+  "reason": "Enable Google Drive Model Studio library with configured OAuth identity, explicit file consent and native import rollback; preserve existing sealed production gate.",
+  "attempt": 1
+}
