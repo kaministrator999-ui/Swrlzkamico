@@ -4,12 +4,12 @@
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
     "index.html": {
-      "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-      "bytes": 829695
+      "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
+      "bytes": 813703
     },
     "modeler.html": {
-      "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-      "bytes": 829695
+      "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
+      "bytes": 813703
     },
     "swrlz-engine-v11.552.js": {
       "sha256": "033cf3d0f48c2d817317f4a5a3469eab4b84d056ecdaf02f671e1c05131d7581",
@@ -42,15 +42,6 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Drive overlay smoke pending"
-    ]
-  },
-  "sourceCommit": "5888819475cc97412b9551404522851ee3fdc6a4",
-  "browserRun": "49236337189",
-  "qaOnly": true,
-  "priorBrowserReceipt": {
     "origin": "https://40.160.61.231",
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
     "info": {
@@ -88,44 +79,6 @@
     "accountMode": "explicit-local-workspace",
     "accountIntegrationVerified": false
   },
-  "driveLibrary": {
-    "schema": "swrlz-drive-library-v1",
-    "baseline": {
-      "index.html": {
-        "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
-        "bytes": 813703
-      },
-      "modeler.html": {
-        "sha256": "a62a2a49603342a44e85e63bdf8cb93928214f13d506715562fa06f7d7e91938",
-        "bytes": 813703
-      }
-    },
-    "candidate": {
-      "index.html": {
-        "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-        "bytes": 829695
-      },
-      "modeler.html": {
-        "sha256": "a6059c9adffffe665615580a1c83f9593fb7c46c9e2f11b2071a026a6b636850",
-        "bytes": 829695
-      }
-    },
-    "visualApproval": false
-  },
-  "capturePlan": {
-    "schema": "swrlz-browser-capture-plan-v1",
-    "name": "runtime-release-smoke",
-    "fixture": "clean-topology-humanoid",
-    "steps": [
-      {
-        "name": "native-model-open",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "#seModelWheelLaunch"
-          }
-        ]
-      }
-    ]
-  }
+  "sourceCommit": "5888819475cc97412b9551404522851ee3fdc6a4",
+  "browserRun": "49236337189"
 }
