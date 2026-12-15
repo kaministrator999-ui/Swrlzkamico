@@ -42,14 +42,64 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Drive overlay smoke pending"
-    ]
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+    "profiles": {
+      "mobile": {
+        "origin": "https://40.160.61.231",
+        "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "info": {
+          "version": "v11.546",
+          "startup": {
+            "ready": true,
+            "finished": false,
+            "account": "pending",
+            "rows": 0,
+            "opening": false,
+            "selection": null,
+            "default": null
+          },
+          "bridge": true,
+          "frame": null,
+          "uv": {
+            "ready": false,
+            "busy": false,
+            "seamMode": "inspect",
+            "markedSeams": 0
+          },
+          "signalLost": false
+        },
+        "labels": {
+          "enabled": true,
+          "model": true,
+          "labels": 93,
+          "target": "clean-topology-humanoid-base",
+          "selected": "clean-topology-humanoid-base",
+          "meshCount": 5,
+          "attached": true
+        },
+        "errors": [],
+        "realStarterCard": true,
+        "accountMode": "explicit-local-workspace",
+        "accountIntegrationVerified": false,
+        "driveLibraryUI": true,
+        "driveReload": true,
+        "rigControlSeparation": true,
+        "served": {
+          "modeler.html": "04aa61da18ab6f29ead29859639b2532b7ffa65611d97f8ebea6dc317d801417",
+          "swrlz-engine-v11.552.js": "0a41e03e69dcc15a69628c8512b90819a0b0754c43ecdee978fd9bb1c60fe5fe"
+        },
+        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "missing": [],
+        "qaHost": "github-actions",
+        "visualApproval": false
+      }
+    }
   },
-  "sourceCommit": "482e9d18bd820c37949e72b68a32ef212d015dd1",
-  "browserRun": 49596327239,
-  "qaOnly": true,
+  "sourceCommit": "9853ea27ea6045333f3fcb8befac4c34d61b2b96",
+  "browserRun": 49606539598,
+  "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
@@ -134,22 +184,8 @@
         "bytes": 844773
       }
     },
-    "visualApproval": false
-  },
-  "capturePlan": {
-    "schema": "swrlz-browser-capture-plan-v1",
-    "name": "runtime-release-smoke",
-    "fixture": "clean-topology-humanoid",
-    "steps": [
-      {
-        "name": "native-model-open",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "#seModelWheelLaunch"
-          }
-        ]
-      }
-    ]
+    "visualApproval": false,
+    "publishedSource": "9853ea27ea6045333f3fcb8befac4c34d61b2b96",
+    "releaseMode": "live-development-smoke-tested"
   }
 }
