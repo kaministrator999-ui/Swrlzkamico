@@ -1,5 +1,8 @@
 name: OVH Google Drive model library release
 on:
+  push:
+    branches: [main]
+    paths: ['.deploy/engine-runtime/DRIVE_REQUEST.json']
   workflow_dispatch:
     inputs:
       client_id:
@@ -7,8 +10,8 @@ on:
         required: true
         type: string
       picker_key:
-        description: Restricted public browser API key
-        required: true
+        description: Optional restricted public browser API key
+        required: false
         type: string
       app_id:
         description: Google Cloud project number
@@ -47,9 +50,9 @@ jobs:
           fetch-depth: 0
       - name: Build isolated Drive candidate
         env:
-          DRIVE_CLIENT_ID: ${{ inputs.client_id }}
-          DRIVE_PICKER_KEY: ${{ inputs.picker_key }}
-          DRIVE_APP_ID: ${{ inputs.app_id }}
+          DRIVE_CLIENT_ID: ${{ inputs.client_id || vars.SWRLZ_DRIVE_CLIENT_ID }}
+          DRIVE_PICKER_KEY: ${{ inputs.picker_key || vars.SWRLZ_DRIVE_PICKER_KEY }}
+          DRIVE_APP_ID: ${{ inputs.app_id || vars.SWRLZ_DRIVE_APP_ID }}
         run: |
           set -euo pipefail
           python3 scripts/ovh_google_drive_library.py "$RUNNER_TEMP/drive-candidate"
@@ -62,7 +65,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js scripts/ovh_engine_browser_qa.py .github/workflows/ovh-google-drive-library-release.yml
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js scripts/ovh_engine_browser_qa.py .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
           BASE=$(git rev-parse HEAD)
           cp -a "$RUNNER_TEMP/drive-candidate/." .deploy/engine-runtime/payload/
           python3 - <<'PY'

@@ -8,14 +8,16 @@
  const native=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
  const validate=m=>window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(m)===true && window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate?.(m)===true;
  const config=()=>window.SWYRL_ENGINE_DRIVE_CONFIG||{};
- const configured=()=>typeof config().clientId==='string'&&config().clientId.endsWith('.apps.googleusercontent.com')&&typeof config().developerKey==='string'&&config().developerKey.length>10&&/^\d+$/.test(String(config().appId||''));
+ const configured=()=>typeof config().clientId==='string'&&config().clientId.endsWith('.apps.googleusercontent.com')&&/^\d+$/.test(String(config().appId||''));
+ let localPickerKey='';
+ function pickerKey(){return config().developerKey||localPickerKey;}
  const node=id=>document.getElementById(id);
  const status=(s,error=false)=>{const el=node('seDriveStatus');if(el){el.textContent=s;el.dataset.state=error?'error':'neutral';}};
  const connected=()=>!!token&&Date.now()<expires;
  let expiryTimer=null;
  const cleanError=e=>String(e?.message||e).slice(0,200);
  function disconnect(){
-  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];client=null;render();status('Drive disconnected for this session.');
+  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];client=null;localPickerKey='';render();status('Drive disconnected for this session.');
  }
  function render(){
   const panel=node('seDriveProjects');if(!panel)return;
@@ -79,9 +81,15 @@
  function choose(){
   if(!connected()||!pickerReady||busy||pickerOpen)return;
   const generation=epoch,p=window.google.picker;
+  if(!pickerKey()){
+   const value=window.prompt('Enter the restricted Google Picker browser API key for this session. It will not be stored or committed.');
+   if(value===null){status('File selection cancelled.');return;}
+   if(!/^[A-Za-z0-9_-]{11,200}$/.test(value.trim())){status('Invalid browser API key format.',true);return;}
+   localPickerKey=value.trim();
+  }
   try{
    const view=new p.DocsView(p.ViewId.DOCS).setIncludeFolders(true);
-   const picker=new p.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(config().developerKey)
+   const picker=new p.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(pickerKey())
     .setAppId(String(config().appId)).setOrigin(location.origin).enableFeature(p.Feature.MULTISELECT_ENABLED)
     .setCallback(data=>{
      if(data.action===p.Action.PICKED||data.action===p.Action.CANCEL){

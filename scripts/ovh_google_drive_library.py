@@ -7,9 +7,9 @@ BASE=ROOT/'.deploy/engine-runtime/payload'
 def rec(raw):return {'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}
 def main():
     out=Path(sys.argv[1]);assert not out.exists()
-    config={'clientId':os.environ['DRIVE_CLIENT_ID'],'developerKey':os.environ['DRIVE_PICKER_KEY'],'appId':os.environ['DRIVE_APP_ID']}
+    config={'clientId':os.environ.get('DRIVE_CLIENT_ID') or '26518643361-g95829pm1d2ilad29kdhomtj1qnhgput.apps.googleusercontent.com','developerKey':os.environ.get('DRIVE_PICKER_KEY',''),'appId':os.environ.get('DRIVE_APP_ID') or '26518643361'}
     assert re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com',config['clientId'])
-    assert re.fullmatch(r'[A-Za-z0-9_-]{11,200}',config['developerKey']) and config['appId'].isdigit()
+    assert (not config['developerKey'] or re.fullmatch(r'[A-Za-z0-9_-]{11,200}',config['developerKey'])) and config['appId'].isdigit()
     assert config['clientId'].startswith(config['appId']+'-')
     m=json.loads((BASE/'manifest.json').read_text())
     assert not m.get('qaOnly') and m['browserReceipt']['realStarterCard'] and not m['browserReceipt']['errors']

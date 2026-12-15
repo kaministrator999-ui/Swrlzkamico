@@ -10,3 +10,6 @@ Known limits: manual refresh/reopen only; no change notifications or automatic s
 
 ## OVH release path
 The OVH candidate uses the existing native Model Forge snapshot/replace bridge, not direct scratch replacement. The exact current runtime overlay is copied and validated; only the two HTML entrypoints are modified. Public browser settings are supplied at manual workflow dispatch and included in served HTML, not committed to the handwritten source. OAuth tokens remain memory-only. Real Google authorization and loading still require owner acceptance. The static source manifest is unchanged because this is an OVH overlay, not an HF base rebuild.
+
+## Commit-triggered release
+A separate commit changing `.deploy/engine-runtime/DRIVE_REQUEST.json` invokes the same restricted OVH browser QA and production publisher path. Manual dispatch remains available. The configured OAuth client ID and project number are public identifiers; the restricted browser Picker key is optional at build time. If no repository variable or manual input supplies it, the user can enter it in the browser at first Choose files; it stays in memory for that session. No OAuth client secret or access token is committed.
