@@ -1,9 +1,9 @@
 {
   "schema": "swrlz-ovh-drive-release-request-v1",
   "requestedBy": "owner via ChatGPT",
-  "sourceCommit": "1fd4ab6208a79e56e20c3b0981542146b5a91e16",
+  "sourceCommit": "67aa50593ce8b9cb1f5c4b831fcd1ba90ff9e988",
   "operation": "build-verify-deploy",
   "reason": "Enable Google Drive Model Studio library with configured OAuth identity, explicit file consent and native import rollback; preserve existing sealed production gate.",
-  "attempt": 2,
-  "previousFailure": "OVH pinned Chromium smoke gate exit 1; preserve receipt and screenshots before enforcing gate status; scope Drive panel initialization to visible My Projects."
+  "attempt": 3,
+  "previousFailure": "OVH sandbox startup timeout while engine imports external Three.js CDN, no page errors, no starter opened. Use successful existing GitHub runner Chromium delivery QA with exact staged files, starter and Drive UI assertions, retain screenshots and existing OVH publisher checks."
 }
