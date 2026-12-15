@@ -1,0 +1,75 @@
+/* Standalone model Drive transport, identical factory used by the UI candidate. */
+module.exports = function createDriveProvider(fetcher, getToken) {
+ const ROOT='https://www.googleapis.com/drive/v3/files';
+ const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
+ const LIMIT=32*1024*1024;
+ const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,capabilities(canDownload)';
+ const fileId=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('Invalid Drive file ID.');return id;};
+ const query=(url,params)=>url+'?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+ const eligible=m=>m&&m.trashed!==true&&typeof m.name==='string'&&/\.json$/i.test(m.name)&&!String(m.mimeType).startsWith('application/vnd.google-apps.')&&m.capabilities?.canDownload!==false&&Number.isSafeInteger(Number(m.size))&&Number(m.size)>0&&Number(m.size)<=LIMIT&&typeof m.version==='string'&&m.version.length>0;
+ async function request(url,options={}) {
+  const token=getToken();
+  if(!token)throw Error('Connect Google Drive first.');
+  const result=await fetcher(url,{...options,headers:{...options.headers,Authorization:'Bearer '+token},redirect:'error',credentials:'omit',cache:'no-store'});
+  if(!result.ok)throw Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Select the file with Google Picker.':'Drive request failed ('+result.status+').');
+  if(getToken()!==token)throw Error('Drive connection changed during the request.');
+  return result;
+ }
+ async function meta(id) {
+  const m=await (await request(query(ROOT+'/'+fileId(id),{fields:FIELDS}))).json();
+  if(m.id!==id)throw Error('Drive returned a different file.');
+  return m;
+ }
+ async function list(){
+  const items=[];let pageToken='';let pages=0;
+  do{
+   const params={q:'trashed = false',fields:'nextPageToken,files('+FIELDS+')',pageSize:'100',orderBy:'modifiedTime desc'};
+   if(pageToken)params.pageToken=pageToken;
+   const body=await (await request(query(ROOT,params))).json();
+   if(!Array.isArray(body.files))throw Error('Invalid Drive listing.');
+   for(const m of body.files)if(eligible(m)){fileId(m.id);items.push(m);}
+   pageToken=body.nextPageToken||'';
+   if(++pages>=100&&pageToken)throw Error('Drive list exceeds the safe page limit.');
+  }while(pageToken);
+  return items;
+ }
+ function parseModel(raw,validate){
+  const model=JSON.parse(raw);
+  if(model?.schema!=='swyrl-model-atelier-v1'||!Array.isArray(model.parts)||!model.parts.length||!validate(model))throw Error('Not a supported native Model Studio JSON document.');
+  return model;
+ }
+ async function read(id,validate){
+  const before=await meta(id);
+  if(!eligible(before))throw Error('Only authorized native JSON files up to 32 MiB can be opened.');
+  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
+  if(!response.body?.getReader)throw Error('Streaming Drive downloads are unavailable in this browser.');
+  const reader=response.body.getReader(),chunks=[];let total=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT)throw Error('Drive file exceeds 32 MiB.');chunks.push(value);}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}
+  finally{reader.releaseLock();}
+  const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  const after=await meta(id);
+  if(before.version!==after.version||before.size!==after.size||total!==Number(before.size))throw Error('Drive file changed during download. Refresh and reopen.');
+  if(after.sha256Checksum){
+   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+   if(hash!==after.sha256Checksum.toLowerCase())throw Error('Drive file checksum mismatch.');
+  }
+  return {model:parseModel(new TextDecoder('utf-8',{fatal:true}).decode(bytes),validate),metadata:after};
+ }
+ async function saveCopy(name,model,validate){
+  if(!validate(model)||model?.schema!=='swyrl-model-atelier-v1')throw Error('Invalid native model.');
+  const bytes=new TextEncoder().encode(JSON.stringify(model));
+  if(bytes.length>LIMIT)throw Error('Model exceeds 32 MiB.');
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  const filename=String(name||'Untitled model').trim().replace(/[\x00-\x1f]/g,'').slice(0,140).replace(/\.json$/i,'')+'.json';
+  const initiation=await request(query(UPLOAD,{uploadType:'resumable',fields:FIELDS}),{
+   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify({name:filename,mimeType:'application/json'})});
+  const session=initiation.headers.get('Location');
+  if(!session||!/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files(?:\?|\/)/.test(session))throw Error('Drive returned an invalid upload session.');
+  const result=await (await request(session,{method:'PUT',headers:{'Content-Type':'application/json'},body:bytes})).json();
+  const saved=await meta(fileId(result.id));
+  if(!eligible(saved)||Number(saved.size)!==bytes.length||saved.sha256Checksum?.toLowerCase()!==hash)throw Error('Drive did not confirm the saved bytes. Refresh before creating another copy.');
+  return saved;
+ }
+ return Object.freeze({list,meta,read,saveCopy,parseModel,eligible});
+};
