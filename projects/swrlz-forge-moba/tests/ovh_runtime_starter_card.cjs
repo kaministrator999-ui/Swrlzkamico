@@ -102,12 +102,32 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
   if(driveQA){
    await page.evaluate(()=>document.getElementById('projectHub').classList.add('show'));
    await page.locator('#se170-tab-mine').click();
+   await page.locator('#seDriveTab-local').waitFor({state:'visible'});
+   assert(await page.locator('#seDriveProjects').isHidden(),'Drive panel must be separate');
+   await page.locator('#seDriveTab-account').click();
+   assert(await page.locator('#seDriveTab-account').getAttribute('aria-selected')==='true');
+   await page.locator('#seDriveTab-local').click();
+   await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'fixture-only',expires_in:3600,scope:o.scope})}),hasGrantedAllScopes:(r,s)=>r.scope.split(' ').includes(s)}}}"}));
+   await page.route('https://www.googleapis.com/drive/v3/files?*',route=>{
+    assert.equal(route.request().headers().authorization,'Bearer fixture-only');
+    return route.fulfill({json:{files:[{id:'qa_model_1',name:'Nyxen fixture.json',size:'21226638',version:'7',mimeType:'application/json'},{id:'qa_other',name:'Corvin fixture.json',size:'524288',version:'3',mimeType:'application/json'},{id:'qa_pdf',name:'not a model.pdf',size:'1024',version:'1',mimeType:'application/pdf'}]}});
+   });
+   await page.locator('#seDriveTab-drive').click();
    await page.locator('#seDriveProjects').waitFor({state:'visible'});
-   assert(await page.locator('#seDriveConnect').isEnabled(),'Drive Connect must be enabled before OAuth');
-   assert(await page.locator('#seDriveOpen').isDisabled(),'Opening must require authorization');
-   assert(await page.locator('#seDriveChoose').isDisabled(),'Picker must require authorization');
+   assert(await page.locator('#se529LibraryHero').isHidden(),'Native account controls must not clutter Drive');
+   await page.waitForFunction(()=>!document.getElementById('seDriveConnect').disabled);
+   assert.equal(await page.locator('#seDriveCards article').count(),0);
+   await page.locator('#seDriveConnect').click();
+   await page.waitForFunction(()=>document.querySelectorAll('#seDriveCards article').length===2);
+   assert(await page.locator('#seDriveChoose').isHidden(),'Discovery should not require Picker');
+   assert.equal(await page.locator('#seDriveCards [data-drive-open]').count(),2);
+   await page.locator('#seDriveSearch').fill('Nyxen');
+   assert.equal(await page.locator('#seDriveCards article').count(),1);
+   await page.locator('#seDriveSearch').fill('');
    assert(await page.evaluate(()=>!!window.SWYRL_ENGINE_MODEL_FORGE_NATIVE?.replace&&!!window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate&&!!window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel),'Native bridge missing');
    await page.screenshot({path:path.join(output,'drive-library.png')});
+   await page.locator('#seDriveDisconnect').click();
+   assert.equal(await page.locator('#seDriveCards article').count(),0);
    await page.locator('#se170-tab-starter').click();
    await page.evaluate(()=>document.getElementById('projectHub').classList.remove('show'));
    console.log('SWRLZ_DRIVE_LIBRARY_UI_PASS');

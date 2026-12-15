@@ -3,7 +3,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
  const ROOT='https://www.googleapis.com/drive/v3/files';
  const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
  const LIMIT=32*1024*1024;
- const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,capabilities(canDownload)';
+ const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,appProperties,capabilities(canDownload)';
  const fileId=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('Invalid Drive file ID.');return id;};
  const query=(url,params)=>url+'?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
  const eligible=m=>m&&m.trashed!==true&&typeof m.name==='string'&&/\.json$/i.test(m.name)&&!String(m.mimeType).startsWith('application/vnd.google-apps.')&&m.capabilities?.canDownload!==false&&Number.isSafeInteger(Number(m.size))&&Number(m.size)>0&&Number(m.size)<=LIMIT&&typeof m.version==='string'&&m.version.length>0;
@@ -11,7 +11,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   const token=getToken();
   if(!token)throw Error('Connect Google Drive first.');
   const result=await fetcher(url,{...options,headers:{...options.headers,Authorization:'Bearer '+token},redirect:'error',credentials:'omit',cache:'no-store'});
-  if(!result.ok)throw Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Select the file with Google Picker.':'Drive request failed ('+result.status+').');
+  if(!result.ok)throw Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Reconnect or approve the file with Google Picker.':'Drive request failed ('+result.status+').');
   if(getToken()!==token)throw Error('Drive connection changed during the request.');
   return result;
  }
@@ -63,7 +63,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
   const filename=String(name||'Untitled model').trim().replace(/[\x00-\x1f]/g,'').slice(0,140).replace(/\.json$/i,'')+'.json';
   const initiation=await request(query(UPLOAD,{uploadType:'resumable',fields:FIELDS}),{
-   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify({name:filename,mimeType:'application/json'})});
+   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/json','X-Upload-Content-Length':String(bytes.length)},body:JSON.stringify({name:filename,mimeType:'application/json',appProperties:{swrlzSchema:'swyrl-model-atelier-v1'}})});
   const session=initiation.headers.get('Location');
   if(!session||!/^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files(?:\?|\/)/.test(session))throw Error('Drive returned an invalid upload session.');
   const result=await (await request(session,{method:'PUT',headers:{'Content-Type':'application/json'},body:bytes})).json();

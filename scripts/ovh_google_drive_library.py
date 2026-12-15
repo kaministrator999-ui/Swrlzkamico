@@ -24,7 +24,13 @@ def main():
     for rel in ('index.html','modeler.html'):
         p=out/'overlay'/rel
         old=p.read_bytes();baseline[rel]=rec(old);html=old.decode()
-        assert html.count('</body>')==1 and 'id="seDriveProvider"' not in html
+        assert html.count('</body>')==1
+        if 'id="seDriveProvider"' in html:
+            assert html.count('<script id="seDriveProvider">')==1
+            start=html.index('<script id="seDriveProvider">');end=html.index('</script>',start)+len('</script>')
+            assert 'window.SWYRL_ENGINE_DRIVE_CONFIG' in html[start:end]
+            html=html[:start]+html[end:].lstrip('\n')
+        assert 'id="seDriveProvider"' not in html
         injection='<script id="seDriveProvider">\nwindow.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze('+json.dumps(config,separators=(',',':'))+');\n'+runtime+'\n</script>\n'
         new=html.replace('</body>',injection+'</body>').encode()
         p.write_bytes(new);m['assets'][rel]=rec(new)

@@ -7,6 +7,8 @@ const good={id:'model_1',name:'Nyxen.json',mimeType:'application/json',size:'212
  assert.deepEqual((await p.list()).map(x=>x.id),['model_1','model_2']);
  assert.equal(calls.length,2);assert.equal(calls[0][1].headers.Authorization,'Bearer mock');
  assert.equal(p.eligible({...good,trashed:true}),false);
+ assert.equal(p.eligible({...good,name:'not-a-model.pdf'}),false);
+ assert.ok(decodeURIComponent(calls[0][0]).includes('appProperties'));
  assert.equal(p.eligible({...good,size:'33554433'}),false);
  assert.throws(()=>p.parseModel('{"schema":"bad"}',()=>true),/native/);
  assert.throws(()=>p.parseModel('{"schema":"swyrl-model-atelier-v1","parts":[{}]}',()=>false),/native/);
