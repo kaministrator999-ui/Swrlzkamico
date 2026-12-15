@@ -21,6 +21,19 @@ def main():
         assert anchor in module or anchor in (BASE/'overlay/modeler.html').read_text(),anchor
     shutil.copytree(BASE,out)
     baseline={}
+    # The v11.552 source is sealed. Apply this narrowly scoped native UI overlay to the exact delivered module.
+    rel='swrlz-engine-v11.552.js'
+    p=out/'overlay'/rel
+    old_module=p.read_bytes();baseline[rel]=rec(old_module)
+    original="  <div class=\"atelier-rig-actions\">\n   <button type=\"button\" id=\"modelAtelierRigKey\">Save key</button>\n   <button type=\"button\" id=\"modelAtelierRigDeleteKey\">Delete key</button>\n   <button type=\"button\" id=\"modelAtelierRigPlay\">▶ Play</button>\n   <button type=\"button\" id=\"modelAtelierRigStop\">■ Stop</button>\n  </div>\n  <button type=\"button\" id=\"modelAtelierRigUndo\" class=\"atelier-rig-undo\">Undo pose edit</button>"
+    revised="  <div class=\"atelier-rig-actions\" data-se-drive-rig-playback=\"1\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px\">\n   <button type=\"button\" id=\"modelAtelierRigPlay\" style=\"min-height:44px\">▶ Play</button>\n   <button type=\"button\" id=\"modelAtelierRigStop\" style=\"min-height:44px\">■ Stop</button>\n  </div>\n  <div class=\"atelier-rig-actions\" data-se-drive-rig-edit=\"1\" style=\"display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px\">\n   <button type=\"button\" id=\"modelAtelierRigKey\" style=\"min-height:44px\">Save key</button>\n   <button type=\"button\" id=\"modelAtelierRigUndo\" class=\"atelier-rig-undo\" style=\"min-height:44px;margin:0\">Undo pose edit</button>\n  </div>\n  <div class=\"atelier-rig-actions\" data-se-drive-rig-delete=\"1\" style=\"display:grid;grid-template-columns:1fr;margin-top:12px;padding-top:10px;border-top:1px solid #596074\">\n   <button type=\"button\" id=\"modelAtelierRigDeleteKey\" style=\"min-height:44px;border-color:#a16c73;color:#ffc1bb\">Delete key</button>\n  </div>"
+    source=old_module.decode()
+    if revised not in source:
+        assert source.count(original)==1,'native animation controls anchor changed'
+        source=source.replace(original,revised,1)
+    assert source.count(revised)==1
+    new_module=source.encode()
+    p.write_bytes(new_module);m['assets'][rel]=rec(new_module)
     for rel in ('index.html','modeler.html'):
         p=out/'overlay'/rel
         old=p.read_bytes();baseline[rel]=rec(old);html=old.decode()

@@ -4,7 +4,8 @@ const good={id:'model_1',name:'Nyxen.json',mimeType:'application/json',size:'212
 (async()=>{
  let calls=[];let token='mock';
  const p=make(async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>url.includes('pageToken=next')?{files:[{...good,id:'model_2'}]}:{files:[good,{...good,id:'oversize',size:'100000000'},{...good,id:'native',mimeType:'application/vnd.google-apps.document'}],nextPageToken:'next'}}},()=>token);
- assert.deepEqual((await p.list()).map(x=>x.id),['model_1','model_2']);
+ const updates=[];assert.deepEqual((await p.list(false,x=>updates.push(x))).map(x=>x.id),['model_1','model_2']);
+ assert.deepEqual(updates.map(x=>[x.models,x.pages]),[[1,1],[2,2]]);
  assert.equal(calls.length,2);assert.equal(calls[0][1].headers.Authorization,'Bearer mock');
  assert.equal(p.eligible({...good,trashed:true}),false);
  assert.equal(p.eligible({...good,name:'not-a-model.pdf'}),false);
@@ -14,6 +15,7 @@ const good={id:'model_1',name:'Nyxen.json',mimeType:'application/json',size:'212
  assert.throws(()=>p.parseModel('{"schema":"swyrl-model-atelier-v1","parts":[{}]}',()=>false),/native/);
  assert.equal(p.parseModel('{"schema":"swyrl-model-atelier-v1","parts":[{}]}',()=>true).parts.length,1);
  await assert.rejects(()=>p.meta('../secret'),/Invalid Drive file ID/);
+ const denied=make(async()=>({ok:false,status:401}),()=>token);await assert.rejects(()=>denied.list(),e=>e.status===401);
  token='';await assert.rejects(()=>p.list(),/Connect Google Drive/);
  const f=(id,name,parents=[])=>({id,name,parents,mimeType:'application/vnd.google-apps.folder'});
  const tree=p.organize([{...good,parents:['nested']},{...good,id:'root_model'},{...good,id:'limited',parents:['unavailable']}],[f('top','Top'),f('nested','Nested',['top']),f('empty','Empty')]);

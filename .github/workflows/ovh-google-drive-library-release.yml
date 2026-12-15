@@ -65,7 +65,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js scripts/ovh_engine_browser_qa.py projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js projects/swrlz-forge-moba/runtime/project_google_drive_transport_candidate.cjs projects/swrlz-forge-moba/tests/project_google_drive_candidate.cjs scripts/ovh_engine_browser_qa.py projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
           BASE=$(git rev-parse HEAD)
           cp -a "$RUNNER_TEMP/drive-candidate/." .deploy/engine-runtime/payload/
           python3 - <<'PY'
@@ -134,11 +134,11 @@ jobs:
           p=Path('browser-smoke-evidence')
           r=json.loads((p/'receipt.json').read_text())
           m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
-          assert r['realStarterCard'] and r['driveLibraryUI'] and not r['errors']
+          assert r['realStarterCard'] and r['driveLibraryUI'] and r['driveReload'] and r['rigControlSeparation'] and not r['errors']
           assert r['origin']=='https://40.160.61.231' and r['accountIntegrationVerified'] is False
           assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
           assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
-          assert all((p/n).stat().st_size>0 for n in ('starter-library.png','native-starter.png','drive-library.png'))
+          assert all((p/n).stat().st_size>0 for n in ('starter-library.png','native-starter.png','drive-library.png','drive-loading.png','drive-session-restored.png'))
           r.update(sceneSha256=r['hash'],missing=[],qaHost='github-actions',visualApproval=False)
           (p/'receipt.json').write_text(json.dumps(r,indent=2))
           print('EXACT_CANDIDATE_BROWSER_AND_DRIVE_UI_OK')

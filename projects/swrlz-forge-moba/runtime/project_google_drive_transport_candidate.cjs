@@ -11,7 +11,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   const token=getToken();
   if(!token)throw Error('Connect Google Drive first.');
   const result=await fetcher(url,{...options,headers:{...options.headers,Authorization:'Bearer '+token},redirect:'error',credentials:'omit',cache:'no-store'});
-  if(!result.ok)throw Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Reconnect or approve the file with Google Picker.':'Drive request failed ('+result.status+').');
+  if(!result.ok){const e=Error(result.status===401?'Drive authorization expired. Reconnect.':result.status===403?'Drive denied access. Reconnect or approve the file with Google Picker.':'Drive request failed ('+result.status+').');e.status=result.status;throw e;}
   if(getToken()!==token)throw Error('Drive connection changed during the request.');
   return result;
  }
@@ -20,7 +20,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   if(m.id!==id)throw Error('Drive returned a different file.');
   return m;
  }
- async function list(withFolders=false){
+ async function list(withFolders=false,onProgress=()=>{}){
   const items=[],folders=[];let pageToken='';let pages=0;
   do{
    const params={q:'trashed = false',fields:'nextPageToken,files('+FIELDS+')',pageSize:'100',orderBy:'modifiedTime desc'};
@@ -30,6 +30,7 @@ module.exports = function createDriveProvider(fetcher, getToken) {
    for(const m of body.files){if(eligible(m)){fileId(m.id);items.push(m);}else if(withFolders&&m?.mimeType==='application/vnd.google-apps.folder'&&m.trashed!==true&&typeof m.name==='string'){fileId(m.id);folders.push(m);}}
    pageToken=body.nextPageToken||'';
    if(++pages>=100&&pageToken)throw Error('Drive list exceeds the safe page limit.');
+   onProgress({models:items.length,folders:folders.length,pages});
   }while(pageToken);
   return withFolders?{models:items,folders}:items;
  }
@@ -50,16 +51,18 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   if(model?.schema!=='swyrl-model-atelier-v1'||!Array.isArray(model.parts)||!model.parts.length||!validate(model))throw Error('Not a supported native Model Studio JSON document.');
   return model;
  }
- async function read(id,validate){
+ async function read(id,validate,onProgress=()=>{}){
   const before=await meta(id);
   if(!eligible(before))throw Error('Only authorized native JSON files up to 32 MiB can be opened.');
+  onProgress({phase:'download',loaded:0,total:Number(before.size)});
   const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
   if(!response.body?.getReader)throw Error('Streaming Drive downloads are unavailable in this browser.');
   const reader=response.body.getReader(),chunks=[];let total=0;
-  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT)throw Error('Drive file exceeds 32 MiB.');chunks.push(value);}}
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT)throw Error('Drive file exceeds 32 MiB.');chunks.push(value);onProgress({phase:'download',loaded:total,total:Number(before.size)});}}
   catch(e){await reader.cancel().catch(()=>{});throw e;}
   finally{reader.releaseLock();}
   const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+  onProgress({phase:'verify',loaded:total,total:Number(before.size)});
   const after=await meta(id);
   if(before.version!==after.version||before.size!==after.size||total!==Number(before.size))throw Error('Drive file changed during download. Refresh and reopen.');
   if(after.sha256Checksum){

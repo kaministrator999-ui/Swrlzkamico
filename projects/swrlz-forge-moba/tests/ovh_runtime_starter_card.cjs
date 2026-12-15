@@ -108,7 +108,8 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    assert(await page.locator('#seDriveTab-account').getAttribute('aria-selected')==='true');
    await page.locator('#seDriveTab-local').click();
    await page.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'fixture-only',expires_in:3600,scope:o.scope})}),hasGrantedAllScopes:(r,s)=>r.scope.split(' ').includes(s)}}}"}));
-   await page.route('https://www.googleapis.com/drive/v3/files?*',route=>{
+   await page.route('https://www.googleapis.com/drive/v3/files?*',async route=>{
+    await new Promise(resolve=>setTimeout(resolve,350));
     assert.equal(route.request().headers().authorization,'Bearer fixture-only');
     return route.fulfill({json:{files:[{id:'qa_folder',name:'Characters',mimeType:'application/vnd.google-apps.folder'},{id:'qa_nested',name:'Nyxen',parents:['qa_folder'],mimeType:'application/vnd.google-apps.folder'},{id:'qa_model_1',name:'Nyxen fixture.json',parents:['qa_nested'],size:'21226638',version:'7',mimeType:'application/json'},{id:'qa_other',name:'Corvin fixture.json',parents:['qa_nested'],size:'524288',version:'3',mimeType:'application/json'},{id:'qa_pdf',name:'not a model.pdf',size:'1024',version:'1',mimeType:'application/pdf'}]}});
    });
@@ -118,7 +119,11 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    await page.waitForFunction(()=>!document.getElementById('seDriveConnect').disabled);
    assert.equal(await page.locator('#seDriveCards article').count(),0);
    await page.locator('#seDriveConnect').click();
+   await page.locator('#seDriveLoading').waitFor({state:'visible'});
+   assert.match(await page.locator('#seDriveLoadingLabel').innerText(),/Loading|Scanning/);
+   await page.screenshot({path:path.join(output,'drive-loading.png')});
    await page.locator('[data-drive-folder="qa_folder"]').waitFor();
+   await page.locator('#seDriveLoading').waitFor({state:'hidden'});
    assert.equal(await page.locator('#seDriveCards [data-drive-open]').count(),0);
    await page.locator('[data-drive-folder="qa_folder"] button').click();
    await page.locator('[data-drive-folder="qa_nested"] button').click();
@@ -136,8 +141,10 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    await page.screenshot({path:path.join(output,'drive-folders.png')});
    await page.locator('#seDriveAll').click();
    assert.equal(await page.locator('#seDriveCards [data-drive-open]').count(),2);
+   assert(await page.evaluate(()=>Object.keys(sessionStorage).some(k=>k.startsWith('swrlz.drive.tab-session.v1:'))));
    await page.locator('#seDriveDisconnect').click();
    assert.equal(await page.locator('#seDriveCards article').count(),0);
+   assert(await page.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('swrlz.drive.tab-session.v1:'))));
    await page.locator('#se170-tab-starter').click();
    await page.evaluate(()=>document.getElementById('projectHub').classList.remove('show'));
    console.log('SWRLZ_DRIVE_LIBRARY_UI_PASS');
@@ -162,7 +169,29 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
   assert.equal(errors.filter(x=>/ReferenceError|TypeError|SyntaxError/.test(x)).length,0,errors.join('\n'));
   await page.screenshot({path:path.join(output,'native-numbered-model.png')});
   await require('./ovh_editor_wheely_browser.cjs').verify(browser,root,output);
-  fs.writeFileSync(path.join(output,'receipt.json'),JSON.stringify({origin,hash,info,labels,errors,realStarterCard:true,accountMode:accountOrigin?'legacy-account-origin':'explicit-local-workspace',accountIntegrationVerified:false,...(driveQA?{driveLibraryUI:true,served:delivered}: {})},null,2));
+  if(driveQA){
+   const rigLayout=await page.evaluate(()=>{const play=document.getElementById('modelAtelierRigPlay'),stop=document.getElementById('modelAtelierRigStop'),del=document.getElementById('modelAtelierRigDeleteKey'),save=document.getElementById('modelAtelierRigKey');return !!(play&&stop&&del&&save&&play.parentElement===stop.parentElement&&play.parentElement.dataset.seDriveRigPlayback==='1'&&del.parentElement.dataset.seDriveRigDelete==='1'&&save.parentElement.dataset.seDriveRigEdit==='1'&&play.parentElement.nextElementSibling===save.parentElement&&save.parentElement.nextElementSibling===del.parentElement);});
+   assert(rigLayout,'Animation playback and destructive actions must be separate native rows');
+   await page.evaluate(()=>{document.getElementById('projectHub').classList.add('show');document.getElementById('se170-tab-mine').click();});
+   await page.locator('#seDriveTab-drive').click();
+   await page.waitForFunction(()=>!document.getElementById('seDriveConnect').disabled);
+   await page.locator('#seDriveConnect').click();
+   await page.locator('[data-drive-folder="qa_folder"]').waitFor();
+   await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+   await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready&&document.getElementById('se476StartupGate'),null,{timeout:90000});
+   if(await page.locator('#se476StartupGate').isVisible())await page.locator('#se476ContinueLocal').click();
+   await page.waitForFunction(()=>document.getElementById('se476StartupGate')?.hidden===true&&document.documentElement.classList.contains('se127-editor-ready'),null,{timeout:45000});
+   if(await page.locator('#seReleaseNotesDialog[open]').count())await page.locator('#seReleaseNotesClose').click();
+   await page.evaluate(()=>{document.getElementById('projectHub').classList.add('show');document.getElementById('se170-tab-mine').click();});
+   await page.locator('#seDriveTab-drive').click();
+   await page.locator('[data-drive-folder="qa_folder"]').waitFor({timeout:30000});
+   assert(await page.locator('#seDriveConnect').isHidden(),'Unexpired tab session should survive reload');
+   await page.screenshot({path:path.join(output,'drive-session-restored.png')});
+   await page.locator('#seDriveDisconnect').click();
+   assert(await page.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('swrlz.drive.tab-session.v1:'))));
+   console.log('SWRLZ_DRIVE_RELOAD_AND_RIG_CONTROLS_PASS');
+  }
+  fs.writeFileSync(path.join(output,'receipt.json'),JSON.stringify({origin,hash,info,labels,errors,realStarterCard:true,accountMode:accountOrigin?'legacy-account-origin':'explicit-local-workspace',accountIntegrationVerified:false,...(driveQA?{driveLibraryUI:true,driveReload:true,rigControlSeparation:true,served:delivered}: {})},null,2));
   console.log('SE556_NUMBERED_MODEL_UV_BROWSER_PASS',JSON.stringify({live,labels}));
   console.log('SE555_DELIVERED_BROWSER_BOOT_PASS',JSON.stringify({live,info,errors:errors.slice(0,5)}));
   }catch(e){
