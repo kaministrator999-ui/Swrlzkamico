@@ -1,8 +1,8 @@
 {
   "schema": "swrlz-ovh-drive-release-request-v1",
   "requestedBy": "owner via ChatGPT",
-  "sourceCommit": "3d5d96be6bc2265b6eb7d37051c47e8dc28791c2",
+  "sourceCommit": "336981d32009ca0aad4160bd6f319e73d0081b9c",
   "operation": "build-verify-deploy",
-  "reason": "Separate local, account and Google Drive project tabs; discover JSON cards automatically after explicit read consent, retain limited Picker mode and native import checks.",
-  "attempt": 4
+  "reason": "Folder-first Drive library: preserve parent hierarchy, breadcrumb navigation, folder-local search and optional all-models view, nested-folder browser regression tests.",
+  "attempt": 5
 }
