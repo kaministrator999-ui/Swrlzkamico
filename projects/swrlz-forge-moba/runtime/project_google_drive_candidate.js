@@ -5,15 +5,17 @@
  let token='',expires=0,epoch=0,busy=false,rows=[],client=null,pickerReady=false,preparing=false,prepared=false,pickerOpen=false;
  const provider=createProvider((...args)=>fetch(...args),()=>Date.now()<expires?token:'');
  const ws=()=>window.SWYRL_ENGINE_WORKSPACES;
- const validate=m=>window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(m)===true;
+ const native=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
+ const validate=m=>window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(m)===true && window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate?.(m)===true;
  const config=()=>window.SWYRL_ENGINE_DRIVE_CONFIG||{};
  const configured=()=>typeof config().clientId==='string'&&config().clientId.endsWith('.apps.googleusercontent.com')&&typeof config().developerKey==='string'&&config().developerKey.length>10&&/^\d+$/.test(String(config().appId||''));
  const node=id=>document.getElementById(id);
  const status=(s,error=false)=>{const el=node('seDriveStatus');if(el){el.textContent=s;el.dataset.state=error?'error':'neutral';}};
  const connected=()=>!!token&&Date.now()<expires;
+ let expiryTimer=null;
  const cleanError=e=>String(e?.message||e).slice(0,200);
  function disconnect(){
-  epoch++;token='';expires=0;rows=[];client=null;render();status('Drive disconnected for this session.');
+  clearTimeout(expiryTimer);epoch++;token='';expires=0;rows=[];client=null;render();status('Drive disconnected for this session.');
  }
  function render(){
   const panel=node('seDriveProjects');if(!panel)return;
@@ -59,7 +61,7 @@
   finally{preparing=false;render();}
  }
  function connect(){
-  if(!prepared){void prepare();return;}
+  if(!prepared){void prepare().then(()=>{if(prepared)status('Google Drive ready. Tap Connect Drive again to authorize.');});return;}
   const generation=++epoch;token='';expires=0;rows=[];render();
   client=window.google.accounts.oauth2.initTokenClient({
    client_id:config().clientId,scope:SCOPE,include_granted_scopes:false,
@@ -67,6 +69,7 @@
     if(generation!==epoch)return;
     if(response.error||!response.access_token||!window.google.accounts.oauth2.hasGrantedAllScopes(response,SCOPE)){status('Drive access was not granted.',true);render();return;}
     token=response.access_token;expires=Date.now()+Math.max(0,Number(response.expires_in||0)-30)*1000;
+    clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{disconnect();status('Drive session expired. Connect again.');},Math.max(0,expires-Date.now()));
     render();void run(refresh);
    },
    error_callback:()=>{if(generation===epoch){status('Google authorization was cancelled or blocked.',true);render();}}
@@ -90,29 +93,32 @@
   }catch(e){pickerOpen=false;render();status(cleanError(e),true);}
  }
  function assertIdle(){
-  if(se175Transition||se175LocalLoading||se175Saving||cloudBusy||playing||simulating)throw Error('Stop the active editor operation first.');
+  if(!native()?.snapshot||!native()?.replace)throw Error('Native Model Forge import bridge unavailable.');
  }
  async function open(check){
   const id=node('seDriveFiles').value;if(!id)return;
   assertIdle();if(!ws()?.modelerActive?.())throw Error('Open Model Studio first.');
+  const before=native().snapshot();if(!before)throw Error('Open a model workspace first.');
+  const expected=JSON.stringify(before.document);
   status('Reading the latest Drive revision…');
   const result=await provider.read(id,validate);check();assertIdle();
   if(!ws()?.modelerActive?.())throw Error('Model Studio is no longer active.');
   if(!window.confirm('Open '+result.metadata.name+' from Drive? This replaces the current model. Save any unsaved work first.')){status('Open cancelled. Current model preserved.');return;}
-  if(ws()?.loadStandaloneModel?.(result.model)!==true)throw Error('The native model loader rejected this document.');
+  const outcome=native().replace(result.model,before.token,expected);
+  if(outcome?.ok!==true)throw Error(outcome?.reason||'The native model loader rejected this document.');
   document.getElementById('projectHub')?.classList.remove('show');
   status('Opened Drive version '+result.metadata.version+'.');
  }
  async function save(check){
   assertIdle();
   const w=ws();if(!w?.modelerActive?.())throw Error('Open Model Studio first.');
-  const model=w.usingScratch?.()?w.scratchModel():currentProject?.kind==='model-atelier'?currentProject.modelAtelier:null;
+  const model=native().snapshot()?.document;
   if(!validate(model))throw Error('Open a valid model first.');
   const name=window.prompt('Save a new native JSON copy to Google Drive (My Drive).',String(model.name||'Untitled model'));
   if(!name?.trim()){status('Save cancelled.');return;}
   check();status('Uploading a new Drive copy…');
   const saved=await provider.saveCopy(name,model,validate);check();
-  rows=[saved,...rows.filter(m=>m.id!==saved.id)];render();node('seDriveFiles').value=saved.id;
+  rows=[saved,...rows.filter(m=>m.id!==saved.id)];render();node('seDriveFiles').value=saved.id;render();
   status('Drive copy verified · '+saved.name+' · v'+saved.version+'.');
  }
  function install(){
@@ -126,13 +132,14 @@
   controls.append(button('seDriveConnect','Connect Drive',connect),button('seDriveChoose','Choose files',choose),button('seDriveRefresh','Refresh Drive',()=>void run(refresh)),button('seDriveOpen','Open latest',()=>void run(open)),button('seDriveSave','Save new copy',()=>void run(save)),button('seDriveDisconnect','Disconnect',disconnect));
   const feedback=document.createElement('p');feedback.id='seDriveStatus';feedback.setAttribute('role','status');
   panel.append(title,controls,select,feedback);const hero=node('se529LibraryHero');if(hero)hero.after(panel);else pane.prepend(panel);
-  status(configured()?'Preparing Google Drive authorization…':'Google Drive setup is required on this deployment.');
-  render();if(configured())void prepare();
+  status(configured()?'Connect Drive to authorize your files.':'Google Drive setup is required on this deployment.');
+  render();
  }
- const previous=se529PolishLibrary;
- se529PolishLibrary=function(...args){const result=previous.apply(this,args);install();return result;};
+ // Public DOM/bridge integration: do not depend on private module closure names.
+ document.addEventListener('click',()=>requestAnimationFrame(install),true);
+ window.addEventListener('swrlz:project-loaded',()=>queueMicrotask(install));
  window.addEventListener('pagehide',disconnect);
- queueMicrotask(install);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else queueMicrotask(install);
 })(function createDriveProvider(fetcher, getToken) {
  const ROOT='https://www.googleapis.com/drive/v3/files';
  const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
