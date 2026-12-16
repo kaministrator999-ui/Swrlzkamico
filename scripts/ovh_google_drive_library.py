@@ -32,6 +32,25 @@ def main():
         assert source.count(original)==1,'native animation controls anchor changed'
         source=source.replace(original,revised,1)
     assert source.count(revised)==1
+    pose=(ROOT/'projects/swrlz-forge-moba/runtime/model_pose_lab_v1.js').read_text()
+    # Scope: native ModelAtelier closure, not a second renderer or a separate launcher.
+    if '/* POSE_LAB_V1_END */' in source:
+        start=source.index('/* Pose Lab v1 — inside native ModelAtelier closure.')
+        end=source.index('/* POSE_LAB_V1_END */',start)+len('/* POSE_LAB_V1_END */')
+        source=source[:start]+source[end:].lstrip('\n')
+    anchor='function se220RigClose(){'
+    assert source.count(anchor)==1
+    source=source.replace(anchor,pose+'\n'+anchor,1)
+    for old,new in [
+        ('const active=se220RigAvailable();\n panelRig.hidden=!active;','const active=se220RigAvailable();\n sePoseLabSync(active);\n panelRig.hidden=!active;'),
+        ('function se220RigClose(){\n se220Playing=false;','function se220RigClose(){\n if(sePoseLab)sePoseLab.close();\n se220Playing=false;'),
+        ('["Show skeleton","#modelAtelierRigShowBones","◎"],["Open pose"','["Show skeleton","#modelAtelierRigShowBones","◎"],["Pose Lab","#sePoseLabOpen","◇"],["Open pose"'),
+        ('["Stop clip","#modelAtelierRigStop","■"],["Loop"','["Stop clip","#modelAtelierRigStop","■"],["Pose Lab","#sePoseLabOpen","◇"],["Loop"'),
+        ('animate:[["Save key","#modelAtelierRigKey","＋"],["Delete key","#modelAtelierRigDeleteKey","−"],["Play clip"','animate:[["Delete key","#modelAtelierRigDeleteKey","−"],["Save key","#modelAtelierRigKey","＋"],["Play clip"')
+    ]:
+        if new not in source:
+            assert source.count(old)==1,old
+            source=source.replace(old,new,1)
     new_module=source.encode()
     p.write_bytes(new_module);m['assets'][rel]=rec(new_module)
     for rel in ('index.html','modeler.html'):

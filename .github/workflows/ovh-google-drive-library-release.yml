@@ -32,6 +32,8 @@ jobs:
         run: |
           set -euo pipefail
           node --check projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js
+          node --check projects/swrlz-forge-moba/runtime/model_pose_lab_v1.js
+          node projects/swrlz-forge-moba/tests/model_pose_lab_v1.cjs
           node projects/swrlz-forge-moba/tests/project_google_drive_candidate.cjs
           python3 -m py_compile scripts/ovh_google_drive_library.py
   capture:
@@ -65,7 +67,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js projects/swrlz-forge-moba/runtime/project_google_drive_transport_candidate.cjs projects/swrlz-forge-moba/tests/project_google_drive_candidate.cjs scripts/ovh_engine_browser_qa.py projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_google_drive_library.py projects/swrlz-forge-moba/runtime/model_pose_lab_v1.js projects/swrlz-forge-moba/runtime/model_pose_lab_math_v1.cjs projects/swrlz-forge-moba/tests/model_pose_lab_v1.cjs projects/swrlz-forge-moba/tests/ovh_editor_wheely_browser.cjs projects/swrlz-forge-moba/runtime/model_atelier_rig_studio_v11_220.js projects/swrlz-forge-moba/runtime/engine_wheely_v11_562.js projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js projects/swrlz-forge-moba/runtime/project_google_drive_transport_candidate.cjs projects/swrlz-forge-moba/tests/project_google_drive_candidate.cjs scripts/ovh_engine_browser_qa.py projects/swrlz-forge-moba/tests/ovh_runtime_starter_card.cjs .github/workflows/ovh-google-drive-library-release.yml .deploy/engine-runtime/DRIVE_REQUEST.json
           BASE=$(git rev-parse HEAD)
           cp -a "$RUNNER_TEMP/drive-candidate/." .deploy/engine-runtime/payload/
           python3 - <<'PY'
@@ -138,7 +140,7 @@ jobs:
           assert r['origin']=='https://40.160.61.231' and r['accountIntegrationVerified'] is False
           assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
           assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
-          assert all((p/n).stat().st_size>0 for n in ('starter-library.png','native-starter.png','drive-library.png','drive-loading.png','drive-session-restored.png'))
+          assert all((p/n).stat().st_size>0 for n in ('starter-library.png','native-starter.png','drive-library.png','drive-loading.png','drive-session-restored.png','pose-lab.png'))
           r.update(sceneSha256=r['hash'],missing=[],qaHost='github-actions',visualApproval=False)
           (p/'receipt.json').write_text(json.dumps(r,indent=2))
           print('EXACT_CANDIDATE_BROWSER_AND_DRIVE_UI_OK')

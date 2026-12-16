@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),M=require('../runtime/model_pose_lab_math_v1.cjs');
+const bones=[{id:'root'},{id:'arm_l'},{id:'arm_r'}],a={root:[.2,.2,.2],arm_l:[.1,.4,.6]},b={root:[1,1,1],arm_l:[1,1,1],arm_r:[.3,.5,.7]};
+assert.deepEqual(M.blend(bones,a,b,0),M.clean(bones,a));assert.deepEqual(M.blend(bones,a,b,1),M.clean(bones,b));
+assert.deepEqual(M.blend(bones,a,b,1,'linear',new Set(['arm_l'])).root,a.root);
+assert.deepEqual(M.mirror(bones,b).arm_l,[.3,-.5,-.7]);
+assert.deepEqual(M.layer(bones,a,b,b,1),M.clean(bones,a));
+const seq=M.sequence(bones,Array(7).fill(a),.6,'smooth');assert.equal(seq.length,31);assert.equal(seq.at(-1).time,3.6);
+assert(seq.every((k,i)=>!i||k.time>seq[i-1].time));
+assert.throws(()=>M.sequence(bones,Array(8).fill(a),.6,'smooth'));
+assert.deepEqual(M.sample(bones,[{time:0,pose:a},{time:1,pose:b}],1),M.clean(bones,b));
+console.log('POSE_LAB_MATH_OK');

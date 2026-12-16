@@ -115,6 +115,32 @@ exports.verify=async function(browser,root,out){
    await layout(crown);
    const afterSwitch=await crown.boundingBox();
    assert(Math.abs(afterSwitch.x-moved.x)<3&&Math.abs(afterSwitch.y-moved.y)<3,'Model studio launcher position was not restored');
+   if(process.env.SWRLZ_DRIVE_QA==='1'&&cfg.name==='phone'){
+    await openWheel();await activate(wheel.getByRole('button',{name:'Open Rigging',exact:true}));
+    await page.waitForFunction(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496?.mode()==='rig');
+    await local.waitFor({state:'visible'});
+    if(await page.locator('#se496CreateRig').isVisible())await activate(page.locator('#se496CreateRig'));
+    await page.waitForFunction(()=>window.SWYRL_ENGINE_RIG_STUDIO?.status()?.available);
+    await activate(local);await localWheel.waitFor({state:'visible'});
+    await activate(localWheel.getByRole('button',{name:'Pose Lab',exact:true}));
+    const lab=page.locator('#sePoseLab');await lab.waitFor({state:'visible'});
+    const control=k=>lab.locator('[data-pl="'+k+'"]');
+    await control('name').fill('QA ready');await activate(control('save'));
+    assert.equal(await page.evaluate(()=>window.SWYRL_ENGINE_POSE_LAB.inspect().poses),1);
+    const selected=await control('pose').inputValue();
+    await control('from').selectOption(selected);await control('to').selectOption('@neutral');
+    const before=await page.evaluate(()=>window.SWYRL_ENGINE_POSE_LAB.inspect().keys);
+    await control('scrub').evaluate(e=>{e.value='50';e.dispatchEvent(new Event('input',{bubbles:true}));});
+    assert(await page.evaluate(()=>window.SWYRL_ENGINE_POSE_LAB.inspect().preview));
+    assert.equal(await page.evaluate(()=>window.SWYRL_ENGINE_POSE_LAB.inspect().keys),before);
+    await activate(control('stop'));
+    await control('clip').fill('QA transition');await activate(control('bakeAB'));
+    const state=await page.evaluate(()=>window.SWYRL_ENGINE_POSE_LAB.inspect());
+    assert.equal(state.activeClip,'qa_transition');assert.equal(state.keys,6);
+    await page.screenshot({path:path.join(out,'pose-lab.png')});
+    await activate(control('close'));await lab.waitFor({state:'hidden'});
+    console.log('POSE_LAB_NATIVE_SWIVEL_PASS');
+   }
    assert.equal(errors.length,0,errors.join('\n'));
    receipts.push({viewport:cfg.name,input:cfg.hasTouch?'real-touch':'mouse',launcherHitTest:true,chatMount:true,exactOrigin:true,wheel:true,modelingCrown:true,modelWheelPrimitive:true,draggableLauncher:true,fixedGlobalCrown:true,centeredNonOverlappingLaunchers:true,canonicalPublisherModule:true,stableTouchLayout:true,contextualWorldTools:true,gameAndModeling:true,accountAuthentication:'not tested: isolated destination fixture'});
   }catch(e){
