@@ -49,6 +49,9 @@ def main():
         ('["Stop clip","#modelAtelierRigStop","■"],["Loop"','["Stop clip","#modelAtelierRigStop","■"],["Pose Lab","#sePoseLabOpen","◇"],["Loop"'),
         ('animate:[["Save key","#modelAtelierRigKey","＋"],["Delete key","#modelAtelierRigDeleteKey","−"],["Play clip"','animate:[["Delete key","#modelAtelierRigDeleteKey","−"],["Save key","#modelAtelierRigKey","＋"],["Play clip"')
     ]:
+        # The lab chrome prepends a controls action to the previously sealed animation order.
+        if old.startswith('animate:') and 'animate:[["Lab controls","#seLabControls","⚙"],["Delete key"' in source:
+            continue
         if new not in source:
             assert source.count(old)==1,old
             source=source.replace(old,new,1)
