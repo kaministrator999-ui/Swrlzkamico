@@ -397,7 +397,7 @@ def refinement_improved(review,comparison,baseline,candidate):
             and comparison.get("candidatePreviewSha256")==candidate.get("previewSha256")
             and bool(baseline.get("previewSha256")) and bool(candidate.get("previewSha256")))
 
-def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume_packet=None):
+def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume_packet=None,reference_guided=False):
     """Publish only independently reviewed, non-regressing checkpoints.
 
     Candidate captures are disposable until Vision verifies improvement against
@@ -431,7 +431,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
             number=max(1,int(packet.get("checkpoint",{}).get("number",packet.get("lineage",{}).get("revision",1))))
         max_checkpoints=number+MAX_AUTONOMOUS_CHECKPOINTS-1
         attempts=0
-        deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
+        deadline=time.monotonic()+(420 if reference_guided else MAX_AUTONOMOUS_REFINE_SECONDS)
         halted=False
         while not halted:
             can_refine=(number<max_checkpoints and attempts<MAX_AUTONOMOUS_ATTEMPTS
@@ -688,3 +688,4 @@ if __name__=="__main__":
     finally:clean_control("qa-budget","qa-thread")
     print("SWRLZ_NATIVE_REFINEMENT_BUDGET_FIXTURE_OK")
     print("SWRLZ_NATIVE_JOB_FIXTURES_OK")
+

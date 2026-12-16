@@ -1199,7 +1199,7 @@ def deploy_native_worker(rev):
     station=PREVIEW/"station.py"
     station_before=station.read_text()
     guest_durability_new="SWRLZ_GUEST_CHAT_DURABILITY_V1" not in station_before
-    updates[station]=patch_guest_station(control_helpers["patch_station"](revision_helpers["patch_station"](station_before))).encode()
+    updates[station]=author_helpers["patch_reference_station"](patch_guest_station(control_helpers["patch_station"](revision_helpers["patch_station"](station_before)))).encode()
     # Patch the already-installed Vision module in place with exact drift
     # checks. Never replace its other routing/auth/lease logic.
     vision_runtime=PREVIEW/"swrlz_vision_runtime.py"
@@ -1768,3 +1768,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -94,3 +94,12 @@ When making real training examples, recover the exact original model output, eva
 - Promote verified samples through the existing student/teacher/evaluator and weight-learning pipeline. Test real Model Atelier on phone and Quest separately.
 
 **No new production inference route, live prompt injection, model weight update, §E runtime patch, or HF deployment is part of this v1 corpus commit.**
+
+
+## §C attached-reference native rendering
+
+Attach one to four supported images, then send `@render` to construct the primary subject, or `@render face and neck only` (or another scope) to direct construction. Ordinary image questions remain on the authenticated Vision route. This uses the existing local Vision and resident coder services and the actual isolated §E renderer, not an alternate rendering backend.
+
+The reference job identifies visible geometry, proportions, landmarks, and view boundaries before native planning. Where Pillow is available, validated multi-view panel rectangles can be cropped into individual views; otherwise the complete reference images remain available for visual comparison. Every retained checkpoint is rendered as editable native JSON and assessed against the reference pixels; a geometry candidate cannot be promoted solely on a favorable view when another reference regresses or is uncertain. Refinement is bounded by existing checkpoint/attempt limits and a reference-specific 420-second refinement window. The result is a bounded reconstruction, not a guarantee of exact 3D recovery from occluded or ambiguous views. Raw reference images are request-local and not embedded in returned geometry or persisted in the conversation; attach the reference again for a later reference-pixel comparison. A continuation without a new image can use the retained model and critique, not the original pixels.
+
+Source fixtures cover the bare and scoped commands, ordinary image routing, validated panel crops when available, CPU lease lifecycle, and multi-reference regression rejection. Production fidelity and signed-in upload behavior require runtime validation separately.
