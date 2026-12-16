@@ -1,8 +1,8 @@
 {
   "schema": "swrlz-ovh-drive-release-request-v1",
   "requestedBy": "owner via ChatGPT",
-  "sourceCommit": "9c25338d604d5701195cfc3a5b908786b1130a7e",
+  "sourceCommit": "0bc04b09ec45061aeba4907d27e8e88697f07474",
   "operation": "build-verify-deploy",
-  "reason": "Same-tab Drive session restoration until OAuth expiry; loading and download progress; physically separated native animation playback and keyframe deletion; Chromium regression checks.",
-  "attempt": 6
+  "reason": "Native Pose Lab in Rigging and Animation secondary §wivel; model pose library, masked transitions, additive layers, sequence baking; preserve existing Drive and animation controls; require Chromium screenshot.",
+  "attempt": 7
 }
