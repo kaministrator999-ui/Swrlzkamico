@@ -52,7 +52,7 @@ exports.verify=async function(browser,root,out){
    const top=await launch.boundingBox();assert(top.y<120,'Global navigation is not in the top crown');await layout(crown);
    const moduleUrl=await page.evaluate(()=>[...document.scripts].filter(s=>s.type==='module'&&s.getAttribute('src')==='./swrlz-engine-v11.552.js').map(s=>s.src));
    assert.deepEqual(moduleUrl,[engine+'/swrlz-engine-v11.552.js'],'OVH publisher canonical module contract must be preserved');
-   assert.deepEqual(await page.evaluate(()=>window.SWYRL_ENGINE_WHEELY_562.inspect().navigation),['game','modeler','rig','animate','particles','materials']);
+   assert.deepEqual(await page.evaluate(()=>window.SWYRL_ENGINE_WHEELY_562.inspect().navigation),['game','modeler','rig','pose','animate','particles','materials']);
    assert.equal(await page.locator('#seModelWheelCrown').count(),1);
    await page.screenshot({path:path.join(out,'se565-'+cfg.name+'-crown.png')});
    await activate(crown);await modelWheel.waitFor({state:'visible'});
@@ -121,10 +121,21 @@ exports.verify=async function(browser,root,out){
     await local.waitFor({state:'visible'});
     if(await page.locator('#se496CreateRig').isVisible())await activate(page.locator('#se496CreateRig'));
     await page.waitForFunction(()=>window.SWYRL_ENGINE_RIG_STUDIO?.status()?.available);
+    await page.waitForFunction(()=>document.getElementById('swWheelyLaunch')?.parentElement?.id==='seModelWheelCrown');
+    const labControls=page.locator('#seLabControls'),nativeRig=page.locator('#modelAtelierRigStudio');
+    await labControls.waitFor({state:'visible'});await nativeRig.waitFor({state:'hidden'});await layout(local);
+    await page.screenshot({path:path.join(out,'rigging-lab.png')});
+    await activate(labControls);await nativeRig.waitFor({state:'visible'});await activate(labControls);await nativeRig.waitFor({state:'hidden'});
+    await openWheel();await activate(wheel.getByRole('button',{name:'Open Animation',exact:true}));
+    await page.waitForFunction(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496?.mode()==='animate');await nativeRig.waitFor({state:'hidden'});
+    await page.screenshot({path:path.join(out,'animation-lab.png')});
+    await activate(labControls);await nativeRig.waitFor({state:'visible'});await activate(labControls);await nativeRig.waitFor({state:'hidden'});
     await activate(local);await localWheel.waitFor({state:'visible'});
     await activate(localWheel.getByRole('button',{name:'Pose Lab',exact:true}));
     const lab=page.locator('#sePoseLab');await lab.waitFor({state:'visible'});
+    assert.equal(await page.evaluate(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496.mode()),'pose');await nativeRig.waitFor({state:'hidden'});
     const control=k=>lab.locator('[data-pl="'+k+'"]');
+    await control('joint').selectOption({index:1});await control('x').evaluate(e=>{e.value='20';e.dispatchEvent(new Event('change',{bubbles:true}));});
     await control('name').fill('QA ready');await activate(control('save'));
     assert.equal(await page.evaluate(()=>window.SWYRL_ENGINE_POSE_LAB.inspect().poses),1);
     const selected=await control('pose').inputValue();
@@ -139,6 +150,10 @@ exports.verify=async function(browser,root,out){
     assert.equal(state.activeClip,'qa_transition');assert.equal(state.keys,6);
     await page.screenshot({path:path.join(out,'pose-lab.png')});
     await activate(control('close'));await lab.waitFor({state:'hidden'});
+    await page.screenshot({path:path.join(out,'pose-lab-clean.png')});
+    await openWheel();await activate(wheel.getByRole('button',{name:'Open Pose Lab',exact:true}));await lab.waitFor({state:'visible'});
+    await openWheel();await activate(wheel.getByRole('button',{name:'Open Modeling',exact:true}));await lab.waitFor({state:'hidden'});
+    await page.waitForFunction(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496.mode()==='model');
     console.log('POSE_LAB_NATIVE_SWIVEL_PASS');
    }
    assert.equal(errors.length,0,errors.join('\n'));

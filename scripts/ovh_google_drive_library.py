@@ -2,6 +2,7 @@
 """Build a Drive UI overlay on the exact current OVH payload, without changing its sealed base."""
 import hashlib,json,os,re,shutil,sys
 from pathlib import Path
+from ovh_model_lab_chrome import patch_module, patch_html
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'.deploy/engine-runtime/payload'
 def rec(raw):return {'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}
@@ -51,6 +52,7 @@ def main():
         if new not in source:
             assert source.count(old)==1,old
             source=source.replace(old,new,1)
+    source=patch_module(source)
     new_module=source.encode()
     p.write_bytes(new_module);m['assets'][rel]=rec(new_module)
     for rel in ('index.html','modeler.html'):
@@ -64,6 +66,7 @@ def main():
             html=html[:start]+html[end:].lstrip('\n')
         assert 'id="seDriveProvider"' not in html
         injection='<script id="seDriveProvider">\nwindow.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze('+json.dumps(config,separators=(',',':'))+');\n'+runtime+'\n</script>\n'
+        html=patch_html(html)
         new=html.replace('</body>',injection+'</body>').encode()
         p.write_bytes(new);m['assets'][rel]=rec(new)
     m['qaOnly']=True
