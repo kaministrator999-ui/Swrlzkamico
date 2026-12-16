@@ -42,8 +42,8 @@ def main():
     assert source.count(anchor)==1
     source=source.replace(anchor,pose+'\n'+anchor,1)
     for old,new in [
-        ('const active=se220RigAvailable();\n panelRig.hidden=!active;','const active=se220RigAvailable();\n sePoseLabSync(active);\n panelRig.hidden=!active;'),
-        ('function se220RigClose(){\n se220Playing=false;','function se220RigClose(){\n if(sePoseLab)sePoseLab.close();\n se220Playing=false;'),
+        ('const active=se220RigAvailable();panelRig.hidden=!active;','const active=se220RigAvailable();sePoseLabSync(active);panelRig.hidden=!active;'),
+        ('function se220RigClose(){se220Playing=false;','function se220RigClose(){if(sePoseLab)sePoseLab.close();se220Playing=false;'),
         ('["Show skeleton","#modelAtelierRigShowBones","◎"],["Open pose"','["Show skeleton","#modelAtelierRigShowBones","◎"],["Pose Lab","#sePoseLabOpen","◇"],["Open pose"'),
         ('["Stop clip","#modelAtelierRigStop","■"],["Loop"','["Stop clip","#modelAtelierRigStop","■"],["Pose Lab","#sePoseLabOpen","◇"],["Loop"'),
         ('animate:[["Save key","#modelAtelierRigKey","＋"],["Delete key","#modelAtelierRigDeleteKey","−"],["Play clip"','animate:[["Delete key","#modelAtelierRigDeleteKey","−"],["Save key","#modelAtelierRigKey","＋"],["Play clip"')
