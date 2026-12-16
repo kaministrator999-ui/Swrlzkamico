@@ -1,8 +1,9 @@
 {
   "schema": "swrlz-ovh-drive-release-request-v1",
   "requestedBy": "owner via ChatGPT",
-  "sourceCommit": "0bc04b09ec45061aeba4907d27e8e88697f07474",
+  "sourceCommit": "dec671981b9f7bfdd3f77e4faa9060ba399437b9",
   "operation": "build-verify-deploy",
-  "reason": "Native Pose Lab in Rigging and Animation secondary §wivel; model pose library, masked transitions, additive layers, sequence baking; preserve existing Drive and animation controls; require Chromium screenshot.",
-  "attempt": 7
+  "reason": "Retry native Pose Lab release using exact minified production anchors.",
+  "attempt": 8,
+  "previousFailure": "Run 49684360645, capture job 153041840090: build assertion on formatted se220RigRefresh anchor in minified production module. Verified all five exact delivered anchors and overlay idempotence."
 }
