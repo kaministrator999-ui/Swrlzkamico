@@ -127,7 +127,8 @@ def planned_new_program(generate,prompt,repair=None,state=None):
         payload={"stage":"character","prompt":prompt[:4000],"grammar":characters.grammar(),"max_tokens":256}
         values=json.loads((yield from collect_output(generate,payload)))
         program=characters.build_character(prompt,values)
-        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":"Built fitted character shells and omitted hidden interior layers."}
+        mode="Detailed" if characters.detail.high_detail(prompt) else "Low-poly"
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":mode+" character built with hollow surfaces and fitted layers."}
         return program
     instruction="User request: "+json.dumps(prompt[:4000],ensure_ascii=False)
     knowledge=spatial_reference_knowledge(prompt)
@@ -416,7 +417,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
             if p["id"] in old and (p["color"]!=old[p["id"]]["color"] or p["material"]!=old[p["id"]]["material"]):raise ValueError("REVIEW_CHANGED_PALETTE")
         stats,raw=finish_materials(new,doc)
         import gzip,base64
-        if len(base64.b64encode(gzip.compress(raw,mtime=0)))>54000:raise ValueError("CHAT_PACKET_BUDGET")
+        if len(base64.b64encode(gzip.compress(raw,mtime=0)))>2450000:raise ValueError("CHAT_PACKET_BUDGET")
         return review,{"family":"authored","raw":raw,"stats":stats,"lineage":None}
     except Exception as exc:
         review=dict(review)
@@ -464,7 +465,7 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
                     if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
                     # Preflight the actual inline packet source budget; keep room for its preview.
                     import gzip,base64
-                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>54000:raise ValueError("CHAT_PACKET_BUDGET")
+                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>2450000:raise ValueError("CHAT_PACKET_BUDGET")
                     for fix in floor_repairs:
                         yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","Corrected component "+fix["id"]+": raised "+str(fix["upwardShift"])+" native units (minimum Y "+str(fix["priorStudioMinY"])+" → "+str(fix["correctedStudioMinY"])+"). Geometry retained.")
                     break
@@ -1077,14 +1078,22 @@ def selftest():
         hero,_,_,_=apply(done.value,trusted_fitted=True)
     import base64,gzip
     _,raw=finish_materials(hero)
-    assert len(raw)<190000 and len(base64.b64encode(gzip.compress(raw)))<48000
+    assert len(raw)<9000000 and len(base64.b64encode(gzip.compress(raw)))<2450000
     pieces={p["id"]:p for p in hero["parts"]}
     assert hero["name"]=="Lyra" and pieces["hair-ponytail"]["color"].upper()=="#AF9DCA"
     assert {"neck-liner","torso-cuirass","panel-left","face"}<=pieces.keys()
     assert not {"grip","mask-guard","mantle-left"} & pieces.keys()
     assert len(characters.component_context(hero))<len(context(hero))//2
-    assert pieces["hair-ponytail"]["group"]=="Strands "+characters.COLORS["teal"]
-    assert pieces["face"]["uvPaintSourceW"]>=128
+    assert pieces["hair-ponytail"]["group"]=="Fine Strands "+characters.COLORS["teal"]
+    assert pieces["face"]["uvPaintSourceW"]==512
+    assert pieces["hair-ponytail"]["uvPaintSourceH"]==384
+    assert len(pieces["face"]["topologyMesh"]["indices"])>36000
+    assert len(pieces["hair-ponytail"]["topologyMesh"]["indices"])>27000
+    low=characters.build_character("low-poly character","slender duelist ponytail peach lilac purple silver violet open none none tall".split())
+    compact,_,_,_=apply(low,trusted_fitted=True)
+    assert finish_materials(compact)[0]["triangles"]<5000
+    assert characters.detail.high_detail("an optimized hollow high-detail character")
+    assert not characters.detail.high_detail("a lightweight mesh")
     for key in ("abdomen","ear-right","eye-left","lips","brow-right","arm-left","neck-liner","hair-fringe-right"):
         assert pieces[key]["uvPaintPNG"].startswith("data:image/png;base64,")
     assert pieces["hair-lock-left"]["uvPaintPNG"]==pieces["hair-lock-right"]["uvPaintPNG"]

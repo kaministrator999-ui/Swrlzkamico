@@ -94,8 +94,8 @@ def _read_owner_sync(cookie: str, auth: str) -> dict:
     with opener.open(request, timeout=7) as response:
         if response.status != 200:
             raise ValueError("OWNER_SYNC_UNAVAILABLE")
-        data = response.read(2 * 1024 * 1024 + 1)
-    if len(data) > 2 * 1024 * 1024:
+        data = response.read(32 * 1024 * 1024 + 1)
+    if len(data) > 32 * 1024 * 1024:
         raise ValueError("OWNER_SYNC_TOO_LARGE")
     result = json.loads(data)
     return result if isinstance(result, dict) else {}

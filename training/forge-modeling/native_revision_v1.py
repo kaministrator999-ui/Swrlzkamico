@@ -50,14 +50,14 @@ def last_packet(history):
         if PACKET_START not in text:continue
         start=text.rfind(PACKET_START)+len(PACKET_START)
         end=text.find(PACKET_END,start)
-        if end<0 or end-start>110000:raise ValueError("PRIOR_ARTIFACT_INCOMPLETE")
+        if end<0 or end-start>2600000:raise ValueError("PRIOR_ARTIFACT_INCOMPLETE")
         return packet_from_output(text[start:end].encode())
     return None
 
 def source_document(packet):
     with gzip.GzipFile(fileobj=io.BytesIO(base64.b64decode(packet["modelGzip"],validate=True))) as stream:
-        raw=stream.read(200001)
-    if len(raw)>200000 or hashlib.sha256(raw).hexdigest()!=packet["geometry"]["sha256"]:
+        raw=stream.read(9000001)
+    if len(raw)>9000000 or hashlib.sha256(raw).hexdigest()!=packet["geometry"]["sha256"]:
         raise ValueError("PRIOR_ARTIFACT_HASH")
     doc=json.loads(raw)
     validate(doc)

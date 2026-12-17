@@ -31,7 +31,7 @@ For human heads use ["head","head","#c99580","matte",[0,1,0],[0.65,1,0.72],1] (c
 {"op":"rings","id":"shell","group":"Armor","rings":[[[0,0,0],[1,0,0],[0,0,1]],[[0,1,0],[1,1,0],[0,1,1]]],"cap":true,"color":"#606070","material":"metal"} custom swept equal-sized polygon rings.
 Revisions: root name optional, ops can also use {"op":"recolor","target":"exact existing part id","color":"#ff0000"}, {"op":"translate","target":"id","offset":[0,0.1,0]}, {"op":"resize","target":"id","factor":[1.3,1,1]}, {"op":"remove","target":"id"}, {"op":"material","target":"id","material":"metal"}. To replace geometry use the original id plus "replace":true, maintaining its identity; other parts are untouched. For purely unchanged rerender use ops:[] only in revision. Existing parts are listed separately. Add new parts with unique ids. Never re-create unrelated parts.
 For local surface corrections use ["deform","existing-id",[0,1,0.3],0.2,[0,0,0.04]] (local center, radius, offset). Smooth falloff moves actual vertices, retaining UVs and indices. Offset magnitude must not exceed half radius.
-Limit 32 operations per request, 32 points per curve, 6-24 sides, 10000 total vertices and 200KB native JSON. Prefer compact math-based constructions. No file access, network access, imports, arbitrary code or external renderer. Output JSON only."""
+Limit 32 operations per request, 32 points per curve, 6-24 sides, 100000 total vertices and 9MB native JSON. Prefer compact math-based constructions. No file access, network access, imports, arbitrary code or external renderer. Output JSON only."""
 class GeometryIdentityError(ValueError):
     """Stable public error code plus bounded, structured repair data."""
     def __init__(self,reason,op,part_id):
@@ -781,8 +781,8 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
                     raise StudioFloorError(p,touched.get(p["id"])) from exc
             fail("BELOW_STUDIO_FLOOR")
         if len(model["parts"])>64:fail("PART_BUDGET")
-        if sum(len(p["topologyMesh"]["positions"])//3 for p in model["parts"])>10000:fail("VERTEX_BUDGET")
-        if len(json.dumps(model,ensure_ascii=False,separators=(",",":")).encode())>=200000:fail("NATIVE_JSON_BUDGET")
+        if sum(len(p["topologyMesh"]["positions"])//3 for p in model["parts"])>100000:fail("VERTEX_BUDGET")
+        if len(json.dumps(model,ensure_ascii=False,separators=(",",":")).encode())>=9000000:fail("NATIVE_JSON_BUDGET")
         fail("INVALID_NATIVE_TOPOLOGY")
     if prior is not None and floor_repairs is not None:
         floor_repairs.extend(pending_floor_repairs)

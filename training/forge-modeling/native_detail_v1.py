@@ -1,0 +1,260 @@
+"""Smooth character surfaces, directional locks and continuous UV albedo."""
+from functools import lru_cache
+import base64
+import math
+import re
+import struct
+import zlib
+from math import sin, cos, pi, exp, sqrt
+from swrlz_native_geometry import part, strips
+
+
+def high_detail(prompt):
+    return not re.search(r"(?<!not )(?<!no )(?<!avoid )\b(?:low[- ]?poly|low(?:er)?[- ](?:detail|quality|resolution)|optimized mesh|performance mode|mobile[- ]optimized|lightweight mesh|lod[ -]?[2-4])\b",prompt,re.I)
+
+
+def spline(rows,steps):
+    """Cardinal curve with exact endpoints, preserving authored landmarks."""
+    out=[]
+    for i,(b,c) in enumerate(zip(rows,rows[1:])):
+        a,d=rows[max(0,i-1)],rows[min(len(rows)-1,i+2)]
+        for j in range(steps):
+            t=j/steps
+            out.append(tuple(y+(z-y)*t*t*(3-2*t)+.5*t*(1-t)*((z-x)*(1-t)-(w-y)*t)
+                             for x,y,z,w in zip(a,b,c,d)))
+    return out+[rows[-1]]
+
+
+def join(pieces,key,name,group,color,material="silk"):
+    xyz=[];uv=[];faces=[]
+    for p in pieces:
+        mesh=p["topologyMesh"]
+        start=len(xyz)//3
+        faces.extend(i+start for i in mesh["indices"])
+        xyz.extend(mesh["positions"]);uv.extend(mesh["uvs"])
+    return part(key,name,group,xyz,uv,faces,color,material)
+
+
+def unit(v):
+    r=math.hypot(*v)
+    return tuple(x/r for x in v)
+
+
+def cross(a,b):
+    return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
+
+
+def lock(points,phase,steps=6,n=12,depth=.44,axis=(1,0,0)):
+    # The width axis is parallel transported to prevent flips on steep turns.
+    path=spline(points,steps)
+    length=[0.]
+    for a,b in zip(path,path[1:]):
+        length.append(length[-1]+math.dist(a[:3],b[:3]))
+    rings=[]
+    for j,p in enumerate(path):
+        u=length[j]/length[-1]
+        prev=path[max(0,j-1)];nxt=path[min(j+1,len(path)-1)]
+        tangent=unit([nxt[k]-prev[k] for k in range(3)])
+        normal=unit(cross(axis,tangent))
+        axis=unit(cross(tangent,normal))
+        twist=.38*sin(phase+u*4)+.34*u
+        width=max(.0006,p[3])
+        ring=[]
+        for k in range(n):
+            a=2*pi*k/n
+            x=width*cos(a);z=width*depth*sin(a)*(1+.065*cos(4*a))
+            ring.append(tuple(p[i]+axis[i]*(x*cos(twist)-z*sin(twist))
+                              +normal[i]*(z*cos(twist)+x*sin(twist)) for i in range(3)))
+        rings.append(ring)
+    mesh=strips("t","t","t",rings,"#ffffff",cap=False)
+    uv=mesh["topologyMesh"]["uvs"]
+    for j,d in enumerate(length):
+        for i in range(n+1):
+            uv[2*(j*(n+1)+i)+1]=round(1-d/length[-1],5)
+    return mesh
+
+
+def hair_mesh(parts,hair,color,edge):
+    # The pole is the tie point, so every longitudinal highlight runs from
+    # the forehead or nape toward the gathering point above the occiput.
+    n=112
+    rings=[]
+    for j in range(33):
+        t=j/32
+        ring=[]
+        for i in range(n):
+            a=i*2*pi/n
+            limit=1.57+.1*cos(a)+.05*cos(2*a)+.024*sin(5*a)
+            theta=limit*(1-t)+.022*t
+            phi=a+.14*t+.055*sin(pi*t)*sin(3*a)
+            r=sin(theta)
+            y=cos(theta)*.77-r*cos(phi)*.638
+            z=-cos(theta)*.638-r*cos(phi)*.77
+            ridge=(.004*cos(16*a+.35*sin(7*t))+.0017*cos(32*a))*(1-t)**.42
+            ring.append(((.115+ridge)*r*sin(phi),1.684+(.153+ridge)*y,-.004+(.134+ridge)*z))
+        rings.append(ring)
+    crown=strips("hair-crown","Gathered crown","Hair",rings,color,"silk",cap=False)
+    m=crown["topologyMesh"];pole=len(m["positions"])//3
+    m["positions"].extend([0,1.802,-.09]);m["uvs"].extend([.5,1])
+    for i in range(pole-n-1,pole-1):m["indices"].extend([pole,i+1,i])
+    parts.append(crown)
+    for s,side in ((-1,"left"),(1,"right")):
+        def strand(nodes,index,**kw):
+            return lock([(s*x,y,z,w) for x,y,z,w in nodes],index,**kw)
+        # Different parting lengths on each side. A few tiny flyaways break
+        # the edge silhouette instead of painting lines across the forehead.
+        fringe=[]
+        for i in range(4):
+            q=i/3
+            start=.014 if s<0 else -.023
+            fringe.append(strand([(start+.012*q,1.797,.034,.006),
+                (start+.024+.021*q,1.785+.015*q,.083,.024-.009*q),
+                (.056+.016*q,1.749+.023*q,.115-.02*q,.029-.014*q),
+                (.088+.009*q,1.696+.03*q+(.02 if s<0 else 0),.093-.011*q,.018-.006*q),
+                (.109+.021*q,1.649+.047*q+(.023 if s<0 else 0)+.012*sin(i*3.9),.046-.021*q,.0008)],s+i*.7,axis=(.8,.6,0)))
+        parts.append(join(fringe,"hair-fringe-"+side,"Swept fringe","Hair",color))
+        locks=[]
+        for i in range(5):
+            q=i/4
+            end=1.552+.066*q+.019*sin(i*2.3) if hair!="long" else 1.27+.24*q
+            if hair=="short":end+=.038
+            locks.append(strand([(.053,1.787,.017,.004),(.088,1.755,.058-.05*q,.017),
+               (.102+.012*q,1.707,.056-.065*q,.021-.008*q),
+               (.098+.02*q,1.652+.025*q,.062-.078*q,.014),
+               (.093+.032*q,end+.028,.051-.086*q,.008),
+               (.105+.026*q+.011*sin(i*4),end,.039-.11*q,.0008)],i,axis=(.3,0,1)))
+        parts.append(join(locks,"hair-lock-"+side,"Temple layers","Hair",color))
+    if hair=="ponytail":
+        tail=[]
+        for i in range(14):
+            a=i*2*pi/14
+            x=cos(a);z=sin(a);q=(i%4)/3
+            length=.30+.246*q+.025*cos(i*3.75)
+            tail.append(lock([(0,1.789,-.088,.009),
+                (.029*x,1.838,-.132+.022*z,.025),
+                (.059*x,1.899+.028*z,-.21,.033+.008*q),
+                (.09*x+.021,1.838+.055*z,-.283-.018*q,.046),
+                (.088*x+.06,1.716+.046*z,-.298+.067*z,.043-.008*q),
+                (.086*x+.103,1.86-length*.82,-.25+.06*z,.029),
+                (.132*x+.114,1.85-length,-.225+.085*z,.012),
+                (.178*x+.117,1.869-length+.031*sin(i*4),-.193+.097*z,.0008)],a,steps=5))
+        for i in range(4):
+            s=1 if i%2 else -1
+            tail.append(lock([(0,1.824,-.12,.003),(.058*s,1.919,-.18,.011),
+                              (.122*s,1.889,-.26,.009),(.16*s,1.815+.02*i,-.31,.0007)],i))
+        parts.append(join(tail,"hair-ponytail","Cascading ponytail","Hair",color))
+        rows=[]
+        for t,r in [(-.022,.052),(-.019,.056),(-.015,.056),(-.012,.05),(.012,.05),(.015,.056),(.019,.056),(.022,.052)]:
+            rows.append([(.78*r*cos(a),1.823+.73*t+.51*r*sin(a),-.113-.683*t+.55*r*sin(a))
+                         for a in [k*pi/20 for k in range(40)]])
+        parts.append(strips("hair-clasp","Rolled clasp","Details",rows,edge,"metal",cap=False))
+    else:
+        layers=[]
+        for i in range(13):
+            q=(i-6)/6
+            end=(1.146+.14*q*q if hair=="long" else 1.564+.048*q*q)+.022*sin(i*2)
+            layers.append(lock([(.033*q,1.813,-.056,.009),(.088*q,1.739,-.123+.054*q*q,.029),
+              (.112*q,1.657,-.137+.071*q*q,.031),
+              (.126*q,end+.048,-.151+.064*q*q,.021),
+              (.151*q,end,-.176+.072*q*q,.0008)],i))
+        parts.append(join(layers,"hair-fall","Layered back","Hair",color))
+
+
+@lru_cache(maxsize=16)
+def strand_png(base,tip,crown):
+    # RGB, sub-filtered along each row. Highlights follow length UVs with
+    # fine longitudinal striation and broad, soft specular-like bands.
+    w,h=192,384
+    def chunk(name,data):
+        return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
+    raw=bytearray()
+    for j in range(h):
+        t=j/(h-1)
+        blend=0 if crown else t*t*(3-2*t)
+        tone=[x*(1-blend)+y*blend for x,y in zip(base,tip)]
+        shine=.17*exp(-((t-.32)/.155)**2)+.095*exp(-((t-.72)/.125)**2)
+        raw.append(1);prev=[0,0,0]
+        for i in range(w):
+            u=2*pi*i/w
+            phase=u+.021*sin(5*t+u*2)
+            grain=.074*cos(phase*8)+.034*cos(phase*27)+.025*sin(phase*43)
+            f=.77+.112*sin(pi*t)+shine+.07*cos(2*u)+grain
+            for k,v in enumerate(tone):
+                value=min(255,max(0,round(v*f+shine*28)))
+                raw.append((value-prev[k])%256);prev[k]=value
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))
+    png+=chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
+            "uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+@lru_cache(maxsize=8)
+def skin_png(c):
+    # Soft albedo fields in face UV space. Keep cast shadows in the renderer.
+    w,h=512,256
+    def chunk(name,data):
+        return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
+    raw=bytearray()
+    for j in range(h):
+        y=1.823-.278*j/(h-1)
+        raw.append(1);prev=[0,0,0]
+        for i in range(w):
+            x=abs((i+.5)/w-.5)
+            def g(cx,cy,sx,sy):
+                return exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)
+            warm=.22*g(.099,1.657,.049,.014)+.115*g(.008,1.649,.026,.012)
+            shadow=.42*g(.078,1.696,.049,.012)+.23*g(.088,1.682,.043,.009)
+            f=1.02-.12*min(1,x*2)-.11*max(0,(1.575-y)*30)
+            f+=.09*g(.005,1.674,.013,.034)-.08*g(.032,1.661,.012,.018)
+            f-=.32*g(.021,1.644,.008,.0026)+.12*g(.003,1.602,.041,.004)
+            for k,v in enumerate(c):
+                value=round(v*f*(1-warm-shadow)+warm*(203,68,76)[k]+shadow*(53,21,64)[k])
+                value=max(0,min(255,value))
+                raw.append((value-prev[k])%256);prev[k]=value
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))
+    png+=chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
+            "uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+def finish_silhouette(parts,width,edge,cloth,gear):
+    # Keep the hollow surfaces separate at the glove and armor joints.
+    for sign,side in [(-1,"left"),(1,"right")]:
+        x=.202*width
+        digits=[];metal=[];layers=[]
+        for i in range(4):
+            z=.044+i*.019
+            curl=.033 if gear!="none" and sign==1 else .008
+            y=.68+(.014,.003,0,.006)[i]
+            digits.append(lock([(sign*(x+.147),.761,z,.011),
+                                (sign*(x+.151),.729,z+.006,.01),
+                                (sign*(x+.149-curl*.3),y+.015,z+.008,.009),
+                                (sign*(x+.145-curl),y,z+.011,.007),
+                                (sign*(x+.144-curl),y-.005,z+.011,.001)],0,3,10,.91))
+        digits.append(lock([(sign*(x+.127),.794,.079,.014),(sign*(x+.121),.771,.111,.013),
+                            (sign*(x+.124),.744,.123,.011),(sign*(x+.128),.738,.123,.002)],0,4,10,.92))
+        parts.append(join(digits,"fingers-"+side,"Articulated glove tips","Hand","#241F32","matte"))
+        def seam(points,r=.004):
+            metal.append(lock([(sign*a,b,c,r) for a,b,c in points],.25,4,9,.95,axis=(0,0,1)))
+        for j in range(2):
+            # Curved, overlapping open pauldrons with rolled lower rims.
+            rings=[]
+            for k in range(8):
+                t=k/7
+                ring=[]
+                for i in range(32):
+                    a=2*pi*i/32
+                    r=(.102-.009*j)*(1-.18*t*t)
+                    ring.append((sign*(x+.016-.009*j+r*cos(a)),
+                                 1.39+j*.044+.057*t-.028*cos(a)*(1-t)+.006*sin(3*a),
+                                 r*1.14*sin(a)))
+                rings.append(ring if sign==1 else ring[::-1])
+            layers.append(strips("plate","plate","plate",rings,cloth,"metal",False))
+            metal.append(lock([(*p,.0036) for p in rings[0]+rings[0][:1]],0,1,8,.94,axis=(0,1,0)))
+        parts.append(join(layers,"lames-"+side,"Layered shoulder guard","Armor",cloth,"metal"))
+        seam([(x+.136,.829,.095),(x+.17,.9,.082),(x+.154,1,.048),(x+.097,1.075,.052)])
+        seam([(x+.136,.829,.095),(x+.092,.914,.075),(x+.059,1,.047),(x+.097,1.075,.052)])
+        seam([(.07,.572,.081),(.111,.495,.086),(.165,.572,.081),(.111,.64,.093),(.07,.572,.081)],.005)
+        seam([(.111,.495,.086),(.117,.358,.047),(.121,.215,.044),(.121,.118,.079)],.003)
+        seam([(.061,.025,.041),(.083,.025,.14),(.121,.025,.168),(.16,.025,.14),(.18,.025,.041)])
+        parts.append(join(metal,"piping-"+side,"Filigree and edging","Details",edge,"metal"))

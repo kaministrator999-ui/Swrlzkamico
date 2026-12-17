@@ -23,3 +23,11 @@ Run native_authoring_job_v1.py for character and slow-stream fixtures, then nati
 The R05 v7 facial study informed the arched brows, inset eye sockets, cheek and nose profiles, tapering jaw and shaped lips. The R04 painted body atlas informed placement of the skin gradients, eyelid shading, warm cheeks, vertical strands and navel. The generated meshes and indexed PNGs are independent of the source assets. Portraits use the native camera projection and current face vertices in the same renderer. The four full-body views remain intact.
 
 Try `@render a slender duelist with tan skin, lilac hair in a ponytail with violet tips, silver trim, a bare midriff, violet eyes, unmasked and unarmed`. Supported palette words can select roots and tips independently. The abdomen replaces the covered waist only when exposed. The costume uses a shared vertical dye gradient. Mirrored parts share the same color ramp. These are low-poly stylized studies, with painted irises and sculpted features. They do not include facial rigs, simulation or high-resolution production skins.
+
+## Detailed characters by default
+
+A new full-body humanoid request uses smooth spline profiles, a dense face and separate curved hair locks. For the smaller build include "low-poly", "lower quality" or "performance mode" in the initial request. Rerenders retain the actual previous geometry. An existing low-poly draft is not silently replaced.
+
+The crown's UVs converge at the gathering point. The asymmetric fringe, temple layers and ponytail have length-based UVs. Their 192 × 384 RGB paint follows each strand and the face uses a 512 × 256 skin map. Rolled seams, layered shoulder guards, individual glove fingers and a folded collar provide additional silhouette detail. The shared posture remains upright.
+
+The model limit is 9,000,000 decoded bytes with up to 100,000 vertices and 64 parts. The message carries the complete compressed source, with a 2,600,000 byte packet limit. Native checks verify the geometry hash on restore and download. The browser acceptance test uses the detailed character for its JSON download. Large models use more bandwidth and storage, and each retained checkpoint includes its own geometry.

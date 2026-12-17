@@ -23,7 +23,7 @@ LIVE=Path("/var/www/swrlz-engine")
 ORIGIN="https://40.160.61.231"
 RUNTIME="swrlz-engine-v11.552.js"
 MAX_ASSET=16*1024*1024
-MAX_PACKET=110000
+MAX_PACKET=2600000
 # Native capture is a constrained software-WebGL browser beside a resident
 # Vision model. Retain desktop layout width; reduce renderbuffer area by 20%
 # (1080x900 -> 1080x720) while leaving mesh, UVs and source pixels untouched.
@@ -380,7 +380,7 @@ def render(doc,stats):
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"
             frames=[];views=[];portraits=[]
-            character=any(p["id"]=="face" and p.get("group")=="Anatomy" for p in doc["parts"])
+            character=any(p["id"]=="face" and p.get("group") in ("Anatomy","Fine Anatomy") for p in doc["parts"])
             canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
             for label,preset in (("Front","front"),("Side","right"),("Rear","back"),("Three-quarter","three")):
@@ -407,7 +407,7 @@ def render(doc,stats):
               const c=document.createElement('canvas');c.width=768;c.height=332*(images.length/2);const ctx=c.getContext('2d',{willReadFrequently:true});
               const names=['FRONT','SIDE','REAR','THREE-QUARTER','FACE','PROFILE DETAIL'];const measurements=[];
               images.forEach((im,i)=>{const x=(i%2)*384,y=Math.floor(i/2)*332;ctx.fillStyle='#141827';ctx.fillRect(x,y,384,332);const s=Math.min(384/im.width,306/im.height),w=im.width*s,h=im.height*s;ctx.drawImage(im,x+(384-w)/2,y+24+(306-h)/2,w,h);const p=ctx.getImageData(x,y+24,384,306).data;let min=255,max=0;for(let j=0;j<p.length;j+=16){const v=(p[j]+p[j+1]+p[j+2])/3;min=Math.min(min,v);max=Math.max(max,v)}measurements.push(max-min);ctx.fillStyle='#e5e7ef';ctx.font='13px sans-serif';ctx.fillText(names[i],x+10,y+17);});
-              let data='';for(const q of [.76,.68,.60,.52,.45,.38,.32,.22,.16]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<(images.length>4?30500:32000))break}
+              let data='';for(const q of [.91,.85,.80,.76,.68,.60,.52,.45,.38,.32,.22,.16]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<(images.length>4?57000:32000))break}
               return {jpeg:data,measurements};
             })""",frames+portraits)
             require(min(result["measurements"])>12,"Blank native viewport pixels")
@@ -428,8 +428,8 @@ def run(kind,revision=False):
     global _CAPTURE_PHASE
     _CAPTURE_PHASE="build-model"
     if revision:
-        original=sys.stdin.buffer.read(200001)
-        require(len(original)<=200000,'Revision input exceeds budget')
+        original=sys.stdin.buffer.read(9000001)
+        require(len(original)<=9000000,'Revision input exceeds budget')
         doc=json.loads(original)
         stats,raw=validate(doc)
         require(raw==original,'Revision source bytes changed')

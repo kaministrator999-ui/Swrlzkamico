@@ -1190,7 +1190,7 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_detail_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
@@ -1459,6 +1459,8 @@ with sync_playwright() as pw:
             raise RuntimeError("Custom duelist specification mismatch")
         for ident in ("face","arm-left","abdomen","ear-right","hair-crown","hair-ponytail","eye-left","lips","brow-left"):
             if not pieces[ident].get("uvPaintPNG"):raise RuntimeError("Missing painted anatomy "+ident)
+        if hero["geometry"]["triangles"]<65000 or pieces["hair-ponytail"]["uvPaintSourceH"]<384:
+            raise RuntimeError("Default character detail regression")
         preview=base64.b64decode(hero["previewJpeg"])
         import struct
         marker=preview.find(b"\xff\xc0")
@@ -1530,7 +1532,7 @@ with sync_playwright() as pw:
             if b"SWRLZ_NATIVE_PACKET_UI_V1" not in served or b"SWRLZ_DOUBLE_ENTER_V1" not in served:
                 raise RuntimeError("Native packet UI or composer patch not served")
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_packet_ui_qa.py"),str(helper_dir/"native_packet_ui_v1.js"),str(ui)],
-            input=json.dumps(recolored,ensure_ascii=False).encode(),check=True,timeout=70)
+            input=json.dumps(hero,ensure_ascii=False).encode(),check=True,timeout=70)
         print("SWRLZ_NATIVE_EXPLICIT_RENDER_LIVE_OK",flush=True)
         if guest_durability_new:
             # Prove the exact native packet survived an actual service restart.
@@ -1567,7 +1569,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if "training/forge-modeling/native_detail_v1.py" in changed_paths or "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:

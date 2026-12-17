@@ -164,10 +164,10 @@ def validate(doc):
             area2=sum(x*x for x in (d[1]*e[2]-d[2]*e[1],d[2]*e[0]-d[0]*e[2],d[0]*e[1]-d[1]*e[0]))
             assert area2>1e-18,("degenerate triangle",p["id"])
         vertices+=len(v)//3;triangles+=len(i)//3
-    assert ids and len(ids)<=64 and vertices<=10000
+    assert ids and len(ids)<=64 and vertices<=100000
     assert {x for g in doc["meshGroups"] for x in g["members"]}==ids
     raw=json.dumps(doc,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
-    assert len(raw)<200000
+    assert len(raw)<9000000
     return {"parts":len(ids),"vertices":vertices,"triangles":triangles,"sha256":hashlib.sha256(raw).hexdigest()},raw
 
 def build(kind):

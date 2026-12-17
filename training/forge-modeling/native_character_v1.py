@@ -1,6 +1,7 @@
 """Prompt-planned, Y-up hollow character studies for the editable native packet."""
 import json
 import math
+import native_detail_v1 as detail
 import re
 
 from native_authoring_v1 import PALETTE
@@ -119,12 +120,16 @@ def surface(x,y):
     raise ValueError("FACIAL_LANDMARK")
 
 
-def head(skin,covered):
+def head(skin,covered,hd=False):
     half=[.09,.16,.27,.42,.57,.72,.86,.95,1]
     angles=[math.asin(v) for v in half]+[2.03,2.49,2.86,math.pi]
     angles=[-v for v in angles[::-1]]+[0]+angles
+    profile=PROFILE
+    if hd:
+        profile=detail.spline([(y,w*(1-.055*gauss(y-1.595,0,.04,1)),d,r) for y,w,d,r in PROFILE],4)
+        angles=[math.pi*(.74*t+.26*t**3) for t in (i/56 for i in range(-56,57))]
     xyz=[];uv=[];faces=[];n=len(angles)
-    for j,(y,w,d,rear) in enumerate(PROFILE):
+    for j,(y,w,d,rear) in enumerate(profile):
         for k,a in enumerate(angles):
             x=w*math.sin(a)
             z=facial_depth(x,y,w,d) if abs(a)<=math.pi/2 else rear*math.cos(a)
@@ -134,7 +139,7 @@ def head(skin,covered):
                 if covered and y>1.73 and max(z,xyz[-4])<-.045:continue
                 i=j*n+k
                 faces.extend([i-n-1,i-n,i,i-n-1,i,i-1])
-    for start,y,z,top in [(0,1.544,.036,False),((len(PROFILE)-1)*n,1.823,0,True)]:
+    for start,y,z,top in [(0,1.544,.036,False),((len(profile)-1)*n,1.823,0,True)]:
         pole=len(xyz)//3
         xyz.extend([0,y,z]);uv.extend([.5,int(top)])
         for i in range(start,start+n-1):
@@ -158,7 +163,9 @@ def patch(parts,key,color,columns,rows,point,mirror=False):
     parts.append(part(key,key.replace("-"," "),"Anatomy",xyz,uv,faces,color))
 
 
-def features(parts,skin,iris,open_face):
+def features(parts,skin,iris,open_face,hd=False):
+    def layer(key,color,n,m,fn,mirror=False):
+        patch(parts,key,color,n*4 if hd else n,m*3 if hd else m,fn,mirror)
     if open_face:
         def lips(u,v):
             t=2*u-1;q=abs(t);x=t*.031
@@ -166,36 +173,38 @@ def features(parts,skin,iris,open_face):
             y=1.613+.002*q+(.07+.93*(1-q*q))*((v-.5)*2*(bow if v>.5 else .009))
             return x,y,surface(x,y)+.0015+(.002+.003*abs(math.sin(v*math.tau)))*(1-q*q)
         lip_color={"#734332":"#873F48","#A86545":"#984651","#C58C68":"#A84D57"}.get(skin,"#AC505B")
-        patch(parts,"lips",lip_color,10,4,lips)
+        layer("lips",lip_color,10,4,lips)
     for sign,side in [(-1,"left"),(1,"right")]:
         def feature(u,v):
             t=2*u-1;x=sign*(.043+.025*t)
             arch=max(0,1-t*t)**.72
-            y=1.686+.003*t+(.0006+.012*arch)*(2*v-1)*(.72 if v<.5 else 1)
-            return x,y,surface(x,y)+.0025+.009*arch*math.sin(v*math.pi)
-        patch(parts,"eye-"+side,iris,10,4,feature,sign<0)
+            y=1.686+(.0035 if hd else .003)*t+(.0006+(.0098 if hd else .012)*arch)*(2*v-1)*(.72 if v<.5 else 1)
+            return x,y,surface(x,y)+.0025+(.005 if hd else .009)*arch*math.sin(v*math.pi)
+        layer("eye-"+side,iris,10,4,feature,sign<0)
         def lash(u,v):
             x,y,z=feature(u,1)
             return x+sign*.005*u**8,y+v*(.0006+.0027*math.sin(u*2.6))+.003*u**6,z+.001
-        patch(parts,"lash-"+side,"#291829",10,1,lash,sign<0)
+        layer("lash-"+side,"#291829",10,1,lash,sign<0)
         def brow(u,v):
             x=sign*(.015+.061*u)
             y=1.707+.01*math.sin(2.87*u)+.003*u+(.0006+.006*(1-u**2)*(.54+.46*math.sin(u*math.pi)))*(v-.5)
             return x,y,surface(x,y)+.002
-        patch(parts,"brow-"+side,"#392030",8,1,brow,sign<0)
+        layer("brow-"+side,"#392030",8,1,brow,sign<0)
         def ear(u,v):
             t=2*v-1
             x=sign*(.086+.004*t+math.sin(2.12*u)*(.006+.032*math.sqrt(max(0,1-t*t))))
             y=1.661+.038*t
             z=.017-.015*u-.03*u**6+.011*math.sin(u*math.tau+1)*math.cos(t*1.4)
             return x,y,z
-        patch(parts,"ear-"+side,skin,6,6,ear,sign<0)
+        layer("ear-"+side,skin,6,6,ear,sign<0)
 
 
 def anatomy_paint(p):
     """Indexed UV paint with explicit landmarks, sRGB colors and root-to-tip flow."""
     import base64,struct,zlib
     group=p.get("group","")
+    hd=group.startswith("Fine ")
+    if hd:group=group[5:]
     if group not in ("Anatomy","Costume") and not group.startswith("Strands "):return None
     key=p["id"].split("-")[0]
     def rgb(c):return tuple(int(c[i:i+2],16) for i in (1,3,5))
@@ -228,6 +237,7 @@ def anatomy_paint(p):
         end=rgb(tip) if re.fullmatch(r"#[a-fA-F0-9]{6}",tip) else mix(c,(255,230,248),.4)
         # Each lock shares a phase range. The crown stops where the locks begin.
         crown=p["id"]=="hair-crown"
+        if hd:return detail.strand_png(c,end,crown).copy()
         ramp=[]
         for i in range(24):
             t=i/23
@@ -287,6 +297,11 @@ def anatomy_paint(p):
         def pixel(u,v):return light(.98-.22*v*v+.06*math.cos(math.tau*(u-.25)))
     def chunk(tag,data):
         return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+    if hd:
+        if key=="face":return detail.skin_png(c).copy()
+        if key=="eye":w,h=192,96
+        elif key in ("arm","abdomen","ear","lips"):w,h=128,96
+        else:w,h=64,64
     colors=bytes(min(255,max(0,round(a))) for col in ramp for a in col)
     scan=b"".join(b"\0"+bytes(pixel((i+.5)/w,1-(j+.5)/h) for i in range(w)) for j in range(h))
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,3,0,0,0))+chunk(b"PLTE",colors)+chunk(b"IDAT",zlib.compress(scan,9))+chunk(b"IEND",b"")
@@ -301,12 +316,16 @@ def build_character(prompt,values):
     width,waist={"slender":(.91,.105),"athletic":(1,.123),"broad":(1.19,.158)}[build]
     scale={"short":.91,"average":1,"tall":1.09}[height]
     armor="silk" if outfit=="mage" else "metal"
+    hd=detail.high_detail(prompt)
     parts=[]
 
     # Ascending elliptical sections (y, half-width, half-depth, x, z). Adjacent
     # garment and skin sections replace each other instead of nesting solids.
     def sweep(key,rows,color,material="matte",n=10,caps=False):
         rings=[]
+        if hd and key not in ("blade","heart-gem","focus"):
+            n=48 if n>=12 else 32
+            rows=detail.spline(rows,4 if len(rows)>4 else 3)
         for y,w,d,x,z in rows:
             ring=[]
             for k in range(n):
@@ -320,7 +339,8 @@ def build_character(prompt,values):
                    (y+h,w*.95,d*.95,x,z)],color,"metal",8)
 
     def cord(key,points,r,color,material="metal"):
-        parts.append(tube(key,key.replace("-"," "),"Details",points,r,color,material,6))
+        if hd and len(points)>2:points=detail.spline(points,4)
+        parts.append(tube(key,key.replace("-"," "),"Details",points,r,color,material,12 if hd else 6))
 
     # Nyxen R05: narrow the under-rib section and move depth forward at the chest.
     # The final shoulder rows converge on the visible neck liner.
@@ -339,10 +359,16 @@ def build_character(prompt,values):
     sweep("torso-cuirass",body,cloth,armor,16)
     band("belt-rim",1.067,(.163+waist)*.52,.108,edge,h=.03)
     sweep("neck-liner",[(1.46,.086,.07,0,0),(1.51,.063,.06,0,0),(1.595,.059,.063,0,.005)],skin)
-    band("gorget-rim",1.492,.11,.091,edge,h=.032)
-    parts.append(head(skin,hair!="bald"))
-    features(parts,skin,glow,mask=="open")
-    if hair!="bald":
+    if hd:
+        sweep("gorget-rim",[(1.454,.105,.09,0,0),(1.48,.126,.11,0,.002),(1.5,.108,.096,0,0),
+               (1.514,.118,.098,0,0),(1.534,.101,.084,0,-.004),(1.551,.087,.078,0,-.012)],cloth,"silk",12)
+        band("gorget-binding",1.536,.103,.088,edge,0,-.005,h=.004)
+    else:band("gorget-rim",1.492,.11,.091,edge,h=.032)
+    parts.append(head(skin,hair!="bald",hd))
+    features(parts,skin,glow,mask=="open",hd)
+    if hd and hair!="bald":
+        detail.hair_mesh(parts,hair,hair_color,edge)
+    elif hair!="bald":
         # Sloped hairline with a rear fall and swept forehead.
         rings=[]
         for level in [0,.24,.5,.75,.94,.99]:
@@ -374,7 +400,7 @@ def build_character(prompt,values):
             sweep(k+"-"+side,[(y,w,d,x*sign,z) for y,w,d,x,z in rows],c,m,n,cap)
         def line(k,pts,r,c,m="metal"):
             cord(k+"-"+side,[(sign*x,y,z) for x,y,z in pts],r,c,m)
-        if hair!="bald":
+        if not hd and hair!="bald":
             end={"short":1.602,"long":1.23,"ponytail":1.5}[hair]
             # Temple contour and an overlapping tapered fringe.
             limb("hair-fringe",[(1.691,.002,.003,.083,.079),(1.749,.017,.014,.069,.09),
@@ -397,7 +423,7 @@ def build_character(prompt,values):
         limb("bracer",[(.811,.035,.033,shoulder+.138,.058),(.893,.049,.048,shoulder+.124,.042),
             (1.006,.057,.055,shoulder+.106,.014),(1.069,.053,.051,shoulder+.093,0)],cloth,armor)
         band("cuff-"+side,1.052,.058,.055,edge,(shoulder+.095)*sign,h=.015)
-        limb("hand",[(.704,.015,.019,shoulder+.146,.079),(.761,.036,.045,shoulder+.144,.071),
+        limb("hand",[(.743 if hd else .704,.021,.039,shoulder+.146,.073),(.761,.036,.045,shoulder+.144,.071),
             (.835,.031,.031,shoulder+.136,.056)],dark,"matte",7,True)
         limb("thigh",[(.56,.058,.068,.112,.016),
               (.735,.08,.087,.105,0),(.883,.093,.097,.089,-.012),(.948,.076,.089,.082,-.009)],dark)
@@ -414,13 +440,17 @@ def build_character(prompt,values):
         for y,w,d in [(low,.276,.159),(low+.016,.288,.17),(.836,.218,.15),(.975,.193,.127),(1.056,.16,.11)]:
             rows.append([(sign*w*math.cos(a),y+(.09*math.sin(a) if y<.7 else 0),d*math.sin(a)-.009)
                          for a in [-1.42,-1.05,-.6,0,.53,.9,1.15]])
+        if hd:
+            rows=[detail.spline(row,5) for row in rows]
+            rows=list(zip(*(detail.spline(column,4) for column in zip(*rows))))
         pts=[v for row in rows for pt in row for v in pt]
-        tex=[v for j in range(5) for k in range(7) for v in (k/6,j/4)]
+        nr,nc=len(rows),len(rows[0])
+        tex=[v for j in range(nr) for k in range(nc) for v in (k/(nc-1),j/(nr-1))]
         ids=[]
-        for j in range(4):
-            for k in range(6):
-                a=7*j+k
-                tri=[a,a+7,a+1,a+1,a+7,a+8]
+        for j in range(nr-1):
+            for k in range(nc-1):
+                a=nc*j+k
+                tri=[a,a+nc,a+1,a+1,a+nc,a+nc+1]
                 ids.extend(tri if sign>0 else tri[::-1])
         parts.append(part("panel-"+side,"Turned split panel","Garments",pts,tex,ids,cloth,armor))
         cord("binding-"+side,[row[-1] for row in rows],.008,edge)
@@ -439,6 +469,7 @@ def build_character(prompt,values):
         else:
             cord("crossguard",[(x-.091,.902,.103),(x+.091,.902,.103)],.014,edge)
             sweep("blade",[(.899,.028,.011,x,.103),(1.39,.034,.009,x,.103),(1.61,.002,.002,x,.103)],edge,"metal",4,True)
+    if hd:detail.finish_silhouette(parts,width,edge,cloth,gear)
     tip=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:hair )?(?:ends|tips)\b",prompt.casefold())
     gradient=re.search(r"\b("+"|".join(COLORS)+r")(?: roots?)?[- ]+(?:to|into)[- ]+("+"|".join(COLORS)+r")(?: hair| tips| ombre| gradient)",prompt.casefold())
     roots=re.search(r"\b("+"|".join(COLORS)+r") roots?\b",prompt.casefold())
@@ -450,6 +481,13 @@ def build_character(prompt,values):
         if p["id"].startswith("hair-") and p["id"]!="hair-clasp":
             p["group"]="Strands "+end
             if roots or gradient:p["color"]=COLORS[(roots or gradient)[1]]
+        if hd:
+            if p["id"]=="gorget-rim":p["group"]="Costume"
+            if p["group"] in ("Anatomy","Costume") or p["group"].startswith("Strands "):
+                p["group"]="Fine "+p["group"]
+            mesh=p["topologyMesh"]
+            mesh["positions"][1::3]=[round(v*scale,5) for v in mesh["positions"][1::3]]
+            continue
         m=p["topologyMesh"]
         digits=4 if p["group"]=="Anatomy" else 3
         m["positions"]=[round(v*(scale if k%3==1 else 1),digits) or 0 for k,v in enumerate(m["positions"])]

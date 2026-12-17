@@ -20,8 +20,8 @@ import time
 
 HERE=Path(__file__).resolve().parent
 BROWSER_PYTHON=Path("/srv/swrlz/browser-venv/bin/python")
-MAX_PACKET=110000
-# Keep the existing packet budget; regression coverage includes router imports.
+MAX_PACKET=2600000
+# Bound both transport and decoded model sizes independently.
 WORKER_DEADLINE=150  # 60s editor readiness plus bounded capture/cleanup; memory guard stays active.
 PACKET_START="\n\n"+chr(96)*3+"swrlz-native-packet\n"
 PACKET_END="\n"+chr(96)*3+"\n"
@@ -51,8 +51,8 @@ def packet_from_output(raw):
     # Limit decompression using an explicit bounded read.
     import io
     with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as z:
-        model=z.read(200001)
-    if len(model)>200000 or hashlib.sha256(model).hexdigest()!=packet["geometry"]["sha256"]:
+        model=z.read(9000001)
+    if len(model)>9000000 or hashlib.sha256(model).hexdigest()!=packet["geometry"]["sha256"]:
         raise ValueError("Native model source hash mismatch")
     data=json.loads(model)
     if data.get("schema")!="swyrl-model-atelier-v1" or "model" in data or len(data.get("parts",[]))!=packet["geometry"]["parts"]:
@@ -335,8 +335,8 @@ def produce(prompt,match,*,revision=None,quality=None):
         # Persist the exact data in the existing owner-scoped chat message.
         # Chunk transport; the client does not render partial packet text.
         body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
-        for i in range(0,len(body),1800):
-            yield {"type":"DELTA","text":body[i:i+1800]}
+        for i in range(0,len(body),24576):
+            yield {"type":"DELTA","text":body[i:i+24576]}
         yield {"type":"COMPLETE"}
     except BlockingIOError:
         yield status("NATIVE_MODEL_BUSY","The bounded native renderer is processing another request.")
@@ -385,8 +385,8 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
            (("**Observed defects**\n"+"".join("- "+item+"\n" for item in defects)+"\n") if defects else ""))
     yield {"type":"DELTA","text":prose}
     body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
-    for i in range(0,len(body),1800):
-        yield {"type":"DELTA","text":body[i:i+1800]}
+    for i in range(0,len(body),24576):
+        yield {"type":"DELTA","text":body[i:i+24576]}
 
 def refinement_improved(review,comparison,baseline,candidate):
     """A changed mesh is not evidence of an improved mesh."""
