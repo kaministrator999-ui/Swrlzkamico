@@ -28,13 +28,24 @@ def verify():
         payload=first.value.request.post_data_json
         assert payload["nativeUpload"] and "projectFiles" not in payload and len(first.value.request.post_data)<100000
         card.first.wait_for()
-        assert card.first.evaluate("""c=>{const p=document.createElement('canvas').getContext('2d');
-          p.drawImage(c,-400,-400);const [r,g,b]=p.getImageData(0,0,1,1).data;return r>b+20}""")
+        # Station can replace the card on sync. Sample the current connected
+        # preview until it actually contains the JPEG color, in both renders.
+        def verify_texture(index):
+            page.wait_for_function("""i=>{
+              const c=document.querySelectorAll('.swrlz-native-packet-card canvas')[i];
+              if(!c || !c.isConnected)return false;
+              const p=document.createElement('canvas').getContext('2d');
+              p.drawImage(c,-400,-400);
+              const [r,g,b]=p.getImageData(0,0,1,1).data;
+              return r>b+20
+            }""",arg=index,polling=150,timeout=12000)
+        verify_texture(0)
         page.fill("#prompt","Render it again")
         with page.expect_response(lambda r:r.url.endswith("/api/lalm_station/send")) as second:
             page.click("#sendButton")
         assert second.value.ok and second.value.request.post_data_json["nativeUpload"]==payload["nativeUpload"]
         card.nth(1).wait_for()
+        verify_texture(1)
         card.last.screenshot(path=str(Path.cwd()/"native-upload-qa.png"))
         browser.close()
         print('SWRLZ_NATIVE_WORKER_TRACE {"case":"uploaded-json-chromium","views":2}',flush=True)

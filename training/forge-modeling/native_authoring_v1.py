@@ -495,8 +495,24 @@ def normalize_local_plate(outline):
             if crossed:break
         if not crossed:break
     result=[list(p) for p in pts]
-    # Collinear touches, zero area, and unresolved crossings still fail.
-    mesh_plate(result,.1,0)
+    # An edge can pass through another vertex without a proper crossing.
+    # Try radial perimeter order around interior points, preserving every
+    # distinct vertex. Only the original strict triangulator may accept it.
+    try:mesh_plate(result,.1,0)
+    except ValueError as exc:
+        if str(exc)!="PLATE_SELF_INTERSECTION":raise
+        cx=sum(x for x,y in pts)/n
+        cy=sum(y for x,y in pts)/n
+        for x,y in pts:
+            ox,oy=.93*cx+.07*x,.93*cy+.07*y
+            if (ox,oy) in pts:continue
+            ordered=sorted(pts,key=lambda p:(math.atan2(p[1]-oy,p[0]-ox),math.dist(p,(ox,oy))))
+            candidate=[list(p) for p in ordered]
+            try:mesh_plate(candidate,.1,0)
+            except ValueError:continue
+            result=candidate
+            break
+        else:raise
     assert set(pts)==set(original)
     return result
 
@@ -940,6 +956,13 @@ def selftest():
     # Deterministic local-only perimeter recovery, including a repeated
     # closing point. Explicit plate operations must still reject crossings.
     crossed=[[0,0],[1,1],[1,0],[0,1],[0,0]]
+    touch=[[0,0],[2,0],[2,2],[1,0],[0,2]]
+    repaired=normalize_local_plate(touch)
+    assert sorted(repaired)==sorted(touch)
+    mesh_plate(repaired,.1,0)
+    try:normalize_local_plate([[0,0],[1,0],[2,0],[3,0]])
+    except ValueError:pass
+    else:raise AssertionError("collinear polygon accepted")
     fixed=normalize_local_plate(crossed)
     assert len(fixed)==4 and {tuple(x) for x in fixed}=={tuple(x) for x in crossed}
     concave=[[0,0],[2,0],[2,2],[1,1],[0,2]]
