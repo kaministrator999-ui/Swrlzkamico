@@ -1223,6 +1223,9 @@ def deploy_native_worker(rev):
             raise RuntimeError("Native packet UI script boundary drift")
         before=before[:start]+"<script>\n"+script+"\n</script>"+before[end:]
     before=patch_wheel_account(patch_stop_status_gate(patch_conversation_refresh(patch_composer_double_enter(before))))
+    import native_upload
+    updates[station]=native_upload.station(updates[station].decode()).encode()
+    before=native_upload.ui(before,helper_dir)
     updates[ui]=before.encode()
     originals={p:p.read_bytes() if p.exists() else None for p in updates}
     for p,data in updates.items():
@@ -1283,6 +1286,7 @@ while True:
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
         # Check compatibility anchors on the exact published bytes before model inference.
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",

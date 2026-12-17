@@ -1,0 +1,213 @@
+(()=>{
+"use strict";
+const list=document.getElementById("messageList"), field=document.getElementById("prompt");
+const make=(tag,label)=>{const n=document.createElement(tag);n.textContent=label||"";return n};
+const button=label=>{const n=make("button",label);n.type="button";return n};
+const pick=button("3D JSON"), input=make("input"), notice=make("small");
+input.id="nativeUploadPicker";input.type="file";input.accept=".json,application/json";input.hidden=true;
+pick.onclick=()=>input.click();
+notice.setAttribute("role","status");
+notice.style.cssText="display:block;white-space:normal;color:#ffc6ac";
+field.before(notice,input);
+document.getElementById("sendButton").before(pick);
+pick.style.cssText="font:inherit;font-size:13px;border-radius:12px;padding:6px;color:#ece3ff;background:#30294c;border:1px solid #8373a5";
+let resolveThree;
+const three=new Promise(resolve=>resolveThree=resolve);
+const marker=/^swrlz-local-model:([a-f0-9]{32})$/;
+let pending=null;
+const thread=()=>list.dataset.modelThread||"";
+const limit=48*1024*1024;
+function database(key,value){
+ return new Promise((resolve,reject)=>{
+  const open=indexedDB.open("swrlz-native-files-v1",1);
+  open.onupgradeneeded=()=>open.result.createObjectStore("models");
+  open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{
+   const db=open.result,tx=db.transaction("models",value?"readwrite":"readonly");
+   const store=tx.objectStore("models"),request=value?store.put(value,key):store.get(key);
+   tx.oncomplete=()=>{db.close();resolve(request.result)};
+   tx.onabort=()=>{db.close();reject(tx.error)};
+  };
+ });
+}
+function check(v,msg){if(!v)throw Error(msg)}
+const numbers=a=>Array.isArray(a)&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e7);
+async function parse(file){
+ check(file&&file.size>0&&file.size<=limit,"Attach a native model up to 48 MiB.");
+ const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
+ if(doc?.schema!=="swyrl-model-atelier-v1")return null;
+ check(Array.isArray(doc.parts)&&doc.parts.length&&doc.parts.length<=2048,"Invalid model part count.");
+ let count=0;
+ for(const p of doc.parts){
+  const m=p?.topologyMesh,a=m?.positions,i=m?.indices;
+  check(numbers(a)&&a.length>=9&&a.length%3===0&&Array.isArray(i)&&i.length>=3&&i.length%3===0&&
+   i.every(k=>Number.isInteger(k)&&k>=0&&k<a.length/3),"Expected indexed triangle meshes with valid vertices.");
+  count+=a.length+i.length;
+  check(count<=9000000,"Model exceeds preview geometry budget.");
+  for(const t of [p.position,p.rotation,p.scale])if(t!=null)check(numbers(t)&&t.length===3,"Invalid part transform.");
+ }
+ return doc;
+}
+const randomKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
+const replay=/^(?:please\s+|(?:can|could|would) you\s+)?@?(?:re-?)?(?:render|show|preview)(?:\s+(?:me|it|this|that|the|my|last|uploaded|attached|3d|file|json|model|again|here|please|in|chat))*[.!?]*$/i;
+function report(e){notice.textContent=String(e.message||e).slice(0,160)}
+const pass=new WeakSet();
+window.addEventListener("change",async e=>{
+ const target=e.target;
+ if(pass.has(target)||!(target instanceof HTMLInputElement)||target.type!=="file"||
+    target.files?.length!==1||!(/\.json$/i.test(target.files[0].name))||
+    !(target===input||target.id==="projectFilePicker"||target.closest("#composerShell")))return;
+ const file=target.files[0],owner=thread(),draft=field.value;
+ e.stopImmediatePropagation();
+ const fallback=()=>{pass.add(target);try{target.dispatchEvent(new Event("change",{bubbles:true}))}finally{pass.delete(target)}};
+ try{
+  let doc;
+  try{doc=await parse(file)}catch(err){
+   if(target!==input&&file.size<=262144&&err instanceof SyntaxError)return fallback();
+   throw err;
+  }
+  if(!doc&&target!==input)return fallback();
+  check(doc,"Choose a swyrl-model-atelier-v1 model.");
+  target.value="";
+  check(owner===thread()&&draft===field.value,"Chat changed. Attach the model again.");
+  check(!draft.trim()||replay.test(draft.trim()),"Send the current draft separately, then attach the model to preview it.");
+  const key=randomKey();
+  pending={file,key,owner};
+  notice.textContent="Opening "+file.name;
+  if(!draft.trim())field.value="@render";
+  field.dispatchEvent(new Event("input",{bubbles:true}));
+  document.getElementById("sendButton").click();
+ }catch(err){target.value="";report(err)}
+},true);
+function prepare(prompt,current,other){
+ const text=prompt.value.trim();
+ if(pending&&pending.owner!==thread()){pending=null;notice.textContent=""}
+ if(!replay.test(text)||other){pending=null;notice.textContent="";return null}
+ const upload=pending;
+ if(upload){
+  pending=null;
+  return async tid=>{
+   try{await database([tid,upload.key],upload.file);notice.textContent="";return upload.key}
+   catch(err){report("Could not store this model. Check browser storage.");throw err}
+  };
+ }
+ const messages=current?.messages||[];
+ for(let i=messages.length-1;i>=0;i--){
+  const row=messages[i];
+  if(row.role==="user"&&row.meta?.codeArtifactId){
+   const artifact=current.codeArtifacts?.find(a=>a.importedUserSource&&a.id===row.meta.codeArtifactId);
+   const files=artifact?.files?.filter(f=>/\.json$/i.test(f.path)&&typeof f.content==="string"&&f.content.includes("swyrl-model-atelier-v1"));
+   if(files?.length===1)return async tid=>{
+    check(tid===current.id,"Conversation changed");
+    const key=randomKey(),file=new File([files[0].content],files[0].path,{type:"application/json"});
+    await database([tid,key],file);return key;
+   };
+  }
+  if(row.role!=="assistant")continue;
+  const raw=String(row.text||row.content||"");
+  if(raw.includes("swrlz-native-production-packet-v1"))break;
+  const id=raw.match(/\nswrlz-local-model:([a-f0-9]{32})\n/);
+  if(id)return async tid=>{check(tid===current.id,"Conversation changed");return id[1]};
+ }
+ return null;
+}
+window.swrlzUpload={ready:resolveThree,prepare};
+const active=new Map();
+async function view(card,file,status){
+ const [T,doc]=await Promise.all([three,parse(file)]);
+ if(!card.isConnected)return;
+ check(doc,"Unsupported native file.");
+ if(active.size>=4){
+  const [old,release]=active.entries().next().value;
+  const restore=button("Reopen 3D preview");
+  const snapshot=old.querySelector("canvas");
+  if(snapshot){
+   const photo=make("img");photo.src=snapshot.toDataURL("image/jpeg",.87);photo.style.width="100%";
+   snapshot.nextElementSibling?.remove();snapshot.replaceWith(photo,restore);
+   restore.onclick=()=>{photo.remove();restore.remove();old.resume()};
+   release();
+  }
+ }
+ card.resume=()=>view(card,file,status).catch(report);
+ const scene=new T.Scene(),root=new T.Group(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,100);
+ const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+ renderer.setSize(800,800,false);renderer.setClearColor(0x111521);
+ const canvas=renderer.domElement;
+ canvas.style.cssText="display:block;width:100%;max-width:640px;aspect-ratio:1;touch-action:none;border-radius:12px;cursor:grab";
+ const meshes=[];
+ const dispose=()=>{
+  for(const m of meshes){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
+  renderer.dispose();renderer.forceContextLoss();active.delete(card);
+ };
+ active.set(card,dispose);
+ try{
+ let triangles=0,pixels=0;
+ for(const p of doc.parts){
+  const m=p.topologyMesh,g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(m.positions,3));
+  g.setIndex(m.indices);g.computeVertexNormals();triangles+=m.indices.length/3;
+  const spec=p.material||{},rgb=spec.albedoColor;
+  const color=numbers(rgb)&&rgb.length>=3?new T.Color().fromArray(rgb).convertSRGBToLinear():
+   new T.Color(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#b9b5ca");
+  const mat=new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:Number.isFinite(spec.roughness)?spec.roughness:.56,
+   metalness:spec==="metal"?.72:Number.isFinite(spec.metalness)?spec.metalness:0});
+  if(spec==="emissive")mat.emissive.copy(color);
+  const mesh=new T.Mesh(g,mat);meshes.push(mesh);
+  mesh.position.fromArray(p.position||[0,0,0]);mesh.rotation.fromArray(p.rotation||[0,0,0]);
+  mesh.scale.fromArray(p.scale||[1,1,1]);mesh.visible=p.visible!==false;root.add(mesh);
+  if(p.uvPaintPNG&&numbers(m.uvs)&&m.uvs.length*3===m.positions.length*2){
+   const url=p.uvPaintPNG;
+   check(typeof url==="string"&&/^data:image\/png;base64,iVBORw0KGgo/.test(url),"Unsupported texture.");
+   const header=Uint8Array.from(atob(url.slice(22,54)),c=>c.charCodeAt(0)),dv=new DataView(header.buffer);
+   const w=dv.getUint32(16),h=dv.getUint32(20);pixels+=w*h;
+   check(w<=8192&&h<=8192&&pixels<=24000000,"Texture budget exceeded.");
+   g.setAttribute("uv",new T.Float32BufferAttribute(m.uvs,2));
+   mat.map=await new T.TextureLoader().loadAsync(url);mat.map.colorSpace=T.SRGBColorSpace;
+   if(!card.isConnected){dispose();return}
+  }
+ }
+ const box=new T.Box3().setFromObject(root),pivot=new T.Group();
+ root.position.sub(box.getCenter(new T.Vector3()));
+ pivot.add(root);scene.add(pivot);
+ const size=box.getSize(new T.Vector3()),extent=Math.max(size.x,size.y,size.z);
+ check(extent>0,"Empty bounds.");pivot.scale.setScalar(1.76/extent);
+ camera.position.z=5;
+ scene.add(new T.HemisphereLight(0xfffaff,0x998fbc,1.55));
+ const key=new T.DirectionalLight(0xfff2df,2.1);key.position.set(-3,5,4);scene.add(key);
+ const draw=()=>renderer.render(scene,camera);
+ let last;
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);last=e};
+ canvas.onpointermove=e=>{if(last){pivot.rotation.y+=(e.clientX-last.clientX)*.012;pivot.rotation.x+=(e.clientY-last.clientY)*.012;last=e;draw()}};
+ canvas.onlostpointercapture=()=>last=null;
+ function zoom(f){camera.zoom=Math.min(10,Math.max(.3,camera.zoom*f));camera.updateProjectionMatrix();draw()}
+ canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)};
+ const controls=make("div");controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap";
+ const action=(name,fn)=>{const n=button(name);n.onclick=fn;controls.append(n)};
+ action("−",()=>zoom(.8));action("+",()=>zoom(1.25));
+ action("Reset",()=>{pivot.rotation.set(0,0,0);camera.zoom=1;zoom(1)});
+ action("Wireframe",()=>{for(const m of meshes)m.material.wireframe=!m.material.wireframe;draw()});
+ action("Original JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
+ draw();card.append(canvas,controls);
+ status.textContent=file.name+" · "+meshes.length+" parts · "+triangles+" triangles · static preview";
+ }catch(err){dispose();throw err}
+}
+const seen=new WeakSet();
+function scan(){
+ for(const [card,dispose] of active)if(!card.isConnected)dispose();
+ for(const code of list.querySelectorAll(".assistant-body pre code")){
+  if(seen.has(code)||code.textContent.length>64)continue;
+  const id=marker.exec(code.textContent.trim());
+  if(!id||!thread())continue;
+  seen.add(code);
+  const card=make("section"),status=make("small","Loading local model…");
+  card.className="swrlz-native-packet-card";card.style.cssText="display:grid;gap:10px;min-width:0";card.append(status);
+  (code.closest(".code-block")||code.closest("pre")).replaceWith(card);
+  database([thread(),id[1]]).then(file=>{
+   check(file,"Model unavailable on this device. Reattach the original JSON.");
+   return view(card,file,status);
+  }).catch(err=>status.textContent=String(err.message||"Could not display this model."));
+ }
+}
+new MutationObserver(scan).observe(list,{childList:true,subtree:true,attributes:true,attributeFilter:["data-model-thread"]});
+scan();
+})();
