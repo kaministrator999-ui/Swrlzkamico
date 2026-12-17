@@ -1314,7 +1314,7 @@ with sync_playwright() as pw:
 """
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",stop_browser_qa,str(ui)],
             cwd=helper_dir,check=True,timeout=45)
-        def native_probe(label,prompt,family,session=None,parent=None,checkpoint_action=None):
+        def native_probe(label,prompt,family,session=None,parent=None,checkpoint_action=None,retry_unstarted=True):
             opener,tid=session if session is not None else (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-worker-"+str(uuid.uuid4()))
             rid=str(uuid.uuid4())
             payload={"modelId":"700m","prompt":prompt,"threadId":tid,"requestId":rid,"profileId":"LALM","profile":"","userProfile":"","timeZone":"UTC"}
@@ -1363,6 +1363,11 @@ with sync_playwright() as pw:
             if prompt.lstrip().lower().startswith("@render ") and "NATIVE_MODEL_EXPLICIT_RENDER" not in flags:
                 raise RuntimeError("Explicit render dispatch not observed: "+label)
             print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"firstTextSec":first,"durationSec":round(time.monotonic()-start,2),"terminal":terminal,"phases":([p for p in phases if p[0].startswith("NATIVE_MODEL_") and p[0]!="NATIVE_MODEL_DECODING"][-32:]+[p for p in phases if p[0]=="NATIVE_MODEL_DECODING"][-3:]),"textChars":len(answer)}),file=sys.stderr,flush=True)
+            # Only retry terminal failures that emitted no activity. Never
+            # repeat a revision, cancellation, or an in-progress request.
+            if retry_unstarted and parent is None and terminal=="FAILED" and not phases and not answer and time.monotonic()-start>=230:
+                print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":label,"retry":"no-generation-started"}),file=sys.stderr,flush=True)
+                return native_probe(label,prompt,family,session=session,checkpoint_action=checkpoint_action,retry_unstarted=False)
             if terminal not in ("COMPLETE","COMPLETED") or first is None or first>5 or "NATIVE_MODEL_READY" not in flags:
                 raise RuntimeError("Native production did not complete: "+label)
             if any(x in flags for x in ("GITHUB_STAGE_LOCKED","CREATIVE_MUSIC_STARTED","CODER_AUTO_ROUTE","NATIVE_MODEL_FAILED")):
@@ -1445,21 +1450,6 @@ with sync_playwright() as pw:
                 print("SWRLZ_NATIVE_WORKER_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
                 print("SWRLZ_NATIVE_WORKER_WIREFRAME_JPEG "+packet["wireframeJpeg"],file=sys.stderr,flush=True)
             return packet
-        simple_session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-guest-durable-"+str(uuid.uuid4()))
-        simple=native_probe("simple-lantern","@render a lantern.","authored",session=simple_session,checkpoint_action="stop_next")
-        if simple.get("checkpoint",{}).get("number")!=1:
-            raise RuntimeError("Native first checkpoint stop was not preserved")
-        if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
-        print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
-        print("SWRLZ_NATIVE_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
-        session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
-        first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session,checkpoint_action="stop_next")
-        if first.get("checkpoint",{}).get("number")!=1:
-            raise RuntimeError("Complex native first checkpoint stop was not preserved")
-        # This probe validates the initial complex asset and two explicit
-        # revisions below. Autonomous refinement remains enabled in normal
-        # requests and must not extend this synthetic acceptance sequence.
-        print("SWRLZ_NATIVE_COMPLEX_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
@@ -1475,6 +1465,21 @@ with sync_playwright() as pw:
         if marker<0 or struct.unpack_from(">HH",preview,marker+5)!=(996,768):
             raise RuntimeError("Native portrait views missing")
         print("SWRLZ_NATIVE_CHARACTER_LIVE_OK",flush=True)
+        simple_session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-guest-durable-"+str(uuid.uuid4()))
+        simple=native_probe("simple-lantern","@render a lantern.","authored",session=simple_session,checkpoint_action="stop_next")
+        if simple.get("checkpoint",{}).get("number")!=1:
+            raise RuntimeError("Native first checkpoint stop was not preserved")
+        if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
+        print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
+        print("SWRLZ_NATIVE_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
+        session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
+        first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session,checkpoint_action="stop_next")
+        if first.get("checkpoint",{}).get("number")!=1:
+            raise RuntimeError("Complex native first checkpoint stop was not preserved")
+        # This probe validates the initial complex asset and two explicit
+        # revisions below. Autonomous refinement remains enabled in normal
+        # requests and must not extend this synthetic acceptance sequence.
+        print("SWRLZ_NATIVE_COMPLEX_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
         # Cold eligibility is not a completed review. Require a real matching
         # receipt from one or both synthetic native assets, as before.
         if not any(x.get("qualityReview",{}).get("verdict") in ("acceptable","revise")

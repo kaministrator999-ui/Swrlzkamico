@@ -165,7 +165,8 @@ def features(parts,skin,iris,open_face):
             bow=.007+.003*math.exp(-((q-.3)/.18)**2)
             y=1.613+.002*q+(.07+.93*(1-q*q))*((v-.5)*2*(bow if v>.5 else .009))
             return x,y,surface(x,y)+.0015+(.002+.003*abs(math.sin(v*math.tau)))*(1-q*q)
-        patch(parts,"lips","#AC505B",10,4,lips)
+        lip_color={"#734332":"#873F48","#A86545":"#984651","#C58C68":"#A84D57"}.get(skin,"#AC505B")
+        patch(parts,"lips",lip_color,10,4,lips)
     for sign,side in [(-1,"left"),(1,"right")]:
         def feature(u,v):
             t=2*u-1;x=sign*(.043+.025*t)
@@ -366,7 +367,7 @@ def build_character(prompt,values):
                  (1.872,.014,.013,.022,-.09)],hair_color,"silk",10,True)
             band("hair-clasp",1.822,.064,.057,edge,.045,-.13,h=.012)
     if mask=="masked":
-        sweep("mask-guard",[(1.542,.027,.02,0,.064),(1.608,.079,.05,0,.067),
+        sweep("mask-guard",[(1.542,.035,.031,0,.062),(1.571,.063,.047,0,.064),(1.608,.082,.055,0,.067),
             (1.654,.1,.067,0,.076),(1.672,.098,.061,0,.074)],dark,"metal",12)
     for side,sign in [("left",-1),("right",1)]:
         def limb(k,rows,c,m="matte",n=8,cap=False):
@@ -376,13 +377,13 @@ def build_character(prompt,values):
         if hair!="bald":
             end={"short":1.602,"long":1.23,"ponytail":1.5}[hair]
             # Temple contour and an overlapping tapered fringe.
-            limb("hair-fringe",[(1.696,.002,.003,.081,.078),(1.749,.017,.014,.069,.09),
+            limb("hair-fringe",[(1.691,.002,.003,.083,.079),(1.749,.017,.014,.069,.09),
                 (1.78,.026,.017,.03,.076),(1.801,.009,.007,.014,.045)],hair_color,"silk",6)
             if hair=="long":
                 limb("hair-fall",[(1.135,.006,.012,.134,-.167),(1.32,.069,.041,.093,-.146),
-                     (1.57,.065,.05,.058,-.107),(1.739,.067,.056,.05,-.072)],hair_color,"silk",8)
-            limb("hair-lock",[(end,.004,.006,.138,.066),(1.625,.013,.022,.106,.054),
-                (1.732,.018,.023,.094,.049),(1.77,.022,.026,.065,.052),(1.801,.01,.009,.033,.036)],hair_color,"silk",7,True)
+                     (1.57,.065,.05,.058,-.107),(1.716,.062,.053,.05,-.08),(1.775,.036,.024,.039,-.058)],hair_color,"silk",8)
+            limb("hair-lock",[(end,.004,.006,.113 if hair=="short" else .138,.066),(1.625,.013,.022,.106,.054),
+                (1.732,.018,.023,.094,.049),(1.77,.022,.026,.063,.056),(1.801,.01,.009,.033,.036)],hair_color,"silk",7,True)
         line("chest-inlay",[(.014,1.236,.117),(waist*.74,1.256,.104),(.128*width,1.327,.111),
                            (.096,1.403,.102),(.012,1.332,.151)],.009,edge)
         # Exposed upper arm ends inside the cuff; no hidden arm inside the bracer.
