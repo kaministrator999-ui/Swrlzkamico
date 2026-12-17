@@ -1,0 +1,58 @@
+name: Build-check SE610 geometry on sealed engine
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/verify-chat-geometry-assembled-se610.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assemble-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble exact sealed native engine and delivery overlay (no deployment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          P=projects/swrlz-forge-moba
+          python "$P/scripts/verify_v11_552_release.py" --output dist/engine-runtime
+          python "$P/scripts/package_static_delivery_v11_552.py" --output dist/engine-runtime
+          node --check dist/engine-runtime/swrlz-engine-v11.552.js
+          node "$P/tests/chat_geometry_tools_se610.cjs"
+          node "$P/tests/chat_geometry_native_se610.cjs"
+          python "$P/tests/test_chat_geometry_delivery_se610.py"
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          root=Path('dist/engine-runtime')
+          receipt=json.loads((root/'SOURCE.json').read_text('utf8'))
+          geo=receipt['chatGeometryDelivery']
+          assert geo['version']=='SE610' and geo['nativeHistory'] is True
+          assert geo['standaloneRender'] is False
+          b=(root/'swrlz-engine-v11.552.js').read_bytes()
+          assert hashlib.sha256(b).hexdigest()==geo['moduleSha256']
+          for marker in (b'se610NativeApply',b'se610ValidateGeometry',
+                         b'se610AdvertiseGeometry',b'GEOMETRY_REQUIRES_SEPARATE_BATCH'):
+              assert marker in b,marker
+          assert (root/'index.html').read_bytes()==(root/'modeler.html').read_bytes()
+          print('SE610_ASSEMBLED_ENGINE_SOURCE_AND_CONTRACT_PASS',len(b))
+          PY
+      - name: Preserve build receipt for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se610-engine-assembly-receipt
+          path: dist/engine-runtime/SOURCE.json
+          if-no-files-found: warn
+          retention-days: 14
