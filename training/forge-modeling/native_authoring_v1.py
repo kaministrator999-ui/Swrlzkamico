@@ -30,6 +30,7 @@ For human heads use ["head","head","#c99580","matte",[0,1,0],[0.65,1,0.72],1] (c
 {"op":"mesh","id":"fin","group":"Blade","positions":[0,0,0,1,0,0,0,1,0],"uvs":[0,0,1,0,0,1],"indices":[0,1,2],"color":"#998899","material":"metal"} for custom surfaces, use nondegenerate indexed triangles and one UV pair per vertex.
 {"op":"rings","id":"shell","group":"Armor","rings":[[[0,0,0],[1,0,0],[0,0,1]],[[0,1,0],[1,1,0],[0,1,1]]],"cap":true,"color":"#606070","material":"metal"} custom swept equal-sized polygon rings.
 Revisions: root name optional, ops can also use {"op":"recolor","target":"exact existing part id","color":"#ff0000"}, {"op":"translate","target":"id","offset":[0,0.1,0]}, {"op":"resize","target":"id","factor":[1.3,1,1]}, {"op":"remove","target":"id"}, {"op":"material","target":"id","material":"metal"}. To replace geometry use the original id plus "replace":true, maintaining its identity; other parts are untouched. For purely unchanged rerender use ops:[] only in revision. Existing parts are listed separately. Add new parts with unique ids. Never re-create unrelated parts.
+For local surface corrections use ["deform","existing-id",[0,1,0.3],0.2,[0,0,0.04]] (local center, radius, offset). Smooth falloff moves actual vertices, retaining UVs and indices. Offset magnitude must not exceed half radius.
 Limit 32 operations per request, 32 points per curve, 6-24 sides, 10000 total vertices and 200KB native JSON. Prefer compact math-based constructions. No file access, network access, imports, arbitrary code or external renderer. Output JSON only."""
 class GeometryIdentityError(ValueError):
     """Stable public error code plus bounded, structured repair data."""
@@ -202,6 +203,7 @@ GEOMETRY_SIGNATURES={
     "mesh":(("positions","floats"),("uvs","floats"),("indices","integers")),
 }
 EDIT_SIGNATURES={
+    "deform":(("target","id"),("center","vec3"),("radius","positive"),("offset","vec3")),
     "recolor":(("target","id"),("color","color")),
     "translate":(("target","id"),("offset","vec3")),
     "resize":(("target","id"),("factor","resize3")),
@@ -698,12 +700,22 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
             parts[id]=p
         else:
             if not model:fail("EDIT_WITHOUT_PRIOR")
-            keys={"recolor":{"color"},"translate":{"offset"},"resize":{"factor"},"remove":set(),"material":{"material"}}
+            keys={"deform":{"center","radius","offset"},"recolor":{"color"},"translate":{"offset"},"resize":{"factor"},"remove":set(),"material":{"material"}}
             if typ not in keys:fail("UNKNOWN_OP")
             exact(op,{"op","target"}|keys[typ]);id=key(op["target"])
             if id not in parts:fail("TARGET_NOT_FOUND")
             p=parts[id]
-            if typ=="recolor":p["color"]=color(op["color"])
+            if typ=="deform":
+                if model.get("rigging") or model.get("poseFrames") or any(k in p for k in ("skinWeights","morphTargets","rigging","runtimeLOD")):fail("PROTECTED_GEOMETRY")
+                center=vec(op["center"]);offset=vec(op["offset"]);radius=scalar(op["radius"],.001,20)
+                if math.hypot(*offset)>radius*.5:fail("DEFORM_DISPLACEMENT")
+                xyz=p["topologyMesh"]["positions"]
+                for i in range(0,len(xyz),3):
+                    d=math.dist(xyz[i:i+3],center)/radius
+                    if d<1:
+                        w=(1-d*d)**2
+                        for k in range(3):xyz[i+k]=round(xyz[i+k]+offset[k]*w,5)
+            elif typ=="recolor":p["color"]=color(op["color"])
             elif typ=="material":p["material"]=material(op["material"])
             elif typ=="translate":p["position"]=[round(a+b,5) for a,b in zip(p["position"],vec(op["offset"]))]
             elif typ=="resize":
@@ -820,7 +832,11 @@ def context(prior):
     for p in prior["parts"]:
         xyz=p["topologyMesh"]["positions"]
         bounds=[[min(xyz[k::3]),max(xyz[k::3])] for k in range(3)]
-        rows.append({"id":p["id"],"name":p["name"],"group":p["group"],"color":p["color"],"material":p["material"],"position":p["position"],
+        mesh=p["topologyMesh"]; edges={}
+        for a,b,c in zip(mesh["indices"][::3],mesh["indices"][1::3],mesh["indices"][2::3]):
+            for x,y in ((a,b),(b,c),(c,a)):
+                edge=tuple(sorted((x,y)));edges[edge]=edges.get(edge,0)+1
+        rows.append({"vertices":len(xyz)//3,"triangles":len(mesh["indices"])//3,"boundaryEdges":sum(v==1 for v in edges.values()),"nonManifoldEdges":sum(v>2 for v in edges.values()),"id":p["id"],"name":p["name"],"group":p["group"],"color":p["color"],"material":p["material"],"position":p["position"],
                      "bounds":[[round(v,5) for v in axis] for axis in bounds],
                      "studioBounds":[[round(v+p["position"][k],5) for v in axis] for k,axis in enumerate(bounds)]})
     return json.dumps(rows,ensure_ascii=False,separators=(",",":"))
