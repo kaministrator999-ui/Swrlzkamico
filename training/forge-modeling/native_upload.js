@@ -194,6 +194,9 @@ async function view(card,file,status){
     if(!card.isConnected){texture.dispose();dispose();return}
     texture.colorSpace=T.SRGBColorSpace;
     g.setAttribute("uv",new T.Float32BufferAttribute(m.uvs,2));
+    // Native procedural atlases already contain the final albedo.
+    // Leave the original material tint intact if texture decoding failed.
+    if(doc.editedAt==="native-production-v1")mat.color.setHex(0xffffff);
     mat.map=texture;
    }catch{
     missing++;

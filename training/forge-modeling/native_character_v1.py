@@ -3,7 +3,7 @@ import json
 import math
 import re
 
-from native_authoring_v1 import PALETTE, mesh_head
+from native_authoring_v1 import PALETTE
 from swrlz_native_geometry import part, strips, tube
 
 SYSTEM = """Design an original full-body fantasy character. Return a JSON array in this order:
@@ -72,11 +72,224 @@ def plan(prompt,values):
     if re.search(r"\b(?:unmasked|open face|no mask)\b",s):v[8]="open"
     if re.search(r"\b(?:unarmed|no weapons?|without (?:a )?weapons?)\b",s):v[10]="none"
     if re.search(r"\bshort (?:hair|cut)\b",s):v[2]="short"
-    if re.search(r"\blong hair\b",s):v[2]="long"
+    if re.search(r"\blong hair\b",s) and "ponytail" not in s:v[2]="long"
+    for tone in OPTIONS[3]:
+        if re.search(r"\b"+tone+r"[- ](?:skin|complexion)\b",s):v[3]=tone
     for i,slot in enumerate(("hair|locks|ponytail","armor|armour|robes?|outfit|cuirass","trim|accents?|edges?","eyes?|gems?|crystals?"),4):
         m=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:colored )?(?:"+slot+r")\b",s)
         if m:v[i]=m[1]
     return v
+
+
+# Y, half-width, front depth, back depth. Densest sections around the nose,
+# mouth and orbital rims. The mirrored anterior samples cluster near the bridge.
+PROFILE=[
+ (1.546,.014,.066,.009),(1.554,.036,.085,.027),(1.57,.056,.096,.045),
+ (1.59,.073,.098,.064),(1.605,.081,.101,.078),(1.616,.085,.104,.085),
+ (1.628,.089,.104,.092),(1.637,.092,.103,.096),(1.645,.094,.104,.099),
+ (1.653,.096,.105,.102),(1.663,.098,.106,.105),(1.677,.10,.108,.11),
+ (1.687,.101,.109,.113),(1.697,.101,.109,.115),(1.709,.10,.11,.116),
+ (1.722,.099,.111,.116),(1.746,.098,.106,.109),(1.77,.09,.093,.096),
+ (1.792,.073,.073,.078),(1.81,.048,.045,.054),(1.819,.02,.018,.022)]
+
+
+def gauss(x,y,w,h):
+    return math.exp(-((x/w)**2+(y/h)**2))
+
+
+def facial_depth(x,y,w,d):
+    x=abs(x)
+    # Recessed orbit, malar pad, bridge, tip, alae, philtrum and chin.
+    relief=(-.011*gauss(x-.043,y-1.686,.026,.014)
+            +.005*gauss(x-.046,y-1.708,.031,.012)
+            +.006*gauss(x-.053,y-1.661,.027,.019)
+            +.016*gauss(x,y-1.673,.012,.036)
+            +.015*gauss(x,y-1.653,.015,.014)
+            +.012*gauss(x-.015,y-1.645,.009,.008)
+            -.002*gauss(x,y-1.633,.005,.008)
+            +.004*gauss(x,y-1.57,.024,.013))
+    return d*math.sqrt(max(0,1-(x/w)**2))+relief
+
+
+def surface(x,y):
+    for (a,w,d,_),(b,W,D,_) in zip(PROFILE,PROFILE[1:]):
+        if a<=y<=b:
+            t=(y-a)/(b-a)
+            return (1-t)*facial_depth(x,a,w,d)+t*facial_depth(x,b,W,D)
+    raise ValueError("FACIAL_LANDMARK")
+
+
+def head(skin,covered):
+    half=[.09,.16,.27,.42,.57,.72,.86,.95,1]
+    angles=[math.asin(v) for v in half]+[2.03,2.49,2.86,math.pi]
+    angles=[-v for v in angles[::-1]]+[0]+angles
+    xyz=[];uv=[];faces=[];n=len(angles)
+    for j,(y,w,d,rear) in enumerate(PROFILE):
+        for k,a in enumerate(angles):
+            x=w*math.sin(a)
+            z=facial_depth(x,y,w,d) if abs(a)<=math.pi/2 else rear*math.cos(a)
+            xyz.extend([x,y,z])
+            uv.extend([.5+a/(2*math.pi),(y-1.545)/.278])
+            if j and k:
+                if covered and y>1.73 and max(z,xyz[-4])<-.045:continue
+                i=j*n+k
+                faces.extend([i-n-1,i-n,i,i-n-1,i,i-1])
+    for start,y,z,top in [(0,1.544,.036,False),((len(PROFILE)-1)*n,1.823,0,True)]:
+        pole=len(xyz)//3
+        xyz.extend([0,y,z]);uv.extend([.5,int(top)])
+        for i in range(start,start+n-1):
+            faces.extend([pole,i,i+1] if top else [pole,i+1,i])
+    used=sorted(set(faces));idx={i:j for j,i in enumerate(used)}
+    return part("face","Sculpted face","Anatomy",
+                [xyz[i*3+k] for i in used for k in range(3)],
+                [uv[i*2+k] for i in used for k in range(2)],[idx[i] for i in faces],skin)
+
+
+def patch(parts,key,color,columns,rows,point,mirror=False):
+    xyz=[];uv=[];faces=[]
+    for j in range(rows+1):
+        for i in range(columns+1):
+            u,v=i/columns,j/rows
+            xyz.extend(point(u,v));uv.extend([u,v])
+            if i*j:
+                b=j*(columns+1)+i;a=b-columns-1
+                tri=[a-1,a,b,a-1,b,b-1]
+                faces.extend(tri[::-1] if mirror else tri)
+    parts.append(part(key,key.replace("-"," "),"Anatomy",xyz,uv,faces,color))
+
+
+def features(parts,skin,iris,open_face):
+    if open_face:
+        def lips(u,v):
+            t=2*u-1;q=abs(t);x=t*.031
+            bow=.007+.003*math.exp(-((q-.3)/.18)**2)
+            y=1.613+.002*q+(.07+.93*(1-q*q))*((v-.5)*2*(bow if v>.5 else .009))
+            return x,y,surface(x,y)+.0015+(.002+.003*abs(math.sin(v*math.tau)))*(1-q*q)
+        patch(parts,"lips","#AC505B",10,4,lips)
+    for sign,side in [(-1,"left"),(1,"right")]:
+        def feature(u,v):
+            t=2*u-1;x=sign*(.043+.025*t)
+            arch=max(0,1-t*t)**.72
+            y=1.686+.003*t+(.0006+.012*arch)*(2*v-1)*(.72 if v<.5 else 1)
+            return x,y,surface(x,y)+.0025+.009*arch*math.sin(v*math.pi)
+        patch(parts,"eye-"+side,iris,10,4,feature,sign<0)
+        def lash(u,v):
+            x,y,z=feature(u,1)
+            return x+sign*.005*u**8,y+v*(.0006+.0027*math.sin(u*2.6))+.003*u**6,z+.001
+        patch(parts,"lash-"+side,"#291829",10,1,lash,sign<0)
+        def brow(u,v):
+            x=sign*(.015+.061*u)
+            y=1.707+.01*math.sin(2.87*u)+.003*u+(.0006+.006*(1-u**2)*(.54+.46*math.sin(u*math.pi)))*(v-.5)
+            return x,y,surface(x,y)+.002
+        patch(parts,"brow-"+side,"#392030",8,1,brow,sign<0)
+        def ear(u,v):
+            t=2*v-1
+            x=sign*(.086+.004*t+math.sin(2.12*u)*(.006+.032*math.sqrt(max(0,1-t*t))))
+            y=1.661+.038*t
+            z=.017-.015*u-.03*u**6+.011*math.sin(u*math.tau+1)*math.cos(t*1.4)
+            return x,y,z
+        patch(parts,"ear-"+side,skin,6,6,ear,sign<0)
+
+
+def anatomy_paint(p):
+    """Indexed UV paint with explicit landmarks, sRGB colors and root-to-tip flow."""
+    import base64,struct,zlib
+    group=p.get("group","")
+    if group not in ("Anatomy","Costume") and not group.startswith("Strands "):return None
+    key=p["id"].split("-")[0]
+    def rgb(c):return tuple(int(c[i:i+2],16) for i in (1,3,5))
+    def mix(a,b,t):return tuple(x+(y-x)*t for x,y in zip(a,b))
+    def shade(a,t):return tuple(v*t for v in a)
+    c=rgb(p["color"])
+    ramp=[shade(c,.53+.039*i) for i in range(17)]
+    ramp.extend(mix(c,(158,48,57),i/16) for i in range(10))
+    def light(f):return min(16,max(0,round((f-.53)/.039)))
+    w,h=32,32
+    if group=="Costume":
+        w,h=16,24
+        # Common vertical dye field, sampled at each mesh's actual ring heights.
+        mesh=p["topologyMesh"]
+        ys=mesh["positions"][1::3]
+        rows={}
+        for v,y in zip(mesh["uvs"][1::2],ys):
+            rows.setdefault(v,[]).append(y)
+        knots=sorted((v,sum(values)/len(values)) for v,values in rows.items())
+        def pixel(u,v):
+            y=knots[0][1]
+            for (a,lo),(b,hi) in zip(knots,knots[1:]):
+                if a<=v<=b:
+                    y=lo+(hi-lo)*(v-a)/(b-a)
+                    break
+            return light(.65+.32*min(1,y/1.4)+.09*math.cos(2*math.pi*(u-.25))
+                         +.085*math.exp(-((y-1.35)/.13)**2))
+    elif key=="hair":
+        tip=group.split()[-1]
+        end=rgb(tip) if re.fullmatch(r"#[a-fA-F0-9]{6}",tip) else mix(c,(255,230,248),.4)
+        # Each lock shares a phase range. The crown stops where the locks begin.
+        crown=p["id"]=="hair-crown"
+        ramp=[]
+        for i in range(24):
+            t=i/23
+            mid=mix(shade(c,.49),c,min(1,t*2.5))
+            col=mix(mid,end,max(0,(t-.4)/.6))
+            for f in [.8,.94,1.04,1.16]:ramp.append(shade(col,f))
+        w,h=48,40
+        def pixel(u,v):
+            t=(1-v)*.4 if crown else .38+.62*(1-v)
+            strand=math.sin(13*math.tau*u+.5*math.sin(v*6))+.6*math.cos(7*math.tau*u)
+            return 4*round(23*t)+min(3,max(0,round(1.5+strand+.45*math.cos(v*10))))
+    elif key=="eye":
+        ramp=[(238,224,219),(193,164,172),(33,18,39),(20,12,30),shade(c,.55),c,mix(c,(255,245,220),.42),(255,255,252)]
+        w,h=64,32
+        def pixel(u,v):
+            x=(u-.5)*2;y=(v-.5)*2
+            r=math.hypot(x*2.48,y*.97)
+            if v>.88-.055*u or v<.055:return 2
+            if (x+.14)**2+(y-.35)**2*.19<.009:return 7
+            if r<.43:return 3
+            if r<.85:return 4 if y>.31 else 6 if y<-.28 else 5
+            if r<1:return 2
+            return 1 if v>.7 or abs(x)>.8 else 0
+    elif key=="face":
+        w,h=144,96
+        def pixel(u,v):
+            x=abs(u-.5);y=1.545+v*.278
+            blush=gauss(x-.093,y-1.657,.043,.015)
+            if blush>.28:return 17+round(3*blush)
+            f=1-.29*gauss(x-.071,y-1.691,.048,.014)-.09*gauss(x,y-1.641,.032,.006)
+            f-=.33*gauss(x-.022,y-1.644,.009,.003)+.14*gauss(x,y-1.60,.044,.005)
+            f+=.13*gauss(x,y-1.663,.014,.031)-.13*gauss(x-.029,y-1.661,.012,.02)
+            return light(f-.17*min(1,x*2)-.14*max(0,(1.584-y)*25))
+    elif key=="lips":
+        def pixel(u,v):
+            return light(.54 if abs(v-.5)<.05 else .82+.35*gauss(u-.5,v-.24,.31,.15)+.13*math.cos((u-.5)*5))
+    elif key=="ear":
+        def pixel(u,v):
+            q=gauss(u-.5,v-.53,.27,.32)
+            return 17+round(q*8) if q>.2 else light(.87+.24*math.sin(u*9))
+    elif key=="lash":return {}
+    elif key=="brow":
+        w,h=32,8
+        def pixel(u,v):return light(.8+.26*u+.09*math.sin(131*u+3*v))
+    elif key=="abdomen":
+        w,h=96,64
+        def pixel(u,v):
+            x=abs(u-.25)
+            return light(.95+.1*gauss(x-.053,v-.5,.04,.42)-.13*gauss(x,v-.53,.014,.46)
+                         -.36*gauss(x,v-.38,.012,.045)-.12*gauss(x-.13,v-.5,.041,.4)
+                         -.12*abs(2*v-1)**5)
+    elif key=="arm":
+        def pixel(u,v):
+            return light(.93+.12*gauss(u-.25,v-.62,.15,.22)-.17*gauss(u-.25,v-.4,.17,.048)
+                         -.12*gauss(u-.75,v-.42,.11,.1)-.18*abs(2*v-1)**4)
+    else:
+        def pixel(u,v):return light(.98-.22*v*v+.06*math.cos(math.tau*(u-.25)))
+    def chunk(tag,data):
+        return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+    colors=bytes(min(255,max(0,round(a))) for col in ramp for a in col)
+    scan=b"".join(b"\0"+bytes(pixel((i+.5)/w,1-(j+.5)/h) for i in range(w)) for j in range(h))
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,3,0,0,0))+chunk(b"PLTE",colors)+chunk(b"IDAT",zlib.compress(scan,9))+chunk(b"IEND",b"")
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),"uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
 
 
 def build_character(prompt,values):
@@ -103,75 +316,74 @@ def build_character(prompt,values):
 
     def band(key,y,w,d,color,x=0,z=0,h=.021):
         sweep(key,[(y-h,w*.95,d*.95,x,z),(y-h*.55,w,d,x,z),(y+h*.55,w,d,x,z),
-                   (y+h,w*.95,d*.95,x,z)],color,"metal",12)
+                   (y+h,w*.95,d*.95,x,z)],color,"metal",8)
 
     def cord(key,points,r,color,material="metal"):
         parts.append(tube(key,key.replace("-"," "),"Details",points,r,color,material,6))
 
     # Nyxen R05: narrow the under-rib section and move depth forward at the chest.
     # The final shoulder rows converge on the visible neck liner.
-    sweep("torso-cuirass",[(y,w,d,0,z) for y,w,d,z in [
+    body=[(y,w,d,0,z) for y,w,d,z in [
         (.865,.139,.098,-.014),(.954,.182,.118,-.012),(1.025,.163,.107,-.006),
         (1.12,waist,.088,0),(1.19,waist+.014,.097,.002),(1.26,.156*width,.117,.012),
         (1.335,.174*width,.13,.018),(1.39,.185*width,.109,.006),
-        (1.445,.197*width,.085,-.006),(1.486,.106,.073,0),(1.51,.065,.058,0)]],cloth,armor,16)
+        (1.445,.197*width,.085,-.006),(1.486,.106,.073,0),(1.51,.065,.058,0)]]
+    exposed=re.search(r"\b(?:midriff|crop(?:ped)? top|bare (?:waist|stomach|belly|abdomen)|exposed (?:abs|stomach|abdomen))\b",prompt,re.I)
+    if re.search(r"\b(?:covered|concealed|hidden|cover(?:ed)? (?:the |her |his )?|no |without ) *(?:exposed |bare )?(?:midriff|stomach|abdomen|belly)\b",prompt,re.I):
+        exposed=False
+    if exposed and not re.search(r"\b(?:no|covered|cover the|without) (?:bare |exposed )?midriff|full (?:plate|armor|armour)",prompt,re.I):
+        sweep("waist-guard",body[:3]+[(1.068,(.163+waist)*.5,.099,0,0)],cloth,armor,12)
+        sweep("abdomen",[(1.056,(.163+waist)*.5,.099,0,0),*body[3:5],(1.244,.15*width,.105,0,.006)],skin,"matte",16)
+        body=[(1.226,.154*width,.11,0,.005)]+body[5:]
+    sweep("torso-cuirass",body,cloth,armor,16)
     band("belt-rim",1.067,(.163+waist)*.52,.108,edge,h=.03)
     sweep("neck-liner",[(1.46,.086,.07,0,0),(1.51,.063,.06,0,0),(1.595,.059,.063,0,.005)],skin)
     band("gorget-rim",1.492,.11,.091,edge,h=.032)
-    # R05-style analytic facial depth. Retain the front; remove the rear scalp
-    # cells entirely covered by the hair cap, with overlap at the hairline.
-    xyz,uv,ix=mesh_head([0,1.68,.007],[.215,.277,.223],.64,n=24)
+    parts.append(head(skin,hair!="bald"))
+    features(parts,skin,glow,mask=="open")
     if hair!="bald":
-        keep=[]
-        for start in range(0,len(ix),3):
-            face=ix[start:start+3]
-            if all(xyz[i*3+1]>1.705 and xyz[i*3+2]<-.049 for i in face):continue
-            keep.extend(face)
-        used=sorted(set(keep));remap={k:i for i,k in enumerate(used)}
-        xyz=[xyz[k*3+j] for k in used for j in range(3)]
-        uv=[uv[k*2+j] for k in used for j in range(2)]
-        ix=[remap[k] for k in keep]
         # Sloped hairline with a rear fall and swept forehead.
         rings=[]
         for level in [0,.24,.5,.75,.94,.99]:
             ring=[]
             for k in range(16):
                 a=k*math.pi/8
-                t=(.32+.59*math.sin(a))*(1-level)+level
+                t=(.01+.51*math.sin(a)+.04*math.sin(5*a))*(1-level)+level
                 r=math.sqrt(1-t*t)
-                ring.append((.119*r*math.cos(a),1.685+.148*t,.001+.13*r*math.sin(a)))
+                ring.append((.119*r*math.cos(a+.25*level),1.685+.151*t,-.003+.137*r*math.sin(a+.25*level)))
             rings.append(ring)
         crown=strips("hair-crown","Swept crown","Hair",rings,hair_color,"silk",cap=False)
         mesh=crown["topologyMesh"]
         pole=len(mesh["positions"])//3
-        mesh["positions"].extend([0,1.833,.001])
+        mesh["positions"].extend([0,1.836,.001])
         mesh["uvs"].extend([.5,1])
         for i in range(pole-17,pole-1):
             mesh["indices"].extend([pole,i+1,i])
         parts.append(crown)
         if hair=="ponytail":
             sweep("hair-ponytail",[(1.27,.012,.012,.169,-.193),(1.405,.053,.045,.135,-.205),
-                 (1.64,.067,.054,.061,-.193),(1.807,.065,.051,.05,-.139),(1.874,.042,.043,.027,-.091),
-                 (1.89,.012,.012,.022,-.09)],hair_color,"silk",10,True)
-            band("hair-clasp",1.819,.062,.053,edge,.031,-.097)
-    parts.append(part("face","Contoured face","Head",xyz,uv,ix,skin))
-    if mask=="open":
-        cord("lips",[(-.026,1.622,.102),(0,1.619,.113),(.026,1.622,.102)],.0035,"#813F4A","matte")
+                 (1.64,.067,.054,.061,-.193),(1.807,.058,.064,.05,-.12),(1.861,.042,.049,.027,-.091),
+                 (1.872,.014,.013,.022,-.09)],hair_color,"silk",10,True)
+            band("hair-clasp",1.822,.064,.057,edge,.045,-.13,h=.012)
     if mask=="masked":
         sweep("mask-guard",[(1.542,.027,.02,0,.064),(1.608,.079,.05,0,.067),
-            (1.658,.1,.052,0,.075),(1.677,.098,.047,0,.074)],dark,"metal",12)
+            (1.654,.1,.067,0,.076),(1.672,.098,.061,0,.074)],dark,"metal",12)
     for side,sign in [("left",-1),("right",1)]:
         def limb(k,rows,c,m="matte",n=8,cap=False):
             sweep(k+"-"+side,[(y,w,d,x*sign,z) for y,w,d,x,z in rows],c,m,n,cap)
         def line(k,pts,r,c,m="metal"):
             cord(k+"-"+side,[(sign*x,y,z) for x,y,z in pts],r,c,m)
-        line("eye",[(.023,1.696,.109),(.041,1.699,.106),(.058,1.701,.098)],.007,glow,"emissive")
-        line("brow",[(.019,1.714,.116),(.045,1.722,.108),(.068,1.718,.095)],.004,dark)
         if hair!="bald":
             end={"short":1.602,"long":1.23,"ponytail":1.5}[hair]
-            limb("hair-lock",[(end,.004,.006,.138,.066),(1.625,.018,.029,.107,.04),
-                (1.744,.027,.043,.09,.048),(1.799,.026,.03,.048,.055)],hair_color,"silk",7,True)
-        line("chest-inlay",[(.014,1.079,.107),(waist*.74,1.19,.08),(.128*width,1.327,.111),
+            # Temple contour and an overlapping tapered fringe.
+            limb("hair-fringe",[(1.696,.002,.003,.081,.078),(1.749,.017,.014,.069,.09),
+                (1.78,.026,.017,.03,.076),(1.801,.009,.007,.014,.045)],hair_color,"silk",6)
+            if hair=="long":
+                limb("hair-fall",[(1.135,.006,.012,.134,-.167),(1.32,.069,.041,.093,-.146),
+                     (1.57,.065,.05,.058,-.107),(1.739,.067,.056,.05,-.072)],hair_color,"silk",8)
+            limb("hair-lock",[(end,.004,.006,.138,.066),(1.625,.013,.022,.106,.054),
+                (1.732,.018,.023,.094,.049),(1.77,.022,.026,.065,.052),(1.801,.01,.009,.033,.036)],hair_color,"silk",7,True)
+        line("chest-inlay",[(.014,1.236,.117),(waist*.74,1.256,.104),(.128*width,1.327,.111),
                            (.096,1.403,.102),(.012,1.332,.151)],.009,edge)
         # Exposed upper arm ends inside the cuff; no hidden arm inside the bracer.
         shoulder=.202*width
@@ -226,9 +438,23 @@ def build_character(prompt,values):
         else:
             cord("crossguard",[(x-.091,.902,.103),(x+.091,.902,.103)],.014,edge)
             sweep("blade",[(.899,.028,.011,x,.103),(1.39,.034,.009,x,.103),(1.61,.002,.002,x,.103)],edge,"metal",4,True)
+    tip=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:hair )?(?:ends|tips)\b",prompt.casefold())
+    gradient=re.search(r"\b("+"|".join(COLORS)+r")(?: roots?)?[- ]+(?:to|into)[- ]+("+"|".join(COLORS)+r")(?: hair| tips| ombre| gradient)",prompt.casefold())
+    roots=re.search(r"\b("+"|".join(COLORS)+r") roots?\b",prompt.casefold())
+    end=COLORS[tip[1]] if tip else COLORS[gradient[2]] if gradient else "light"
     for p in parts:
-        a=p["topologyMesh"]["positions"]
-        a[1::3]=[round(v*scale,5) for v in a[1::3]]
+        if p["id"].split("-")[0] in ("torso","greave","pauldron","panel","waist","mantle","bracer") and "trim" not in p["id"]:
+            p["group"]="Costume"
+        if p["id"] in ("arm-left","arm-right","neck-liner","abdomen"):p["group"]="Anatomy"
+        if p["id"].startswith("hair-") and p["id"]!="hair-clasp":
+            p["group"]="Strands "+end
+            if roots or gradient:p["color"]=COLORS[(roots or gradient)[1]]
+        m=p["topologyMesh"]
+        digits=4 if p["group"]=="Anatomy" else 3
+        m["positions"]=[round(v*(scale if k%3==1 else 1),digits) or 0 for k,v in enumerate(m["positions"])]
+        m["uvs"]=[round(x,3) if x not in (0,1) else int(x) for x in m["uvs"]]
+    # Keep paired textures and mirrored vertex runs within one deflate window.
+    parts.sort(key=lambda p:re.sub(r"-(left|right)$","",p["id"]))
     name=re.search(r"\b(?:named|called)\s+([\w-]{1,36})",prompt,re.I)
     return {"name":name[1] if name else (build+" "+outfit).title(),
             "ops":[{"op":"fitted","part":p} for p in parts]}

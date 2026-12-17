@@ -416,7 +416,7 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
             if p["id"] in old and (p["color"]!=old[p["id"]]["color"] or p["material"]!=old[p["id"]]["material"]):raise ValueError("REVIEW_CHANGED_PALETTE")
         stats,raw=finish_materials(new,doc)
         import gzip,base64
-        if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
+        if len(base64.b64encode(gzip.compress(raw,mtime=0)))>54000:raise ValueError("CHAT_PACKET_BUDGET")
         return review,{"family":"authored","raw":raw,"stats":stats,"lineage":None}
     except Exception as exc:
         review=dict(review)
@@ -464,7 +464,7 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
                     if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
                     # Preflight the actual inline packet source budget; keep room for its preview.
                     import gzip,base64
-                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>50000:raise ValueError("CHAT_PACKET_BUDGET")
+                    if len(base64.b64encode(gzip.compress(raw,mtime=0)))>54000:raise ValueError("CHAT_PACKET_BUDGET")
                     for fix in floor_repairs:
                         yield status("NATIVE_MODEL_LOCAL_GEOMETRY_REPAIRED","Corrected component "+fix["id"]+": raised "+str(fix["upwardShift"])+" native units (minimum Y "+str(fix["priorStudioMinY"])+" → "+str(fix["correctedStudioMinY"])+"). Geometry retained.")
                     break
@@ -1070,7 +1070,7 @@ def selftest():
         yield {"type":"DELTA","text":json.dumps("broad knight bald bronze gold teal red cyan masked cape staff short".split())}
         yield {"type":"COMPLETE"}
     assert not any(characters.is_character(s) for s in ("Vesper's sword","a sheep character","Nyxen face only","a sword for a knight"))
-    gen=planned_new_program(hero_plan,"A slender duelist character named Lyra, lilac ponytail, purple armor, unmasked, no cape, unarmed")
+    gen=planned_new_program(hero_plan,"A slender duelist character named Lyra, lilac ponytail with teal tips, bare midriff, purple armor, unmasked, no cape, unarmed")
     try:
         while True:next(gen)
     except StopIteration as done:
@@ -1083,6 +1083,15 @@ def selftest():
     assert {"neck-liner","torso-cuirass","panel-left","face"}<=pieces.keys()
     assert not {"grip","mask-guard","mantle-left"} & pieces.keys()
     assert len(characters.component_context(hero))<len(context(hero))//2
+    assert pieces["hair-ponytail"]["group"]=="Strands "+characters.COLORS["teal"]
+    assert pieces["face"]["uvPaintSourceW"]>=128
+    for key in ("abdomen","ear-right","eye-left","lips","brow-right","arm-left","neck-liner","hair-fringe-right"):
+        assert pieces[key]["uvPaintPNG"].startswith("data:image/png;base64,")
+    assert pieces["hair-lock-left"]["uvPaintPNG"]==pieces["hair-lock-right"]["uvPaintPNG"]
+    assert pieces["hair-crown"]["uvPaintPNG"]!=pieces["hair-lock-left"]["uvPaintPNG"]
+    assert pieces["arm-left"]["uvPaintPNG"]!=pieces["abdomen"]["uvPaintPNG"]
+    assert "abdomen" not in {op["part"]["id"] for op in characters.build_character(
+        "full armor, no exposed midriff","athletic knight short tan red teal silver cyan open none none tall".split())["ops"]}
     print("SWRLZ_CHARACTER_AND_STREAM_PROGRESS_OK")
     stage_calls=[]
     def fake_planner(payload):

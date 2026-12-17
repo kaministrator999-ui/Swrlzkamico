@@ -1463,10 +1463,17 @@ with sync_playwright() as pw:
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
-        hero=native_probe("original-duelist","@render an original tall slender duelist character named Lyra with lilac hair in a high ponytail, purple armor and silver trim, unmasked, no cape, unarmed.","authored",checkpoint_action="stop_next")
+        hero=native_probe("original-duelist","@render an original tall slender duelist character named Lyra with lilac hair in a high ponytail with violet tips, a bare midriff, violet eyes, purple armor and silver trim, unmasked, no cape, unarmed.","authored",checkpoint_action="stop_next")
         pieces={p["id"]:p for p in source(hero)["parts"]}
         if not {"torso-cuirass","face","neck-liner","hair-ponytail","panel-left"}<=pieces.keys() or {"mask-guard","grip","mantle-left"} & pieces.keys() or pieces["hair-ponytail"]["color"].upper()!="#AF9DCA":
             raise RuntimeError("Custom duelist specification mismatch")
+        for ident in ("face","arm-left","abdomen","ear-right","hair-crown","hair-ponytail","eye-left","lips","brow-left"):
+            if not pieces[ident].get("uvPaintPNG"):raise RuntimeError("Missing painted anatomy "+ident)
+        preview=base64.b64decode(hero["previewJpeg"])
+        import struct
+        marker=preview.find(b"\xff\xc0")
+        if marker<0 or struct.unpack_from(">HH",preview,marker+5)!=(996,768):
+            raise RuntimeError("Native portrait views missing")
         print("SWRLZ_NATIVE_CHARACTER_LIVE_OK",flush=True)
         # Cold eligibility is not a completed review. Require a real matching
         # receipt from one or both synthetic native assets, as before.

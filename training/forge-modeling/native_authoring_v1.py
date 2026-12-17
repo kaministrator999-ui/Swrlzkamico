@@ -793,6 +793,9 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
 # native renderer uses white material tint when a UV paint map is present.
 PAINT_KEYS=("uvPaintPNG","uvPaintSourceW","uvPaintSourceH","uvPaintSourceBytes","uvPaintOffset")
 def procedural_paint(part):
+    from native_character_v1 import anatomy_paint
+    specialized=anatomy_paint(part)
+    if specialized is not None:return specialized
     import struct,zlib,base64
     n=48
     rgb=tuple(int(part["color"][i:i+2],16) for i in (1,3,5))

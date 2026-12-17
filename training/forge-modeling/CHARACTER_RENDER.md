@@ -17,3 +17,9 @@ Hollowing here means omitting hidden surfaces during generation. The cuirass rep
 After capture, Vision can request a targeted correction. Re-render and compare before promoting a checkpoint. Pause and stop act at checkpoint boundaries. If review is unavailable, retain the draft and report its status. A response allows 12 checkpoints, 16 attempts overall and four attempts per checkpoint. The one-hour refinement window resets after promotion. Geometry inference allows 15 minutes of inactivity and refreshes on content. Corrections allow 2048 tokens each. Vision, memory, JSON size and renderer protections still apply.
 
 Run native_authoring_job_v1.py for character and slow-stream fixtures, then native_autonomous_qa_v1.py for the checkpoint and control cases. The deployment probe stops after the first verified character packet and checks the requested inclusions and exclusions.
+
+## First-pass portraits and materials
+
+The R05 v7 facial study informed the arched brows, inset eye sockets, cheek and nose profiles, tapering jaw and shaped lips. The R04 painted body atlas informed placement of the skin gradients, eyelid shading, warm cheeks, vertical strands and navel. The generated meshes and indexed PNGs are independent of the source assets. Portraits use the native camera projection and current face vertices in the same renderer. The four full-body views remain intact.
+
+Try `@render a slender duelist with tan skin, lilac hair in a ponytail with violet tips, silver trim, a bare midriff, violet eyes, unmasked and unarmed`. Supported palette words can select roots and tips independently. The abdomen replaces the covered waist only when exposed. The costume uses a shared vertical dye gradient. Mirrored parts share the same color ramp. These are low-poly stylized studies, with painted irises and sculpted features. They do not include facial rigs, simulation or high-resolution production skins.

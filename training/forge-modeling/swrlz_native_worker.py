@@ -123,7 +123,7 @@ window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
  snapshot:()=>{const d=model();return d?structuredClone(d):null},
  ids:()=>modelRoot2?.children.filter(o=>o.isMesh&&o.userData?.atelierId).map(o=>o.userData.atelierId)||[],
  markCanvas:()=>{if(!renderer2?.domElement||!modelRoot2)return false;renderer2.domElement.setAttribute('data-swrlz-native-capture','true');return true},
- captureFrame:quality=>new Promise((resolve,reject)=>{
+ captureFrame:(quality,portrait=false)=>new Promise((resolve,reject)=>{
    const r=renderer2,canvas=r?.domElement;
    if(!canvas||!modelRoot2||typeof r.render!=='function'){reject(Error('Native framebuffer unavailable'));return}
    const original=r.render;
@@ -137,7 +137,29 @@ window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
        // or WebGL buffer clearing. The actual model scene must be rendered.
        let root=modelRoot2;while(root?.parent)root=root.parent;
        if(scene!==root||r.getRenderTarget()!==null)return result;
+       // Reproject the same native scene using the face bounds. Do not
+       // mutate the studio camera or zoom a low-resolution screenshot.
+       if(portrait){
+         const face=modelRoot2.children.find(o=>o.isMesh&&o.userData?.atelierId==='face');
+         if(!face)throw Error('Portrait target missing');
+         const vertices=face.geometry.attributes.position;
+         const point=face.position.clone();
+         let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
+         for(let j=0;j<vertices.count;j++){
+           point.fromBufferAttribute(vertices,j).applyMatrix4(face.matrixWorld).project(camera);
+           left=Math.min(left,point.x);right=Math.max(right,point.x);
+           low=Math.min(low,point.y);high=Math.max(high,point.y);
+         }
+         const zoom=Math.min(24,1.32/Math.max(.001,high-low));
+         const close=camera.clone(false);
+         const crop=camera.projectionMatrix.clone().makeScale(zoom,zoom,1);
+         crop.setPosition(-zoom*(left+right)/2,-zoom*(low+high)/2,0);
+         close.projectionMatrix.premultiply(crop);
+         close.projectionMatrixInverse.copy(close.projectionMatrix).invert();
+         original.call(this,scene,close,...args);
+       }
        const data=canvas.toDataURL('image/jpeg',quality);
+       if(portrait)original.call(this,scene,camera,...args);
        cleanup();
        if(!data.startsWith('data:image/jpeg;base64,')||canvas.width<64||canvas.height<64)reject(Error('Invalid native framebuffer'));
        else resolve({jpeg:data.split(',')[1],width:canvas.width,height:canvas.height});
@@ -171,8 +193,8 @@ def capture_module(original):
     require(len(patched)<=MAX_ASSET,"Native capture module budget")
     return patched
 
-def framebuffer_jpeg(page,quality):
-    frame=page.evaluate("q=>window.SWRLZ_NATIVE_CAPTURE_PROBE.captureFrame(q)",quality)
+def framebuffer_jpeg(page,quality,portrait=False):
+    frame=page.evaluate("args=>window.SWRLZ_NATIVE_CAPTURE_PROBE.captureFrame(...args)",[quality,portrait])
     require(64<=frame["width"]<=8192 and 64<=frame["height"]<=8192,"Native framebuffer dimensions invalid")
     raw=base64.b64decode(frame["jpeg"],validate=True)
     require(raw[:2]==b"\xff\xd8" and 500<len(raw)<MAX_ASSET,"Native framebuffer JPEG missing")
@@ -357,7 +379,8 @@ def render(doc,stats):
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"
-            frames=[];views=[]
+            frames=[];views=[];portraits=[]
+            character=any(p["id"]=="face" and p.get("group")=="Anatomy" for p in doc["parts"])
             canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
             for label,preset in (("Front","front"),("Side","right"),("Rear","back"),("Three-quarter","three")):
@@ -372,6 +395,8 @@ def render(doc,stats):
                 raw=framebuffer_jpeg(page,.85)
                 require(raw[:2]==b"\xff\xd8" and len(raw)>500,"Native viewport JPEG missing")
                 frames.append(base64.b64encode(raw).decode())
+                if character and preset in ("front","three"):
+                    portraits.append(base64.b64encode(framebuffer_jpeg(page,.91,portrait=True)).decode())
                 views.append({"view":label,"sha256":sha(raw)})
             require(len({v["sha256"] for v in views})>=3,"Native views did not change")
             print("SWRLZ_NATIVE_FRAMEBUFFER_CAPTURE_OK wireframe+four-material-views",file=sys.stderr,flush=True)
@@ -379,12 +404,12 @@ def render(doc,stats):
             # Compose only captured native viewport pixels; no 3D scene is rendered here.
             _CAPTURE_PHASE="preview-composite"
             result=page.evaluate("""frames=>Promise.all(frames.map(src=>new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src='data:image/jpeg;base64,'+src;}))).then(images=>{
-              const c=document.createElement('canvas');c.width=768;c.height=664;const ctx=c.getContext('2d',{willReadFrequently:true});
-              const names=['FRONT','SIDE','REAR','THREE-QUARTER'];const measurements=[];
+              const c=document.createElement('canvas');c.width=768;c.height=332*(images.length/2);const ctx=c.getContext('2d',{willReadFrequently:true});
+              const names=['FRONT','SIDE','REAR','THREE-QUARTER','FACE','PROFILE DETAIL'];const measurements=[];
               images.forEach((im,i)=>{const x=(i%2)*384,y=Math.floor(i/2)*332;ctx.fillStyle='#141827';ctx.fillRect(x,y,384,332);const s=Math.min(384/im.width,306/im.height),w=im.width*s,h=im.height*s;ctx.drawImage(im,x+(384-w)/2,y+24+(306-h)/2,w,h);const p=ctx.getImageData(x,y+24,384,306).data;let min=255,max=0;for(let j=0;j<p.length;j+=16){const v=(p[j]+p[j+1]+p[j+2])/3;min=Math.min(min,v);max=Math.max(max,v)}measurements.push(max-min);ctx.fillStyle='#e5e7ef';ctx.font='13px sans-serif';ctx.fillText(names[i],x+10,y+17);});
-              let data='';for(const q of [.72,.60,.45,.32,.22]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<32000)break}
+              let data='';for(const q of [.76,.68,.60,.52,.45,.38,.32,.22,.16]){data=c.toDataURL('image/jpeg',q).split(',')[1];if(data.length<(images.length>4?30500:32000))break}
               return {jpeg:data,measurements};
-            })""",frames)
+            })""",frames+portraits)
             require(min(result["measurements"])>12,"Blank native viewport pixels")
             image=base64.b64decode(result["jpeg"],validate=True)
             require(image[:2]==b"\xff\xd8" and len(image)<=45000,"Preview byte budget exceeded")
