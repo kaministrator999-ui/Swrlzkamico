@@ -22,6 +22,7 @@ LESSON="""You are the native §E model author. Return ONLY a compact JSON modeli
 Root {"name":"asset title","ops":[...]}.
 Every new geometry op has id, group, color (#RRGGBB), material (matte,metal,silk,gloss,emissive). Optional name. Y up; Z faces forward. Dimensions in native units. Build coherent 3D silhouettes with distinct named parts, not a single generic primitive.
 Supported operations:
+For human heads use ["head","head","#c99580","matte",[0,1,0],[0.65,1,0.72],1] (center, size, facial depth multiplier). Continuous cranial, jaw, cheek, orbital and nose surface; do not build skin from floating primitives. Eyes and lips must follow the surface; inspect front and profile. Depth is geometry, not shading.
 {"op":"box","id":"base","group":"Body","center":[0,0.2,0],"size":[1,0.4,1],"color":"#384057","material":"metal"}
 {"op":"ellipsoid","id":"orb","group":"Core","center":[0,1,0],"radii":[0.3,0.4,0.3],"color":"#8040e0","material":"gloss"}
 {"op":"lathe","id":"shaft","group":"Handle","center":[0,0,0],"profile":[[0.1,0.15],[0.2,0.21],[1.0,0.1]],"sides":12,"color":"#998144","material":"metal"} profile rows are [y,radius] strictly increasing y, positive radii.
@@ -106,6 +107,47 @@ def mesh_ellipsoid(center,radii):
         end=(rows-2)*(n+1)+k
         ix.extend((top,k+1,k,bottom,end,end+1))
     return pos,uv,ix
+def mesh_head(center,size,depth):
+    """Continuous bounded anatomical surface; localized depth fields.
+    Inspired by the Nyxen contour/depth workflow, not a copy of its mesh.
+    Y up, positive Z anterior. Nonuniform latitude sampling near features.
+    """
+    n=40
+    ys=[-.49,-.47,-.44,-.40,-.36,-.32,-.28,-.24,-.20,-.16,-.12,-.08,-.04,0,.04,.08,.12,.16,.20,.25,.30,.35,.40,.44,.47,.49]
+    pos=[];uv=[];ix=[]
+    def g(x,y,cx,cy,sx,sy):
+        return math.exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)
+    for j,y in enumerate(ys):
+        radial=math.sqrt(max(0,1-4*y*y))
+        jaw=.78+.22/(1+math.exp(-18*(y+.19)))
+        for k in range(n+1):
+            t=2*math.pi*k/n
+            x=.5*radial*jaw*math.cos(t)
+            z=.5*radial*math.sin(t)
+            front=max(0,math.sin(t))**4
+            a=abs(x)
+            delta=(.115*g(x,y,0,-.035,.075,.14)
+                   +.055*g(x,y,0,-.14,.12,.055)
+                   -.075*g(a,y,.19,.075,.105,.075)
+                   +.045*g(a,y,.23,-.065,.13,.095)
+                   +.025*g(a,y,.18,.16,.13,.055)
+                   +.035*g(x,y,0,-.23,.17,.07)
+                   +.025*g(x,y,0,-.36,.14,.065))
+            z+=front*depth*delta
+            pos.extend((center[0]+size[0]*x,center[1]+size[1]*y,center[2]+size[2]*z))
+            uv.extend((k/n,j/(len(ys)-1)))
+    for j in range(len(ys)-1):
+        for k in range(n):
+            a=j*(n+1)+k;b=a+1;c=a+n+1;d=c+1
+            ix.extend((a,c,b,b,c,d))
+    for j,y,reverse in ((0,-.5,False),(len(ys)-1,.5,True)):
+        pole=len(pos)//3
+        pos.extend((center[0],center[1]+size[1]*y,center[2]));uv.extend((.5,float(reverse)))
+        for k in range(n):
+            a=j*(n+1)+k;b=a+1
+            ix.extend((pole,b,a) if reverse else (pole,a,b))
+    return pos,uv,ix
+
 def norm(v):
     s=math.sqrt(sum(a*a for a in v))
     if s<1e-7:fail("ZERO_VECTOR")
@@ -148,6 +190,7 @@ def sequence(v,minn=2,maxn=MAX_POINTS):
 # One signature table drives both argument decoding and the token grammar.
 # Native source validation is independent of grammar enforcement by the server.
 GEOMETRY_SIGNATURES={
+    "head":(("center","vec3"),("size","pos3"),("depth","positive")),
     "box":(("center","vec3"),("size","pos3")),
     "ellipsoid":(("center","vec3"),("radii","pos3")),
     "lathe":(("center","vec3"),("profile","profile"),("sides","sides")),
@@ -166,7 +209,7 @@ EDIT_SIGNATURES={
     "remove":(("target","id"),),
 }
 BASE_SIGNATURE=(("id","id"),("color","color"),("material","material"))
-INFERRED_SHAPES=("box","ellipsoid","lathe","tube","plate","helix")
+INFERRED_SHAPES=("head","box","ellipsoid","lathe","tube","plate","helix")
 def expand(op):
     if isinstance(op,dict):return op
     if not isinstance(op,list) or not op or not isinstance(op[0],str):fail("OP_SHAPE")
@@ -403,7 +446,7 @@ def validate_design(design,prompt):
 # Shape-local parameters exclude global dimensions and translations.
 # The component layout owns world-space bounds; geometry is fitted to it.
 LOCAL_SIGNATURES={
-    "box":(),"ellipsoid":(),
+    "head":("positive",),"box":(),"ellipsoid":(),
     "lathe":("radiusprofile","sides"),
     "tube":("path3","positive","sides"),
     "plate":("outline",),
@@ -467,6 +510,7 @@ def fitted_geometry(row,args,repairs=None):
         radii=[scalar(v,.002,20) for v in sequence(args[0],2,8)]
         args=[[[i/(len(radii)-1),v] for i,v in enumerate(radii)],args[1]]
     local={
+        "head":lambda:[[0,0,0],[1,1,1],args[0]],
         "box":lambda:[[0,0,0],[1,1,1]],
         "ellipsoid":lambda:[[0,0,0],[.5,.5,.5]],
         "lathe":lambda:[[0,0,0],*args],
@@ -562,11 +606,12 @@ def mesh_plate(outline,depth,z):
 
 def geometry(op):
     typ=op["op"];base={"op","id","group","color","material"};opt={"name","replace"}
-    fields={"box":{"center","size"},"ellipsoid":{"center","radii"},"lathe":{"center","profile","sides"},"tube":{"points","radius","sides"},"rings":{"rings","cap"},"mesh":{"positions","uvs","indices"},"plate":{"outline","depth","z"},"helix":{"center","height","radius","turns","wire"}}
+    fields={"head":{"center","size","depth"},"box":{"center","size"},"ellipsoid":{"center","radii"},"lathe":{"center","profile","sides"},"tube":{"points","radius","sides"},"rings":{"rings","cap"},"mesh":{"positions","uvs","indices"},"plate":{"outline","depth","z"},"helix":{"center","height","radius","turns","wire"}}
     exact(op,base|fields[typ],opt)
     id=key(op["id"]);name=label(op.get("name",id));group=label(op["group"]);col=color(op["color"]);mat=material(op["material"])
     args=(id,name,group)
-    if typ=="box":p=part(*args,*mesh_box(vec(op["center"]),vec(op["size"],True)),col,mat)
+    if typ=="head":p=part(*args,*mesh_head(vec(op["center"]),vec(op["size"],True),scalar(op["depth"],.2,2)),col,mat)
+    elif typ=="box":p=part(*args,*mesh_box(vec(op["center"]),vec(op["size"],True)),col,mat)
     elif typ=="ellipsoid":p=part(*args,*mesh_ellipsoid(vec(op["center"]),vec(op["radii"],True)),col,mat)
     elif typ=="lathe":
         profile=[]
@@ -640,7 +685,7 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
         typ=op.get("op")
         touched[op.get("id") or op.get("target")]=typ
         if refinement and typ=="remove":fail("REFINEMENT_REMOVE")
-        if typ in ("box","ellipsoid","lathe","tube","rings","mesh","plate","helix"):
+        if typ in ("head","box","ellipsoid","lathe","tube","rings","mesh","plate","helix"):
             p=geometry(op);id=p["id"]
             if id in parts and op.get("replace") is not True:raise GeometryIdentityError("EXISTING_ID",op,id)
             if id not in parts and "replace" in op:raise GeometryIdentityError("REPLACEMENT_TARGET",op,id)
