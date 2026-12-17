@@ -85,13 +85,17 @@ def hair_mesh(parts,hair,color,edge):
         for i in range(n):
             a=i*2*pi/n
             limit=1.57+.1*cos(a)+.05*cos(2*a)+.024*sin(5*a)
+            if hair=="ponytail":
+                limit+=.32*sin(a)**4+.17*max(0,cos(a))**4
             theta=limit*(1-t)+.022*t
             phi=a+.14*t+.055*sin(pi*t)*sin(3*a)
             r=sin(theta)
             y=cos(theta)*.77-r*cos(phi)*.638
             z=-cos(theta)*.638-r*cos(phi)*.77
             ridge=(.004*cos(16*a+.35*sin(7*t))+.0017*cos(32*a))*(1-t)**.42
-            ring.append(((.115+ridge)*r*sin(phi),1.684+(.153+ridge)*y,-.004+(.134+ridge)*z))
+            tuck=max(0,-y-.53)**2 if hair=="ponytail" else 0
+            temple=.026*exp(-((y+.15)/.32)**2-(z/.27)**2)
+            ring.append(((.115+ridge-.09*tuck-temple)*r*sin(phi),1.684+(.153+ridge)*y,-.004+(.134+ridge)*z+.13*tuck))
         rings.append(ring)
     crown=strips("hair-crown","Gathered crown","Hair",rings,color,"silk",cap=False)
     m=crown["topologyMesh"];pole=len(m["positions"])//3
@@ -112,9 +116,35 @@ def hair_mesh(parts,hair,color,edge):
                 (.056+.016*q,1.749+.023*q,.115-.02*q,.029-.014*q),
                 (.088+.009*q,1.696+.03*q+(.02 if s<0 else 0),.093-.011*q,.018-.006*q),
                 (.109+.021*q,1.649+.047*q+(.023 if s<0 else 0)+.012*sin(i*3.9),.046-.021*q,.0008)],s+i*.7,axis=(.8,.6,0)))
+        if hair=="ponytail" and s>0:
+            # A longer asymmetric forelock breaks the centre part.
+            for i in range(3):
+                q=i/2
+                fringe.append(strand([(-.024,1.798,.045,.006),
+                    (-.013+.018*q,1.799,.096,.015),
+                    (.011+.02*q,1.77,.125,.023-.006*q),
+                    (.037+.022*q,1.723+.014*q,.134-.012*q,.021-.005*q),
+                    (.069+.015*q,1.681+.017*q,.115,.013),
+                    (.093+.013*q,1.642+.03*q,.089,.007),
+                    (.099+.018*q,1.604+.046*q,.062,.0007)],i+.4,axis=(.85,.5,0)))
+        if hair=="ponytail" and s<0:
+            # Three interleaved plaits follow the temple toward the tie.
+            for i in range(3):
+                plait=[]
+                for j in range(26):
+                    t=j/25
+                    a=2*pi*(3*t+i/3)
+                    plait.append((.074+.034*sin(t*pi)+.004*cos(a),
+                                  1.737+.044*t+.006*sin(a),
+                                  .094-.182*t,.0055))
+                fringe.append(strand(plait,i,steps=2,n=8,depth=.85,axis=(0,1,0)))
         parts.append(join(fringe,"hair-fringe-"+side,"Swept fringe","Hair",color))
         locks=[]
-        for i in range(5):
+        if hair=="ponytail":
+            locks.append(strand([(.066,1.769,.066,.005),(.085,1.73,.095,.011),
+                      (.09,1.676,.081,.009),(.081,1.617,.069,.006),
+                      (.086,1.561,.058,.0035),(.102,1.518,.047,.0006)],2.1))
+        for i in range((0 if s<0 else 2) if hair=="ponytail" else 5):
             q=i/4
             end=1.552+.066*q+.019*sin(i*2.3) if hair!="long" else 1.27+.24*q
             if hair=="short":end+=.038
@@ -222,10 +252,10 @@ def skin_png(c):
             def g(cx,cy,sx,sy):
                 return exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)
             warm=.22*g(.099,1.657,.049,.014)+.115*g(.008,1.649,.026,.012)
-            shadow=.42*g(.078,1.696,.049,.012)+.23*g(.088,1.682,.043,.009)
+            shadow=.62*g(.079,1.694,.051,.013)+.34*g(.09,1.681,.047,.008)
             f=1.02-.12*min(1,x*2)-.11*max(0,(1.575-y)*30)
             f+=.09*g(.005,1.674,.013,.034)-.08*g(.032,1.661,.012,.018)
-            f-=.32*g(.021,1.644,.008,.0026)+.12*g(.003,1.602,.041,.004)
+            f-=.26*g(.021,1.644,.007,.0024)+.12*g(.003,1.602,.041,.004)
             for k,v in enumerate(c):
                 value=round(v*f*(1-warm-shadow)+warm*(203,68,76)[k]+shadow*(53,21,64)[k])
                 value=max(0,min(255,value))

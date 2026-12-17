@@ -120,26 +120,67 @@ def surface(x,y):
     raise ValueError("FACIAL_LANDMARK")
 
 
+# Section height, jaw width, anterior and posterior Z. The chin sits
+# ahead of the throat. The posterior contour rises into the occiput.
+SCULPT=detail.spline([
+ (1.549,.014,.094,.066),(1.553,.028,.102,.043),
+ (1.562,.043,.106,.016),(1.575,.058,.105,-.013),
+ (1.59,.071,.102,-.045),(1.605,.078,.106,-.077),
+ (1.616,.082,.107,-.094),(1.629,.085,.105,-.104),
+ (1.637,.088,.105,-.108),(1.645,.091,.106,-.111),
+ (1.654,.095,.107,-.114),(1.666,.099,.108,-.117),
+ (1.683,.1,.108,-.119),(1.699,.099,.109,-.12),
+ (1.718,.099,.111,-.119),(1.742,.098,.107,-.113),
+ (1.767,.091,.095,-.102),(1.79,.075,.074,-.083),
+ (1.808,.051,.05,-.057),(1.818,.023,.022,-.027)],4)
+
+
+def sculpt_z(x,y,w,front,back):
+    x=abs(x)
+    c=math.sqrt(max(0,1-(x/w)**2))
+    # Broader anterior plane through the cheek and a narrower nasal ridge.
+    z=(front+back)/2+(front-back)/2*c
+    return z+c*(.009*gauss(x-.064,y-1.666,.035,.069)
+            -.009*gauss(x-.043,y-1.686,.025,.013)
+            +.005*gauss(x-.042,y-1.704,.031,.011)
+            +.004*gauss(x-.05,y-1.661,.029,.017)
+            +.015*gauss(x,y-1.672,.012,.034)
+            +.017*gauss(x,y-1.652,.013,.012)
+            +.009*gauss(x-.014,y-1.646,.008,.007)
+            -.002*gauss(x,y-1.632,.004,.008)
+            -.003*gauss(x,y-1.594,.026,.007))
+
+
+def fitted_z(x,y):
+    for lo,hi in zip(SCULPT,SCULPT[1:]):
+        if lo[0]<=y<=hi[0]:
+            t=(y-lo[0])/(hi[0]-lo[0])
+            return (1-t)*sculpt_z(x,*lo)+t*sculpt_z(x,*hi)
+    raise ValueError("SCULPT_LANDMARK")
+
+
 def head(skin,covered,hd=False):
     half=[.09,.16,.27,.42,.57,.72,.86,.95,1]
     angles=[math.asin(v) for v in half]+[2.03,2.49,2.86,math.pi]
     angles=[-v for v in angles[::-1]]+[0]+angles
     profile=PROFILE
     if hd:
-        profile=detail.spline([(y,w*(1-.055*gauss(y-1.595,0,.04,1)),d,r) for y,w,d,r in PROFILE],4)
+        profile=SCULPT
         angles=[math.pi*(.74*t+.26*t**3) for t in (i/56 for i in range(-56,57))]
     xyz=[];uv=[];faces=[];n=len(angles)
     for j,(y,w,d,rear) in enumerate(profile):
         for k,a in enumerate(angles):
             x=w*math.sin(a)
-            z=facial_depth(x,y,w,d) if abs(a)<=math.pi/2 else rear*math.cos(a)
+            if hd:
+                z=sculpt_z(x,y,w,d,rear) if abs(a)<=math.pi/2 else (d+rear+(d-rear)*math.cos(a))/2
+            else:z=facial_depth(x,y,w,d) if abs(a)<=math.pi/2 else rear*math.cos(a)
             xyz.extend([x,y,z])
             uv.extend([.5+a/(2*math.pi),(y-1.545)/.278])
             if j and k:
-                if covered and y>1.73 and max(z,xyz[-4])<-.045:continue
+                if covered and not hd and y>1.73 and max(z,xyz[-4])<-.045:continue
                 i=j*n+k
                 faces.extend([i-n-1,i-n,i,i-n-1,i,i-1])
-    for start,y,z,top in [(0,1.544,.036,False),((len(profile)-1)*n,1.823,0,True)]:
+    for start,y,z,top in [(0,1.547 if hd else 1.544,.079 if hd else .036,False),((len(profile)-1)*n,1.823,0,True)]:
         pole=len(xyz)//3
         xyz.extend([0,y,z]);uv.extend([.5,int(top)])
         for i in range(start,start+n-1):
@@ -164,34 +205,53 @@ def patch(parts,key,color,columns,rows,point,mirror=False):
 
 
 def features(parts,skin,iris,open_face,hd=False):
+    depth=fitted_z if hd else surface
     def layer(key,color,n,m,fn,mirror=False):
         patch(parts,key,color,n*4 if hd else n,m*3 if hd else m,fn,mirror)
     if open_face:
         def lips(u,v):
             t=2*u-1;q=abs(t);x=t*.031
+            if hd:
+                x=t*.034
+                bow=.008+.0025*gauss(q-.29,0,.21,1)
+                y=1.612+.0006*math.cos(2*math.pi*q)+(.045+.955*(1-q*q))*((2*v-1)*(bow if v>.5 else .011))
+                return x,y,depth(x,y)+.0009+(.003+.004*math.sin(math.pi*v)**.6+.002*abs(math.sin(v*math.tau)))*(1-q*q)
             bow=.007+.003*math.exp(-((q-.3)/.18)**2)
             y=1.613+.002*q+(.07+.93*(1-q*q))*((v-.5)*2*(bow if v>.5 else .009))
-            return x,y,surface(x,y)+.0015+(.002+.003*abs(math.sin(v*math.tau)))*(1-q*q)
+            return x,y,depth(x,y)+.0015+(.002+.003*abs(math.sin(v*math.tau)))*(1-q*q)
         lip_color={"#734332":"#873F48","#A86545":"#984651","#C58C68":"#A84D57"}.get(skin,"#AC505B")
         layer("lips",lip_color,10,4,lips)
     for sign,side in [(-1,"left"),(1,"right")]:
         def feature(u,v):
-            t=2*u-1;x=sign*(.043+.025*t)
+            t=2*u-1;x=sign*(.043+(.027 if hd else .025)*t)
             arch=max(0,1-t*t)**.72
-            y=1.686+(.0035 if hd else .003)*t+(.0006+(.0098 if hd else .012)*arch)*(2*v-1)*(.72 if v<.5 else 1)
-            return x,y,surface(x,y)+.0025+(.005 if hd else .009)*arch*math.sin(v*math.pi)
+            y=1.686+(.005 if hd else .003)*t+(.0006+(.009 if hd else .012)*arch)*(2*v-1)*(.72 if v<.5 else 1)
+            return x,y,depth(x,y)+.0025+(.005 if hd else .009)*arch*math.sin(v*math.pi)
         layer("eye-"+side,iris,10,4,feature,sign<0)
         def lash(u,v):
             x,y,z=feature(u,1)
+            if hd:
+                x+=sign*.008*u**6
+                y+=v*(.0005+.0035*math.sin(u*2.72))+.005*u**7
+                return x,y,depth(x,y)+.0034
             return x+sign*.005*u**8,y+v*(.0006+.0027*math.sin(u*2.6))+.003*u**6,z+.001
         layer("lash-"+side,"#291829",10,1,lash,sign<0)
         def brow(u,v):
             x=sign*(.015+.061*u)
             y=1.707+.01*math.sin(2.87*u)+.003*u+(.0006+.006*(1-u**2)*(.54+.46*math.sin(u*math.pi)))*(v-.5)
-            return x,y,surface(x,y)+.002
+            if hd:
+                y+=.009*(u-.55)+.002*(v-.5)*(1-u)
+            return x,y,depth(x,y)+.002
         layer("brow-"+side,"#392030",8,1,brow,sign<0)
         def ear(u,v):
             t=2*v-1
+            if hd:
+                # Rounded helix around a recessed concha, tapering to a lobe.
+                b=2*u-1
+                r=math.sqrt(b*b+t*t-b*b*t*t)
+                ridge=.007*gauss(r-.79,0,.14,1)+.005*gauss(b+.24,t-.1,.18,.53)
+                x=.104+.005*t+.011*b*math.sqrt(1-.95*t*t)+ridge-.003*gauss(b,t,.46,.56)
+                return sign*x,1.662+.033*t,-.002-.023*b*math.sqrt(1-.97*t*t)-.009*t+ridge
             x=sign*(.086+.004*t+math.sin(2.12*u)*(.006+.032*math.sqrt(max(0,1-t*t))))
             y=1.661+.038*t
             z=.017-.015*u-.03*u**6+.011*math.sin(u*math.tau+1)*math.cos(t*1.4)
@@ -254,8 +314,8 @@ def anatomy_paint(p):
         w,h=64,32
         def pixel(u,v):
             x=(u-.5)*2;y=(v-.5)*2
-            r=math.hypot(x*2.48,y*.97)
-            if v>.88-.055*u or v<.055:return 2
+            r=math.hypot(x*(2.34 if hd else 2.48),y*(.82 if hd else .97))
+            if v>.88-.055*u or v<(.085 if hd else .055):return 2
             if (x+.14)**2+(y-.35)**2*.19<.009:return 7
             if r<.43:return 3
             if r<.85:return 4 if y>.31 else 6 if y<-.28 else 5
@@ -289,6 +349,10 @@ def anatomy_paint(p):
             return light(.95+.1*gauss(x-.053,v-.5,.04,.42)-.13*gauss(x,v-.53,.014,.46)
                          -.36*gauss(x,v-.38,.012,.045)-.12*gauss(x-.13,v-.5,.041,.4)
                          -.12*abs(2*v-1)**5)
+    elif hd and key=="neck":
+        def pixel(u,v):
+            x=abs(u-.25)
+            return light(1-.18*v**3+.09*gauss(x-.055-.13*v,0,.022,1)-.07*gauss(x-.036,v-.23,.031,.3))
     elif key=="arm":
         def pixel(u,v):
             return light(.93+.12*gauss(u-.25,v-.62,.15,.22)-.17*gauss(u-.25,v-.4,.17,.048)
@@ -358,11 +422,15 @@ def build_character(prompt,values):
         body=[(1.226,.154*width,.11,0,.005)]+body[5:]
     sweep("torso-cuirass",body,cloth,armor,16)
     band("belt-rim",1.067,(.163+waist)*.52,.108,edge,h=.03)
-    sweep("neck-liner",[(1.46,.086,.07,0,0),(1.51,.063,.06,0,0),(1.595,.059,.063,0,.005)],skin)
+    if not hd:sweep("neck-liner",[(1.46,.086,.07,0,0),(1.51,.063,.06,0,0),(1.595,.059,.063,0,.005)],skin)
     if hd:
-        sweep("gorget-rim",[(1.454,.105,.09,0,0),(1.48,.126,.11,0,.002),(1.5,.108,.096,0,0),
-               (1.514,.118,.098,0,0),(1.534,.101,.084,0,-.004),(1.551,.087,.078,0,-.012)],cloth,"silk",12)
-        band("gorget-binding",1.536,.103,.088,edge,0,-.005,h=.004)
+        sweep("neck-liner",[(1.437,.132,.088,0,-.006),(1.459,.096,.071,0,-.009),
+              (1.48,.072,.061,0,-.012),(1.51,.057,.055,0,-.015),
+              (1.541,.053,.055,0,-.014),(1.567,.054,.057,0,-.009),
+              (1.589,.06,.066,0,-.004),(1.611,.069,.073,0,-.003)],skin,n=16)
+        sweep("gorget-rim",[(1.441,.121,.104,0,0),(1.46,.129,.111,0,.002),(1.473,.108,.096,0,0),
+               (1.486,.114,.098,0,-.004),(1.498,.092,.082,0,-.011),(1.502,.077,.07,0,-.012)],cloth,"silk",12)
+        band("gorget-binding",1.495,.1,.089,edge,0,-.01,h=.004)
     else:band("gorget-rim",1.492,.11,.091,edge,h=.032)
     parts.append(head(skin,hair!="bald",hd))
     features(parts,skin,glow,mask=="open",hd)

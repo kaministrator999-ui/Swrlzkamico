@@ -1096,6 +1096,13 @@ def selftest():
     assert center(4,3,1)>center(12,3,1) and center(4,6,2)<center(12,6,2)
     assert len(pieces["face"]["topologyMesh"]["indices"])>36000
     assert len(pieces["hair-ponytail"]["topologyMesh"]["indices"])>27000
+    # Hair removal must reveal a complete skull and a visible throat.
+    assert characters.head("#E8AF94",True,True)==characters.head("#E8AF94",False,True)
+    def heights(key):
+        return pieces[key]["topologyMesh"]["positions"][1::3]
+    assert min(heights("face"))-max(heights("gorget-rim"))>.035
+    assert max(heights("neck-liner"))>min(heights("face"))+.05
+    assert min(heights("hair-fringe-right"))<min(heights("hair-fringe-left"))
     low=characters.build_character("low-poly character","slender duelist ponytail peach lilac purple silver violet open none none tall".split())
     compact,_,_,_=apply(low,trusted_fitted=True)
     assert finish_materials(compact)[0]["triangles"]<5000
