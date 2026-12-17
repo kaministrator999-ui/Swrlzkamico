@@ -108,12 +108,11 @@ def mesh_ellipsoid(center,radii):
         end=(rows-2)*(n+1)+k
         ix.extend((top,k+1,k,bottom,end,end+1))
     return pos,uv,ix
-def mesh_head(center,size,depth):
+def mesh_head(center,size,depth,*,n=40):
     """Continuous bounded anatomical surface; localized depth fields.
     Inspired by the Nyxen contour/depth workflow, not a copy of its mesh.
     Y up, positive Z anterior. Nonuniform latitude sampling near features.
     """
-    n=40
     ys=[-.49,-.47,-.44,-.40,-.36,-.32,-.28,-.24,-.20,-.16,-.12,-.08,-.04,0,.04,.08,.12,.16,.20,.25,.30,.35,.40,.44,.47,.49]
     pos=[];uv=[];ix=[]
     def g(x,y,cx,cy,sx,sy):

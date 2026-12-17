@@ -351,9 +351,9 @@ def produce(prompt,match,*,revision=None,quality=None):
 # Phase-one text-driven refinement uses the SAME isolated renderer and Vision
 # callback as the existing first pass. Checkpoint publication is immutable and
 # always follows actual rendering and review (never a synthetic image).
-MAX_AUTONOMOUS_CHECKPOINTS=4
-MAX_AUTONOMOUS_ATTEMPTS=4
-MAX_AUTONOMOUS_REFINE_SECONDS=210
+MAX_AUTONOMOUS_CHECKPOINTS=12
+MAX_AUTONOMOUS_ATTEMPTS=16
+MAX_AUTONOMOUS_REFINE_SECONDS=3600
 
 class RefinementBudgetExpired(TimeoutError):
     """Stop between expensive stages without discarding a saved checkpoint."""
@@ -427,11 +427,10 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
             return
         review=(dict(packet["qualityReview"]) if resume_packet is not None else (yield from inspect(packet)))
         number=1
-        if resume_packet is not None:
-            number=max(1,int(packet.get("checkpoint",{}).get("number",packet.get("lineage",{}).get("revision",1))))
-        max_checkpoints=number+MAX_AUTONOMOUS_CHECKPOINTS-1
+        # Checkpoint labels are per response. Lineage revision is cumulative.
+        max_checkpoints=MAX_AUTONOMOUS_CHECKPOINTS
         attempts=0
-        deadline=time.monotonic()+(420 if reference_guided else MAX_AUTONOMOUS_REFINE_SECONDS)
+        deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
         halted=False
         while not halted:
             can_refine=(number<max_checkpoints and attempts<MAX_AUTONOMOUS_ATTEMPTS
@@ -463,7 +462,9 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                 break
             improved=False
             retry_hint=""
-            while attempts<MAX_AUTONOMOUS_ATTEMPTS and time.monotonic()<deadline:
+            # Allow up to four alternatives per retained checkpoint.
+            until=min(attempts+4,MAX_AUTONOMOUS_ATTEMPTS)
+            while attempts<until and time.monotonic()<deadline:
                 attempts+=1
                 try:
                     _,replacement=yield from quality(packet,allow_repair=True,review_override=dict(review),steering=(steering+"\n"+retry_hint)[:1000])
@@ -501,6 +502,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         raise ValueError("CHECKPOINT_PACKET_BUDGET")
                     packet,review=latest,candidate_review
                     number+=1
+                    deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
                     improved=True
                     break
                 except RefinementBudgetExpired:
@@ -520,7 +522,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
             if halted:break
             if not improved:
                 yield status("NATIVE_MODEL_REFINEMENT_PENDING","No verified improvement within the bounded revision budget; retained best checkpoint.")
-                yield {"type":"DELTA","text":"Refinement is incomplete. Non-improving candidates were discarded; the last retained checkpoint remains editable.\n"}
+                yield {"type":"DELTA","text":"Refinement is incomplete. No further correction passed review. The last retained checkpoint remains editable.\n"}
                 break
     finally:
         job_finished(request_id,thread_id)

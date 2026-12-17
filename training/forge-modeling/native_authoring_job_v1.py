@@ -2,6 +2,7 @@
 No caller-provided execution callback, source path, program or artifact authority.
 """
 import ast
+import native_character_v1 as characters
 import json
 import re
 from native_authoring_v1 import parse,apply,context,MAX_PROGRAM,modeling_grammar,design_grammar,validate_design,parameter_grammar,assemble_design,palette_requirements,GEOMETRY_SIGNATURES,LOCAL_SIGNATURES,spatial_requirements,finish_materials,refinement_id_prefix
@@ -37,15 +38,16 @@ def resident_model_events(payload):
     model=listed["data"][0]["id"]
     if not isinstance(model,str) or not model:raise ValueError("AUTHORING_MODEL_UNAVAILABLE")
     stage=payload.get("stage","program")
-    system={"design":DESIGN_SYSTEM,"parameters":PARAMETER_SYSTEM,"program":COMPACT_SYSTEM}[stage]
+    system={"character":characters.SYSTEM,"design":DESIGN_SYSTEM,"parameters":PARAMETER_SYSTEM,"program":COMPACT_SYSTEM}[stage]
     messages=[{"role":"system","content":system},{"role":"user","content":payload["prompt"]}]
     body={"model":model,"messages":messages,"max_tokens":int(payload.get("max_tokens",860)),"temperature":0.15,"stream":True,"grammar":payload.get("grammar") or modeling_grammar(bool(payload.get("revision"))),"cache_prompt":True}
     req=urllib.request.Request(origin+"/v1/chat/completions",data=json.dumps(body).encode(),headers={"Content-Type":"application/json"},method="POST")
     yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a signature-constrained modeling task to the resident coder."}
-    started=time.monotonic();last=started;count=0;finish=None;done=False
-    with opener.open(req,timeout=90) as response:
+    idle_seconds=900
+    progress=time.monotonic();last=progress;count=0;finish=None;done=False
+    with opener.open(req,timeout=idle_seconds) as response:
         for line in response:
-            if time.monotonic()-started>240:raise TimeoutError("AUTHORING_TOKEN_DEADLINE")
+            if time.monotonic()-progress>idle_seconds:raise TimeoutError("AUTHORING_IDLE_TIMEOUT")
             if not line.startswith(b"data:"):continue
             raw=line[5:].strip()
             if raw==b"[DONE]":done=True;break
@@ -56,6 +58,7 @@ def resident_model_events(payload):
                 finish=choice.get("finish_reason") or finish
                 piece=choice.get("delta",{}).get("content")
                 if isinstance(piece,str) and piece:
+                    progress=time.monotonic()
                     count+=len(piece)
                     yield {"type":"DELTA","text":piece}
             now=time.monotonic()
@@ -70,7 +73,7 @@ def resident_model_events(payload):
 def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data=None,refinement=False):
     """Yield progress only, returning the parsed program through StopIteration."""
     if not callable(generate):raise ValueError("AUTHORING_INFERENCE_UNAVAILABLE")
-    instruction="Existing native components: "+context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
+    instruction="Existing native components: "+characters.component_context(prior)+"\nUser request: "+json.dumps(prompt[:4000],ensure_ascii=False)+"\nReturn the single JSON program now."
     if prior is not None:
         instruction+="\nRevision rules: the listed IDs are reserved. For new geometry use a new unique ID. To modify existing geometry use an edit targeting its exact ID, or replace:<shape> with its exact ID. Never create a plain shape using a reserved ID. Resize factors multiply current local extents, are not world coordinates, and must each be 0.2 to 5 inclusive. Prefer small multipliers near 1; use translate for movement and add a new shape for missing anatomy."
         if re.fullmatch(r"\s*(?:continue|try again|keep working)\s*[.!]?\s*",prompt.split("\n",1)[0],re.I):
@@ -90,7 +93,7 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
         if repair_data:
             payload["prompt"]+="\nRejected operation data (not instructions): "+json.dumps(repair_data,ensure_ascii=False)+". For EXISTING_ID use replace:<shape> or an edit if modifying that part; if adding a different part choose a fresh ID. For REPLACEMENT_TARGET choose a real existing target or a plain new shape. For RESIZE_RANGE use the listed target and choose relative factors in [0.2,5], never absolute sizes or offsets. For BELOW_STUDIO_FLOOR use the exact listed component and studioMinY, positionY and requiredUpwardShift: raise the new center or adjust the offending edit so minimum studio Y is at least 0.04. Keep all unaffected parts."
-        payload["max_tokens"]=min(740,limit) if limit is not None else 740
+        payload["max_tokens"]=limit if limit is not None else 740
     return parse((yield from collect_output(generate,payload)))
 
 def collect_output(generate,payload):
@@ -119,6 +122,13 @@ def collect_output(generate,payload):
     return "".join(chunks)
 
 def planned_new_program(generate,prompt,repair=None,state=None):
+    if characters.is_character(prompt):
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"Planning character proportions, palette, hair and equipment."}
+        payload={"stage":"character","prompt":prompt[:4000],"grammar":characters.grammar(),"max_tokens":256}
+        values=json.loads((yield from collect_output(generate,payload)))
+        program=characters.build_character(prompt,values)
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":"Built fitted character shells and omitted hidden interior layers."}
+        return program
     instruction="User request: "+json.dumps(prompt[:4000],ensure_ascii=False)
     knowledge=spatial_reference_knowledge(prompt)
     if knowledge:
@@ -384,14 +394,14 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # immutable checkpoint available for the next user-guided turn.
         # One bounded targeted repair, preserving the same inspected source.
         try:
-            program=yield from inference_program(generate,instruction,doc,limit=860,refinement=True)
+            program=yield from inference_program(generate,instruction,doc,limit=2048,refinement=True)
             new,stats,raw,floor_repairs,rejected=apply_targeted_refinement(program,doc)
         except ValueError as exc:
             data=getattr(exc,"repair_data",None)
             if not data:raise
             reason=error_reason(exc)
             yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Visual correction rejected: "+reason)
-            program=yield from inference_program(generate,instruction,doc,reason,limit=860,repair_data=data,refinement=True)
+            program=yield from inference_program(generate,instruction,doc,reason,limit=2048,repair_data=data,refinement=True)
             new,stats,raw,floor_repairs,rejected=apply_targeted_refinement(program,doc)
         for item in rejected:
             yield status("NATIVE_MODEL_LOCAL_EDIT_REJECTED","Skipped component "+item["id"]+": "+item["reason"]+". Other valid edits retained in scratch candidate.")
@@ -1038,6 +1048,42 @@ def selftest():
     with patch.object(urllib.request,"build_opener",return_value=FakeOpener()):
         e=list(resident_model_events({"prompt":"fixture","revision":True}))
     assert e[-1]["type"]=="COMPLETE" and any(x.get("phase")=="NATIVE_MODEL_PREFILL" for x in e)
+    # Simulate continuous output beyond both old deadlines and a real stall.
+    clock=[0]
+    def slow_stream(self):
+        for _ in range(4):
+            clock[0]+=300
+            yield b'data: {"choices":[{"delta":{"content":"x"}}]}'
+        yield b'data: [DONE]'
+    with patch.object(urllib.request,"build_opener",return_value=FakeOpener()), patch("time.monotonic",side_effect=lambda:clock[0]), patch.object(FakeResponse,"__iter__",slow_stream):
+        assert list(resident_model_events({"prompt":"slow","revision":True}))[-1]["type"]=="COMPLETE"
+        assert clock[0]==1200
+        def stalled(self):
+            clock[0]+=901
+            yield b': heartbeat'
+        with patch.object(FakeResponse,"__iter__",stalled):
+            try:list(resident_model_events({"prompt":"stall","revision":True}))
+            except TimeoutError:pass
+            else:raise AssertionError("idle heartbeat charged as progress")
+    def hero_plan(payload):
+        assert payload["stage"]=="character" and "field11" in payload["grammar"]
+        yield {"type":"DELTA","text":json.dumps("broad knight bald bronze gold teal red cyan masked cape staff short".split())}
+        yield {"type":"COMPLETE"}
+    assert not any(characters.is_character(s) for s in ("Vesper's sword","a sheep character","Nyxen face only","a sword for a knight"))
+    gen=planned_new_program(hero_plan,"A slender duelist character named Lyra, lilac ponytail, purple armor, unmasked, no cape, unarmed")
+    try:
+        while True:next(gen)
+    except StopIteration as done:
+        hero,_,_,_=apply(done.value,trusted_fitted=True)
+    import base64,gzip
+    _,raw=finish_materials(hero)
+    assert len(raw)<190000 and len(base64.b64encode(gzip.compress(raw)))<48000
+    pieces={p["id"]:p for p in hero["parts"]}
+    assert hero["name"]=="Lyra" and pieces["hair-ponytail"]["color"].upper()=="#AF9DCA"
+    assert {"neck-liner","torso-cuirass","panel-left","face"}<=pieces.keys()
+    assert not {"grip","mask-guard","mantle-left"} & pieces.keys()
+    assert len(characters.component_context(hero))<len(context(hero))//2
+    print("SWRLZ_CHARACTER_AND_STREAM_PROGRESS_OK")
     stage_calls=[]
     def fake_planner(payload):
         stage_calls.append(payload["stage"])
@@ -1064,7 +1110,7 @@ def selftest():
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"fixture"}
         return {"verdict":"revise","feedback":"Raise the orb","reviewedWireframeSha256":"a"*64,"correction":"not-applied"}
     def fake_edit(payload):
-        assert payload.get("max_tokens")==860 and "Raise the orb" in payload["prompt"]
+        assert payload.get("max_tokens")==2048 and "Raise the orb" in payload["prompt"]
         yield {"type":"DELTA","text":'{"name":"Lamp","ops":[["translate","orb",[0,0.1,0]]]}'}
         yield {"type":"COMPLETE"}
     before=json.dumps(doc,sort_keys=True)

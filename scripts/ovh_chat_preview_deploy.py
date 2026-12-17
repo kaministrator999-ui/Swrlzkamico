@@ -1190,7 +1190,7 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
@@ -1463,6 +1463,11 @@ with sync_playwright() as pw:
         def source(packet):
             import gzip
             return json.loads(gzip.decompress(base64.b64decode(packet["modelGzip"])))
+        hero=native_probe("original-duelist","@render an original tall slender duelist character named Lyra with lilac hair in a high ponytail, purple armor and silver trim, unmasked, no cape, unarmed.","authored",checkpoint_action="stop_next")
+        pieces={p["id"]:p for p in source(hero)["parts"]}
+        if not {"torso-cuirass","face","neck-liner","hair-ponytail","panel-left"}<=pieces.keys() or {"mask-guard","grip","mantle-left"} & pieces.keys() or pieces["hair-ponytail"]["color"].upper()!="#AF9DCA":
+            raise RuntimeError("Custom duelist specification mismatch")
+        print("SWRLZ_NATIVE_CHARACTER_LIVE_OK",flush=True)
         # Cold eligibility is not a completed review. Require a real matching
         # receipt from one or both synthetic native assets, as before.
         if not any(x.get("qualityReview",{}).get("verdict") in ("acceptable","revise")
@@ -1550,7 +1555,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
