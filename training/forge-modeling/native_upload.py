@@ -41,14 +41,10 @@ def station(src):
 
 def ui(src, root):
     if "/* NATIVE_UPLOAD_HOOK */" not in src:
-        anchor = 'const renderConversation = thread => {'
-        src = once(src, anchor, anchor + '''
-        /* NATIVE_UPLOAD_HOOK */
-        messageList.dataset.modelThread=thread?.id||"";''')
         match = re.search(r'(?:const\s+commitDraftFromPrompt\s*=\s*async\s*\(\s*\)\s*=>|async function commitDraftFromPrompt\(\))\s*\{',src)
         if not match:
             raise ValueError("Missing composer")
-        src = once(src,match[0],match[0]+'''
+        src = once(src,match[0],"/* NATIVE_UPLOAD_HOOK */\nwindow.swrlzModelThread=()=>activeThreadId;\n"+match[0]+'''
         const deviceModel=window.swrlzUpload.prepare(prompt,currentThread(),
           typeof selectedImage!=="undefined"&&!!selectedImage ||
           typeof selectedProjectFiles!=="undefined"&&!!selectedProjectFiles.length);

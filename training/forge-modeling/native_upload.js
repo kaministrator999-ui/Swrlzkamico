@@ -15,7 +15,7 @@ let resolveThree;
 const three=new Promise(resolve=>resolveThree=resolve);
 const marker=/^swrlz-local-model:([a-f0-9]{32})$/;
 let pending=null;
-const thread=()=>list.dataset.modelThread||"";
+const thread=()=>window.swrlzModelThread?.()||"";
 const limit=48*1024*1024;
 function database(key,value){
  return new Promise((resolve,reject)=>{

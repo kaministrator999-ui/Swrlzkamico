@@ -31,9 +31,9 @@ jobs:
           canonical=Path("scripts/ovh_vision_runtime.py").read_text()
           assert "if not ready() or available()<7*GIB:" in canonical
           assert "available()<int(3.5*GIB)" in canonical
-          marker="if RESIDENT is None and resident_pid() is None and available()>=int(7.25*GIB) and ready():"
+          marker="if RESIDENT is None and resident_pid() is None and available()>=int(7.125*GIB) and ready():"
           assert canonical.count(marker)==1
-          prior=canonical.replace(marker,marker.replace("7.25*GIB","7.5*GIB"))
+          prior=canonical.replace(marker,marker.replace("7.125*GIB","7.5*GIB"))
           assert patch_vision_capacity_gate(prior,canonical)==canonical
           assert patch_vision_capacity_gate(canonical,canonical)==canonical
           try:
