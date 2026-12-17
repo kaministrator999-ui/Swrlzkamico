@@ -40,6 +40,7 @@ nativeStyle.textContent=`
 .swrlz-native-packet-card button:hover,[data-native-lightbox] button:hover {border-color:#a3dfff;background:#30284a}
 .swrlz-native-packet-card button:focus-visible,[data-native-lightbox] button:focus-visible {outline:2px solid #82dff9;outline-offset:2px}
 .swrlz-native-packet-card button:disabled {opacity:.5;cursor:default}
+.swrlz-native-packet-card .native-texture-warning {color:#ffc6ac;white-space:normal}
 .swrlz-native-packet-card canvas {max-width:100%;height:auto;display:block;cursor:grab;outline:1px solid #9181cb44}
 .swrlz-native-packet-card input {box-sizing:border-box;max-width:100%;font:inherit;font-size:16px;min-height:40px}
 `;

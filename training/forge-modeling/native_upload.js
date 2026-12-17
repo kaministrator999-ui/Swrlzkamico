@@ -113,6 +113,35 @@ function prepare(prompt,current,other){
 }
 window.swrlzUpload={ready:resolveThree,prepare};
 const active=new Map();
+// uvPaintPNG is a legacy field name. Native exports also store JPEG atlases.
+// Read only a bounded header before allocating an image or uploading to WebGL.
+function textureSize(url){
+ const prefix=typeof url==="string"&&/^data:image\/(png|jpeg);base64,/i.exec(url);
+ check(prefix,"Unsupported texture.");
+ const start=prefix[0].length;
+ const bytes=Uint8Array.from(atob(url.slice(start,start+349524)),c=>c.charCodeAt(0));
+ const data=new DataView(bytes.buffer);
+ if(prefix[1].toLowerCase()==="png"){
+  check(data.getUint32(0)===0x89504e47&&data.getUint32(4)===0x0d0a1a0a&&
+    data.getUint32(8)===13&&data.getUint32(12)===0x49484452,"Invalid PNG header.");
+  return [data.getUint32(16),data.getUint32(20)];
+ }
+ check(data.getUint16(0)===0xffd8,"Invalid JPEG header.");
+ for(let i=2;i<bytes.length;){
+  check(bytes[i++]===255,"Invalid JPEG marker.");
+  while(bytes[i]===255)i++;
+  const tag=bytes[i++];
+  if(tag===0xda||tag===0xd9)break;
+  const size=data.getUint16(i);
+  check(size>=2,"Invalid JPEG segment.");
+  if(tag===0xc0||tag===0xc1||tag===0xc2){
+   check(size>=11,"Invalid JPEG frame.");
+   return [data.getUint16(i+5),data.getUint16(i+3)];
+  }
+  i+=size;
+ }
+ throw Error("Unsupported JPEG frame.");
+}
 async function view(card,file,status){
  const [T,doc]=await Promise.all([three,parse(file)]);
  if(!card.isConnected)return;
@@ -141,7 +170,7 @@ async function view(card,file,status){
  };
  active.set(card,dispose);
  try{
- let triangles=0,pixels=0;
+ let triangles=0,pixels=0,missing=0;
  for(const p of doc.parts){
   const m=p.topologyMesh,g=new T.BufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute(m.positions,3));
@@ -155,16 +184,26 @@ async function view(card,file,status){
   const mesh=new T.Mesh(g,mat);meshes.push(mesh);
   mesh.position.fromArray(p.position||[0,0,0]);mesh.rotation.fromArray(p.rotation||[0,0,0]);
   mesh.scale.fromArray(p.scale||[1,1,1]);mesh.visible=p.visible!==false;root.add(mesh);
-  if(p.uvPaintPNG&&numbers(m.uvs)&&m.uvs.length*3===m.positions.length*2){
-   const url=p.uvPaintPNG;
-   check(typeof url==="string"&&/^data:image\/png;base64,iVBORw0KGgo/.test(url),"Unsupported texture.");
-   const header=Uint8Array.from(atob(url.slice(22,54)),c=>c.charCodeAt(0)),dv=new DataView(header.buffer);
-   const w=dv.getUint32(16),h=dv.getUint32(20);pixels+=w*h;
-   check(w<=8192&&h<=8192&&pixels<=24000000,"Texture budget exceeded.");
-   g.setAttribute("uv",new T.Float32BufferAttribute(m.uvs,2));
-   mat.map=await new T.TextureLoader().loadAsync(url);mat.map.colorSpace=T.SRGBColorSpace;
-   if(!card.isConnected){dispose();return}
+  if(p.uvPaintPNG){
+   try{
+    check(numbers(m.uvs)&&m.uvs.length*3===m.positions.length*2,"Invalid UV coordinates.");
+    const [w,h]=textureSize(p.uvPaintPNG);
+    check(w&&h&&w<=8192&&h<=8192&&pixels+w*h<=24000000,"Texture budget exceeded.");
+    pixels+=w*h;
+    const texture=await new T.TextureLoader().loadAsync(p.uvPaintPNG);
+    if(!card.isConnected){texture.dispose();dispose();return}
+    texture.colorSpace=T.SRGBColorSpace;
+    g.setAttribute("uv",new T.Float32BufferAttribute(m.uvs,2));
+    mat.map=texture;
+   }catch{
+    missing++;
+   }
   }
+ }
+ if(missing){
+  const warning=make("div",missing+" texture(s) unavailable. Showing base colors for affected parts.");
+  warning.className="native-texture-warning";
+  card.append(warning);
  }
  const box=new T.Box3().setFromObject(root),pivot=new T.Group();
  root.position.sub(box.getCenter(new T.Vector3()));

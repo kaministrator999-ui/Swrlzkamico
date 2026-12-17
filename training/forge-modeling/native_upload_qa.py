@@ -6,8 +6,10 @@ from playwright.sync_api import sync_playwright
 
 def verify():
     url="http://127.0.0.1:8766/chat/%C2%A7wyrlz/"
+    # White base color ensures the red pixel assertion fails if JPEG decoding falls back.
+    atlas="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAEAAQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCEAKqw/9k="
     doc={"schema":"swyrl-model-atelier-v1","parts":[{"topologyMesh":{
-        "positions":[-1,-1,0,1,-1,0,0,1,0],"indices":[0,1,2]},"color":"#e95735"}]}
+        "positions":[-1,-1,0,1,-1,0,0,1,0],"indices":[0,1,2],"uvs":[0,0,1,0,.5,1]},"color":"#ffffff","uvPaintPNG":atlas}]}
     data=json.dumps(doc).encode()+b" "*300000
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path="/usr/bin/chromium",chromium_sandbox=True,
