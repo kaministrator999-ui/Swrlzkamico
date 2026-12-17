@@ -1,9 +1,9 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync(require('path').join(__dirname,'../runtime/chat_geometry_tools_v11_568.js'),'utf8');
-const common=source.split('/* SE568_SHARED_START */')[1].split('/* SE568_SHARED_END */')[0];
-const host=source.split('/* SE568_HOST_START */')[1].split('/* SE568_HOST_END */')[0];
+const source=fs.readFileSync(require('path').join(__dirname,'../runtime/chat_geometry_tools_se610.js'),'utf8');
+const common=source.split('/* SE610_SHARED_START */')[1].split('/* SE610_SHARED_END */')[0];
+const host=source.split('/* SE610_HOST_START */')[1].split('/* SE610_HOST_END */')[0];
 const ctx=vm.createContext({});
-vm.runInContext(common+'\n globalThis.core=se568GeometryCore;',ctx);
+vm.runInContext(common+'\n globalThis.core=se610GeometryCore;',ctx);
 const k=ctx.core;
 const data={positions:[0,0,0,1,0,0,1,1,0,0,1,0],uvs:[0,0,1,0,1,1,0,1],indices:[0,1,2,0,2,3]};
 assert.equal(k.inspect(data).vertices,4);assert.equal(k.audit(data).triangles,2);
@@ -20,10 +20,10 @@ assert.throws(()=>k.edit(data,[{id:2,position:[0,1,0]}]),/GEOMETRY_EDIT_BREAKS_T
 assert.throws(()=>k.extract(data,[0,0]),/INVALID_GEOMETRY_FACE_IDS/);
 assert.throws(()=>k.compare(data,{...data,indices:[0,2,1,0,2,3]}),/GEOMETRY_CORRESPONDENCE_REQUIRED/);
 const api=vm.createContext({ModelAtelier:{chatGeometryCapabilities:()=>({readableIds:['head'],editableIds:['head']})}});
-vm.runInContext("const se568GeometrySchema='swrlz-native-geometry-v1';const se568GeometryOps=['mesh.inspect','mesh.audit','mesh.extract','mesh.compare','mesh.editVertices'];"+host+"\n globalThis.advertise=se568AdvertiseGeometry;globalThis.validate=se568ValidateGeometry;",api);
+vm.runInContext("const se610GeometrySchema='swrlz-native-geometry-v1';const se610GeometryOps=['mesh.inspect','mesh.audit','mesh.extract','mesh.compare','mesh.editVertices'];"+host+"\n globalThis.advertise=se610AdvertiseGeometry;globalThis.validate=se610ValidateGeometry;",api);
 let context={workspace:'model-atelier',mode:'edit',meshes:[{id:'head'}]};api.advertise(context);
 api.validate({op:'mesh.inspect',id:'head',vertexIds:[1]},context);
 api.validate({op:'mesh.editVertices',id:'head',edits:[{id:2,position:[0,0,0.1]}]},context);
 assert.throws(()=>api.validate({op:'mesh.editVertices',id:'head',edits:[{id:2,position:[0,0,0]}],eval:'evil'},context),/INVALID_GEOMETRY_FIELDS/);
 assert.throws(()=>api.validate({op:'mesh.compare',id:'head',otherId:'not-found'},context),/GEOMETRY_REFERENCE_UNAVAILABLE/);
-console.log('SE568_GEO_CORE_AND_HOST_PASS');
+console.log('SE610_GEO_CORE_AND_HOST_PASS');

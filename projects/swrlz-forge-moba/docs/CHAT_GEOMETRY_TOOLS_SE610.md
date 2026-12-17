@@ -1,4 +1,4 @@
-# SE568 — §Chat native geometry tools
+# SE610 — §Chat native geometry tools
 
 ## Scope and source of truth
 
@@ -7,8 +7,8 @@ typed-operation transport. The Model Atelier project, current editor snapshot,
 renderer, native history, cloud save and schema remain authoritative. It does
 not execute LLM-generated JavaScript or Python.
 
-Source: `runtime/chat_geometry_tools_v11_568.js`, inserted by
-`scripts/delivery_chat_geometry_v11_568.py` through the canonical
+Source: `runtime/chat_geometry_tools_se610.js`, inserted by
+`scripts/delivery_chat_geometry_se610.py` through the canonical
 `scripts/package_static_delivery_v11_552.py`.
 
 ## Supported operations
@@ -44,13 +44,13 @@ JSON document merely because it appears in §C conversation history.
 
 ## Verification
 
-`node --check runtime/chat_geometry_tools_v11_568.js`
+`node --check runtime/chat_geometry_tools_se610.js`
 
-`node tests/chat_geometry_tools_v11_568.cjs`
+`node tests/chat_geometry_tools_se610.cjs`
 
-`python tests/test_chat_geometry_delivery_v11_568.py`
+`python tests/test_chat_geometry_delivery_se610.py`
 
-GitHub Action: `verify-chat-geometry-v11-568.yml`.
+GitHub Action: `verify-chat-geometry-se610.yml`.
 
 The source and synthetic host checks cover topology, bounds, extraction,
 comparison, UV/index preservation, invalid edits, and delivery anchor drift.
@@ -72,6 +72,6 @@ module. Before the established GitHub manual production deployment:
    existing guarded process, invoke the established manual production
    publishing workflow, then verify the actual served module and §C approvals.
 4. Verify standalone `@render` separately; its planner and isolated worker
-   are not modified by the engine-side SE568 changes.
+   are not modified by the engine-side SE610 changes.
 
 Do not describe this source release as live until those gates pass.

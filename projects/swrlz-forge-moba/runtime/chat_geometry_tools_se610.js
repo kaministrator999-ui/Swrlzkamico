@@ -1,8 +1,8 @@
-/* SE568_SHARED_START */
+/* SE610_SHARED_START */
 // Compact typed geometry operations; model bytes never enter the chat context.
-const se568GeometrySchema='swrlz-native-geometry-v1';
-const se568GeometryOps=Object.freeze(['mesh.inspect','mesh.audit','mesh.extract','mesh.compare','mesh.editVertices']);
-const se568GeometryCore=(()=>{
+const se610GeometrySchema='swrlz-native-geometry-v1';
+const se610GeometryOps=Object.freeze(['mesh.inspect','mesh.audit','mesh.extract','mesh.compare','mesh.editVertices']);
+const se610GeometryCore=(()=>{
  'use strict';
  const finite=x=>typeof x==='number'&&Number.isFinite(x);
  const integer=x=>Number.isInteger(x)&&x>=0;
@@ -93,40 +93,40 @@ const se568GeometryCore=(()=>{
  }
  return Object.freeze({check,inspect,audit,extract,compare,edit});
 })();
-/* SE568_SHARED_END */
+/* SE610_SHARED_END */
 
-/* SE568_ATELIER_START */
-const se568OrdinaryPartFields=new Set(['id','name','kind','group','position','rotation','scale','color','material','meshDensity','topologyMesh','runtimeLOD']);
-function se568NativeAllowed(id,write=false){
+/* SE610_ATELIER_START */
+const se610OrdinaryPartFields=new Set(['id','name','kind','group','position','rotation','scale','color','material','meshDensity','topologyMesh','runtimeLOD']);
+function se610NativeAllowed(id,write=false){
  const m=model(),p=partById(id);
  if(!m||!panel||panel.hidden||!p||p.kind!=='topologyMesh'||!checkPart(p)||
   window.SWYRL_ENGINE_WORKSPACES?.usingScratch?.())return false;
- try{se568GeometryCore.check(p.topologyMesh);}catch{return false;}
+ try{se610GeometryCore.check(p.topologyMesh);}catch{return false;}
  if(!write)return true;
  if(playing||simulating||m.rigging||m.wolfRig||m.wolfAnimations||m.sheepAnimations||
-  m.poseFrames?.length||m.poseNeutral||Object.keys(p).some(k=>!se568OrdinaryPartFields.has(k))||
+  m.poseFrames?.length||m.poseNeutral||Object.keys(p).some(k=>!se610OrdinaryPartFields.has(k))||
   se340ModelBridge.inspect().gesture||se350ModelTools.inspect().gesture||se350ModelSurface.inspect().active||
   se390ModelCreate.inspect().pending||se410ModelAccessory.inspect().pending||se430ModelWorkshop.hasGeometryPreview()||
   atelierMeshDrag||atelierComponentDrag||atelierComponentGesture||atelierSculptDrag)return false;
- return se568GeometryCore.audit(p.topologyMesh).valid;
+ return se610GeometryCore.audit(p.topologyMesh).valid;
 }
-function se568NativeCapability(){
- const ids=model()?.parts.filter(p=>se568NativeAllowed(p.id)).map(p=>p.id)||[];
- return {readableIds:ids,editableIds:ids.filter(id=>se568NativeAllowed(id,true))};
+function se610NativeCapability(){
+ const ids=model()?.parts.filter(p=>se610NativeAllowed(p.id)).map(p=>p.id)||[];
+ return {readableIds:ids,editableIds:ids.filter(id=>se610NativeAllowed(id,true))};
 }
-function se568NativeApply(op){
- if(!se568NativeAllowed(op.id))throw Error('GEOMETRY_SOURCE_UNAVAILABLE');
+function se610NativeApply(op){
+ if(!se610NativeAllowed(op.id))throw Error('GEOMETRY_SOURCE_UNAVAILABLE');
  const p=partById(op.id),data=p.topologyMesh;
- if(op.op==='mesh.inspect')return {id:op.id,...se568GeometryCore.inspect(data,op.vertexIds||[])};
- if(op.op==='mesh.audit')return {id:op.id,...se568GeometryCore.audit(data)};
- if(op.op==='mesh.extract')return {id:op.id,region:se568GeometryCore.extract(data,op.faceIds)};
+ if(op.op==='mesh.inspect')return {id:op.id,...se610GeometryCore.inspect(data,op.vertexIds||[])};
+ if(op.op==='mesh.audit')return {id:op.id,...se610GeometryCore.audit(data)};
+ if(op.op==='mesh.extract')return {id:op.id,region:se610GeometryCore.extract(data,op.faceIds)};
  if(op.op==='mesh.compare'){
-  if(!se568NativeAllowed(op.otherId))throw Error('GEOMETRY_REFERENCE_UNAVAILABLE');
-  return {id:op.id,otherId:op.otherId,...se568GeometryCore.compare(data,partById(op.otherId).topologyMesh)};
+  if(!se610NativeAllowed(op.otherId))throw Error('GEOMETRY_REFERENCE_UNAVAILABLE');
+  return {id:op.id,otherId:op.otherId,...se610GeometryCore.compare(data,partById(op.otherId).topologyMesh)};
  }
  if(op.op==='mesh.editVertices'){
-  if(!se568NativeAllowed(op.id,true))throw Error('GEOMETRY_TARGET_PROTECTED');
-  const result=se568GeometryCore.edit(data,op.edits),candidate={...p,topologyMesh:{
+  if(!se610NativeAllowed(op.id,true))throw Error('GEOMETRY_TARGET_PROTECTED');
+  const result=se610GeometryCore.edit(data,op.edits),candidate={...p,topologyMesh:{
    positions:result.data.positions,uvs:[...data.uvs],indices:[...data.indices]}};
   delete candidate.runtimeLOD;
   if(!checkPart(candidate)||!se430MeshOps.audit(candidate.topologyMesh).ok)throw Error('GEOMETRY_CANDIDATE_INVALID');
@@ -137,22 +137,22 @@ function se568NativeApply(op){
  }
  throw Error('UNKNOWN_GEOMETRY_OPERATION');
 }
-/* SE568_ATELIER_END */
+/* SE610_ATELIER_END */
 
-/* SE568_HOST_START */
-function se568AdvertiseGeometry(ctx){
+/* SE610_HOST_START */
+function se610AdvertiseGeometry(ctx){
  if(ctx?.workspace!=='model-atelier'||ctx.mode!=='edit'||!Array.isArray(ctx.meshes))return ctx;
  const native=ModelAtelier.chatGeometryCapabilities?.();
  if(!native)return ctx;
  const sampled=new Set(ctx.meshes.map(row=>row.id));
- ctx.meshGeometryTools={schema:se568GeometrySchema,operations:[...se568GeometryOps],
+ ctx.meshGeometryTools={schema:se610GeometrySchema,operations:[...se610GeometryOps],
   readableIds:native.readableIds.filter(id=>sampled.has(id)),editableIds:native.editableIds.filter(id=>sampled.has(id)),
   limits:{sampleVertices:24,extractFaces:24,editVertices:32,maxVertexDisplacement:1}};
  return ctx;
 }
-function se568ValidateGeometry(op,ctx){
- if(!op||typeof op!=='object'||Array.isArray(op)||!se568GeometryOps.includes(op.op)||
-  ctx.workspace!=='model-atelier'||ctx.mode!=='edit'||ctx.meshGeometryTools?.schema!==se568GeometrySchema||
+function se610ValidateGeometry(op,ctx){
+ if(!op||typeof op!=='object'||Array.isArray(op)||!se610GeometryOps.includes(op.op)||
+  ctx.workspace!=='model-atelier'||ctx.mode!=='edit'||ctx.meshGeometryTools?.schema!==se610GeometrySchema||
   typeof op.id!=='string'||!ctx.meshGeometryTools.readableIds.includes(op.id))throw Error('GEOMETRY_OPERATION_UNAVAILABLE');
  const allowed={
   'mesh.inspect':['op','id','vertexIds'], 'mesh.audit':['op','id'],
@@ -168,4 +168,4 @@ function se568ValidateGeometry(op,ctx){
  if(op.op==='mesh.editVertices'&&(!Array.isArray(op.edits)||!op.edits.length||op.edits.length>32||
   !op.edits.every(e=>e&&Object.keys(e).sort().join(',')==='id,position'&&Number.isInteger(e.id)&&Array.isArray(e.position)&&e.position.length===3&&e.position.every(x=>typeof x==='number'&&Number.isFinite(x)))))throw Error('INVALID_GEOMETRY_EDITS');
 }
-/* SE568_HOST_END */
+/* SE610_HOST_END */

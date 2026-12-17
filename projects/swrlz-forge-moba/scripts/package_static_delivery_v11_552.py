@@ -144,9 +144,9 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
     if len(module)>=MAX_FILE or len(served)>=MAX_FILE:
         raise ValueError("SE565 delivery exceeds file budget")
     receipt["modelingCrownDelivery"] = {"version":"SE566","sourceSha256":digest(wheel),"nativeForgeBridge":True,"workspaceWheelRetained":True,"contextualModelingLauncher":True}
-    # SE568: typed §Chat mesh analysis and bounded native vertex edits.
+    # SE610: typed §Chat mesh analysis and bounded native vertex edits.
     # The canonical sealed source and existing native editor remain authoritative.
-    from delivery_chat_geometry_v11_568 import apply as chat_geometry
+    from delivery_chat_geometry_se610 import apply as chat_geometry
     module, geometry_receipt = chat_geometry(module)
     receipt["chatGeometryDelivery"] = geometry_receipt
 
@@ -185,7 +185,7 @@ html #modelAtelierPanel.se187-modeler-page[data-se475-mounted=true] .atelier-bod
         "sourceModuleSha256": digest(source_module),
         "repairedModuleBytes": len(repaired_module),
         "repairedModuleSha256": digest(repaired_module),
-        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag+SE566-global-context-split+SE567-crown-anchor-stable-touch+SE568-chat-geometry",
+        "deliveryTransform": "esbuild-0.25.12-whitespace-only+SE559-cap-modifiers+SE560-menu-layer+SE561-primitive-cards+SE562-OVH-chat-wheely+SE564-touch-reopen+SE565-modeling-crown-drag+SE566-global-context-split+SE567-crown-anchor-stable-touch+SE610-chat-geometry",
         "moduleBytes": len(module),
         "moduleSha256": digest(module),
         "indexBytes": len(served),
