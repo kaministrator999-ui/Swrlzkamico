@@ -1,5 +1,10 @@
 name: SC-SE model production candidate checks
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'training/forge-modeling/**'
+      - '.github/workflows/sc-se-model-production-v1.yml'
   pull_request:
     paths:
       - 'training/forge-modeling/**'
