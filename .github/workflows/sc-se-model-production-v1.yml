@@ -86,11 +86,11 @@ jobs:
           const exposed=src.replace('let pending=false;','globalThis.testDigest=sha256Bytes; return; let pending=false;');
           assert.notEqual(exposed,src);
           const ctx=vm.createContext({document:{createElement:()=>({}),head:{append(){}}}});vm.runInContext(exposed,ctx);
-          for(const n of [0,1,3,55,56,63,64,65,1000,199999,200000]){
+          for(const n of [0,1,3,55,56,63,64,65,1000,199999,200000,200001,3740627,9000000]){
             const value=crypto.randomBytes(n);
             assert.equal(ctx.testDigest(value),crypto.createHash('sha256').update(value).digest('hex'));
           }
-          assert.throws(()=>ctx.testDigest(new Uint8Array(200001)));
+          assert.throws(()=>ctx.testDigest(new Uint8Array(9000001)),/Digest byte limit/);
           console.log('SWRLZ_NATIVE_PACKET_DIGEST_FALLBACK_OK');
           JS
           node --check training/forge-modeling/native_preview_v1.cjs
