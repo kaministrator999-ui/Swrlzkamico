@@ -27,7 +27,7 @@ def packet(raw, stats):
         "wireframeJpeg": "",
         "modelGzip": base64.b64encode(gzip.compress(raw, mtime=0)).decode(),
         "textureReceipt": {"parts": 0},
-        "previewSha256": "a" * 64,
+        "previewSha256": stats["sha256"],
         "wireframeSha256": "b" * 64,
     }
 
@@ -61,7 +61,11 @@ def run_case(mode=None, steering=False):
         captures.append(revision["stats"]["sha256"])
         yield {"type": "STATUS", "phase": "NATIVE_MODEL_RENDER", "reason": "TEST"}
         return copy.deepcopy(first if len(captures) == 1 else second)
-    def fake_quality(packet_, allow_repair=True, review_override=None, steering=""):
+    def fake_quality(packet_, allow_repair=True, review_override=None, steering="", comparison_baseline=None):
+        if comparison_baseline is not None:
+            assert not allow_repair and comparison_baseline["geometry"]==first["geometry"]
+            return {"comparison":"improved","baselinePreviewSha256":comparison_baseline["previewSha256"],
+                    "candidatePreviewSha256":packet_["previewSha256"]},None
         reviews.append((packet_["geometry"]["sha256"], allow_repair, review_override is not None, steering))
         if not allow_repair:
             verdict = "revise" if packet_["geometry"]["sha256"] == first["geometry"]["sha256"] else "acceptable"
@@ -100,7 +104,7 @@ def run_case(mode=None, steering=False):
         assert packets[1]["lineage"]["parentSha256"] == packets[0]["geometry"]["sha256"]
         assert packets[1]["lineage"]["changedPartIds"]
         if steering:
-            assert reviews[1][3] == "Widen the guard, preserve the blade"
+            assert reviews[1][3].strip() == "Widen the guard, preserve the blade"
     assert controls.checkpoint_control(rid, tid) == {"mode": "", "steer": []}
     assert job.strip_previous_packet(text).count(job.PACKET_START) == 0
     assert len(text.split(job.PACKET_START)) == len(packets) + 1
@@ -114,6 +118,9 @@ def renderer_vision_memory_guard_qa():
     observations=[]
     token=object()
     vision=SimpleNamespace(
+        RESIDENT=None,resident_pid=lambda:None,
+        READY_FILE=SimpleNamespace(exists=lambda:False),
+        BAD_FILE=SimpleNamespace(exists=lambda:False),
         GIB=1024**3,
         lease=lambda wait=0: observations.append(("lease",wait)) or token,
         release=lambda fd: observations.append(("release",fd is token)),
@@ -121,14 +128,15 @@ def renderer_vision_memory_guard_qa():
     def safe_lock():
         return os.open(os.devnull,os.O_RDONLY)
     with patch.dict(sys.modules,{"swrlz_vision_runtime":vision}):
-        with patch.object(job,"acquire_worker",safe_lock):
+        with patch.object(job,"acquire_worker",safe_lock), patch.object(job,"_wait_render_headroom",lambda rt:iter(())):
+            # Pressure appears after admission on both attempts. Each must release its lease.
             try:
                 list(job.capture_native_packet("authored",None))
-            except ValueError as exc:
+            except job.NativeMemoryPressure as exc:
                 assert str(exc)=="NATIVE_RENDER_MEMORY_PRESSURE"
             else:
                 raise AssertionError("Renderer admitted unsafe memory pressure")
-    assert observations==[("lease",2),("release",True)]
+    assert observations==[("lease",2),("release",True)]*2
 
 
 def renderer_failure_diagnostics_qa():
