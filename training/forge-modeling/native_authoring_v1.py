@@ -1009,5 +1009,22 @@ def selftest():
     assert len(model["parts"])==3
     for p in model["parts"]:
         assert p["topologyMesh"]["indices"]
+    # Standalone @render local deformation: preserve source and connectivity.
+    source=copy.deepcopy(doc)
+    target=source["parts"][0]
+    mesh=target["topologyMesh"]
+    center=mesh["positions"][:3]
+    changed,_,_,receipt=apply({"ops":[["deform",target["id"],center,.2,[.02,0,0]]]},source)
+    assert receipt["changedPartIds"]==[target["id"]]
+    assert changed["parts"][0]["topologyMesh"]["indices"]==mesh["indices"]
+    assert changed["parts"][0]["topologyMesh"]["uvs"]==mesh["uvs"]
+    assert changed["parts"][1:]==source["parts"][1:]
+    assert source==doc
+    assert "edit-deform ::=" in modeling_grammar(True)
+    assert "edit-deform ::=" not in modeling_grammar(False)
+    try:apply({"ops":[["deform",target["id"],center,.2,[1,0,0]]]},source)
+    except ValueError as exc:assert str(exc)=="DEFORM_DISPLACEMENT"
+    else:raise AssertionError("unbounded deformation accepted")
+    print("SWRLZ_NATIVE_LOCAL_DEFORM_FIXTURES_OK")
     print("SWRLZ_NATIVE_AUTHORING_PROGRAM_FIXTURES_OK")
 if __name__=="__main__":selftest()
