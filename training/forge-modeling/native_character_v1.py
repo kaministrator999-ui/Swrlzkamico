@@ -76,7 +76,7 @@ def plan(prompt,values):
     if re.search(r"\blong hair\b",s) and "ponytail" not in s:v[2]="long"
     for tone in OPTIONS[3]:
         if re.search(r"\b"+tone+r"[- ](?:skin|complexion)\b",s):v[3]=tone
-    for i,slot in enumerate(("hair|locks|ponytail","armor|armour|robes?|outfit|cuirass","trim|accents?|edges?","eyes?|gems?|crystals?"),4):
+    for i,slot in enumerate((r"hair(?! (?:tips|ends)\b)|locks|ponytail","armor|armour|robes?|outfit|cuirass","trim|accents?|edges?","eyes?|gems?|crystals?"),4):
         m=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:colored )?(?:"+slot+r")\b",s)
         if m:v[i]=m[1]
     return v

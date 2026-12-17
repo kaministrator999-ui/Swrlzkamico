@@ -126,22 +126,41 @@ def hair_mesh(parts,hair,color,edge):
         parts.append(join(locks,"hair-lock-"+side,"Temple layers","Hair",color))
     if hair=="ponytail":
         tail=[]
-        for i in range(14):
-            a=i*2*pi/14
-            x=cos(a);z=sin(a);q=(i%4)/3
-            length=.30+.246*q+.025*cos(i*3.75)
-            tail.append(lock([(0,1.789,-.088,.009),
-                (.029*x,1.838,-.132+.022*z,.025),
-                (.059*x,1.899+.028*z,-.21,.033+.008*q),
-                (.09*x+.021,1.838+.055*z,-.283-.018*q,.046),
-                (.088*x+.06,1.716+.046*z,-.298+.067*z,.043-.008*q),
-                (.086*x+.103,1.86-length*.82,-.25+.06*z,.029),
-                (.132*x+.114,1.85-length,-.225+.085*z,.012),
-                (.178*x+.117,1.869-length+.031*sin(i*4),-.193+.097*z,.0008)],a,steps=5))
+        # Sweep the whole bundle around the turn. A world-Z offset would
+        # switch the inside and outside strands at the apex of the arc.
+        # Each section stores centre, radial spread, tangent angle and width.
+        for i in range(16):
+            phase=i*2*pi/16
+            q=.5+.5*sin(i*2.4)
+            end=1.28+.156*q+.055*sin(phase)
+            fan=.035*cos(phase*3)
+            guide=[
+                (0,1.788,-.083,.011,.74,.013),
+                (0,1.826,-.116,.020,.8,.016),
+                (.002,1.865,-.166,.038,1.12,.021),
+                (.009,1.882,-.222,.049,1.64,.024),
+                (.022,1.862,-.282,.054,2.21,.025),
+                (.039,1.809,-.318,.066,2.80,.028),
+                (.066,1.727,-.329,.075,3.16,.032),
+                (.092,1.625,-.309,.081,3.46,.034),
+                (.108,end+.081,-.262,.091,3.51,.024),
+                (.133+fan,end+.013,-.232,.112,3.98,.010),
+                (.162+fan,end,-.222+.023*sin(i),.131,4.45,.0007)]
+            path=[]
+            for j,(x,y,z,r,angle,w) in enumerate(guide):
+                a=phase+.21*sin(.54*j)+.13*j/10
+                off=r*sin(a)
+                path.append((x+r*cos(a),y+off*sin(angle),z+off*cos(angle),w))
+            # The flat side is tangent to the bundle, so the broad surfaces
+            # overlap while their tapered tips can separate naturally.
+            tail.append(lock(path,phase,steps=5,depth=.60,
+                             axis=(-sin(phase),.68*cos(phase),.73*cos(phase))))
         for i in range(4):
             s=1 if i%2 else -1
-            tail.append(lock([(0,1.824,-.12,.003),(.058*s,1.919,-.18,.011),
-                              (.122*s,1.889,-.26,.009),(.16*s,1.815+.02*i,-.31,.0007)],i))
+            tail.append(lock([(0,1.824,-.12,.003),(.027*s,1.886,-.174,.007),
+                              (.051*s,1.906,-.249,.01),(.078*s,1.843,-.325,.009),
+                              (.089*s+.036,1.757,-.346,.007),
+                              (.126*s+.064,1.668+.029*i,-.302,.0007)],i))
         parts.append(join(tail,"hair-ponytail","Cascading ponytail","Hair",color))
         rows=[]
         for t,r in [(-.022,.052),(-.019,.056),(-.015,.056),(-.012,.05),(.012,.05),(.015,.056),(.019,.056),(.022,.052)]:

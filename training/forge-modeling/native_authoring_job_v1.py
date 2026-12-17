@@ -1071,7 +1071,7 @@ def selftest():
         yield {"type":"DELTA","text":json.dumps("broad knight bald bronze gold teal red cyan masked cape staff short".split())}
         yield {"type":"COMPLETE"}
     assert not any(characters.is_character(s) for s in ("Vesper's sword","a sheep character","Nyxen face only","a sword for a knight"))
-    gen=planned_new_program(hero_plan,"A slender duelist character named Lyra, lilac ponytail with teal tips, bare midriff, purple armor, unmasked, no cape, unarmed")
+    gen=planned_new_program(hero_plan,"A slender duelist character named Lyra, lilac ponytail with teal hair tips, bare midriff, purple armor, unmasked, no cape, unarmed")
     try:
         while True:next(gen)
     except StopIteration as done:
@@ -1087,6 +1087,13 @@ def selftest():
     assert pieces["hair-ponytail"]["group"]=="Fine Strands "+characters.COLORS["teal"]
     assert pieces["face"]["uvPaintSourceW"]==512
     assert pieces["hair-ponytail"]["uvPaintSourceH"]==384
+    assert characters.plan("violet hair tips","slender duelist ponytail peach lilac purple silver violet open none none tall".split())[4]=="lilac"
+    # Around the turn, the upper lock should pass behind the lower lock.
+    tail=pieces["hair-ponytail"]["topologyMesh"]["positions"]
+    def center(lock,section,axis):
+        start=3*(lock*51+section*5)*13
+        return sum(tail[start+axis:start+36:3])/12
+    assert center(4,3,1)>center(12,3,1) and center(4,6,2)<center(12,6,2)
     assert len(pieces["face"]["topologyMesh"]["indices"])>36000
     assert len(pieces["hair-ponytail"]["topologyMesh"]["indices"])>27000
     low=characters.build_character("low-poly character","slender duelist ponytail peach lilac purple silver violet open none none tall".split())
