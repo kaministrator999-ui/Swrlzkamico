@@ -54,6 +54,24 @@ def is_character(prompt):
                 and not re.search(r"\b(?:wolf|sheep|horse|dog|cat|vehicle|building|weapon only|sword only)\b",s))
 
 
+def armor_pair(prompt):
+    colors="|".join(COLORS)
+    return re.search(r"\b("+colors+r") (?:and|with) ("+colors+r") (?:fitted )?(?:armou?r|outfit)\b",prompt.casefold())
+
+
+def direct_plan(prompt):
+    """Skip the planning model only for well-specified duelist builds."""
+    s=prompt.casefold()
+    if not re.search(r"\b(?:duelist|assassin)\b",s) or not is_character(s):return None
+    if re.search(r"\b(?:vesper|corvin|knight|mage|reference|image|random|surprise|infer|choose|except|instead)\b",s):return None
+    colors="|".join(COLORS)
+    if not all(re.search(pattern,s) for pattern in (
+        r"\b(?:slender|athletic|broad)\b",r"\b(?:"+colors+r") (?:high )?ponytail\b",
+        r"\b(?:"+colors+r") (?:fitted )?armou?r\b",r"\b(?:"+colors+r") (?:trim|detailing|accents?)\b",
+        r"\b(?:"+colors+r") eyes?\b",r"\b(?:unarmed|sword|blade|dagger)\b")):return None
+    return plan(prompt,"slender duelist ponytail peach silver black gold cyan open none none average".split())
+
+
 def plan(prompt,values):
     if not isinstance(values,list) or len(values)!=len(OPTIONS) or any(v not in opts for v,opts in zip(values,OPTIONS)):
         raise ValueError("CHARACTER_PLAN")
@@ -76,9 +94,12 @@ def plan(prompt,values):
     if re.search(r"\blong hair\b",s) and "ponytail" not in s:v[2]="long"
     for tone in OPTIONS[3]:
         if re.search(r"\b"+tone+r"[- ](?:skin|complexion)\b",s):v[3]=tone
-    for i,slot in enumerate((r"hair(?! (?:tips|ends)\b)|locks|ponytail","armor|armour|robes?|outfit|cuirass","trim|accents?|edges?","eyes?|gems?|crystals?"),4):
-        m=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:colored )?(?:"+slot+r")\b",s)
+    for i,slot in enumerate((r"hair(?! (?:tips|ends)\b)|locks|ponytail","armor|armour|robes?|outfit|cuirass","trim|detailing|accents?|edges?","eyes?|gems?|crystals?"),4):
+        qualifier={4:"(?:high )?",5:"(?:fitted )?"}.get(i,"")
+        m=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:colored )?"+qualifier+"(?:"+slot+r")\b",s)
         if m:v[i]=m[1]
+    pair=armor_pair(s)
+    if pair:v[5]=pair[1]
     return v
 
 
@@ -145,12 +166,7 @@ SCULPT=smooth_sections([
 
 
 def cheek_relief(x,y):
-    # A soft cheek pad rolls into a short, oblique depression just
-    # outside the lip corner. The fold fades before it reaches the nose.
-    h=y-1.619
-    return (.0052*gauss(x-.052,y-1.653-.25*(x-.052),.029,.024)
-            +.0021*gauss(x-.061,h-.004,.019,.024)
-            -.0033*gauss(x-.045-.24*h,h,.0075,.011))
+    return .0052*gauss(x-.052,y-1.653-.25*(x-.052),.03,.026)
 
 
 def sculpt_z(x,y,w,front,back):
@@ -177,6 +193,43 @@ def fitted_z(x,y):
     raise ValueError("SCULPT_LANDMARK")
 
 
+# Omit these side panels and use their exact perimeter as the final
+# ear loop. Both editable parts undergo the same rounding and height scale.
+EAR_LO,EAR_HI,EAR_FRONT,EAR_BACK=30,70,36,55
+
+
+def skull_x(y,z):
+    for lo,hi in zip(SCULPT,SCULPT[1:]):
+        if lo[0]<=y<=hi[0]:
+            u=(y-lo[0])/(hi[0]-lo[0])
+            _,w,d,r=[a+(b-a)*u for a,b in zip(lo,hi)]
+            x=w*math.sqrt(max(0,1-((2*z-d-r)/(d-r))**2))
+            if z>(d+r)/2:
+                lo_x,hi_x=x,w
+                for _ in range(12):
+                    mid=(lo_x+hi_x)/2
+                    if sculpt_z(mid,y,w,d,r)>z:lo_x=mid
+                    else:hi_x=mid
+                x=(lo_x+hi_x)/2
+            return x
+    raise ValueError("EAR_ROOT")
+
+
+def ear_boundary():
+    lo,hi,a,b=EAR_LO,EAR_HI,EAR_FRONT,EAR_BACK
+    loop=([(j,b) for j in range(lo,hi)]+[(hi,k) for k in range(b,a,-1)]
+          +[(j,a) for j in range(hi,lo,-1)]+[(lo,k) for k in range(a,b)])
+    out=[]
+    for j,k in loop:
+        y,w,d,rear=SCULPT[j]
+        t=k/70
+        angle=math.pi*(.61*t+.39*t**3)
+        x=w*math.sin(angle)
+        z=sculpt_z(x,y,w,d,rear) if angle<=math.pi/2 else (d+rear+(d-rear)*math.cos(angle))/2
+        out.append((x,y,z))
+    return out
+
+
 def head(skin,covered,hd=False):
     half=[.09,.16,.27,.42,.57,.72,.86,.95,1]
     angles=[math.asin(v) for v in half]+[2.03,2.49,2.86,math.pi]
@@ -195,6 +248,8 @@ def head(skin,covered,hd=False):
             xyz.extend([x,y,z])
             uv.extend([.5+a/(2*math.pi),(y-1.545)/.278])
             if j and k:
+                if hd and EAR_LO<j<=EAR_HI and EAR_FRONT<=min(abs(k-70),abs(k-71))<EAR_BACK:
+                    continue
                 if covered and not hd and y>1.73 and max(z,xyz[-4])<-.045:continue
                 i=j*n+k
                 faces.extend([i-n-1,i-n,i,i-n-1,i,i-1])
@@ -262,7 +317,7 @@ def features(parts,skin,iris,open_face,hd=False):
             return x,y,depth(x,y)+.002
         layer("brow-"+side,"#392030",8,1,brow,sign<0)
         if hd:
-            parts.append(detail.ear_shell(sign,side,skin))
+            parts.append(detail.ear_shell(sign,side,skin,ear_boundary(),skull_x))
             continue
         def ear(u,v):
             t=2*v-1
@@ -393,6 +448,8 @@ def build_character(prompt,values):
     build,outfit,hair,tone,hue,base,trim,gem,mask,cape,gear,height=plan(prompt,values)
     skin=dict(umber="#734332",bronze="#A86545",tan="#C58C68",peach="#E8AF94",porcelain="#F3D5C1")[tone]
     hair_color,cloth,edge,glow=[COLORS[x] for x in (hue,base,trim,gem)]
+    pair=armor_pair(prompt)
+    panel_color=COLORS[pair[2]] if pair else cloth
     dark="#241F32"
     width,waist={"slender":(.91,.105),"athletic":(1,.123),"broad":(1.19,.158)}[build]
     scale={"short":.91,"average":1,"tall":1.09}[height]
@@ -537,7 +594,7 @@ def build_character(prompt,values):
                 a=nc*j+k
                 tri=[a,a+nc,a+1,a+1,a+nc,a+nc+1]
                 ids.extend(tri if sign>0 else tri[::-1])
-        parts.append(part("panel-"+side,"Turned split panel","Garments",pts,tex,ids,cloth,armor))
+        parts.append(part("panel-"+side,"Turned split panel","Garments",pts,tex,ids,panel_color,armor))
         cord("binding-"+side,[row[-1] for row in rows],.008,edge)
         if cape=="cape":
             limb("mantle",[(.374,.026,.011,.197,-.28),(.547,.147,.024,.149,-.251),

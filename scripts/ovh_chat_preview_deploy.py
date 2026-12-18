@@ -1286,7 +1286,9 @@ while True:
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
-        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py"),
+                        *(["--render-feed"] if b"NATIVE_RENDER_FEED_V1" not in originals[ui] else [])],
+                       cwd=PREVIEW,check=True,timeout=590)
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
         # Check compatibility anchors on the exact published bytes before model inference.
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",

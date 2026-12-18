@@ -428,12 +428,18 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
         review=(dict(packet["qualityReview"]) if resume_packet is not None else (yield from inspect(packet)))
         number=1
         # Checkpoint labels are per response. Lineage revision is cumulative.
-        max_checkpoints=MAX_AUTONOMOUS_CHECKPOINTS
+        # Give new character builds one reviewed correction by default.
+        # Explicit extended sessions and continuations retain the full budget.
+        from native_character_v1 import is_character
+        quick=(resume_packet is None and not reference_guided and is_character(prompt)
+               and not re.search(r"\b(?:deep|extended|thorough|multiple passes|until approved|keep improving|iterate|iterative)\b",prompt,re.I))
+        max_attempts=1 if quick else MAX_AUTONOMOUS_ATTEMPTS
+        max_checkpoints=2 if quick else MAX_AUTONOMOUS_CHECKPOINTS
         attempts=0
         deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
         halted=False
         while not halted:
-            can_refine=(number<max_checkpoints and attempts<MAX_AUTONOMOUS_ATTEMPTS
+            can_refine=(number<max_checkpoints and attempts<max_attempts
                         and time.monotonic()<deadline)
             packet["qualityReview"]=review
             packet["visualReview"]="vision-"+review["verdict"]
@@ -463,7 +469,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
             improved=False
             retry_hint=""
             # Allow up to four alternatives per retained checkpoint.
-            until=min(attempts+4,MAX_AUTONOMOUS_ATTEMPTS)
+            until=min(attempts+4,max_attempts)
             while attempts<until and time.monotonic()<deadline:
                 attempts+=1
                 try:

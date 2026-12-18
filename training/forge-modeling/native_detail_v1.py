@@ -344,27 +344,43 @@ def auricle(b,t):
     return height,shade,.068+.16*bowl+.074*lobe
 
 
-def ear_shell(sign,side,skin):
-    # Concentric rings roll behind the helix into the head. The open
-    # attachment is buried beneath the scalp to avoid an internal cap.
-    n=64
+def ear_shell(sign,side,skin,boundary,skull_x):
+    # Match every boundary vertex with a radial sample. Roll the rear
+    # cartilage inward while the front fans smoothly into the temple.
+    n=len(boundary)
     xyz=[];uv=[];indices=[]
-    def vertex(b,t,inset,s):
-        h=auricle(b,t)[0]-inset
-        x=.105+.005*t+.012*b*(1+.2*t)+h+.005*exp(-3*(b*b+t*t))
-        z=-.003-.009*t-.020*b*(1+.26*t)+.61*h
-        xyz.extend((sign*x,1.662+.034*t,z))
-        uv.extend((.5+s*b,.5+s*t))
-    vertex(0,0,0,0)
-    rings=[(i/28,0) for i in range(1,29)]+[(.99,.003),(.93,.008),(.84,.016),(.72,.027),(.56,.039)]
-    for j,(r,inset) in enumerate(rings):
-        for i in range(n):
-            a=2*pi*i/n
-            vertex(r*cos(a),r*sin(a),inset,.44 if not inset else (.44+.01*(j-27))/r)
-            u=1+j*n+i;v=1+j*n+(i+1)%n
-            indices.extend([0,u,v] if not j else [u-n,u,v,v,v-n,u-n])
+    def vertex(x,y,z,u,v):
+        xyz.extend((sign*x,y,z))
+        uv.extend((.5+u,.5+v))
+    def point(b,t):
+        h=auricle(b,t)[0]
+        return (.106+.005*t+.009*b*(1+.2*t)+h+.005*exp(-3*(b*b+t*t)),
+                1.662+.034*t,-.003-.009*t-.020*b*(1+.18*t)+.61*h)
+    vertex(*point(0,0),0,0)
+    for j in range(1,40):
+        for i,(X,Y,Z) in enumerate(boundary):
+            a=math.atan2((Y-1.662)/.034,(-Z-.003-.265*(Y-1.662))/.020)
+            b,t=cos(a),sin(a)
+            if j<=28:
+                r=j/28
+                x,y,z=point(r*b,r*t)
+                radius=.44*r
+            else:
+                x,y,z=point(b,t)
+                u=(j-28)/11
+                dist=math.hypot(Y-y,Z-z)
+                blend=min(1,u*dist/.014)
+                f=blend*blend*(3-2*blend)
+                y+=(Y-y)*u
+                z+=(Z-z)*u
+                x+=(skull_x(y,z)-x)*f
+                if j==39:x,y,z=X,Y,Z
+                radius=.44+.055*blend
+            vertex(x,y,z,radius*b,radius*t)
+            u=1+(j-1)*n+i;v=1+(j-1)*n+(i+1)%n
+            indices.extend([0,u,v] if j==1 else [u-n,u,v,v,v-n,u-n])
     if sign<0:indices.reverse()
-    return part("ear-"+side,"Sculpted ear "+side,"Anatomy",xyz,uv,indices,skin)
+    return part("ear-"+side,"Fitted ear "+side,"Anatomy",xyz,uv,indices,skin)
 
 
 @lru_cache(maxsize=8)
@@ -378,6 +394,9 @@ def ear_png(c):
         for i in range(w):
             b=((i+.5)/w-.5)/.44;t=(.5-(j+.5)/h)/.44
             _,f,warm=auricle(b,t)
+            blend=min(1,max(0,(math.hypot(b,t)-1)*10))
+            f+=(.952-f)*blend
+            warm*=1-blend
             for k,v in enumerate(c):
                 value=min(255,round(v*f*(1+warm*(.09,-.46,-.36)[k])))
                 raw.append((value-prev[k])%256);prev[k]=value

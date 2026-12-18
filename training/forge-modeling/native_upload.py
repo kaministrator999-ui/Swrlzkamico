@@ -51,6 +51,7 @@ def ui(src, root):
         if(deviceModel===false)return false;''')
         anchor='messageId:userMessageId,assistantMessageId,'
         src=once(src,anchor,anchor+'...(deviceModel?{nativeUpload:await deviceModel(activeThreadId)}:{}),')
+    src=render_progress(src)
     start='<!-- native-upload-start -->'
     end='<!-- native-upload-end -->'
     if start in src:
@@ -67,3 +68,132 @@ def ui(src, root):
     bindings=",".join(k+":"+names[k] for k in re.findall(r"\bT\.(\w+)",js) if k in names)
     snippet=start+'<script>'+js+'</script><script type="module">'+vendor+'\nwindow.swrlzUpload.ready({'+bindings+'});</script>'+end
     return once(src,"</body>",snippet+"</body>")
+
+
+FEED=r'''/* NATIVE_RENDER_FEED_V1 */
+const renderFeed=(()=>{
+  let active=null;
+  const stages={
+    EXPLICIT_RENDER:"I received the render instructions.",
+    DESIGN:"I’m planning proportions and materials.",
+    DIRECT:"I’m building the mesh directly from your character description.",
+    DESIGN_OK:"I’ve built the component layout.",
+    LOADING:"I’m checking the modeling service.",
+    PREFILL:"I’m submitting the geometry request.",
+    CONSTRUCTION:"I’m constructing the mesh.",
+    PAINTING:"I’m generating UV textures.",
+    MATERIALS:"I’ve prepared the textures.",
+    MEMORY_WAIT:"I’m waiting for renderer memory.",
+    MEMORY_SERIALIZE:"I’m freeing memory for the renderer.",
+    BUILD:"I’m opening the renderer.",
+    RENDER:"I’m capturing the model views.",
+    WIREFRAME_READY:"I’ve captured the wireframe.",
+    TEXTURE_UPLOAD:"I’m uploading the textures.",
+    MATERIAL_VIEWS:"I’m rendering the material views.",
+    VISION_ADMISSION:"I’m waiting for visual review capacity.",
+    VISION_REVIEW:"I’m inspecting the rendered views.",
+    VISION_RESULT:"I’ve received the visual review.",
+    VISION_REPAIR:"I’m preparing a correction from the review.",
+    CHECKPOINT:"I’m delivering the saved checkpoint.",
+    AUTONOMOUS_CONTINUE:"I’m rendering a proposed correction.",
+    VISION_COMPARE:"I’m comparing the revision with the saved model.",
+    REGRESSION_REJECTED:"I’ve kept the previous checkpoint.",
+    FAILED:"The renderer reported a failure."
+  };
+  async function follow(id,thread){
+    active?.abort();
+    const controller=active=new AbortController();
+    let last=Date.now(),note="Request accepted. Waiting for a renderer update.",text="",safe="",ended=false;
+    const current=()=>active===controller && stationGeneration?.requestId===id && stationGeneration.threadId===thread;
+    function show(){
+      if(!current() || stationGeneration.terminal){controller.abort();return;}
+      if(activeThreadId!==thread)return;
+      const g=stationGeneration;
+      if(safe && (!g.text || safe.startsWith(g.text)) && safe!==g.text){
+        g.text=safe;
+        renderStationGeneration();
+      }
+      const row=document.querySelector(".station-live-message");
+      if(!row)return;
+      let box=row.querySelector(".native-render-update");
+      if(!box){
+        box=document.createElement("div");box.className="native-render-update";
+        box.setAttribute("role","status");
+        box.style.cssText="padding:10px 14px;color:#ddf9ff;background:#0b2039e8;border-radius:14px;margin:6px 0;white-space:pre-wrap";
+        row.prepend(box);
+      }
+      const age=Math.floor((Date.now()-last)/1000);
+      const value=age<30?note:note+"\nNo new render milestone for "+age+"s. "+(age>=90?"The request may be stalled. Check the activity log or use Stop.":"");
+      if(box.textContent!==value)box.textContent=value;
+    }
+    const tick=setInterval(show,1000);
+    try{
+      show();
+      const response=await fetch("/api/lalm_station/stream?requestId="+encodeURIComponent(id),
+        {credentials:"same-origin",cache:"no-store",signal:controller.signal});
+      if(!response.ok)throw Error("stream unavailable");
+      const reader=response.body.getReader(),decoder=new TextDecoder();
+      let pending="",packet=false;
+      while(current()&&!ended){
+        const {value,done}=await reader.read();
+        pending+=decoder.decode(value,{stream:!done});
+        const lines=pending.split("\n");pending=done?"":lines.pop();
+        for(const line of lines){
+          if(!line.trim())continue;
+          let e;try{e=JSON.parse(line)}catch{continue}
+          if(!current() || (e.requestId&&e.requestId!==id))continue;
+          if(e.type==="STATUS" && /^NATIVE_MODEL_/.test(e.phase)){
+            const key=e.phase.slice(13);
+            let update=stages[key];
+            if(key==="DECODING" && /^Authoring geometry program; \d+ characters generated\.$/.test(e.reason))update=e.reason;
+            if(update && update!==note){last=Date.now();note=update}
+          }
+          if(e.type==="DELTA"&&typeof e.text==="string"){
+            text+=e.text;
+            if(e.text.includes("```swrlz-native-packet"))packet=true;
+            if(packet && text.endsWith("\n```\n"))packet=false;
+            if(!packet)safe=text;
+          }
+          if(["COMPLETE","COMPLETED","FAILED","CANCELLED"].includes(e.type)){
+            ended=true;show();
+            stationGeneration.terminal=true;stationGeneration.terminalType=e.type;
+            renderStationGeneration();break;
+          }
+        }
+        if(done)break;
+        if(!ended)show();
+      }
+    }catch{ /* Station synchronization remains active if streaming disconnects. */ }
+    finally{
+      clearInterval(tick);
+      if(current()){
+        const box=document.querySelector(".station-live-message .native-render-update");
+        if(ended||stationGeneration.terminal)box?.remove();
+        else if(box)box.textContent="Live updates disconnected. Checking saved activity. No duplicate request sent.";
+        scheduleStationSync(0);
+      }
+      controller.abort();
+    }
+  }
+  return follow;
+})();
+/* END_NATIVE_RENDER_FEED */
+'''
+
+
+def render_progress(src):
+    # Repair a legacy export where the snapshot assignment was accidentally
+    # commented out by literal slash-n separators.
+    src=re.sub(r"// Keep the last completed Station generation[^\n]*?stationGeneration=syncedGeneration;",
+               lambda m:m[0].replace(r"\n","\n"),src)
+    begin="/* NATIVE_RENDER_FEED_V1 */"
+    end="/* END_NATIVE_RENDER_FEED */"
+    if begin in src:
+        return src[:src.index(begin)]+FEED+src[src.index(end)+len(end):].lstrip("\n")
+    anchor="/* NATIVE_UPLOAD_HOOK */"
+    src=once(src,anchor,FEED+anchor)
+    match=re.search(r'if\s*\(accepted\.requestId\s*!==\s*requestId\)\s*throw new Error\("SEND_ACK_REQUEST_MISMATCH"\);',src)
+    if not match:raise ValueError("Render acknowledgement hook drift")
+    return once(src,match[0],match[0]+r'''
+          if(/^@render\b/i.test(text) && !deviceModel && stationGeneration?.requestId===requestId)
+            void renderFeed(requestId,stationGeneration.threadId);''')

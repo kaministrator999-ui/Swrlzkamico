@@ -125,7 +125,11 @@ def planned_new_program(generate,prompt,repair=None,state=None):
     if characters.is_character(prompt):
         yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"Planning character proportions, palette, hair and equipment."}
         payload={"stage":"character","prompt":prompt[:4000],"grammar":characters.grammar(),"max_tokens":256}
-        values=json.loads((yield from collect_output(generate,payload)))
+        values=characters.direct_plan(prompt)
+        if values is None:
+            values=json.loads((yield from collect_output(generate,payload)))
+        else:
+            yield {"type":"STATUS","phase":"NATIVE_MODEL_DIRECT","reason":"Building the mesh directly from the specified character proportions and palette."}
         program=characters.build_character(prompt,values)
         mode="Detailed" if characters.detail.high_detail(prompt) else "Low-poly"
         yield {"type":"STATUS","phase":"NATIVE_MODEL_DESIGN_OK","reason":mode+" character built with hollow surfaces and fitted layers."}
@@ -461,6 +465,7 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
                     floor_repairs=[]
                     doc,stats,raw,changes=apply(program,old,trusted_fitted=old is None,
                         refinement=old is not None and is_continuation(prompt),floor_repairs=floor_repairs)
+                    yield status("NATIVE_MODEL_PAINTING","Preparing UV textures for the validated geometry.")
                     stats,raw=finish_materials(doc,old)
                     if old is not None and not any(changes[k] for k in ("changedPartIds","addedPartIds","removedPartIds")):raise ValueError("NO_EFFECT")
                     # Preflight the actual inline packet source budget; keep room for its preview.
@@ -551,11 +556,17 @@ def visible_steps(events):
         "NATIVE_MODEL_REFERENCE_KNOWLEDGE":"Retrieve relevant spatial construction knowledge",
         "NATIVE_MODEL_REFERENCE_ANALYSIS":"Inspect uploaded reference views",
         "NATIVE_MODEL_REFERENCE_VIEWS":"Identify reference view boundaries",
-        "NATIVE_MODEL_DESIGN":"Plan component layout",
+        "NATIVE_MODEL_DIRECT":"Building geometry directly from your character description",
+        "NATIVE_MODEL_DESIGN":"Planning proportions and materials",
+        "NATIVE_MODEL_LOADING":"Checking the modeling service",
+        "NATIVE_MODEL_PREFILL":"Sending the modeling task",
+        "NATIVE_MODEL_MEMORY_WAIT":"Waiting for renderer memory",
+        "NATIVE_MODEL_MEMORY_SERIALIZE":"Freeing memory before rendering",
+        "NATIVE_MODEL_PAINTING":"Preparing UV textures for the validated geometry",
         "NATIVE_MODEL_DESIGN_OK":"Component layout validated",
         "NATIVE_MODEL_CONSTRUCTION":"Construct native geometry",
         "NATIVE_MODEL_PROGRAM_OK":"Validate editable mesh",
-        "NATIVE_MODEL_MATERIALS":"Prepare UV materials",
+        "NATIVE_MODEL_MATERIALS":"UV textures prepared",
         "NATIVE_MODEL_BUILD":"Open isolated native renderer",
         "NATIVE_MODEL_RENDER":"Capture wireframe and material views",
         "NATIVE_MODEL_WIREFRAME_READY":"Wireframe captured",
@@ -1066,6 +1077,10 @@ def selftest():
             try:list(resident_model_events({"prompt":"stall","revision":True}))
             except TimeoutError:pass
             else:raise AssertionError("idle heartbeat charged as progress")
+    test_prompt='Create an original female assassin named Aelith with a slender athletic physique, silver ponytail, black and violet fitted armor, gold detailing, luminous cyan eyes and a sword. Inspect and improve her proportions and geometry.'
+    assert characters.direct_plan(test_prompt)=="athletic duelist ponytail peach silver black gold cyan open none blade average".split()
+    assert characters.direct_plan("design an original assassin")==None
+    assert characters.armor_pair(test_prompt)[2]=="violet"
     def hero_plan(payload):
         assert payload["stage"]=="character" and "field11" in payload["grammar"]
         yield {"type":"DELTA","text":json.dumps("broad knight bald bronze gold teal red cyan masked cape staff short".split())}
@@ -1090,10 +1105,15 @@ def selftest():
     assert pieces["ear-left"]["uvPaintSourceH"]==224
     assert pieces["ear-right"]["uvPaintPNG"]==pieces["ear-left"]["uvPaintPNG"]
     left,right=[pieces["ear-"+side]["topologyMesh"] for side in ("left","right")]
+    # Every ear root vertex lies on the matching head perimeter.
+    xyz=lambda m:list(zip(*[m["positions"][i::3] for i in range(3)]))
+    skull=set(xyz(pieces["face"]["topologyMesh"]))
+    for ear in (left,right):
+        assert set(xyz(ear)[-len(characters.ear_boundary()):])<=skull
     assert left["indices"]==right["indices"][::-1]
     assert left["positions"][::3]==[-x for x in right["positions"][::3]]
-    assert len(left["indices"])>12000 and len(pieces["face"]["topologyMesh"]["indices"])>80000
-    assert characters.cheek_relief(.045,1.619)<0<characters.cheek_relief(.052,1.653)
+    assert len(left["indices"])>24000 and len(pieces["face"]["topologyMesh"]["indices"])>75000
+    assert all(characters.cheek_relief(x/1000,y/1000)>=0 for x in range(30,65) for y in range(1600,1655))
     assert characters.fitted_z(.045,1.619)==characters.fitted_z(-.045,1.619)
     assert pieces["hair-ponytail"]["uvPaintSourceH"]==384
     assert characters.plan("violet hair tips","slender duelist ponytail peach lilac purple silver violet open none none tall".split())[4]=="lilac"
@@ -1144,7 +1164,7 @@ def selftest():
     assert stage_calls==["design","parameters"] and doc["parts"][1]["color"]=="#18C969"
     progress=list(visible_steps(iter([{"type":"DELTA","text":"Starting.\n\n"},{"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"fixture"},{"type":"STATUS","phase":"NATIVE_MODEL_DESIGN","reason":"duplicate"},{"type":"STATUS","phase":"NATIVE_MODEL_CONSTRUCTION","reason":"fixture"},{"type":"DELTA","text":"Finished."},{"type":"COMPLETE"}])))
     visible="".join(e.get("text","") for e in progress)
-    assert visible.count("Plan component layout")==1 and "- Construct native geometry" in visible and "\n\nFinished." in visible
+    assert visible.count("Planning proportions and materials")==1 and "- Construct native geometry" in visible and "\n\nFinished." in visible
     # A real review receipt may drive one edit of a disposable candidate;
     # it must not misrepresent whether the final candidate was re-reviewed.
     def fake_review(prompt,packet):
