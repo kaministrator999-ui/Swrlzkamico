@@ -1794,6 +1794,13 @@ def main():
              ui:model_production["patch_ui_v2"](patch_ui(originals[ui].decode())).encode()}
     for p,data in updates.items():
         if p.suffix==".py": ast.parse(data.decode())
+    import sys
+    helper_dir=SOURCE/"training/forge-modeling"
+    sys.path.insert(0,str(helper_dir))
+    import native_upload
+    updates[ui]=native_upload.ui(updates[ui].decode(),helper_dir).encode()
+    if b"200*1024*1024" not in updates[ui] or b"200 MiB" not in updates[ui]:
+        raise RuntimeError("Native upload limit missing in candidate HTML")
     assert b"SC_SE_NATIVE_ACK_V2" in updates[TARGET] and b"SC_SE_NATIVE_ACK_V2" in updates[ui]
     print("SWRLZ_SC_SE_NATIVE_ACK_PATCH_OK",flush=True)  # Activity labels are revision-tolerant; acknowledgment remains required.
     changed=[]
@@ -1811,6 +1818,12 @@ def main():
         probe('code','Write a Python function double(x) that returns x multiplied by 2. Return only code.','code')
         probe('math','Hey §wyrlz, what is 2 + 2?','math')
         probe('native_model_ack','Create a native §E cube model. Give a one-sentence construction recipe only.',None,expect_native_ack=True)
+        with urllib.request.urlopen("http://127.0.0.1:8766/chat/%C2%A7wyrlz/",timeout=15) as response:
+            live=response.read()
+        if b"200*1024*1024" not in live or b"200 MiB" not in live:
+            raise RuntimeError("Native upload limit missing in served HTML")
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
+        print("SWRLZ_NATIVE_UPLOAD_LIVE_OK",flush=True)
         import http.cookiejar,uuid
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())), 'ovh-conversation-'+str(uuid.uuid4()))
         probe('social','Hello §wyrlz!','social',session)
