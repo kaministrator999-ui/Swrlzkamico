@@ -57,7 +57,8 @@ def verify():
 
 
 def verify_render(browser):
-    import base64,time
+    import time
+    from native_packet_ui_qa import emit_screenshot
     # Fresh guest session with no prior models, account or uploaded files.
     page=browser.new_page(viewport={"width":412,"height":915},service_workers="block")
     page.route("**/*",lambda r:r.continue_() if r.request.url.startswith("http://127.0.0.1:8766/") else r.abort())
@@ -82,7 +83,8 @@ def verify_render(browser):
     receipt("worker-progress")
     def screenshot(stage):
         data=page.screenshot(type="jpeg",quality=63)
-        if len(data)<90000:print("SWRLZ_NATIVE_WORKER_QA_JPEG "+base64.b64encode(data).decode(),file=sys.stderr,flush=True)
+        if len(data)>=90000 or not emit_screenshot("SWRLZ_NATIVE_WORKER_QA_JPEG",data):
+            receipt(stage+"-screenshot-unavailable")
     page.locator(".native-render-update").first.scroll_into_view_if_needed()
     screenshot("progress")
     card=page.locator('.swrlz-native-packet-card[data-verified="true"]').first

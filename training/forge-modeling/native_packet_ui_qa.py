@@ -7,6 +7,27 @@ from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
 
+def emit_screenshot(tag, data, *, fd=2, timeout=10):
+    """Handle partial writes and backpressure on the deployment log pipe."""
+    import os
+    import select
+    import time
+    pending=memoryview(tag.encode("ascii")+b" "+base64.b64encode(data)+b"\n")
+    deadline=time.monotonic()+timeout
+    while pending:
+        left=deadline-time.monotonic()
+        if left<=0 or not select.select([], [fd], [], left)[1]:
+            return False
+        try:
+            written=os.write(fd,pending[:4096])
+        except BlockingIOError:
+            continue
+        if not written:
+            return False
+        pending=pending[written:]
+    return True
+
+
 def check_composer(ctx,html):
     # Execute the exact deployed composer handler in an isolated browser
     # fixture with the send callback replaced by a local counter.
@@ -131,13 +152,13 @@ def main():
                 check_composer(ctx,deployed)
                 check_stop_gate(ctx,deployed)
             screen=page.screenshot(type="jpeg",quality=60,timeout=5000,full_page=True)
-            if len(screen)<120000:print("SWRLZ_NATIVE_PACKET_UI_QA_JPEG "+base64.b64encode(screen).decode(),file=sys.stderr,flush=True)
+            if len(screen)<120000:emit_screenshot("SWRLZ_NATIVE_PACKET_UI_QA_JPEG",screen)
         except Exception:
             try:
                 state=page.evaluate("""()=>({encoding:document.characterSet,secure:isSecureContext,subtle:!!globalThis.crypto?.subtle,decompress:typeof DecompressionStream,card:document.querySelector('[data-native-packet]')?.dataset.verified||null,reason:document.querySelector('[data-native-packet] small')?.textContent||null,scanError:document.querySelector('pre code')?.dataset.nativeError||null,packetLength:document.querySelector('pre code')?.textContent.length||0})""")
                 print("SWRLZ_NATIVE_PACKET_UI_FAILURE "+json.dumps({"state":state,"pageErrors":errors[:5]}),file=sys.stderr,flush=True)
                 data=page.screenshot(type="jpeg",quality=50,timeout=5000)
-                if len(data)<120000:print("SWRLZ_NATIVE_PACKET_UI_FAILURE_JPEG "+base64.b64encode(data).decode(),file=sys.stderr,flush=True)
+                if len(data)<120000:emit_screenshot("SWRLZ_NATIVE_PACKET_UI_FAILURE_JPEG",data)
             except Exception as exc:
                 print("SWRLZ_NATIVE_PACKET_UI_DIAGNOSTIC_FAILED "+type(exc).__name__,file=sys.stderr,flush=True)
             raise
