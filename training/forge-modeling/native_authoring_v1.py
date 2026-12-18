@@ -235,7 +235,7 @@ def refinement_id_prefix(prior_ids):
     while any(v.startswith("add"+str(n)+"-") for v in ids):n+=1
     return "add"+str(n)+"-"
 
-def modeling_grammar(revision=False,prior_ids=None):
+def modeling_grammar(revision=False,prior_ids=None,*,slots=MAX_PARTS):
     """GBNF constrains the existing llama-server at decode time.
     Derive every operation's arity from the exact interpreter signature.
     Numeric and topological semantics are still checked by apply().
@@ -286,7 +286,8 @@ outline ::= "[" ws vec2 "," ws vec2 "," ws vec2 ("," ws vec2){0,9} "]" ws
         stem=refinement_id_prefix(ids)
         defs.append("existing-id ::= ("+" | ".join(lit(v) for v in ids)+") ws")
         prefix=prefix.replace('op ("," ws op){0,8}','slot-1',1)
-        for slot in range(1,MAX_PARTS+1):
+        if not 1<=slots<=MAX_PARTS:fail("INVALID_SLOT_COUNT")
+        for slot in range(1,slots+1):
             suffix=str(slot);id_rule="new-id-"+suffix
             defs.append(id_rule+" ::= "+json.dumps('"'+stem+suffix+"-")+' [A-Za-z0-9_-]{1,32} '+json.dumps('"')+" ws")
             choices=list(shared)
@@ -295,7 +296,7 @@ outline ::= "[" ws vec2 "," ws vec2 "," ws vec2 ("," ws vec2){0,9} "]" ws
                 defs.append(rule(name,kind,(("id",id_rule),)+(BASE_SIGNATURE+GEOMETRY_SIGNATURES[kind])[1:]))
                 choices.append(name)
             defs.append("operation-"+suffix+" ::= "+" | ".join(choices))
-            tail=' ("," ws slot-'+str(slot+1)+')?' if slot<MAX_PARTS else ""
+            tail=' ("," ws slot-'+str(slot+1)+')?' if slot<slots else ""
             defs.append("slot-"+suffix+" ::= operation-"+suffix+tail)
         return prefix+"\n".join(defs)+"\n"
     return prefix+"op ::= "+" | ".join(names)+"\n"+"\n".join(defs)+"\n"
@@ -888,6 +889,8 @@ def selftest():
     else:raise AssertionError("Unspecified tube direction silently invented")
     print("SWRLZ_NATIVE_TUBE_PATH_FIXTURES_OK")
     scoped=modeling_grammar(True,["base","orb","trim","add1-1-head"])
+    compact=modeling_grammar(True,["head","neck"],slots=4)
+    assert "slot-4 ::= operation-4" in compact and "slot-5" not in compact
     assert "slot-32 ::= operation-32" in scoped and "edit-remove ::=" not in scoped
     assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("replace-box ::="))
     assert "existing-id" in next(l for l in scoped.splitlines() if l.startswith("edit-resize ::="))

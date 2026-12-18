@@ -2,6 +2,7 @@
 No caller-provided execution callback, source path, program or artifact authority.
 """
 import ast
+from native_job_controls_v1 import native_http
 import native_character_v1 as characters
 import json
 import re
@@ -45,7 +46,7 @@ def resident_model_events(payload):
     yield {"type":"STATUS","phase":"NATIVE_MODEL_PREFILL","reason":"Submitting a signature-constrained modeling task to the resident coder."}
     idle_seconds=900
     progress=time.monotonic();last=progress;count=0;finish=None;done=False
-    with opener.open(req,timeout=idle_seconds) as response:
+    with native_http(opener,req,timeout=idle_seconds) as response:
         for line in response:
             if time.monotonic()-progress>idle_seconds:raise TimeoutError("AUTHORING_IDLE_TIMEOUT")
             if not line.startswith(b"data:"):continue
@@ -86,8 +87,9 @@ def inference_program(generate,prompt,prior,repair=None,*,limit=None,repair_data
     if prior is not None and (refinement or is_continuation(prompt)):
         ids=[p["id"] for p in prior["parts"]]
         stem=refinement_id_prefix(ids)
-        payload["grammar"]=modeling_grammar(True,ids)
-        payload["prompt"]+="\nUse as many coordinated operations as the existing 32-operation, token and mesh budgets permit. New geometry in operation slot N uses IDs beginning "+stem+"N- (replace N with that operation's one-based position). Replace or edit only a listed existing ID. No removal or editing newly added IDs in this batch. bounds are local; studioBounds already include position and are the actual studio bounds. For NEW geometry use studio coordinates; for REPLACEMENT use existing local coordinates, retaining its position. Every part must have minimum studio Y >= 0.04 (for ellipsoid center Y minus Y radius; for box center Y minus half height; for tube include radius). For ground-contact parts use studio Y 0.04 for the bottom, not the center. Align adjoining components using studioBounds. The compiler repairs floor penetration of edited geometry by minimum upward translation; plan joint placement accurately rather than relying on correction. Correct the actual placement, not unrelated geometry."
+        payload["grammar"]=modeling_grammar(True,ids,slots=4 if refinement else 32)
+        payload["prompt"]+=("\nAddress one priority defect with 1 to 4 coordinated edits. End the JSON as soon as the correction is complete." if refinement else "\nUse the coordinated operations needed within the 32-operation budget.")
+        payload["prompt"]+=" New geometry in operation slot N uses IDs beginning "+stem+"N- (replace N with that operation's one-based position). Replace or edit only a listed existing ID. No removal or editing newly added IDs in this batch. bounds are local; studioBounds already include position and are the actual studio bounds. For NEW geometry use studio coordinates; for REPLACEMENT use existing local coordinates, retaining its position. Every part must have minimum studio Y >= 0.04 (for ellipsoid center Y minus Y radius; for box center Y minus half height; for tube include radius). For ground-contact parts use studio Y 0.04 for the bottom, not the center. Align adjoining components using studioBounds. The compiler repairs floor penetration of edited geometry by minimum upward translation; plan joint placement accurately rather than relying on correction. Correct the actual placement, not unrelated geometry."
     if limit is not None:payload["max_tokens"]=limit
     if repair:
         payload["prompt"]+="\nPrevious candidate failed: "+repair+". Correct that error; keep the requested design, use fewer tokens and simpler valid geometry. Return the complete corrected JSON."
@@ -272,7 +274,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         start=time.monotonic();last=start;chunks=[];length=0;terminal=False
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Inspecting uploaded reference pixels with resident Vision." if reference_only else "Reviewing the actual wireframe and finished native views with resident Vision."}
-        with opener.open(req,timeout=90 if reference_only else 60) as response:
+        with native_http(opener,req,timeout=90 if reference_only else 60) as response:
             for line in response:
                 now=time.monotonic()
                 if now-start>(240 if reference_only else 120) or rt.available()<3*rt.GIB or (cold is not None and cold.poll() is not None):raise TimeoutError("VISION_REVIEW_BUDGET")

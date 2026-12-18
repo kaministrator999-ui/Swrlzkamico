@@ -158,6 +158,86 @@ def install(router, route="/api/lalm_station/native-model-control"):
     router.add_api_route(route, control, methods=["POST"], name="native-model-checkpoint-control")
 
 
+
+# Scope blocking native HTTP reads to the Station object already authorized by
+# /cancel. Request IDs alone can be reused across unrelated browser sessions.
+from contextvars import ContextVar
+_current = ContextVar("native_station_generation",default=None)
+_sockets = {}
+
+def station_events(events,session,rid):
+    iterator=iter(events)
+    try:
+        while True:
+            g=session.get("activeGeneration")
+            if not g or g.get("requestId")!=rid:return
+            if g.get("cancelRequested"):
+                yield {"type":"STATUS","phase":"CANCEL_REQUESTED"}
+                return
+            token=_current.set(g)
+            try:
+                try:event=next(iterator)
+                except StopIteration:return
+                except Exception:
+                    if not g.get("cancelRequested"):raise
+                    event={"type":"STATUS","phase":"CANCEL_REQUESTED"}
+            finally:_current.reset(token)
+            yield event
+    finally:
+        close=getattr(iterator,"close",None)
+        if close:close()
+
+def interrupt_native(g):
+    import socket
+    with _lock:
+        sock=_sockets.get(id(g))
+        if sock is not None:
+            try:sock.shutdown(socket.SHUT_RDWR)
+            except OSError:pass
+
+from contextlib import contextmanager
+
+@contextmanager
+def native_http(opener,req,timeout):
+    """Only the local coder and Vision POST streams use this handler."""
+    import http.client
+    g=_current.get()
+    if g is None:
+        with opener.open(req,timeout=timeout) as response:yield response
+        return
+    class Connection(http.client.HTTPConnection):
+        def connect(self):
+            super().connect()
+            with _lock:
+                if g.get("cancelRequested"):
+                    self.close()
+                    raise InterruptedError("Stop requested")
+                _sockets[id(g)]=self.sock
+    class Handler(urllib.request.HTTPHandler):
+        def http_open(self,request):
+            return self.do_open(Connection,request)
+    try:
+        local=urllib.request.build_opener(urllib.request.ProxyHandler({}),Handler())
+        with local.open(req,timeout=timeout) as response:yield response
+    finally:
+        with _lock:_sockets.pop(id(g),None)
+
+def retained_text(text):
+    from swrlz_native_job import PACKET_START,PACKET_END
+    end=0
+    while True:
+        start=text.find(PACKET_START,end)
+        if start<0:break
+        close=text.find(PACKET_END,start+len(PACKET_START))
+        if close<0:break
+        try:
+            packet=json.loads(text[start+len(PACKET_START):close])
+            if packet.get("schema")!="swrlz-native-production-packet-v1":break
+        except (ValueError,AttributeError):break
+        end=close+len(PACKET_END)
+    if not end:return ""
+    return text[:end]+"\nStopped at your request. The last complete model is available above.\n"
+
 def patch_station(source: str) -> str:
     if _MARKER in source:
         return source

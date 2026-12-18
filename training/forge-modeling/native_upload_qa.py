@@ -52,6 +52,38 @@ def check_viewport(page,data,jpeg):
     print('SWRLZ_NATIVE_WORKER_TRACE {"case":"checkpoint-viewport","zoom":true,"rotate":true}',flush=True)
 
 
+def check_reading(browser):
+    # Exercise shipped interaction code without sending or cancelling a real job.
+    from native_upload import READING,STOP
+    page=browser.new_page(viewport={"width":393,"height":740})
+    try:
+        page.set_content('<button id="stopButton">Stop</button><div id="chatViewport" style="overflow:auto;height:300px"><div id="body"></div></div>')
+        page.evaluate("""()=>{
+          const chatViewport=document.querySelector('#chatViewport'),stopButton=document.querySelector('#stopButton');
+          let activeThreadId="a",followLatest=true,jumpLatest={},stationGeneration={requestId:"qa",threadId:"a"};
+          const scheduleStationSync=()=>{},renderAssistantContent=(n,t)=>n.textContent=t;
+          let sent=[];
+          const fetch=async(path,opts)=>{sent.push([path,JSON.parse(opts.body).requestId]);return {ok:true,json:async()=>({ok:true,requestId:'qa',state:'CANCEL_REQUESTED'})}};
+        """+READING+STOP+r"""
+          const body=document.querySelector('#body');
+          const first="\x60\x60\x60swrlz-native-packet\n{}\n\x60\x60\x60\n";
+          checkpointBody(body,first,"qa");
+          const keep=body.firstChild;
+          keep.style.height="1000px";
+          chatViewport.scrollTop=240;
+          chatViewport.dispatchEvent(new WheelEvent('wheel',{deltaY:-90}));
+          checkpointBody(body,first+"More progress","qa");
+          if(!reading()||followLatest||keep!==body.firstChild||chatViewport.scrollTop!==240)throw Error('Reading position changed');
+          releaseReading();
+          if(reading())throw Error('Jump blocked');
+          stopButton.click();
+          if(sent.length!==1||sent[0][0]!=="/api/lalm_station/cancel"||sent[0][1]!=="qa")throw Error('Stop request mismatch');
+          window.confirmed=()=>stationGeneration.cancelRequested;
+        }""")
+        page.wait_for_function("window.confirmed()",timeout=3000)
+    finally:page.close()
+
+
 def verify():
     url="http://127.0.0.1:8766/chat/%C2%A7wyrlz/"
     # White base color ensures the red pixel assertion fails if JPEG decoding falls back.
@@ -98,6 +130,7 @@ def verify():
         assert second.value.ok and second.value.request.post_data_json["nativeUpload"]==payload["nativeUpload"]
         card.nth(1).wait_for()
         verify_texture(1)
+        check_reading(browser)
         check_viewport(page,data,atlas.split(",")[1])
         card.last.screenshot(path=str(Path.cwd()/"native-upload-qa.png"))
         browser.close()
