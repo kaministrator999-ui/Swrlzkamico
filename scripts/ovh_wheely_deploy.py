@@ -124,8 +124,10 @@ def main():
         ("ui",original.decode(),r"scrollTop|scrollTo\(|followLatest|stickTo|autoScroll|jumpToLatest|stationGeneration\s*=|stopButton\.|[Cc]ancelGeneration|/cancel|renderStationGeneration\s*=|assistant[Bb]ody\.innerHTML|[Bb]ody\.innerHTML|syncedGeneration|stopPath|stopStation"),
         ("station",(ROOT/"station.py").read_text(),r"cancel|CANCEL|event_source|^def .*generat|^def .*stream|^async def .*stream|^def .*finish|^def .*worker")]:
         for i,line in enumerate(src.splitlines()):
-            if len(line)<350 and re.search(pattern,line) and not re.search(r"password|authorization|cookie|secret|bearer|token",line,re.I):
-                print("CHAT_HOOK",kind,i+1,line.strip()[:230])
+            n=i+1
+            relevant=(kind=="ui" and (2735<=n<=2761 or 2808<=n<=2830 or 2961<=n<=2990 or 3305<=n<=3340 or 3376<=n<=3392 or re.search(r"(?:cancel|stopButton|scrollToLatest|scrollIntoView|anchorResponse|innerHTML=render|scheduleStationSync\()",line,re.I))) or (kind=="station" and (1174<=n<=1184 or 1359<=n<=1379 or 1737<=n<=1748 or 674<=n<=701))
+            if relevant and len(line)<520 and not re.search(r"password|authorization|cookie|secret|bearer|token|data:image",line,re.I):
+                print("CHAT_HOOK",kind,n,line.strip()[:350])
     node=subprocess.check_output([BROWSER,"-I","-c","from playwright._impl._driver import compute_driver_executable; print(compute_driver_executable()[0])"],text=True).strip()
     for block in re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>",candidate.decode(),re.I):
         if block.strip():
