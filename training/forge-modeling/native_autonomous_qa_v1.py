@@ -47,7 +47,7 @@ def collect(events):
     return stream, "".join(event.get("text", "") for event in stream if event.get("type") == "DELTA")
 
 
-def run_case(mode=None, steering=False):
+def run_case(mode=None, steering=False, rejects=0):
     first, second, source, replacement = fixture()
     captures = []
     reviews = []
@@ -76,9 +76,10 @@ def run_case(mode=None, steering=False):
                 "correction": "not-applied" if verdict == "revise" else "not-needed"
             }, None
         assert review_override["verdict"] == "revise"
+        if review_override['attempt']<=rejects:return review_override,None
         return review_override, replacement
         yield
-    with patch.object(job, "capture_native_packet", fake_capture):
+    with patch.object(job, "capture_native_packet", fake_capture), patch.object(job.time,"sleep",lambda seconds:None):
         events, text = collect(job.produce_autonomous("Create ornate sword", source, fake_quality, rid, tid))
     control_events = [e.get("phase") for e in events if e.get("type") == "STATUS"]
     cp_events = [e for e in events if e.get("phase") == "NATIVE_MODEL_CHECKPOINT"]
@@ -98,7 +99,8 @@ def run_case(mode=None, steering=False):
         assert packets[0]["qualityReview"]["verdict"] == "revise"
     else:
         assert len(packets) == 2 and len(captures) == 2
-        assert len(reviews) == 3 and not reviews[0][1] and reviews[1][1] and not reviews[2][1]
+        assert sum(r[1] for r in reviews)==rejects+1 and not reviews[-1][1]
+        assert control_events.count("NATIVE_MODEL_REGRESSION_REJECTED")==rejects
         assert packets[0]["qualityReview"]["verdict"] == "revise"
         assert packets[1]["qualityReview"]["verdict"] == "acceptable"
         assert packets[1]["lineage"]["parentSha256"] == packets[0]["geometry"]["sha256"]
@@ -164,10 +166,27 @@ def renderer_failure_diagnostics_qa():
     assert native_source.count('vision_rt.available()<int(3*vision_rt.GIB)')>=2
 
 
+def character_design_qa():
+    from native_character_v1 import design,check_fit
+    plan="slender duelist ponytail peach silver black gold cyan open none none average".split()
+    prompt="short heavyset female knight with curly lilac hair, violet eyes, no mask, no cape, unarmed"
+    for seed in range(20):
+        choices,style,_,_=design(prompt,plan,seed)
+        assert choices[:2]==["broad","knight"] and style=="curly"
+        assert choices[4]=="lilac" and choices[7:]==["violet","open","none","none","short"]
+        assert design(prompt,plan,seed)==design(prompt,plan,seed)
+    assert len({design("female assassin",plan,i)[1] for i in range(20)})>=4
+    try:check_fit({"face":{}},{"parts":[{"id":"face"},{"id":"stray"}]})
+    except ValueError as exc:assert str(exc)=="UNREQUESTED_PART"
+    else:raise AssertionError("unexpected component accepted")
+
+
 def main():
+    character_design_qa()
     renderer_vision_memory_guard_qa()
     renderer_failure_diagnostics_qa()
     assert run_case() == 2
+    assert run_case(rejects=17) == 2
     assert run_case("pause_next") == 1
     assert run_case("stop_next") == 1
     assert run_case(steering=True) == 2

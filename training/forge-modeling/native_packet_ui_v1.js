@@ -219,8 +219,8 @@ function render(code){
  // Checkpoint controls are attached only to the current owner-verified
  // request by the Station endpoint. Old renders remain viewable/downloadable.
  const cp=p.checkpoint;
- if(cp&&Number.isInteger(cp.number)&&cp.number>=1&&cp.number<=12){
-   const heading=el("strong","Checkpoint "+cp.number+" / "+cp.maxCheckpoints);
+ if(cp&&Number.isSafeInteger(cp.number)&&cp.number>=1){
+   const heading=el("strong",cp.resumed?"Restored starting model":"Checkpoint "+cp.number+(cp.continuous?"":" / "+cp.maxCheckpoints));
    panel.insertBefore(heading,wire?wireLabel:finishLabel);
    const quality=p.qualityReview||{};
    const feedback=el("div");

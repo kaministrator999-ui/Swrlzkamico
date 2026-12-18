@@ -14,7 +14,7 @@ Hollowing here means omitting hidden surfaces during generation. The cuirass rep
 
 ## Refinement
 
-After capture, Vision can request a targeted correction. Re-render and compare before promoting a checkpoint. Pause and stop act at checkpoint boundaries. If review is unavailable, retain the draft and report its status. A response allows 12 checkpoints, 16 attempts overall and four attempts per checkpoint. The one-hour refinement window resets after promotion. Geometry inference allows 15 minutes of inactivity and refreshes on content. Corrections allow 2048 tokens each. Vision, memory, JSON size and renderer protections still apply.
+After capture, Vision can request a targeted correction. Re-render and compare before promoting a checkpoint. Pause and stop act at checkpoint boundaries. After four rejected attempts or an unavailable review, retain the verified model and recheck it with a delay of up to 60 seconds. An expired one-hour attempt can retry. There is no checkpoint or attempt count cutoff. A successful review completes the job. The stream still depends on a running worker and connection. Initial validation failures can occur before a checkpoint exists. Geometry inference allows 15 minutes of inactivity and refreshes on content. Corrections allow 2048 tokens each. Vision, memory, JSON size and renderer protections still apply.
 
 Run native_authoring_job_v1.py for character and slow-stream fixtures, then native_autonomous_qa_v1.py for the checkpoint and control cases. The deployment probe stops after the first verified character packet and checks the requested inclusions and exclusions.
 
@@ -31,3 +31,6 @@ A new full-body humanoid request uses smooth spline profiles, a dense face and s
 The crown's UVs converge at the gathering point. The asymmetric fringe, temple layers and ponytail have length-based UVs. Their 192 × 384 RGB paint follows each strand and the face uses a 512 × 256 skin map. Rolled seams, layered shoulder guards, individual glove fingers and a folded collar provide additional silhouette detail. The shared posture remains upright.
 
 The model limit is 9,000,000 decoded bytes with up to 100,000 vertices and 64 parts. The message carries the complete compressed source, with a 2,600,000 byte packet limit. Native checks verify the geometry hash on restore and download. The browser acceptance test uses the detailed character for its JSON download. Large models use more bandwidth and storage, and each retained checkpoint includes its own geometry.
+
+
+New original character builds sample a design once per request. Use seed 42 to repeat procedural choices with the same initial plan. The inferred plan can still vary. Named studies and reference prompts skip random styling. Explicit supported features take precedence. Bobs, braids, buns, waves and curls use mesh changes. Body proportions, garment panels and shoulder profiles share measurements. These are fitted templates with a finite palette. Automatic fitted corrections preserve component identities and UVs, then require a changed capture and a positive visual comparison. Restoring a prior model does not count as a new edit.

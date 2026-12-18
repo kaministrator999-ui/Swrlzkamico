@@ -351,8 +351,7 @@ def produce(prompt,match,*,revision=None,quality=None):
 # Phase-one text-driven refinement uses the SAME isolated renderer and Vision
 # callback as the existing first pass. Checkpoint publication is immutable and
 # always follows actual rendering and review (never a synthetic image).
-MAX_AUTONOMOUS_CHECKPOINTS=12
-MAX_AUTONOMOUS_ATTEMPTS=16
+REVIEW_BATCH=4
 MAX_AUTONOMOUS_REFINE_SECONDS=3600
 
 class RefinementBudgetExpired(TimeoutError):
@@ -375,9 +374,13 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
               and quality.get("reviewedWireframeSha256")==packet.get("wireframeSha256"))
     review_label="render and Vision analysis" if reviewed else "render (Vision review not verified)"
     yield status("NATIVE_MODEL_CHECKPOINT",
-        "Checkpoint "+str(number)+"/"+str(max_checkpoints)+" saved after "+review_label+": "+
+        ("Restored starting model" if packet["checkpoint"].get("resumed") else "Checkpoint "+str(number))+" · "+review_label+": "+
         str(g["parts"])+" parts, "+str(g["triangles"])+" triangles; "+verdict+".")
-    prose=("**Checkpoint "+str(number)+"** · Native §E JSON geometry and actual captured views. "+
+    changes=packet.get("lineage",{}).get("changedPartIds",[])
+    heading="Checkpoint "+str(number)
+    if packet["checkpoint"].get("resumed"):heading="Restored starting model · no new edits yet"
+    elif changes:heading+=" · Changed "+", ".join(changes[:6])+(" and more" if len(changes)>6 else "")
+    prose=("**"+heading+"** · Native §E JSON geometry and actual captured views. "+
            str(g["parts"])+" editable parts; "+str(g["triangles"])+" triangles. "+
            "Vision: "+verdict+". "+
            (("Next geometry correction: "+feedback+". ") if feedback and verdict=="revise" else "")+
@@ -392,6 +395,7 @@ def refinement_improved(review,comparison,baseline,candidate):
     """A changed mesh is not evidence of an improved mesh."""
     return (review.get("verdict") in ("revise","acceptable")
             and review.get("reviewedWireframeSha256")==candidate.get("wireframeSha256")
+            and baseline.get("previewSha256")!=candidate.get("previewSha256")
             and comparison.get("comparison")=="improved"
             and comparison.get("baselinePreviewSha256")==baseline.get("previewSha256")
             and comparison.get("candidatePreviewSha256")==candidate.get("previewSha256")
@@ -427,27 +431,17 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
             return
         review=(dict(packet["qualityReview"]) if resume_packet is not None else (yield from inspect(packet)))
         number=1
-        # Checkpoint labels are per response. Lineage revision is cumulative.
-        # Give new character builds one reviewed correction by default.
-        # Explicit extended sessions and continuations retain the full budget.
-        from native_character_v1 import is_character
-        quick=(resume_packet is None and not reference_guided and is_character(prompt)
-               and not re.search(r"\b(?:deep|extended|thorough|multiple passes|until approved|keep improving|iterate|iterative)\b",prompt,re.I))
-        max_attempts=1 if quick else MAX_AUTONOMOUS_ATTEMPTS
-        max_checkpoints=2 if quick else MAX_AUTONOMOUS_CHECKPOINTS
-        attempts=0
-        deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
         halted=False
         while not halted:
-            can_refine=(number<max_checkpoints and attempts<max_attempts
-                        and time.monotonic()<deadline)
+            restored=resume_packet is not None and number==1
+            max_checkpoints=number
             packet["qualityReview"]=review
             packet["visualReview"]="vision-"+review["verdict"]
-            packet["checkpoint"]={"number":number,"maxCheckpoints":max_checkpoints,
+            packet["checkpoint"]={"number":number,"maxCheckpoints":max_checkpoints,"continuous":True,"resumed":restored,
                 "requestId":request_id if isinstance(request_id,str) else "",
                 "threadId":thread_id if isinstance(thread_id,str) else "",
                 "state":("accepted" if review["verdict"]=="acceptable" else
-                         "refining" if can_refine and review["verdict"]=="revise" else "needs-refinement"),
+                         "refining" if review["verdict"]=="revise" else "needs-refinement"),
                 "refinementPending":review["verdict"]!="acceptable",
                 "sourceSha256":packet["geometry"]["sha256"]}
             yield status("NATIVE_MODEL_READY","Native source, wireframe, and four material captures verified; checkpoint "+str(number)+".")
@@ -462,20 +456,53 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
             if review["verdict"]=="acceptable":
                 yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The retained rendered checkpoint passed Vision inspection.")
                 break
-            if not can_refine or review["verdict"]!="revise":
-                yield status("NATIVE_MODEL_REFINEMENT_PENDING","Quality is not approved; retained checkpoint and defects remain available.")
-                yield {"type":"DELTA","text":"Refinement is incomplete. The last retained checkpoint remains editable.\n"}
-                break
-            improved=False
+            attempts=0
             retry_hint=""
-            # Allow up to four alternatives per retained checkpoint.
-            until=min(attempts+4,max_attempts)
-            while attempts<until and time.monotonic()<deadline:
+            tried=set()
+            while not halted:
+                if (attempts and attempts%REVIEW_BATCH==0) or review["verdict"]!="revise":
+                    wait=min(60,2**min(6,1+attempts//REVIEW_BATCH))
+                    yield status("NATIVE_MODEL_RETRY","Keeping checkpoint "+str(number)+". Rechecking the saved render in "+str(wait)+" seconds.")
+                    for elapsed in range(wait):
+                        time.sleep(1)
+                        if (elapsed+1)%10==0:yield status("NATIVE_MODEL_RETRY_WAIT","Waiting to recheck the retained render.")
+                        decision=checkpoint_control(request_id,thread_id)
+                        if decision["mode"] in ("pause_next","stop_next"):
+                            halted=True
+                            yield status("NATIVE_MODEL_PAUSED" if decision["mode"]=="pause_next" else "NATIVE_MODEL_STOPPED","Saved checkpoint retained.")
+                            break
+                        steering=(steering+"\n"+"\n".join(decision.get("steer",[]))).strip()[-800:]
+                    if halted:break
+                    review=yield from inspect(packet)
+                    if review["verdict"]=="acceptable":
+                        packet["qualityReview"]=review
+                        packet["visualReview"]="vision-acceptable"
+                        packet["checkpoint"].update(state="accepted",refinementPending=False)
+                        yield {"type":"DELTA","text":"The retained checkpoint passed reinspection. Its geometry is unchanged.\n\n"}
+                        yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The retained render passed reinspection.")
+                        halted=True
+                        break
+                    if review["verdict"]!="revise":
+                        attempts+=REVIEW_BATCH
+                        continue
+                    retry_hint="Reassess the visible defects from a different angle."
                 attempts+=1
+                deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
+                defects=review.get("defects",[])
+                target=defects[(attempts-1)%len(defects)] if defects else review.get("feedback","")
+                proposal=dict(review,attempt=attempts)
+                if attempts>1:proposal["feedback"]=str(target)[:220]
+                yield status("NATIVE_MODEL_RETRY","Trying correction "+str(attempts)+" against checkpoint "+str(number)+".")
+                replacement=fingerprint=None
                 try:
-                    _,replacement=yield from quality(packet,allow_repair=True,review_override=dict(review),steering=(steering+"\n"+retry_hint)[:1000])
+                    _,replacement=yield from quality(packet,allow_repair=True,review_override=proposal,steering=(steering+"\n"+retry_hint)[:1000])
                     require_refinement_time(deadline)
                     if replacement is None:raise ValueError("NO_VALID_CORRECTION")
+                    fingerprint=replacement.get("stats",{}).get("sha256")
+                    if fingerprint:
+                        if fingerprint in tried or fingerprint==packet["geometry"]["sha256"]:raise ValueError("DUPLICATE_CANDIDATE")
+                        if len(tried)>=128:tried.clear()
+                        tried.add(fingerprint)
                     yield status("NATIVE_MODEL_AUTONOMOUS_CONTINUE","Rendering a targeted candidate revision.")
                     latest=yield from capture_native_packet("authored",replacement)
                     require_refinement_time(deadline)
@@ -508,15 +535,18 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         raise ValueError("CHECKPOINT_PACKET_BUDGET")
                     packet,review=latest,candidate_review
                     number+=1
-                    deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
-                    improved=True
+
                     break
-                except RefinementBudgetExpired:
-                    yield status("NATIVE_MODEL_REFINEMENT_BUDGET","Refinement time budget reached between stages; keeping the last reviewed checkpoint.")
-                    break
-                except Exception:
-                    if not retry_hint:retry_hint="Previous candidate failed validation. Try a smaller targeted correction."
-                    yield status("NATIVE_MODEL_REGRESSION_REJECTED","Candidate not promoted; retained checkpoint "+str(number)+". "+retry_hint[:180])
+                except Exception as exc:
+                    if isinstance(exc,RefinementBudgetExpired) or str(exc)=="CANDIDATE_REVIEW_UNAVAILABLE":
+                        tried.discard(fingerprint if replacement else None)
+                    if isinstance(exc,RefinementBudgetExpired):
+                        yield status("NATIVE_MODEL_REFINEMENT_BUDGET","Attempt expired. Retrying from the verified model.")
+                    reason=str(exc)
+                    if reason not in ("DUPLICATE_CANDIDATE","NO_VALID_CORRECTION","CANDIDATE_NOT_IMPROVED","CANDIDATE_REVIEW_UNAVAILABLE","AUTO_REFINEMENT_NO_PROGRESS","CHECKPOINT_PACKET_BUDGET"):
+                        reason="VALIDATION_OR_SERVICE_FAILURE"
+                    if reason!="CANDIDATE_NOT_IMPROVED":retry_hint="Try a different targeted edit. Previous result "+reason
+                    yield status("NATIVE_MODEL_REGRESSION_REJECTED","Correction "+str(attempts)+" rejected ("+reason+"). Keeping checkpoint "+str(number)+".")
                     decision=checkpoint_control(request_id,thread_id)
                     if decision["mode"] in ("pause_next","stop_next"):
                         yield status("NATIVE_MODEL_PAUSED" if decision["mode"]=="pause_next" else "NATIVE_MODEL_STOPPED",
@@ -525,11 +555,6 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         break
                     extra="\n".join(decision.get("steer",[]))
                     if extra:steering=(steering+"\n"+extra)[-1000:]
-            if halted:break
-            if not improved:
-                yield status("NATIVE_MODEL_REFINEMENT_PENDING","No verified improvement within the bounded revision budget; retained best checkpoint.")
-                yield {"type":"DELTA","text":"Refinement is incomplete. No further correction passed review. The last retained checkpoint remains editable.\n"}
-                break
     finally:
         job_finished(request_id,thread_id)
     yield {"type":"COMPLETE"}
@@ -688,12 +713,17 @@ if __name__=="__main__":
         return {"verdict":"revise","feedback":"fixture"},None
     try:
         with patch.object(time,"monotonic",side_effect=lambda:now[0]),patch.object(sys.modules[__name__],"capture_native_packet",budget_capture):
-            ev,_=drain(produce_autonomous("fixture",{"family":"authored","lineage":None},budget_quality,"qa-budget","qa-thread"))
+            stream=produce_autonomous("fixture",{"family":"authored","lineage":None},budget_quality,"qa-budget","qa-thread")
+            ev=[]
+            for e in stream:
+                ev.append(e)
+                if e.get("phase")=="NATIVE_MODEL_REGRESSION_REJECTED":
+                    from native_job_controls_v1 import set_control
+                    set_control("qa-budget","qa-thread","stop_next")
         phases=[e.get("phase") for e in ev]
         assert len(captures)==1 and phases.count("NATIVE_MODEL_CHECKPOINT")==1
-        assert "NATIVE_MODEL_REFINEMENT_BUDGET" in phases and "NATIVE_MODEL_REFINEMENT_PENDING" in phases
+        assert "NATIVE_MODEL_REFINEMENT_BUDGET" in phases and "NATIVE_MODEL_STOPPED" in phases
         assert ev[-1]["type"]=="COMPLETE"
     finally:clean_control("qa-budget","qa-thread")
     print("SWRLZ_NATIVE_REFINEMENT_BUDGET_FIXTURE_OK")
     print("SWRLZ_NATIVE_JOB_FIXTURES_OK")
-

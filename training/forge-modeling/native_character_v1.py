@@ -444,16 +444,106 @@ def anatomy_paint(p):
     return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),"uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
 
 
-def build_character(prompt,values):
-    build,outfit,hair,tone,hue,base,trim,gem,mask,cape,gear,height=plan(prompt,values)
+def design(prompt,values,seed):
+    import random
+    s=prompt.casefold()
+    rng=random.Random(seed)
+    v=plan(prompt,values)
+    cut=0
+    jaw=1.
+    if seed is not None and not re.search(r"\b(nyxen|nyx|vesper|corvin|reference|image)\b",s):
+        if re.search(r"\b(assassin|rogue|ranger)\b",s):v[1]="duelist"
+        if re.search(r"\b(paladin|warrior)\b",s):v[1]="knight"
+        palettes={"duelist":["black silver violet","brown bronze emerald","gray gold crimson"],
+                  "knight":["gray gold blue","ivory bronze crimson","black silver teal"],
+                  "mage":["purple silver cyan","blue gold pink","teal bronze emerald"]}
+        v[5:8]=rng.choice(palettes[v[1]]).split()
+        v[4]=rng.choice(["brown","black","silver","ivory",v[7]])
+        v[3]=rng.choice(OPTIONS[3])
+        v[9]=rng.choice(["cape","none"])
+        if not re.search(r"\b(?:weapon|unarmed|plain clothes|civilian|peaceful|empty.hand|sword|blade|staff|wand|dagger|bow|axe|shield)\b",s):
+            v[10]=rng.choice(["none","staff" if v[1]=="mage" else "blade"])
+        v[8]="open"
+        v[0]=rng.choice(["athletic","slender","broad"])
+        v[11]=rng.choice(["average","average","short","tall"])
+        cut=rng.randrange(3)
+        jaw=rng.uniform(.94,1.06)
+        v=plan(prompt,v)
+    style=re.search(r"\b(bald|ponytail|braids?|braided|bun|bob|curly|curls|wavy|waves|cropped hair|buzz cut|swept back|short|long)\b(?:(?<!short)(?<!long)|(?= (?:\w+ ){0,2}(?:hair|locks|cut)\b))",s)
+    if re.search(r"\b(?:ponytail|pony tail)\b",s):kind="ponytail"
+    elif re.search(r"\b(?:bald|hairless|no hair)\b",s):kind="bald"
+    elif re.search(r"\b(braids?|braided|bun|bob|curly|curls|wavy|waves)\b",s):
+        kind=re.search(r"\b(braids?|braided|bun|bob|curly|curls|wavy|waves)\b",s)[1]
+    elif style:kind=style[1]
+    elif seed is not None and not re.search(r"\b(nyxen|nyx|vesper|corvin|reference|image)\b",s):
+        kind=rng.choice(["ponytail","braid","bun","short","bob","wavy","curly"])
+    else:kind=v[2]
+    if kind in ("braids","braided"):kind="braid"
+    if kind in ("waves","curls"):kind={"waves":"wavy","curls":"curly"}[kind]
+    v[2]="ponytail" if kind in ("braid","bun","ponytail") else "long" if kind in ("long","wavy","curly","bob") else "bald" if kind=="bald" else "short"
+    if re.search(r"\bshort\b(?! (?:\w+ ){0,2}(?:hair|locks|cut|sword|cape|boots|braids?|bob|ponytail|curls|waves)\b)",s):v[11]="short"
+    if re.search(r"\b(normal|average|medium) height\b",s):v[11]="average"
+    if re.search(r"\b(normal|average build|medium build)\b",s):v[0]="athletic"
+    if re.search(r"\bbig\b(?! (?:eyes|sword|hair|shield|axe|staff|cape|boots)\b)",s):v[0]="broad"
+    if re.search(r"\b(big build|big man|big woman|big male|big female|muscular|stocky|heavyset|fat|plus[ -]sized?|fuller|large build)\b",s):v[0]="broad"
+    for idx,slot in [(4,r"(?:long |short |curly |wavy |braided |high )?(?:hair(?! tips)|bun|bob|braids?|ponytail|curls)"),(7,r"eyes?")]:
+        m=re.search(r"\b("+"|".join(COLORS)+r") "+slot+r"\b",s)
+        if m:v[idx]=m[1]
+    return v,kind,cut,jaw
+
+
+def restyle(parts,kind,color,hd,short=False):
+    if kind in ("bun","braid"):
+        strands=[]
+        for j in range(3):
+            path=[]
+            for i in range(25):
+                t=i/24
+                a=j*math.tau/3+math.tau*t*(1.2 if kind=="bun" else 3)
+                r=.013+.021*math.sin(math.pi*t)
+                if kind=="bun":
+                    path.append((r*math.cos(a),1.823+.054*t+r*math.sin(a),-.113-.079*t,.024-.012*t))
+                else:
+                    path.append((.065*t+r*math.sin(a),1.823-.55*t,-.113-.092*(1-(1-t)**9)+.016*math.sin(2*a),.023*(1-.93*t**5)))
+            strands.append(detail.lock(path,j,steps=3 if hd else 1,n=12 if hd else 6,depth=.85))
+        k=next(i for i,p in enumerate(parts) if p["id"]=="hair-ponytail")
+        parts[k]=detail.join(strands,"hair-ponytail",kind.title(),"Hair",color)
+    for p in parts:
+        if not p["id"].startswith(("hair-fall","hair-lock","hair-fringe")):continue
+        a=p["topologyMesh"]["positions"]
+        for i in range(0,len(a),3):
+            x,y,z=a[i:i+3]
+            d=max(0,1.69-y)
+            if kind=="bob" and y<1.60:a[i+1]=1.60-(1.60-y)*.26
+            if kind in ("curly","wavy"):
+                t=d*(72 if kind=="curly" else 28)
+                r=min(.023,d*.20)
+                if short:a[i+1]+=d*.65
+                a[i]+=r*math.sin(t)
+                a[i+2]-=r*(1-math.cos(t))
+            if kind in ("swept back","buzz cut","cropped hair"):
+                a[i+2]-=d*.45
+                a[i+1]+=d*.49
+
+
+def build_character(prompt,values,seed=None):
+    choices,kind,cut,jaw=design(prompt,values,seed)
+    build,outfit,hair,tone,hue,base,trim,gem,mask,cape,gear,height=choices
+    s=prompt.casefold()
+    male=bool(re.search(r"\b(male|man|masculine)\b",s))
+    full=bool(re.search(r"\b(fat|heavyset|plus[ -]sized?|fuller|chubby)\b",s))
+    fabric=bool(re.search(r"\b(no armou?r|without armou?r|plain clothes|clothing|tunic|robes?|dress)\b",s))
     skin=dict(umber="#734332",bronze="#A86545",tan="#C58C68",peach="#E8AF94",porcelain="#F3D5C1")[tone]
     hair_color,cloth,edge,glow=[COLORS[x] for x in (hue,base,trim,gem)]
     pair=armor_pair(prompt)
     panel_color=COLORS[pair[2]] if pair else cloth
     dark="#241F32"
     width,waist={"slender":(.91,.105),"athletic":(1,.123),"broad":(1.19,.158)}[build]
+    if male:width*=1.065;waist+=.009
+    if full:width=max(width,1.18);waist=.191
+    if "slender athletic" in s:width*=.95;waist-=.009
     scale={"short":.91,"average":1,"tall":1.09}[height]
-    armor="silk" if outfit=="mage" else "metal"
+    armor="silk" if fabric or (outfit=="mage" and not re.search(r"armou?r",s)) else "metal"
     hd=detail.high_detail(prompt)
     parts=[]
 
@@ -552,8 +642,11 @@ def build_character(prompt,values):
                      (1.57,.065,.05,.058,-.107),(1.716,.062,.053,.05,-.08),(1.775,.036,.024,.039,-.058)],hair_color,"silk",8)
             limb("hair-lock",[(end,.004,.006,.113 if hair=="short" else .138,.066),(1.625,.013,.022,.106,.054),
                 (1.732,.018,.023,.094,.049),(1.77,.022,.026,.063,.056),(1.801,.01,.009,.033,.036)],hair_color,"silk",7,True)
-        line("chest-inlay",[(.014,1.236,.117),(waist*.74,1.256,.104),(.128*width,1.327,.111),
-                           (.096,1.403,.102),(.012,1.332,.151)],.009,edge)
+        paths=[[(.014,1.236,.117),(waist*.74,1.256,.104),(.128*width,1.327,.111),
+                           (.096,1.403,.102),(.012,1.332,.151)],
+               [(.015,1.315,.165),(.107*width,1.363,.125),(.155*width,1.417,.074)],
+               [(.012,1.255,.14),(.073*width,1.32,.15),(.112*width,1.39,.103),(.081,1.447,.08)]]
+        line("chest-inlay",paths[cut],.009,edge)
         # Exposed upper arm ends inside the cuff; no hidden arm inside the bracer.
         shoulder=.202*width
         limb("arm",[(1.032,.042,.044,shoulder+.1,.008),(1.134,.046,.049,shoulder+.079,-.015),
@@ -577,10 +670,11 @@ def build_character(prompt,values):
             (.083,.059,.106,.121,.037),(.145,.048,.061,.121,-.008)],dark,"matte",9,True)
         # Wraparound thigh guard / open robe panel. Turn the hem back toward
         # the body, leaving the occluded lining unbuilt. Never bridge the slit.
-        low={"mage":.18,"knight":.62,"duelist":.49}[outfit]
+        low={"mage":.18,"knight":.62,"duelist":.49}[outfit]+(0,.07,-.06)[cut]
+        if fabric and re.search(r"\b(?:robe|robes|dress)\b",s):low=.17
         rows=[]
         for y,w,d in [(low,.276,.159),(low+.016,.288,.17),(.836,.218,.15),(.975,.193,.127),(1.056,.16,.11)]:
-            rows.append([(sign*w*math.cos(a),y+(.09*math.sin(a) if y<.7 else 0),d*math.sin(a)-.009)
+            rows.append([(sign*w*math.cos(a),y+((.09,-.07,.035)[cut]*math.sin(a) if y<.71 else 0),d*math.sin(a)-.009)
                          for a in [-1.42,-1.05,-.6,0,.53,.9,1.15]])
         if hd:
             rows=[detail.spline(row,5) for row in rows]
@@ -601,7 +695,8 @@ def build_character(prompt,values):
                  (.98,.134,.032,.131,-.199),(1.318,.113,.04,.11,-.141),
                  (1.45,.103,.045,.103,-.075)],cloth,"silk",8,True)
 
-    sweep("heart-gem",[(1.258,.005,.004,0,.142),(1.319,.038,.019,0,.154),
+    if not re.search(r"\b(?:no|without) (?:a |any )?(?:gem|gems|jewelry|accessories)\b",s):
+        sweep("heart-gem",[(1.258,.005,.004,0,.142),(1.319,.038,.019,0,.154),
          (1.366,.007,.006,0,.142)],glow,"emissive",6,True)
     if gear!="none":
         x=shoulder+.145
@@ -612,6 +707,36 @@ def build_character(prompt,values):
             cord("crossguard",[(x-.091,.902,.103),(x+.091,.902,.103)],.014,edge)
             sweep("blade",[(.899,.028,.011,x,.103),(1.39,.034,.009,x,.103),(1.61,.002,.002,x,.103)],edge,"metal",4,True)
     if hd:detail.finish_silhouette(parts,width,edge,cloth,gear)
+    restyle(parts,kind,hair_color,hd,bool(re.search(r"\bshort (?:\w+ ){0,2}(?:hair|curls|waves)\b",s)))
+    if fabric:
+        parts[:]=[p for p in parts if not p["id"].startswith(("lames-","piping-","pauldron-trim-","heart-gem","chest-inlay"))]
+    for p in parts:
+        key=p["id"]
+        a=p["topologyMesh"]["positions"]
+        for i in range(0,len(a),3):
+            x,y,z=a[i:i+3]
+            if key.startswith(("pauldron","lames-")):
+                # Reshape the whole cap and its matching edge around the shoulder.
+                side=1 if x>0 else -1
+                flare=.83 if fabric else (1.,1.18,.94)[cut]
+                x=side*(shoulder+(abs(x)-shoulder)*flare)
+                y=1.36+(y-1.36)*(.85 if fabric else (1.,.93,1.19)[cut])
+                z*=.91 if fabric else (1.,1.1,1.)[cut]
+            if key in ("grip","crossguard","blade","focus"):z-=.023
+            elif key.startswith(("face","ear-","brow-","lash-","eye-","lips","mask-","hair-")):
+                x*=.95*(1+(jaw-1+(.055 if male else 0))*math.exp(-((y-1.595)/.055)**2))
+                y=1.56+(y-1.55)*.95
+                z*=.95
+            elif key=="neck-liner":y+=.01*min(1,max(0,(y-1.51)*15))
+            elif abs(x)<.25*width and not key.startswith(("arm-","bracer","pauldron","lames","piping","hand","finger","cuff")):
+                if full:
+                    belly=math.exp(-((y-1.10)/.19)**2)
+                    z*=1+.55*belly
+                    x*=1+.14*math.exp(-((y-.86)/.18)**2)
+                if male:z*=1-.14*math.exp(-((y-1.34)/.085)**2)
+            if build=="broad" and key.startswith(("arm-","bracer-","cuff-","thigh-","greave-","knee-")):
+                z*=1.18
+            a[i:i+3]=round(x,5),round(y,5),round(z,5)
     tip=re.search(r"\b("+"|".join(COLORS)+r")[- ](?:hair )?(?:ends|tips)\b",prompt.casefold())
     gradient=re.search(r"\b("+"|".join(COLORS)+r")(?: roots?)?[- ]+(?:to|into)[- ]+("+"|".join(COLORS)+r")(?: hair| tips| ombre| gradient)",prompt.casefold())
     roots=re.search(r"\b("+"|".join(COLORS)+r") roots?\b",prompt.casefold())
@@ -639,3 +764,64 @@ def build_character(prompt,values):
     name=re.search(r"\b(?:named|called)\s+([\w-]{1,36})",prompt,re.I)
     return {"name":name[1] if name else (build+" "+outfit).title(),
             "ops":[{"op":"fitted","part":p} for p in parts]}
+
+
+def fit_revision(doc,review):
+    """Move connected groups together, without replacing UVs or creating parts."""
+    import copy
+    new=copy.deepcopy(doc)
+    by={p["id"]:p for p in new["parts"]}
+    text=review["feedback"].casefold()
+    attempt=review.get("attempt",1)
+    strength=(1,.62,1.25)[((attempt-1)//4)%3]
+    def bounds(key,axis):
+        a=by[key]["topologyMesh"]["positions"][axis::3]
+        return min(a),max(a)
+    if re.search(r"head|neck|proportion",text):
+        lo,hi=bounds("face",1)
+        factor=1
+        if re.search(r"large|big|oversiz|reduce|shrink|smaller",text) and (hi-lo)/hi>.137:
+            factor=max(.137*hi/(hi-lo),1-.053*strength)
+        gap=lo-bounds("gorget-rim",1)[1] if "gorget-rim" in by else .06
+        lift=min(.014*strength,max(0,.066*hi/1.82-gap)) if "neck" in text else 0
+        if not lift and factor==1:return
+        for key,p in by.items():
+            a=p["topologyMesh"]["positions"]
+            if key=="neck-liner":
+                for i in range(1,len(a),3):a[i]=round(a[i]+lift*min(1,max(0,(a[i]-lo+.05)/.06)),5)
+            if key.startswith(("face","eye-","lash-","ear-","hair-","brow-","mask-","lips")):
+                for i in range(0,len(a),3):
+                    x,y,z=a[i:i+3]
+                    a[i:i+3]=round(x*factor,5),round(lo+(y-lo)*factor+lift,5),round(z*factor,5)
+    elif re.search(r"sword|blade|grip|staff",text) and {"grip","hand-right"}<=by.keys():
+        dx,dz=[(sum(bounds("hand-right",k))-sum(bounds("grip",k)))*.5 for k in (0,2)]
+        if not .005<math.hypot(dx,dz)<.12:return
+        for key in ("blade","grip","crossguard","focus"):
+            if key in by:
+                a=by[key]["topologyMesh"]["positions"]
+                for i in range(0,len(a),3):
+                    a[i]=round(a[i]+dx,5)
+                    a[i+2]=round(a[i+2]+dz,5)
+    elif re.search(r"pauldron|shoulder",text):
+        for side in ("left","right"):
+            key="pauldron-"+side
+            if key not in by:return
+            offset=sum(bounds("arm-"+side,0))*.5-sum(bounds(key,0))*.5
+            offset-=.03 if side=="right" else -.03
+            if abs(offset)>.04:return
+            for name in ("pauldron","pauldron-trim","lames"):
+                if name+"-"+side in by:
+                    a=by[name+"-"+side]["topologyMesh"]["positions"]
+                    a[::3]=[round(x+offset*.7*strength,5) for x in a[::3]]
+    else:return
+    return new
+
+
+def check_fit(old,new):
+    if set(old)!={p["id"] for p in new["parts"]}:raise ValueError("UNREQUESTED_PART")
+    for p in new["parts"]:
+        prev=old[p["id"]]
+        a,b=prev["topologyMesh"],p["topologyMesh"]
+        if len(a["positions"])!=len(b["positions"]) or a["indices"]!=b["indices"] or a["uvs"]!=b["uvs"]:raise ValueError("FITTED_TOPOLOGY_CHANGED")
+        if p["position"]!=prev["position"]:raise ValueError("FITTED_GROUP_DETACHED")
+        if any(abs(x-y)>.055 for x,y in zip(a["positions"],b["positions"])):raise ValueError("FITTED_DISPLACEMENT")
