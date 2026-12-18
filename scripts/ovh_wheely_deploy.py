@@ -119,6 +119,13 @@ def atomic(path,data):
 def main():
     assert os.geteuid()!=0 and UI.is_file() and not UI.is_symlink()
     original=UI.read_bytes(); candidate=patch(original.decode()).encode()
+    # Static compatibility inventory only. Never read request or account state.
+    for kind,src,pattern in [
+        ("ui",original.decode(),r"scrollTop|scrollTo\(|followLatest|stickTo|autoScroll|jumpToLatest|stationGeneration\s*=|stopButton\.|[Cc]ancelGeneration|/cancel|renderStationGeneration\s*=|assistant[Bb]ody\.innerHTML|[Bb]ody\.innerHTML|syncedGeneration|stopPath|stopStation"),
+        ("station",(ROOT/"station.py").read_text(),r"cancel|CANCEL|event_source|^def .*generat|^def .*stream|^async def .*stream|^def .*finish|^def .*worker")]:
+        for i,line in enumerate(src.splitlines()):
+            if len(line)<350 and re.search(pattern,line) and not re.search(r"password|authorization|cookie|secret|bearer|token",line,re.I):
+                print("CHAT_HOOK",kind,i+1,line.strip()[:230])
     node=subprocess.check_output([BROWSER,"-I","-c","from playwright._impl._driver import compute_driver_executable; print(compute_driver_executable()[0])"],text=True).strip()
     for block in re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>",candidate.decode(),re.I):
         if block.strip():
