@@ -16,7 +16,7 @@ const three=new Promise(resolve=>resolveThree=resolve);
 const marker=/^swrlz-local-model:([a-f0-9]{32})$/;
 let pending=null;
 const thread=()=>window.swrlzModelThread?.()||"";
-const limit=48*1024*1024;
+const limit=200*1024*1024;
 function database(key,value){
  return new Promise((resolve,reject)=>{
   const open=indexedDB.open("swrlz-native-files-v1",1);
@@ -33,7 +33,7 @@ function database(key,value){
 function check(v,msg){if(!v)throw Error(msg)}
 const numbers=a=>Array.isArray(a)&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e7);
 async function parse(file){
- check(file&&file.size>0&&file.size<=limit,"Attach a native model up to 48 MiB.");
+ check(file&&file.size>0&&file.size<=limit,"Attach a native model up to 200 MiB.");
  const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
  if(doc?.schema!=="swyrl-model-atelier-v1")return null;
  check(Array.isArray(doc.parts)&&doc.parts.length&&doc.parts.length<=2048,"Invalid model part count.");
