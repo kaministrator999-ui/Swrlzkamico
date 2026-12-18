@@ -163,17 +163,23 @@ async function view(card,file,status){
  renderer.setSize(800,800,false);renderer.setClearColor(0x111521);
  const canvas=renderer.domElement;
  canvas.style.cssText="display:block;width:100%;max-width:640px;aspect-ratio:1;touch-action:none;border-radius:12px;cursor:grab";
- const meshes=[];
+ const meshes=[],textureCache=new Map();
  let released=false;
  const dispose=()=>{
   if(released)return;
   released=true;
-  for(const m of meshes){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
+  for(const m of meshes){m.geometry.dispose();m.material.dispose()}
+  for(const texture of textureCache.values())texture.dispose();
+  textureCache.clear();
   renderer.dispose();renderer.forceContextLoss();active.delete(card);
  };
  active.set(card,dispose);
  try{
  let triangles=0,pixels=0,missing=0;
+ const unique=new Map();
+ for(const p of doc.parts){if(p.uvPaintPNG&&!unique.has(p.uvPaintPNG)){try{const [w,h]=textureSize(p.uvPaintPNG);if(w&&h&&w<=8192&&h<=8192)unique.set(p.uvPaintPNG,w*h)}catch{}}}
+ const totalPixels=[...unique.values()].reduce((a,b)=>a+b,0);
+ const budget=24000000,ratio=Math.min(1,Math.sqrt(budget/Math.max(1,totalPixels)));
  for(const p of doc.parts){
   const m=p.topologyMesh,g=new T.BufferGeometry();
   g.setAttribute("position",new T.Float32BufferAttribute(m.positions,3));
@@ -191,11 +197,18 @@ async function view(card,file,status){
    try{
     check(numbers(m.uvs)&&m.uvs.length*3===m.positions.length*2,"Invalid UV coordinates.");
     const [w,h]=textureSize(p.uvPaintPNG);
-    check(w&&h&&w<=8192&&h<=8192&&pixels+w*h<=24000000,"Texture budget exceeded.");
-    pixels+=w*h;
-    const texture=await new T.TextureLoader().loadAsync(p.uvPaintPNG);
-    if(released||!card.isConnected){texture.dispose();dispose();return}
-    texture.colorSpace=T.SRGBColorSpace;
+    check(w&&h&&w<=8192&&h<=8192,"Texture dimensions exceeded.");
+    let texture=textureCache.get(p.uvPaintPNG);
+    if(!texture){
+     const tw=Math.max(1,Math.floor(w*ratio)),th=Math.max(1,Math.floor(h*ratio));
+     check(pixels+tw*th<=budget,"Texture budget exceeded.");
+     const loaded=await new T.TextureLoader().loadAsync(p.uvPaintPNG);
+     if(released||!card.isConnected){loaded.dispose();dispose();return}
+     texture=loaded;
+     if(tw<w||th<h){const c=document.createElement("canvas");c.width=tw;c.height=th;c.getContext("2d").drawImage(loaded.image,0,0,tw,th);texture=new T.CanvasTexture(c);loaded.dispose()}
+     texture.colorSpace=T.SRGBColorSpace;
+     textureCache.set(p.uvPaintPNG,texture);pixels+=tw*th;
+    }
     g.setAttribute("uv",new T.Float32BufferAttribute(m.uvs,2));
     // Native procedural atlases already contain the final albedo.
     // Leave the original material tint intact if texture decoding failed.
