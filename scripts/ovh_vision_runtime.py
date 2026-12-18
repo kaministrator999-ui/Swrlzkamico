@@ -187,9 +187,15 @@ def diagnostic(stage,error=None):
 # One sequential, two-capture native review after Chromium has exited.
 # Ordinary Vision, reference uploads and resident prewarming use the full profile.
 NATIVE_REVIEW_GIB=6.25
-def new_model(port,*,compact_review=False):
-    required=int(NATIVE_REVIEW_GIB*GIB) if compact_review else 7*GIB
-    if not ready() or available()<required:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
+def new_model(port):
+    if not ready() or available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
+    return _launch_vision(port,compact_review=False)
+
+def new_native_review(port):
+    if not ready() or available()<int(NATIVE_REVIEW_GIB*GIB):raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
+    return _launch_vision(port,compact_review=True)
+
+def _launch_vision(port,*,compact_review):
     cmd=[str(BIN),"-m",str(MODEL),"--mmproj",str(PROJECTOR),"--host","127.0.0.1","--port",str(port),"--ctx-size","8192","--parallel","1","--threads","8","--threads-batch","8","--batch-size","512","--ubatch-size","256","--n-gpu-layers","0","--no-mmproj-offload","--metrics","--slots","--alias",MODEL_ID]
     if compact_review:
         for option,value in (("--ctx-size","4096"),("--batch-size","128"),("--ubatch-size","64")):

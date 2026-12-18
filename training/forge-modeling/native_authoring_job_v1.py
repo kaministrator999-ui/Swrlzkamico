@@ -235,7 +235,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         # The renderer is already closed. Wait without a Vision lease so
         # the existing manager can reclaim/recover its resident independently.
-        compact_ok=not reference_only and not reference_images and hasattr(rt,"NATIVE_REVIEW_GIB")
+        compact_ok=not reference_only and not reference_images and callable(getattr(rt,"new_native_review",None))
         yield from await_native_vision_capacity(rt,compact=compact_ok)
         fd=rt.lease(wait=2)
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
@@ -253,7 +253,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
             if free<int((rt.NATIVE_REVIEW_GIB if compact else 7)*rt.GIB):raise ValueError("VISION_CAPACITY_UNAVAILABLE")
             yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading compact Vision for sequential review." if compact else "Loading Vision for sequential review after isolated rendering."}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
-            cold=rt.new_model(port,compact_review=True) if compact else rt.new_model(port)
+            cold=rt.new_native_review(port) if compact else rt.new_model(port)
             if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         needs_erase=True
         if reference_only:
@@ -1311,7 +1311,7 @@ def selftest():
     else:raise AssertionError("Insufficient Vision memory admitted")
     cold_rt.NATIVE_REVIEW_GIB=6.25
     cold_rt.available=lambda:int(6.49*cold_rt.GIB)
-    cold_rt.new_model.reset_mock()
+    cold_rt.new_native_review=Mock(return_value=child)
     with patch.dict(sys.modules,{"swrlz_vision_runtime":cold_rt}):
         gen=inspect_candidate_pixels("Lamp",{"wireframeJpeg":"a","previewJpeg":"b"})
         next(gen)
@@ -1319,7 +1319,8 @@ def selftest():
         try:next(gen)
         except ValueError as exc:assert str(exc)=="FIXTURE_INVALID_IMAGE"
         else:raise AssertionError("Invalid image accepted")
-    assert cold_rt.new_model.call_args.kwargs=={"compact_review":True}
+    cold_rt.new_native_review.assert_called_once()
+    cold_rt.new_model.assert_called_once()
     assert cold_rt.stop.call_count==2 and cold_rt.release.call_count==2
     cap_rt.NATIVE_REVIEW_GIB=6.25
     cap_rt.available=lambda:int(6.25*cap_rt.GIB)-1

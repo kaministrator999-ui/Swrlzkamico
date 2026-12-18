@@ -1134,9 +1134,14 @@ def patch_vision_capacity_gate(installed,canonical):
     signature=canonical[start:canonical.index("    cmd=[",start)]
     sizing=canonical[canonical.index("    if compact_review:",start):canonical.index("    api_key(create=True)",start)]
     if signature not in result:
-        old='def new_model(port):\n    if not ready() or available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")\n'
-        if result.count(old)!=1:raise RuntimeError("Installed Vision loader drift")
-        result=result.replace(old,signature)
+        legacy='def new_model(port):\n    if not ready() or available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")\n'
+        previous=canonical[start:canonical.index('def new_model(port):',start)]+"""def new_model(port,*,compact_review=False):
+    required=int(NATIVE_REVIEW_GIB*GIB) if compact_review else 7*GIB
+    if not ready() or available()<required:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
+"""
+        variants=[v for v in (legacy,previous) if result.count(v)==1]
+        if len(variants)!=1:raise RuntimeError("Installed Vision loader drift")
+        result=result.replace(variants[0],signature)
     if sizing not in result:
         anchor="    api_key(create=True)\n    helptext="
         if result.count(anchor)!=1:raise RuntimeError("Installed Vision sizing drift")
@@ -1327,6 +1332,7 @@ with sync_playwright() as pw:
 """
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",stop_browser_qa,str(ui)],
             cwd=helper_dir,check=True,timeout=45)
+        review_modes={}
         def native_probe(label,prompt,family,session=None,parent=None,checkpoint_action=None,retry_unstarted=True):
             opener,tid=session if session is not None else (urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-worker-"+str(uuid.uuid4()))
             rid=str(uuid.uuid4())
@@ -1430,6 +1436,11 @@ with sync_playwright() as pw:
                 quality=packet.get("qualityReview",{})
                 if quality.get("verdict") not in ("acceptable","revise","unavailable"):raise RuntimeError("Missing quality review state")
                 if quality["verdict"]!="unavailable" and ("NATIVE_MODEL_VISION_RESULT" not in flags or not re.fullmatch(r"[a-f0-9]{64}",quality.get("reviewedWireframeSha256",""))):raise RuntimeError("Missing actual visual review receipt")
+                if quality["verdict"]!="unavailable" and quality["reviewedWireframeSha256"]==packet.get("wireframeSha256"):
+                    # Public synthetic test labels only. Never log images or feedback here.
+                    modes=[reason for phase,reason in phases if phase=="NATIVE_MODEL_VISION_ADMISSION"]
+                    review_modes[label]=("compact" if any(x.startswith("Loading compact Vision") for x in modes)
+                                         else "full" if any(x.startswith("Loading Vision") for x in modes) else "resident")
             if not packet.get("wireframeJpeg") or packet.get("wireframeSha256")==packet.get("previewSha256"):raise RuntimeError("Missing distinct native geometry capture")
             if packet.get("textureReceipt",{}).get("parts",0)<1:raise RuntimeError("Native material stage has no UV-painted component")
             if parent is not None:
@@ -1574,6 +1585,7 @@ with sync_playwright() as pw:
             subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py"),
                             "--render-feed"],cwd=PREVIEW,check=True,timeout=550)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
+        print("SWRLZ_NATIVE_WORKER_LIVE_OK review_modes="+json.dumps(review_modes,sort_keys=True),flush=True)
     except Exception:
         for p in reversed(changed):
             if originals[p] is None:p.unlink(missing_ok=True)
