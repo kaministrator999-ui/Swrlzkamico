@@ -238,9 +238,9 @@ def strand_png(base,tip,crown):
 
 
 @lru_cache(maxsize=8)
-def skin_png(c):
+def skin_png(c,legacy=False):
     # Soft albedo fields in face UV space. Keep cast shadows in the renderer.
-    w,h=512,256
+    w,h=512,256 if legacy else 384
     def chunk(name,data):
         return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
     raw=bytearray()
@@ -251,13 +251,28 @@ def skin_png(c):
             x=abs((i+.5)/w-.5)
             def g(cx,cy,sx,sy):
                 return exp(-((x-cx)/sx)**2-((y-cy)/sy)**2)
-            warm=.22*g(.099,1.657,.049,.014)+.115*g(.008,1.649,.026,.012)
-            shadow=.62*g(.079,1.694,.051,.013)+.34*g(.09,1.681,.047,.008)
-            f=1.02-.12*min(1,x*2)-.11*max(0,(1.575-y)*30)
-            f+=.09*g(.005,1.674,.013,.034)-.08*g(.032,1.661,.012,.018)
-            f-=.26*g(.021,1.644,.007,.0024)+.12*g(.003,1.602,.041,.004)
+            if legacy:
+                # Match existing maps byte-for-byte for ownership checks.
+                warm=.22*g(.099,1.657,.049,.014)+.115*g(.008,1.649,.026,.012)
+                shadow=.62*g(.079,1.694,.051,.013)+.34*g(.09,1.681,.047,.008)
+                f=1.02-.12*min(1,x*2)-.11*max(0,(1.575-y)*30)
+                f+=.09*g(.005,1.674,.013,.034)-.08*g(.032,1.661,.012,.018)
+                f-=.26*g(.021,1.644,.007,.0024)+.12*g(.003,1.602,.041,.004)
+                tint=(203,68,76)
+            else:
+                # Feather a broad veil under a lifted cheek flush. Derive
+                # rose tones from the complexion to preserve the skin value.
+                lift=1.651+.118*(x-.094)
+                warm=(.126*g(.102,lift,.067,.026)+.155*g(.099,lift,.046,.016)
+                      +.042*g(0,1.653,.049,.013)+.036*g(.047,1.619,.03,.019))
+                tint=(min(255,c[0]*1.09),c[1]*.56,c[2]*.75)
+                shadow=.57*g(.079,1.694,.052,.013)+.26*g(.09,1.681,.048,.009)
+                f=1.012-.095*min(1,2*x)-.085*max(0,(1.575-y)*30)
+                f+=.048*g(0,1.674,.017,.035)-.044*g(.032,1.661,.015,.019)
+                f+=.021*g(.102,lift+.012,.049,.009)+.027*g(0,1.577,.04,.012)
+                f-=.24*g(.021,1.644,.007,.0024)+.09*g(0,1.6,.04,.005)
             for k,v in enumerate(c):
-                value=round(v*f*(1-warm-shadow)+warm*(203,68,76)[k]+shadow*(53,21,64)[k])
+                value=round(v*f*(1-warm-shadow)+warm*tint[k]+shadow*(53,21,64)[k])
                 value=max(0,min(255,value))
                 raw.append((value-prev[k])%256);prev[k]=value
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))

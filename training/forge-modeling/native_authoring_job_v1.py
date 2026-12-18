@@ -1086,6 +1086,9 @@ def selftest():
     assert len(characters.component_context(hero))<len(context(hero))//2
     assert pieces["hair-ponytail"]["group"]=="Fine Strands "+characters.COLORS["teal"]
     assert pieces["face"]["uvPaintSourceW"]==512
+    assert pieces["face"]["uvPaintSourceH"]==384
+    assert characters.cheek_relief(.045,1.619)<0<characters.cheek_relief(.052,1.653)
+    assert characters.fitted_z(.045,1.619)==characters.fitted_z(-.045,1.619)
     assert pieces["hair-ponytail"]["uvPaintSourceH"]==384
     assert characters.plan("violet hair tips","slender duelist ponytail peach lilac purple silver violet open none none tall".split())[4]=="lilac"
     # Around the turn, the upper lock should pass behind the lower lock.

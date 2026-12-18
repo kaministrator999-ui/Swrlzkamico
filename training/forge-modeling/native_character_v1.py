@@ -135,6 +135,15 @@ SCULPT=detail.spline([
  (1.808,.051,.05,-.057),(1.818,.023,.022,-.027)],4)
 
 
+def cheek_relief(x,y):
+    # A soft cheek pad rolls into a short, oblique depression just
+    # outside the lip corner. The fold fades before it reaches the nose.
+    h=y-1.619
+    return (.0052*gauss(x-.052,y-1.653-.25*(x-.052),.029,.024)
+            +.0021*gauss(x-.061,h-.004,.019,.024)
+            -.0033*gauss(x-.045-.24*h,h,.0075,.011))
+
+
 def sculpt_z(x,y,w,front,back):
     x=abs(x)
     c=math.sqrt(max(0,1-(x/w)**2))
@@ -143,7 +152,7 @@ def sculpt_z(x,y,w,front,back):
     return z+c*(.009*gauss(x-.064,y-1.666,.035,.069)
             -.009*gauss(x-.043,y-1.686,.025,.013)
             +.005*gauss(x-.042,y-1.704,.031,.011)
-            +.004*gauss(x-.05,y-1.661,.029,.017)
+            +cheek_relief(x,y)
             +.015*gauss(x,y-1.672,.012,.034)
             +.017*gauss(x,y-1.652,.013,.012)
             +.009*gauss(x-.014,y-1.646,.008,.007)
@@ -362,7 +371,8 @@ def anatomy_paint(p):
     def chunk(tag,data):
         return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
     if hd:
-        if key=="face":return detail.skin_png(c).copy()
+        if key=="face":
+            return detail.skin_png(c,legacy=p.get("uvPaintSourceH")==256).copy()
         if key=="eye":w,h=192,96
         elif key in ("arm","abdomen","ear","lips"):w,h=128,96
         else:w,h=64,64
