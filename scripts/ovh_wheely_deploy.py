@@ -11,7 +11,7 @@ ANCHOR='      syncComposerCompanionState("boot");'
 def patch(s):
     # Refresh only the delimited component; preserve all other live UI.
     s=re.sub(r"<!-- SW_WHEELY_STYLE_BEGIN -->[\s\S]*?<!-- SW_WHEELY_STYLE_END -->\n?", "", s)
-    s=re.sub(r"// SW_WHEELY_JS_BEGIN[\s\S]*?// SW_WHEELY_JS_END\n?", "", s)
+    s=re.sub(r"\n?// SW_WHEELY_JS_BEGIN[\s\S]*?// SW_WHEELY_JS_END\n?", "", s)
     if "/* §wheely v1 — account-scoped" in s: raise RuntimeError("Unexpected legacy §wheely block")
     assert s.count(ANCHOR)==1 and s.count("</head>")==1
     assert all(x in s for x in ("let chatThreads =","const setCurrentThreadMetadata","const startDraft","const setMenu","const settingsGear","const threadList","const renderConversation"))
@@ -76,15 +76,34 @@ def patch(s):
         const lead=swProfilePane.querySelector(".settings-pane-lead");
         if(lead)lead.after(group);else swProfilePane.prepend(group);
       }
+      // Restore an in-flight turn on a real reload only. Never navigate over
+      // typed text or a deliberate new-chat or history selection.
+      if(performance.getEntriesByType("navigation")[0]?.type==="reload"){
+        const resume=new MutationObserver(()=>{
+          const job=stationGeneration;
+          if(!draftThread||activeThreadId||sending||prompt.value){resume.disconnect();return}
+          if(!job?.threadId||job.terminal)return;
+          const thread=chatThreads.find(t=>t.id===job.threadId);
+          if(!thread)return;
+          resume.disconnect();
+          draftThread=false;activeThreadId=thread.id;
+          renderThreads();renderConversation(thread);renderStationGeneration();
+        });
+        resume.observe(threadList,{childList:true});
+        const cancel=()=>resume.disconnect();
+        document.addEventListener("pointerdown",cancel,{once:true});
+        document.addEventListener("keydown",cancel,{once:true});
+        setTimeout(cancel,15000);
+      }
       const swWheel = installWheely({
         attachments:{scope:()=>String(chatAccountUser?.id||"guest")+":"+String(activeThreadId||"draft"),busy:()=>sending,account:()=>String(chatAccountUser?.id||"guest"),canVision:()=>String(chatAccountUser?.id||"").startsWith("google:")},
         theme:true, manage:()=>{setMenu(true);document.getElementById("swManageDismiss")?.focus({preventScroll:true})}, closeManage:()=>setMenu(false),
-        threads:()=>chatThreads, active:()=>activeThreadId, historyNode:threadList,
+        threads:()=>chatThreads, generation:()=>stationGeneration, active:()=>activeThreadId, historyNode:threadList,
         closeOther:()=>{setMenu(false);setWorkSurfaceOpen(false);prompt.blur()},
         newChat:()=>{swWheel.attachment.clear();startDraft()},
         settings:()=>settingsGear.click(),
         profile:()=>{setWorkSurfaceOpen(false);setMenu(false);setSettingsOpen(true);activateSettingsPane("you")},
-        select:async id=>{const t=chatThreads.find(x=>x.id===id);if(!t)return;swWheel.attachment.clear();draftThread=false;activeThreadId=t.id;renderThreads();renderConversation(t);setMenu(false);await setCurrentThreadMetadata(t.id)}
+        select:async id=>{const t=chatThreads.find(x=>x.id===id);if(!t)return;swWheel.attachment.clear();draftThread=false;activeThreadId=t.id;renderThreads();renderConversation(t);renderStationGeneration();setMenu(false);await setCurrentThreadMetadata(t.id)}
       });
 """
     return s.replace("</head>","<!-- SW_WHEELY_STYLE_BEGIN -->\n<style>\n"+css+"\n</style>\n<!-- SW_WHEELY_STYLE_END -->\n</head>",1).replace(ANCHOR,ANCHOR+"\n// SW_WHEELY_JS_BEGIN\n"+js+"\n"+adapter+"\n// SW_WHEELY_JS_END\n",1)

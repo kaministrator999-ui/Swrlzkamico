@@ -42,7 +42,7 @@ function installWheely(adapter) {
   }else if(adapter.manage)btn(overlay,"sw-wheel-manage","Manage conversations and account","Manage chats",()=>{close(false);adapter.manage()});
   const halo=make("div","sw-wheel-summon",stage);halo.setAttribute("aria-hidden","true");
   const searchBox=make("div","sw-wheel-search",overlay);searchBox.hidden=true;
-  const searchInput=make("input","",searchBox);searchInput.type="search";searchInput.placeholder="Search chats";searchInput.setAttribute("aria-label","Search chats");searchInput.addEventListener("input",()=>refresh(true));
+  const searchInput=make("input","",searchBox);searchInput.type="search";searchInput.placeholder="Title, prompt, reply or date";searchInput.setAttribute("aria-label","Search chats");searchInput.addEventListener("input",()=>refresh(true));
   const searchClose=btn(searchBox,"sw-search-close","Close search","×",()=>{searchBox.hidden=true;searchInput.value="";refresh(true);stage.focus()});
   const empty=make("div","sw-wheel-empty",stage);empty.hidden=true;
   const items=make("div","sw-wheel-items",stage);
@@ -54,13 +54,53 @@ function installWheely(adapter) {
     fx.setAttribute("aria-hidden","true");fx.style.left=(r.left+r.width/2)+"px";fx.style.top=(r.top+r.height/2)+"px";
     const a=fx.animate([{transform:"translate(-50%,-50%) scale(.3)",opacity:1},{transform:"translate(-50%,-50%) scale(4.5)",opacity:0}],{duration:510,easing:"cubic-bezier(.15,.7,.3,1)",fill:"both"});a.onfinish=()=>fx.remove();
   }
-  const mod=(n,m)=>((n%m)+m)%m;
   const clean=t=>String(t??"").replace(/[\s]+/g," ").trim();
-  const getPreview=t=>{const a=(t.messages||[]).filter(m=>m.role==="assistant"&&clean(m.text??m.content)).at(-1);return a?clean(a.text??a.content):"No assistant response yet"};
+  function stamp(value){
+    if(!value)return 0;
+    const n=Number(value);
+    const ms=Number.isFinite(n)?(n<1e11?n*1000:n):Date.parse(value);
+    return ms>0&&ms<=8640000000000000?ms:0;
+  }
+  const dateFmt=new Intl.DateTimeFormat(undefined,{year:"numeric",month:"numeric",day:"numeric"});
+  const timeFmt=new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"});
+  function historyEntry(t,job){
+    const messages=Array.isArray(t.messages)?t.messages:[];
+    let reply,user,activity=0;
+    for(let i=messages.length-1;i>=0;i--){
+      const m=messages[i];
+      if(!m)continue;
+      const ms=stamp(m.createdAt)||stamp(m.timestamp);
+      activity=Math.max(activity,ms);
+      if(!reply&&m.role==="assistant")reply=m;
+      if(!user&&m.role==="user")user=m;
+    }
+    const running=!!job&&!job.terminal&&job.threadId===t.id&&
+      !(job.requestId&&reply?.meta?.requestId===job.requestId);
+    const replyTime=stamp(reply?.createdAt)||stamp(reply?.timestamp);
+    const when=replyTime||(!reply?stamp(user?.createdAt)||stamp(user?.timestamp):0);
+    const prompt=clean(String(user?.text??user?.content??"").slice(0,4000));
+    const name=prompt.match(/\b(?:named|called)\s+([\p{L}\p{N}_-]+)/iu)?.[1];
+    const answer=clean(String(reply?.text??reply?.content??"").slice(0,400)).split("```swrlz-native-packet")[0];
+    const title=clean(t.title)||"New conversation";
+    const label=when?dateFmt.format(when)+"\n"+timeFmt.format(when):"Time unknown";
+    const description=reply?"Last reply":"Sent";
+    const prefix=running?"In progress · ":!reply?"No reply · ":"";
+    const preview=prefix+(running||!reply?prompt||"Waiting for a reply":answer||"Attachment");
+    return {id:t.id,title,display:name&&/^@render\b/i.test(prompt)?name:title,preview,prompt,
+      running,pinned:!!t.pinned,label,description,activity:activity||stamp(t.updatedAt)||stamp(t.createdAt)};
+  }
+  const radius=()=>geometry?.count===7?2:1;
+  const limit=()=>Math.max(0,list.length-1-2*radius());
+  function constrain(){
+    const stop=limit();
+    if(phase<0||phase>stop){phase=Math.max(0,Math.min(stop,phase));velocity=0}
+  }
   function refresh(reset=false){
-    const query=clean(searchInput.value).toLowerCase(), active=adapter.active();
-    const old=list[Math.round(mod(phase,Math.max(1,list.length)))%Math.max(1,list.length)]?.id;
-    list=adapter.threads().map(t=>({id:t.id,title:clean(t.title)||"New conversation",preview:getPreview(t),pinned:!!t.pinned,count:(t.messages||[]).length})).filter(t=>!query||t.title.toLowerCase().includes(query)||t.preview.toLowerCase().includes(query));
+    const query=clean(searchInput.value).toLowerCase(),job=adapter.generation?.();
+    const old=phase>0?list[Math.round(phase)]?.id:null;
+    list=adapter.threads().map(t=>historyEntry(t,job))
+      .filter(t=>!query||[t.title,t.preview,t.prompt,t.label.replace("\n"," ")].some(s=>s.toLowerCase().includes(query)))
+      .sort((a,b)=>Number(b.running)-Number(a.running)||b.activity-a.activity);
     if(reset){phase=0;velocity=0}else if(old){const k=list.findIndex(t=>t.id===old);if(k>=0)phase=k+(phase-Math.round(phase))}
     if(!nodes.length)build();
     paint();
@@ -103,11 +143,13 @@ function installWheely(adapter) {
   function paint(){
     if(!visible||!geometry)return;const g=geometry, n=list.length;
     empty.hidden=!!n||controls.dataset.utilityMode==="tools";empty.textContent=searchInput.value?"No matching chats":"No conversations yet";
-    const focus=Math.round(phase), frac=phase-focus, half=Math.floor(g.count/2), seen=new Set();
-    for(const offset of [0,-1,1,-2,2,-3,3,-4,4]){
-      const v=nodes[offset+4], index=n?mod(focus+offset,n):0, angle=(offset-frac)*g.step;
-      const show=n>0&&Math.abs(offset)<=half+1&&Math.abs(angle)<151&&!seen.has(index)&&Math.abs(offset)<=Math.min(half+1,Math.floor((n-1)/2)+1);
-      for(const e of [v.card,v.p,v.link])e.hidden=!show;if(!show)continue;seen.add(index);
+    constrain();
+    const half=radius(), first=Math.round(phase), frac=phase-first;
+    for(let offset=-4;offset<=4;offset++){
+      const v=nodes[offset+4],index=first+offset+half,angle=(offset-frac)*g.step;
+      const show=index>=0&&index<n&&Math.abs(offset)<=half;
+      for(const e of [v.card,v.p,v.link])e.hidden=!show;
+      if(!show)continue;
       const t=list[index],a=angle*Math.PI/180,s=Math.sin(a),c=Math.cos(a);
       const x=g.cx+g.rx1*s,y=g.cy-g.ry1*c;
       let px=g.cx+g.rx2*s,py=g.cy-g.ry2*c;
@@ -118,13 +160,16 @@ function installWheely(adapter) {
         const xok=nx>=g.pw/2+5&&nx<=g.w-g.pw/2-5,yok=ny>=g.ph/2+5&&ny<=g.h-g.ph/2-5;
         if(xok&&(!yok||needX<needY))px=nx;else if(yok)py=ny;else if(xok)px=nx;
       }
-      const opacity=Math.min(1,(151-Math.abs(angle))/17+.03);
-      const preview=t.preview, title=t.title;
-      if(v.card.dataset.threadId!==String(t.id)||v.title.textContent!==title||v.excerpt.textContent!==preview){
-        v.card.dataset.threadId=String(t.id);v.title.textContent=title;v.sub.textContent=t.pinned?"◆ Pinned":t.count+" msgs";v.excerpt.textContent=preview;
-        v.card.title=title;v.card.setAttribute("aria-label","Open "+title);v.p.title=preview;v.p.setAttribute("aria-label",title+": "+preview.slice(0,140));
+      const opacity=Math.max(.35,Math.min(1,(half+.5-Math.abs(offset-frac))*3));
+      const caption=(t.pinned?"◆ ":"")+t.display;
+      const hint=[t.title,t.display!==t.title?t.display:"",t.running?"In progress":"",t.description+" "+t.label.replace("\n"," "),t.preview.slice(0,140)].filter(Boolean).join(" · ");
+      if(v.card.dataset.threadId!==String(t.id)||v.card.title!==hint||v.title.textContent!==caption){
+        v.card.dataset.threadId=String(t.id);v.title.textContent=caption;v.sub.textContent=t.label;
+        v.excerpt.textContent=t.preview;v.card.title=hint;v.p.title=hint;
+        for(const el of [v.card,v.p])el.setAttribute("aria-label","Open "+hint);
+        v.card.classList.toggle("sw-running",t.running);
       }
-      const current=String(t.id)===String(adapter.active()), focused=offset===0&&Math.abs(frac)<.24;
+      const current=String(t.id)===String(adapter.active()), focused=index===first;
       for(const el of [v.card,v.p,v.link]){el.classList.toggle("sw-current",current);el.classList.toggle("sw-focused",focused)}
       v.card.setAttribute("aria-current",current?"true":"false");
       place(v.card,x,y);place(v.p,px,py);
@@ -135,7 +180,7 @@ function installWheely(adapter) {
   }
   function loop(now){if(!visible)return;const dt=Math.min(32,now-(lastTime||now));lastTime=now;
     if(!pointer){phase+=velocity*dt;velocity*=Math.pow(.94,dt/16);if(Math.abs(velocity)<.0008){velocity=0;phase+=(Math.round(phase)-phase)*Math.min(1,dt*.022)}}
-    if(list.length)phase=mod(phase,list.length);paint();if(!reduce()&&now-lastDragon>33){lastDragon=now;dragon(now*.0016+phase*.18)}frame=requestAnimationFrame(loop);
+    paint();if(!reduce()&&now-lastDragon>33){lastDragon=now;dragon(now*.0016+phase*.18)}frame=requestAnimationFrame(loop);
   }
   function fly(reverse){
     if(reduce())return;flight?.remove();const a=launch.getBoundingClientRect(),b=closeBtn.getBoundingClientRect();if(!b.width)return;
@@ -146,7 +191,7 @@ function installWheely(adapter) {
   function open(){
     if(visible)return;attachment?.reconcile();adapter.closeOther();visible=true;overlay.hidden=false;overlay.inert=false;launch.setAttribute("aria-expanded","true");
     searchBox.hidden=true;searchInput.value="";setUtilityMode("navigation");phase=0;velocity=0;lastTime=0;layout();refresh(true);
-    const current=list.findIndex(t=>String(t.id)===String(adapter.active()));if(current>=0)phase=current;
+
     paint();requestAnimationFrame(()=>{if(visible){overlay.classList.add("sw-open");fly(false);launch.classList.add("sw-away");closeBtn.focus({preventScroll:true})}});
     if(!frame)frame=requestAnimationFrame(loop);
   }
@@ -163,7 +208,7 @@ function installWheely(adapter) {
   stage.addEventListener("pointerup",up);stage.addEventListener("pointercancel",up);stage.addEventListener("lostpointercapture",up);
   stage.addEventListener("wheel",e=>{e.preventDefault();if(list.length){const d=e.deltaY||e.deltaX;phase+=Math.max(-1.5,Math.min(1.5,d/110));velocity=0;paint()}},{passive:false});
   overlay.addEventListener("click",e=>{if(e.target===overlay)close()});
-  overlay.addEventListener("keydown",e=>{if(e.key==="Escape"&&visible){e.preventDefault();e.stopPropagation();close()}else if(e.target!==searchInput&&["ArrowLeft","ArrowUp","ArrowRight","ArrowDown"].includes(e.key)){e.preventDefault();step(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)}else if(e.key==="Tab"){const f=[...overlay.querySelectorAll("button,input,[tabindex='0']")].filter(el=>el.getClientRects().length&&!el.hidden);if(!f.length)return;const i=f.indexOf(doc.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
+  overlay.addEventListener("keydown",e=>{if(e.key==="Escape"&&visible){e.preventDefault();e.stopPropagation();close()}else if(e.target!==searchInput&&["Home","End"].includes(e.key)){e.preventDefault();velocity=0;phase=e.key==="Home"?0:limit();paint()}else if(e.target!==searchInput&&["ArrowLeft","ArrowUp","ArrowRight","ArrowDown"].includes(e.key)){e.preventDefault();step(["ArrowLeft","ArrowUp"].includes(e.key)?-1:1)}else if(e.key==="Tab"){const f=[...overlay.querySelectorAll("button,input,[tabindex='0']")].filter(el=>el.getClientRects().length&&!el.hidden);if(!f.length)return;const i=f.indexOf(doc.activeElement);if((e.shiftKey&&i<=0)||(!e.shiftKey&&i===f.length-1)){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}});
   window.addEventListener("resize",()=>{if(visible){layout();paint()}});
   let edge=null;
   doc.addEventListener("touchstart",e=>{const t=e.touches[0];edge=!visible&&t.clientX<18&&!e.target.closest("input,textarea,button,[contenteditable]")?{x:t.clientX,y:t.clientY}:null},{passive:true});

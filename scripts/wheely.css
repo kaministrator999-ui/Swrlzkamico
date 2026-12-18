@@ -326,3 +326,9 @@ body.sw-spectral .chat-viewport{transition:none!important;box-sizing:border-box}
   body.sw-spectral #prompt { font-size: max(16px, calc(14px * var(--font-scale, 1))) !important; line-height: 1.5; }
   body.sw-spectral .sw-wheel-search input { font-size: 16px !important; }
 }
+
+/* Use the full card for a short identifier and local reply time. */
+.sw-wheel-stage .sw-wheel-card{padding:2px 3px;gap:1px;font-variant-numeric:tabular-nums}
+.sw-wheel-stage .sw-wheel-title{display:block;white-space:nowrap;line-height:13px;font-size:11px;max-width:100%;text-overflow:ellipsis}
+.sw-wheel-stage .sw-wheel-meta{white-space:pre;line-height:11px;font-size:10px;color:#c8eeff;font-weight:500}
+.sw-wheel-stage .sw-wheel-card.sw-running{border-color:#69f2e3;box-shadow:0 0 10px #32dbcf80}

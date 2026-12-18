@@ -177,7 +177,7 @@ with sync_playwright() as p:
                 page.set_content('<meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0e0c16"><button id="menuButton">Menu</button><div id="history"></div><form id="composer"><textarea id="prompt"></textarea></form></body>')
                 page.add_style_tag(content=(D/"wheely.css").read_text())
                 page.add_script_tag(content=(D/"wheely.js").read_text())
-                page.evaluate("""()=>{window.calls=[];const threads=Array.from({length:24},(_,i)=>({id:'t'+i,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:'Question'},{role:'assistant',text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]}));window.testWheel=installWheely({attachments:{scope:()=>window.testScope||'account:t0',account:()=>window.testOwner||'account',canVision:()=>true},threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
+                page.evaluate("""()=>{window.calls=[];const threads=window.historyFixture=Array.from({length:24},(_,i)=>({id:'t'+i,pinned:i===23,title:['Server status','Synthia model','UV mapping','Engine studio','Game design','Google sign-in'][i%6]+' '+i,messages:[{role:'user',text:i===23?'@render character named Aelith':'Question'},{role:'assistant',createdAt:Date.UTC(2026,11,17,12,30)-i*3600000,text:'Latest response for conversation '+i+' — a preview of the actual last answer.'}]})).reverse();window.testWheel=installWheely({attachments:{scope:()=>window.testScope||'account:t0',account:()=>window.testOwner||'account',canVision:()=>true},threads:()=>threads,active:()=>'t0',historyNode:document.querySelector('#history'),closeOther:()=>{},newChat:()=>calls.push('new'),settings:()=>calls.push('settings'),profile:()=>calls.push('profile'),select:id=>calls.push(id)})}""")
                 page.locator("#swWheelyLaunch").click();page.wait_for_timeout(450)
                 assert page.locator(".sw-wheel-card:visible").count()>=3
                 assert page.locator(".sw-wheel-preview:visible").count()==page.locator(".sw-wheel-card:visible").count()
@@ -194,6 +194,17 @@ with sync_playwright() as p:
                         overlap_x=min(a["x"]+a["width"],b["x"]+b["width"])-max(a["x"],b["x"])
                         overlap_y=min(a["y"]+a["height"],b["y"]+b["height"])-max(a["y"],b["y"])
                         assert overlap_x<=1 or overlap_y<=1,(w,h,a,b)
+                def visible_ids():
+                    return page.locator(".sw-wheel-card:visible").evaluate_all("cards=>cards.sort((a,b)=>a.getBoundingClientRect().x-b.getBoundingClientRect().x).map(c=>c.dataset.threadId)")
+                ids=visible_ids()
+                assert ids==["t"+str(i) for i in range(len(ids))],ids
+                assert page.locator('.sw-wheel-card[data-thread-id="t0"] .sw-wheel-meta').first.evaluate("e=>e.textContent.includes('2026')&&e.textContent.includes(':')&&e.scrollWidth<=e.clientWidth+1")
+                page.keyboard.press("ArrowLeft")
+                assert visible_ids()==ids
+                page.keyboard.press("End");page.keyboard.press("ArrowRight")
+                assert visible_ids()[-1]=="t23"
+                page.keyboard.press("Home")
+                assert visible_ids()==ids
                 raw=page.screenshot(type="jpeg",quality=78)
                 print("SWRLZ_WHEELY_SYNTHETIC_JPEG",w,h,base64.b64encode(raw).decode(),flush=True)
                 # Inspect intermediate positions while rotation is moving, not only the snapped state.
@@ -223,6 +234,8 @@ with sync_playwright() as p:
                 assert page.locator(".sw-wheel-preview.sw-focused:visible").count()==1
                 assert page.locator(".sw-wheel-link.sw-focused:visible").count()==1
                 page.locator('[aria-label="Search"][class*="sw-wheel-shortcut"]').click()
+                page.locator(".sw-wheel-search input").fill("Aelith")
+                assert visible_ids()==["t23"]
                 page.locator(".sw-wheel-search input").fill("conversation 23")
                 assert page.locator(".sw-wheel-card:visible").count()==1
                 page.locator(".sw-wheel-card:visible").click()
