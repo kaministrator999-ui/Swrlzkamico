@@ -1178,7 +1178,9 @@ def deploy_native_worker(rev):
     native_model_library_v1.selftest()
     from native_guest_chat_v1 import patch_station as patch_guest_station
     native_authoring_v1.selftest()
-    native_authoring_job_v1.selftest()
+    # The HD character fixture creates large temporary meshes. Release
+    # its entire allocator before restarting chat and admitting Vision.
+    subprocess.run([PYTHON,str(helper_dir/"native_authoring_job_v1.py")],cwd=helper_dir,check=True,timeout=120)
     native_revision_v1.selftest()
     subprocess.run([PYTHON,str(helper_dir/"native_guest_chat_v1.py")],check=True,timeout=20)
     # JavaScript fixture runs on the GitHub runner (Node is not installed on OVH).

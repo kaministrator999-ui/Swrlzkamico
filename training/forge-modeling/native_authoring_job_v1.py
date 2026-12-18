@@ -474,7 +474,8 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
             program={"ops":[]}
         else:
             reason=None;repair_data=None;design_state={}
-            for attempt in range(2):
+            import itertools
+            for attempt in itertools.count():
                 yield status("NATIVE_MODEL_INFERENCE" if attempt==0 else "NATIVE_MODEL_REPAIR","Generating a compact modeling program." if attempt==0 else "Repairing rejected modeling program: "+reason)
                 try:
                     if old is None:
@@ -501,7 +502,20 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
                         if repair_data:design_state["repair_data"]=repair_data
                         else:design_state.pop("repair_data",None)
                     yield status("NATIVE_MODEL_CANDIDATE_REJECTED","Attempt "+str(attempt+1)+": "+reason)
-                    if attempt==1:raise ValueError(reason) from exc
+                    if attempt>=1:
+                        if old is not None or not reason.startswith("PLATE_"):
+                            raise ValueError(reason) from exc
+                        # Repeated invalid inferred outlines need a new shape
+                        # decision. Leave explicit geometry and edits strict.
+                        design_state.pop("design",None)
+                        design_state.pop("repair_data",None)
+                        reason+=". Replan the failed plate. Prefer a lathe for round parts, tubes for frames, and an ordered simple perimeter for flat pieces."
+                        yield status("NATIVE_MODEL_RETRY","Replanning the invalid plate before the first render.")
+                        if attempt>=3:
+                            import time
+                            for _ in range(min(60,2**min(6,attempt-2))):
+                                time.sleep(1)
+                                yield status("NATIVE_MODEL_RETRY_WAIT","Waiting before another geometry plan.")
         if rerender:
             doc,stats,raw,changes=apply(program,old)
         lineage=None
@@ -1071,6 +1085,20 @@ def selftest():
     assert any(e.get("phase")=="NATIVE_MODEL_REPAIR" for e in result)
     assert any(e.get("phase")=="FIXTURE_RENDERED" for e in result)
     assert not any(e.get("phase")=="NATIVE_MODEL_FAILED" for e in result)
+    plans=[]
+    def invalid_plate_twice(payload):
+        if payload["stage"]=="design":
+            plans.append(payload["prompt"])
+            text=json.dumps({"name":"Beacon","parts":[["base","plate","gold","metal",[0,.2,0],[1,.4,.1]]]})
+        else:
+            outline=[[0,0],[1,0],[2,0]] if len(plans)==1 else [[0,0],[1,0],[1,1],[0,1]]
+            text=json.dumps({"params":[[outline]]})
+        yield {"type":"DELTA","text":text}
+        yield {"type":"COMPLETE"}
+    with patch.object(swrlz_native_job,"produce_autonomous",fake_produce):
+        retried=list(author_events("Build a beacon",None,invalid_plate_twice))
+    assert len(plans)==2 and "Replan the failed plate" in plans[-1]
+    assert any(e.get("phase")=="FIXTURE_RENDERED" for e in retried)
     # Exercise the actual request construction, not merely the generator mock.
     import urllib.request
     class FakeResponse:
