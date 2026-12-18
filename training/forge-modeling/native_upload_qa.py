@@ -1,5 +1,5 @@
 """Exercise the served composer, owner session and actual local WebGL preview."""
-import json
+import json,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -14,6 +14,10 @@ def verify():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path="/usr/bin/chromium",chromium_sandbox=True,
             args=["--disable-dev-shm-usage","--enable-unsafe-swiftshader","--disable-background-networking"])
+        if "--render-feed" in sys.argv:
+            verify_render(browser)
+            browser.close()
+            return
         page=browser.new_page(viewport={"width":412,"height":915},service_workers="block")
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith("http://127.0.0.1:8766/") else r.abort())
         page.set_default_timeout(15000)
@@ -47,7 +51,6 @@ def verify():
         card.nth(1).wait_for()
         verify_texture(1)
         card.last.screenshot(path=str(Path.cwd()/"native-upload-qa.png"))
-        if "--render-feed" in __import__("sys").argv:verify_render(browser)
         browser.close()
         print('SWRLZ_NATIVE_WORKER_TRACE {"case":"uploaded-json-chromium","views":2}',flush=True)
 
@@ -79,7 +82,7 @@ def verify_render(browser):
     receipt("worker-progress")
     def screenshot(stage):
         data=page.screenshot(type="jpeg",quality=63)
-        if len(data)<90000:print("SWRLZ_NATIVE_WORKER_QA_JPEG "+base64.b64encode(data).decode(),flush=True)
+        if len(data)<90000:print("SWRLZ_NATIVE_WORKER_QA_JPEG "+base64.b64encode(data).decode(),file=sys.stderr,flush=True)
     page.locator(".native-render-update").first.scroll_into_view_if_needed()
     screenshot("progress")
     card=page.locator('.swrlz-native-packet-card[data-verified="true"]').first

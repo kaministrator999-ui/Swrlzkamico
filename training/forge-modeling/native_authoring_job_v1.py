@@ -1079,8 +1079,9 @@ def selftest():
             else:raise AssertionError("idle heartbeat charged as progress")
     test_prompt='Create an original female assassin named Aelith with a slender athletic physique, silver ponytail, black and violet fitted armor, gold detailing, luminous cyan eyes and a sword. Inspect and improve her proportions and geometry.'
     assert characters.direct_plan(test_prompt)=="athletic duelist ponytail peach silver black gold cyan open none blade average".split()
-    assert characters.direct_plan("design an original assassin")==None
+    assert characters.direct_plan("design an original assassin") is None
     assert characters.armor_pair(test_prompt)[2]=="violet"
+    assert characters.direct_plan("design an assassin from this reference image") is None
     def hero_plan(payload):
         assert payload["stage"]=="character" and "field11" in payload["grammar"]
         yield {"type":"DELTA","text":json.dumps("broad knight bald bronze gold teal red cyan masked cape staff short".split())}

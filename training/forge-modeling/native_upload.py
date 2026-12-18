@@ -146,7 +146,14 @@ const renderFeed=(()=>{
             const key=e.phase.slice(13);
             let update=stages[key];
             if(key==="DECODING" && /^Authoring geometry program; \d+ characters generated\.$/.test(e.reason))update=e.reason;
-            if(update && update!==note){last=Date.now();note=update}
+            if(update && update!==note){
+              last=Date.now();note=update;
+              const g=stationGeneration;
+              if(g.status?.at(-1)?.phase!==e.phase && (!e.seq || Number(e.seq)>=Number(g.lastSeq||0))){
+                g.status=[...(g.status||[]),{type:"STATUS",phase:e.phase,reason:update,seq:e.seq}].slice(-256);
+                renderStationGeneration();
+              }
+            }
           }
           if(e.type==="DELTA"&&typeof e.text==="string"){
             text+=e.text;

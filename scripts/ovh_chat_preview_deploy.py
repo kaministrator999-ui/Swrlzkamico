@@ -1286,9 +1286,7 @@ while True:
         probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
         probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
-        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py"),
-                        *(["--render-feed"] if b"NATIVE_RENDER_FEED_V1" not in originals[ui] else [])],
-                       cwd=PREVIEW,check=True,timeout=590)
+        subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
         # Check compatibility anchors on the exact published bytes before model inference.
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",
@@ -1553,6 +1551,11 @@ with sync_playwright() as pw:
             stranger=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
             if guest_thread(stranger)[0] is not None:raise RuntimeError("Guest checkpoint isolation failed")
             print("SWRLZ_GUEST_CHAT_RESTART_LIVE_OK",flush=True)
+        # Keep the mobile generation separate from latency probes. A verified
+        # browser card can appear before the worker releases its CPU lease.
+        if b"NATIVE_RENDER_FEED_V1" not in originals[ui]:
+            subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py"),
+                            "--render-feed"],cwd=PREVIEW,check=True,timeout=550)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
     except Exception:
         for p in reversed(changed):
