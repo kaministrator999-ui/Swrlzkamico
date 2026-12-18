@@ -131,7 +131,7 @@ body.sw-spectral .composer-box{border-radius:24px}}
 @keyframes swCurrentPulse{0%,100%{box-shadow:0 0 12px #b995ff75,inset 0 0 10px #b995ff22}50%{box-shadow:0 0 21px #a8dfff9c,inset 0 0 13px #b995ff38}}
 .sw-wheel-arrival{position:fixed;width:60px;height:60px;border:1px solid #c8e6ff;border-radius:50%;pointer-events:none;z-index:1002;box-shadow:0 0 24px #c5a0ff,inset 0 0 16px #a9eaff}
 .sw-chat-arrive .message-list{animation:swChatArrive .5s ease both}
-@keyframes swChatArrive{from{opacity:.55;filter:brightness(1.32)}to{opacity:1;filter:brightness(1)}}
+@keyframes swChatArrive{from{opacity:.75}to{opacity:1}}
 .sw-wheel-manage{position:absolute;bottom:max(10px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);padding:7px 15px;border-radius:20px;border:1px solid #9f83d066;background:#201831d9;color:#e3d6f9;font:600 11px system-ui,sans-serif;cursor:pointer;z-index:6}
 @media(max-height:440px) and (orientation:landscape){.sw-wheel-manage{left:auto;right:10px;bottom:10px;transform:none}}
 @media(prefers-reduced-motion:reduce){.sw-wheel-summon,.sw-wheel-card,.sw-wheel-card::after,.sw-wheel-preview::after,.sw-wheel-art,.sw-chat-arrive .message-list{animation:none!important}}
@@ -332,3 +332,17 @@ body.sw-spectral .chat-viewport{transition:none!important;box-sizing:border-box}
 .sw-wheel-stage .sw-wheel-title{display:block;white-space:nowrap;line-height:13px;font-size:11px;max-width:100%;text-overflow:ellipsis}
 .sw-wheel-stage .sw-wheel-meta{white-space:pre;line-height:11px;font-size:10px;color:#c8eeff;font-weight:500}
 .sw-wheel-stage .sw-wheel-card.sw-running{border-color:#69f2e3;box-shadow:0 0 10px #32dbcf80}
+
+/* Keep chat history laid out when flinging in either direction. Avoid a
+   backdrop capture for each translucent bubble or a layer per old reply. */
+body.sw-spectral #chatViewport #messageList .rendered-message,
+body.sw-spectral #chatViewport #messageList .rendered-message :is(.assistant-body,.user-bubble,.assistant-head,.user-meta,.station-activity,.code-block,.swrlz-native-packet-card){
+  content-visibility:visible!important;
+  contain-intrinsic-size:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+body.sw-spectral #chatViewport #messageList .rendered-message{
+  animation:none!important;will-change:auto!important
+}
+body.sw-spectral #chatViewport #messageList .assistant-body pre[hidden],
+body.sw-spectral #chatViewport #messageList .assistant-body .code-head[hidden]{display:none!important}

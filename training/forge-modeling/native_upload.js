@@ -258,9 +258,24 @@ async function view(card,file,status){
  }catch(err){dispose();throw err}
 }
 const seen=new WeakSet();
-function scan(){
+// Only new or edited local-model markers need inspection. A progress tick
+// must never read every multi-megabyte checkpoint in the conversation.
+function scan(records){
+ const candidates=new Set();
+ const collect=node=>{
+  if(node.nodeType!==1)return;
+  if(node.matches("code"))candidates.add(node);
+  node.querySelectorAll("pre code").forEach(code=>candidates.add(code));
+ };
+ if(!records||records.some(r=>r.type==="attributes"))collect(list);
+ else for(const record of records){
+  if(record.target.nodeName==="CODE")candidates.add(record.target);
+  for(const node of record.addedNodes)collect(node);
+ }
  for(const [card,dispose] of active)if(!card.isConnected)dispose();
- for(const code of list.querySelectorAll(".assistant-body pre code")){
+ for(const code of candidates){
+  if(!code.isConnected||!code.matches(".assistant-body pre code"))continue;
+  if(code.childNodes.length===1&&code.firstChild.nodeType===3&&code.firstChild.length>64)continue;
   if(seen.has(code)||code.textContent.length>64)continue;
   const id=marker.exec(code.textContent.trim());
   if(!id||!thread())continue;

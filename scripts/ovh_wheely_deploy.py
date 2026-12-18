@@ -57,6 +57,16 @@ def patch(s):
         raise RuntimeError("Station send JSON object not found")
     pos=send_start+candidates[0].end()+match.end()
     s=s[:pos]+extra+s[pos:]
+    # UI-only upgrade of the local attachment observer. Refuse to overwrite
+    # divergent viewer code. Leave the embedded Three module untouched.
+    start="<!-- native-upload-start --><script>"
+    if start in s:
+        a=s.index(start)+len(start)
+        b=s.index("</script>",a)
+        if hashlib.sha256(s[a:b].encode()).hexdigest()=="066c7adf88a706144f73dfe470d6d5535f2f8dcd3b74cfaa204808ef29185b8f":
+            viewer=(SOURCE.parent/"training/forge-modeling/native_upload.js").read_text()
+            assert "</script" not in viewer.lower()
+            s=s[:a]+viewer+s[b:]
     css=(SOURCE/"wheely.css").read_text()
     js=(SOURCE/"wheely.js").read_text()
     adapter="""

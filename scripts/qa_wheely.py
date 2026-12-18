@@ -41,6 +41,58 @@ with sync_playwright() as p:
             # Use the real guest DOM and styles; never send or persist demo messages.
             page.evaluate("""()=>{const list=document.querySelector('.message-list');list.querySelector('.first-run-welcome')?.remove();const user=document.createElement('article');user.className='user-message rendered-message';user.innerHTML='<div class="user-meta">You</div><div class="user-bubble">Can we make the interface look like the spectral dragon wheel?</div><div class="user-avatar-fallback">Y</div>';list.append(user);const a=document.querySelector('#assistantTemplate')?.cloneNode(true)||document.createElement('article');a.removeAttribute('id');a.removeAttribute('aria-hidden');a.className='message assistant-message rendered-message visible';if(!a.querySelector('.assistant-body'))a.innerHTML='<div class="assistant-head"><img class="kompanion-icon" src="/chat/§wyrlz/assets/kompanion.png" alt=""><div class="assistant-name">§wyrlz</div></div><div class="assistant-body"></div>';a.querySelector('.assistant-body').textContent='The spectral header and composer now share the same luminous frame, curved energy lines and violet-cyan accents.';const details=document.createElement('details');details.className='message-evidence';details.innerHTML='<summary>Evidence / provenance</summary><div class="message-evidence-body">Demonstration source only.</div>';a.append(details);const actions=document.createElement('div');actions.className='assistant-actions';actions.innerHTML='<button type="button" class="copy-response">Copy</button>';a.append(actions);list.append(a);document.querySelector('#topThreadTitle').textContent='Spectral design';document.querySelector('#chatViewport').scrollTop=0}""")
             page.wait_for_timeout(400)
+            # Synthetic mobile history only. Compare the installed base theme
+            # and the scroll rules on the same machine, without network writes.
+            metrics=page.evaluate("""async()=>{
+              const list=document.querySelector('#messageList'),v=document.querySelector('#chatViewport');
+              const template=list.querySelector('.assistant-message.rendered-message');
+              const rows=Array.from({length:80},(_,i)=>{
+                const n=template.cloneNode(true);
+                const body=n.querySelector('.assistant-body');
+                body.textContent=('Chat reply '+i+'. Inspection and geometry details. ').repeat(6+i%10);
+                if(i%8===0){
+                  const pre=document.createElement('pre'),code=document.createElement('code');
+                  code.textContent='x'.repeat(260000);pre.hidden=true;pre.append(code);body.append(pre);
+                }
+                return n;
+              });
+              const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+              const result={};
+              const style=[...document.querySelectorAll('style')].find(s=>s.textContent.includes('Keep chat history laid out'));
+              const full=style.textContent;
+              try{
+                style.textContent=full.split('/* Keep chat history laid out')[0];
+                list.append(...rows);
+                for(const mode of ['base','updated']){
+                  if(mode==='updated')style.textContent=full;
+                  v.scrollTop=0;await frame();await frame();
+                  const first=rows[0].querySelector('.assistant-body'),last=rows.at(-1);
+                  const before=v.scrollHeight;
+                  const samples=[];
+                  let prev=await frame(),skipped=0;
+                  for(let i=1;i<=48;i++){
+                    v.scrollTop=(before-v.clientHeight)*(1-Math.abs(24-i)/24);
+                    const now=await frame();samples.push(now-prev);prev=now;
+                    const node=document.elementFromPoint(v.getBoundingClientRect().left+v.clientWidth/2,v.getBoundingClientRect().top+v.clientHeight/2);
+                    if(node?.closest('.rendered-message')?.checkVisibility?.({contentVisibilityAuto:true})===false)skipped++;
+                  }
+                  samples.sort((a,b)=>a-b);
+                  result[mode]={visibility:getComputedStyle(last).contentVisibility,blur:getComputedStyle(first).backdropFilter,
+                    drift:v.scrollHeight-before,p95:Math.round(samples[45]),skipped,top:v.scrollTop};
+                }
+                let scans=0;
+                const original=list.querySelectorAll;
+                try{
+                  list.querySelectorAll=function(q){if(q.includes('pre code'))scans++;return original.call(this,q)};
+                  for(let i=0;i<8;i++){rows[0].querySelector('.assistant-body').textContent='Progress '+i;await Promise.resolve()}
+                }finally{delete list.querySelectorAll}
+                result.historyScans=scans;
+                return result;
+              }finally{style.textContent=full;rows.forEach(n=>n.remove());v.scrollTop=0}
+            }""")
+            print("SWRLZ_CHAT_SCROLL_TEST",metrics,flush=True)
+            assert metrics["updated"]["visibility"]=="visible" and metrics["updated"]["blur"]=="none"
+            assert metrics["historyScans"]==0 and metrics["updated"]["skipped"]==0
             for selector in (".sw-crown-art",".sw-dock-art",".sw-input-art"):
                 assert page.locator(selector).count()==1
                 assert page.locator(selector).evaluate("e=>getComputedStyle(e).pointerEvents")=="none"
