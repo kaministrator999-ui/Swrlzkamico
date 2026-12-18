@@ -111,7 +111,7 @@ function prepare(prompt,current,other){
  }
  return null;
 }
-window.swrlzUpload={ready:resolveThree,prepare};
+window.swrlzUpload={ready:resolveThree,prepare,view};
 const active=new Map();
 // uvPaintPNG is a legacy field name. Native exports also store JPEG atlases.
 // Read only a bounded header before allocating an image or uploading to WebGL.
@@ -164,7 +164,10 @@ async function view(card,file,status){
  const canvas=renderer.domElement;
  canvas.style.cssText="display:block;width:100%;max-width:640px;aspect-ratio:1;touch-action:none;border-radius:12px;cursor:grab";
  const meshes=[];
+ let released=false;
  const dispose=()=>{
+  if(released)return;
+  released=true;
   for(const m of meshes){m.geometry.dispose();m.material.map?.dispose();m.material.dispose()}
   renderer.dispose();renderer.forceContextLoss();active.delete(card);
  };
@@ -191,7 +194,7 @@ async function view(card,file,status){
     check(w&&h&&w<=8192&&h<=8192&&pixels+w*h<=24000000,"Texture budget exceeded.");
     pixels+=w*h;
     const texture=await new T.TextureLoader().loadAsync(p.uvPaintPNG);
-    if(!card.isConnected){texture.dispose();dispose();return}
+    if(released||!card.isConnected){texture.dispose();dispose();return}
     texture.colorSpace=T.SRGBColorSpace;
     g.setAttribute("uv",new T.Float32BufferAttribute(m.uvs,2));
     // Native procedural atlases already contain the final albedo.
@@ -217,20 +220,41 @@ async function view(card,file,status){
  scene.add(new T.HemisphereLight(0xfffaff,0x998fbc,1.55));
  const key=new T.DirectionalLight(0xfff2df,2.1);key.position.set(-3,5,4);scene.add(key);
  const draw=()=>renderer.render(scene,camera);
- let last;
- canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);last=e};
- canvas.onpointermove=e=>{if(last){pivot.rotation.y+=(e.clientX-last.clientX)*.012;pivot.rotation.x+=(e.clientY-last.clientY)*.012;last=e;draw()}};
- canvas.onlostpointercapture=()=>last=null;
+ const pointers=new Map();
+ canvas.setAttribute("aria-label","3D model. Drag to rotate. Pinch or scroll to zoom. Use two fingers or Shift-drag to pan.");
+ canvas.onpointerdown=e=>{
+  if(pointers.size>=2)return;
+  canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);
+ };
+ canvas.onpointermove=e=>{
+  const last=pointers.get(e.pointerId);
+  if(!last)return;
+  const other=[...pointers.values()].find(p=>p.pointerId!==e.pointerId);
+  pointers.set(e.pointerId,e);
+  const dx=e.clientX-last.clientX,dy=e.clientY-last.clientY;
+  if(other||e.shiftKey){
+   const unit=(other?1:2)/(Math.max(1,canvas.clientWidth)*camera.zoom);
+   camera.position.x-=dx*unit;camera.position.y+=dy*unit;
+   if(other){
+    const distance=p=>Math.max(4,Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY));
+    zoom(distance(e)/distance(last));return;
+   }
+  }else{
+   pivot.rotation.y+=dx*.012;pivot.rotation.x+=dy*.012;
+  }
+  draw();
+ };
+ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId);
  function zoom(f){camera.zoom=Math.min(10,Math.max(.3,camera.zoom*f));camera.updateProjectionMatrix();draw()}
  canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)};
  const controls=make("div");controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap";
  const action=(name,fn)=>{const n=button(name);n.onclick=fn;controls.append(n)};
  action("−",()=>zoom(.8));action("+",()=>zoom(1.25));
- action("Reset",()=>{pivot.rotation.set(0,0,0);camera.zoom=1;zoom(1)});
+ action("Reset",()=>{pivot.rotation.set(0,0,0);camera.position.set(0,0,5);camera.zoom=1;zoom(1)});
  action("Wireframe",()=>{for(const m of meshes)m.material.wireframe=!m.material.wireframe;draw()});
- action("Original JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
+ if(!card.hasAttribute("data-checkpoint-view"))action("Original JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
  draw();card.append(canvas,controls);
- status.textContent=file.name+" · "+meshes.length+" parts · "+triangles+" triangles · static preview";
+ status.textContent=card.hasAttribute("data-checkpoint-view")?"Drag to rotate · Pinch or scroll to zoom · Two fingers or Shift-drag to pan":file.name+" · "+meshes.length+" parts · "+triangles+" triangles · static preview";
  }catch(err){dispose();throw err}
 }
 const seen=new WeakSet();

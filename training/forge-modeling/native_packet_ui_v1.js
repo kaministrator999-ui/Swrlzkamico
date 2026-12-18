@@ -156,6 +156,34 @@ function enableNativeZoom(image){
  image.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openNativeLightbox(image);}});
 }
 
+// Open only on request. Removing the mount releases its WebGL resources
+// through the same observer used for device-local model previews.
+function addViewport(img,getSource,name){
+ const toggle=el("button","Open 3D view");
+ toggle.type="button";toggle.setAttribute("aria-expanded","false");
+ const slot=el("div");
+ slot.style.minWidth="0";
+ img.after(toggle,slot);
+ toggle.onclick=async()=>{
+  if(slot.firstChild){
+   slot.replaceChildren();
+   toggle.textContent="Open 3D view";toggle.setAttribute("aria-expanded","false");
+   return;
+  }
+  const mount=el("div"),status=el("small","Loading checkpoint geometry…");
+  mount.dataset.checkpointView="";
+  mount.style.cssText="display:grid;grid-template-columns:minmax(0,1fr);gap:8px";
+  status.setAttribute("role","status");
+  mount.append(status);slot.append(mount);
+  toggle.textContent="Close 3D view";toggle.setAttribute("aria-expanded","true");
+  try{
+   const file=new File([await getSource()],name,{type:"application/json"});
+   await window.swrlzUpload.view(mount,file,status);
+  }catch{
+   status.textContent="Couldn’t open this model in 3D. Check WebGL support or download the editable JSON.";
+  }
+ };
+}
 function render(code){
  if(seen.has(code))return;
  const raw=code.textContent.trim();
@@ -171,7 +199,7 @@ function render(code){
  if(!host||!pre){code.dataset.nativeError="Missing native packet display container";return;}
  seen.add(code);
  const panel=el("section");panel.className="swrlz-native-packet-card";panel.dataset.nativePacket=SCHEMA;panel.dataset.verified="pending";
- Object.assign(panel.style,{display:"grid",gap:"10px",padding:"12px",border:"1px solid #9181cb66",borderRadius:"12px",background:"#141827"});
+ Object.assign(panel.style,{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:"10px",padding:"12px",border:"1px solid #9181cb66",borderRadius:"12px",background:"#141827"});
  const title=el("strong",String(p.name||"Native §E model").slice(0,120));panel.append(title);
  const note=el("div",p.geometry.parts+" editable parts · "+p.geometry.triangles+" triangles · native §E capture");
  note.style.fontSize=".85em";panel.append(note);
@@ -262,6 +290,7 @@ function render(code){
   img.src="data:image/jpeg;base64,"+p.previewJpeg;download.disabled=false;preview.disabled=false;
   if(wire)enableNativeZoom(wireImg);
   enableNativeZoom(img);
+  addViewport(img,()=>verifyPacket(raw,p,jpg,wire),name);
   const q=p.qualityReview;
   const quality=q?.correction==="captured"?"initial draft reviewed; refinement captured (not re-reviewed)":q?.verdict==="revise"?"Vision recommends further refinement":q?.verdict==="acceptable"?"first-pass Vision review completed":q?.verdict==="unavailable"?"Vision review unavailable":"visual quality review pending";
   state.textContent=wire?("Source, wireframe and material captures verified · "+p.textureReceipt.parts+" UV-painted parts · "+quality):"Source and preview hashes verified · "+quality;

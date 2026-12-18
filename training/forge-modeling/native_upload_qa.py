@@ -4,6 +4,54 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+def check_viewport(page,data,jpeg):
+    """Render a local checkpoint fixture through the served card and viewer."""
+    import base64,gzip,hashlib
+    doc=json.loads(data)
+    packet=dict(schema="swrlz-native-production-packet-v1",renderer="§E",family="authored",
+        modelEncoding="gzip+base64",modelGzip=base64.b64encode(gzip.compress(data,1)).decode(),
+        geometry=dict(parts=len(doc["parts"]),triangles=sum(len(p["topologyMesh"]["indices"])//3 for p in doc["parts"]),
+                      sha256=hashlib.sha256(data).hexdigest()),
+        previewJpeg=jpeg,previewSha256=hashlib.sha256(base64.b64decode(jpeg)).hexdigest(),
+        viewReceipts=[{}]*4,checkpoint=dict(number=1,maxCheckpoints=2))
+    page.evaluate("""s=>{
+        const host=document.createElement('section');
+        host.id='viewport-test';
+        host.style.cssText='position:fixed;inset:0;overflow:auto;z-index:2147483647;background:#121526;color:white';
+        host.innerHTML='<pre><code></code></pre>';
+        host.querySelector('code').textContent=s;document.body.append(host);
+    }""",json.dumps(packet))
+    host=page.locator("#viewport-test")
+    host.get_by_text("Open 3D view",exact=True).click()
+    canvas=host.locator("canvas")
+    canvas.wait_for()
+    start=canvas.evaluate("c=>c.toDataURL()")
+    host.get_by_text("+",exact=True).click()
+    assert canvas.evaluate("c=>c.toDataURL()")!=start
+    host.get_by_text("Reset",exact=True).click()
+    assert canvas.evaluate("c=>c.toDataURL()")==start
+    canvas.scroll_into_view_if_needed()
+    box=canvas.bounding_box()
+    session=page.context.new_cdp_session(page)
+    for kind,d in [("touchStart",32),("touchMove",65),("touchEnd",0)]:
+        points=[dict(x=box["x"]+box["width"]/2+sign*d,y=box["y"]+box["height"]/2,id=i)
+                for i,sign in enumerate((-1,1))] if d else []
+        session.send("Input.dispatchTouchEvent",dict(type=kind,touchPoints=points))
+    page.wait_for_function("s=>document.querySelector('#viewport-test canvas').toDataURL()!==s",arg=start)
+    session.detach()
+    host.get_by_text("Reset",exact=True).click()
+    canvas.hover()
+    page.mouse.down()
+    box=canvas.bounding_box()
+    page.mouse.move(box["x"]+box["width"]*.8,box["y"]+box["height"]*.4)
+    page.mouse.up()
+    assert canvas.evaluate("c=>c.toDataURL()")!=start
+    host.get_by_text("Close 3D view",exact=True).click()
+    assert canvas.count()==0
+    host.evaluate("n=>n.remove()")
+    print('SWRLZ_NATIVE_WORKER_TRACE {"case":"checkpoint-viewport","zoom":true,"rotate":true}',flush=True)
+
+
 def verify():
     url="http://127.0.0.1:8766/chat/%C2%A7wyrlz/"
     # White base color ensures the red pixel assertion fails if JPEG decoding falls back.
@@ -18,7 +66,7 @@ def verify():
             verify_render(browser)
             browser.close()
             return
-        page=browser.new_page(viewport={"width":412,"height":915},service_workers="block")
+        page=browser.new_page(viewport={"width":412,"height":915},has_touch=True,service_workers="block")
         page.route("**/*",lambda r:r.continue_() if r.request.url.startswith("http://127.0.0.1:8766/") else r.abort())
         page.set_default_timeout(15000)
         page.goto(url,wait_until="domcontentloaded")
@@ -50,6 +98,7 @@ def verify():
         assert second.value.ok and second.value.request.post_data_json["nativeUpload"]==payload["nativeUpload"]
         card.nth(1).wait_for()
         verify_texture(1)
+        check_viewport(page,data,atlas.split(",")[1])
         card.last.screenshot(path=str(Path.cwd()/"native-upload-qa.png"))
         browser.close()
         print('SWRLZ_NATIVE_WORKER_TRACE {"case":"uploaded-json-chromium","views":2}',flush=True)
