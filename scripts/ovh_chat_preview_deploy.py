@@ -1116,18 +1116,31 @@ label.textContent="IDLE";globalThis.changed();assert.equal(blocked(),true);
     subprocess.run(["node","-e",js],check=True,timeout=15)
 
 def patch_vision_capacity_gate(installed,canonical):
-    """Retain the loader's 7 GiB minimum and all memory pressure guards."""
+    """Keep the full loader at 7 GiB and install the native-only compact profile."""
     template="if RESIDENT is None and resident_pid() is None and available()>=int({}*GIB) and ready():"
     new=template.format("7.125")
     predecessors=[template.format(value) for value in ("7.5","7.25")]
     if canonical.count(new)!=1 or any(old in canonical for old in predecessors):
         raise RuntimeError("Canonical Vision capacity gate drift")
-    if installed.count(new)==1 and not any(old in installed for old in predecessors):
-        return installed
-    matches=[old for old in predecessors if installed.count(old)==1]
-    if len(matches)!=1 or new in installed or sum(installed.count(old) for old in predecessors)!=1:
-        raise RuntimeError("Installed Vision capacity gate drift")
-    result=installed.replace(matches[0],new)
+    result=installed
+    if installed.count(new)!=1 or any(old in installed for old in predecessors):
+        matches=[old for old in predecessors if installed.count(old)==1]
+        if len(matches)!=1 or new in installed or sum(installed.count(old) for old in predecessors)!=1:
+            raise RuntimeError("Installed Vision capacity gate drift")
+        result=installed.replace(matches[0],new)
+    # Change only the cold loader signature, admission and buffer sizes.
+    # Keep the host's authentication, cleanup, launch and health logic.
+    start=canonical.index("# One sequential, two-capture")
+    signature=canonical[start:canonical.index("    cmd=[",start)]
+    sizing=canonical[canonical.index("    if compact_review:",start):canonical.index("    api_key(create=True)",start)]
+    if signature not in result:
+        old='def new_model(port):\n    if not ready() or available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")\n'
+        if result.count(old)!=1:raise RuntimeError("Installed Vision loader drift")
+        result=result.replace(old,signature)
+    if sizing not in result:
+        anchor="    api_key(create=True)\n    helptext="
+        if result.count(anchor)!=1:raise RuntimeError("Installed Vision sizing drift")
+        result=result.replace(anchor,sizing+anchor)
     compile(result,"swrlz_vision_runtime.py","exec")
     return result
 
@@ -1275,7 +1288,7 @@ while True:
                 for row in mem if row.split(":")[0] in allowed}
     except (OSError,ValueError,IndexError):pass
     mode=vision_preflight_mode(info,available_bytes,rt.GIB)
-    cold_samples=cold_samples+1 if mode in ("cold-eligible","deferred-capacity") else 0
+    cold_samples=cold_samples+1 if mode in ("cold-eligible","compact-eligible","deferred-capacity") else 0
     if mode=="warm" or cold_samples>=3:
         print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"vision-preflight",**info,"admission":mode}),flush=True)
         break

@@ -184,9 +184,16 @@ def diagnostic(stage,error=None):
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
     except OSError:pass
-def new_model(port):
-    if not ready() or available()<7*GIB:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
+# One sequential, two-capture native review after Chromium has exited.
+# Ordinary Vision, reference uploads and resident prewarming use the full profile.
+NATIVE_REVIEW_GIB=6.25
+def new_model(port,*,compact_review=False):
+    required=int(NATIVE_REVIEW_GIB*GIB) if compact_review else 7*GIB
+    if not ready() or available()<required:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
     cmd=[str(BIN),"-m",str(MODEL),"--mmproj",str(PROJECTOR),"--host","127.0.0.1","--port",str(port),"--ctx-size","8192","--parallel","1","--threads","8","--threads-batch","8","--batch-size","512","--ubatch-size","256","--n-gpu-layers","0","--no-mmproj-offload","--metrics","--slots","--alias",MODEL_ID]
+    if compact_review:
+        for option,value in (("--ctx-size","4096"),("--batch-size","128"),("--ubatch-size","64")):
+            cmd[cmd.index(option)+1]=value
     api_key(create=True)
     helptext=subprocess.check_output([str(BIN),"--help"],stderr=subprocess.STDOUT,text=True,timeout=15)
     if "--api-key-file" not in helptext or "--slot-save-path" not in helptext:raise RuntimeError("VISION_AUTH_OR_ERASE_UNSUPPORTED")

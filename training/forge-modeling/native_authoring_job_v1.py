@@ -199,7 +199,7 @@ def reclaim_native_review_heap():
         trim(0)
     except (ImportError,AttributeError,OSError):pass
 
-def await_native_vision_capacity(rt,*,clock=None,sleep=None,reclaim=None):
+def await_native_vision_capacity(rt,*,compact=False,clock=None,sleep=None,reclaim=None):
     import time
     clock=time.monotonic if clock is None else clock
     sleep=time.sleep if sleep is None else sleep
@@ -211,7 +211,8 @@ def await_native_vision_capacity(rt,*,clock=None,sleep=None,reclaim=None):
         if available<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         if rt.resident_pid() is not None:return
         clean=not rt.READY_FILE.exists() and not rt.BAD_FILE.exists()
-        if clean and available>=7*rt.GIB:return
+        minimum=rt.NATIVE_REVIEW_GIB if compact else 7
+        if clean and available>=int(minimum*rt.GIB):return
         if clock()>=deadline:
             raise ValueError("VISION_CAPACITY_UNAVAILABLE" if clean else "VISION_RESIDENT_NOT_READY")
         if clean and not reclaimed:
@@ -234,7 +235,8 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         # The renderer is already closed. Wait without a Vision lease so
         # the existing manager can reclaim/recover its resident independently.
-        yield from await_native_vision_capacity(rt)
+        compact_ok=not reference_only and not reference_images and hasattr(rt,"NATIVE_REVIEW_GIB")
+        yield from await_native_vision_capacity(rt,compact=compact_ok)
         fd=rt.lease(wait=2)
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
         pid=rt.resident_pid()
@@ -246,10 +248,12 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
             # existing authenticated, capacity-guarded local Vision loader.
             if rt.READY_FILE.exists() or rt.BAD_FILE.exists() or not rt.ready():
                 raise ValueError("VISION_RESIDENT_NOT_READY")
-            if rt.available()<7*rt.GIB:raise ValueError("VISION_CAPACITY_UNAVAILABLE")
-            yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading Vision for sequential review after isolated rendering."}
+            free=rt.available()
+            compact=compact_ok and free<7*rt.GIB
+            if free<int((rt.NATIVE_REVIEW_GIB if compact else 7)*rt.GIB):raise ValueError("VISION_CAPACITY_UNAVAILABLE")
+            yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading compact Vision for sequential review." if compact else "Loading Vision for sequential review after isolated rendering."}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
-            cold=rt.new_model(port)
+            cold=rt.new_model(port,compact_review=True) if compact else rt.new_model(port)
             if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         needs_erase=True
         if reference_only:
@@ -1305,6 +1309,24 @@ def selftest():
     try:list(await_native_vision_capacity(cap_rt,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:None))
     except ValueError as exc:assert str(exc)=="VISION_CAPACITY_UNAVAILABLE" and now[0]==24
     else:raise AssertionError("Insufficient Vision memory admitted")
+    cold_rt.NATIVE_REVIEW_GIB=6.25
+    cold_rt.available=lambda:int(6.49*cold_rt.GIB)
+    cold_rt.new_model.reset_mock()
+    with patch.dict(sys.modules,{"swrlz_vision_runtime":cold_rt}):
+        gen=inspect_candidate_pixels("Lamp",{"wireframeJpeg":"a","previewJpeg":"b"})
+        next(gen)
+        assert "compact" in next(gen)["reason"]
+        try:next(gen)
+        except ValueError as exc:assert str(exc)=="FIXTURE_INVALID_IMAGE"
+        else:raise AssertionError("Invalid image accepted")
+    assert cold_rt.new_model.call_args.kwargs=={"compact_review":True}
+    assert cold_rt.stop.call_count==2 and cold_rt.release.call_count==2
+    cap_rt.NATIVE_REVIEW_GIB=6.25
+    cap_rt.available=lambda:int(6.25*cap_rt.GIB)-1
+    now[0]=0
+    try:list(await_native_vision_capacity(cap_rt,compact=True,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:None))
+    except ValueError as exc:assert str(exc)=="VISION_CAPACITY_UNAVAILABLE"
+    else:raise AssertionError("Insufficient compact memory admitted")
     print("SWRLZ_NATIVE_VISION_CAPACITY_WAIT_FIXTURES_OK")
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()
