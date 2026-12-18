@@ -1139,10 +1139,17 @@ def patch_vision_capacity_gate(installed,canonical):
     required=int(NATIVE_REVIEW_GIB*GIB) if compact_review else 7*GIB
     if not ready() or available()<required:raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
 """
-        variants=[v for v in (legacy,previous) if result.count(v)==1]
+        old_signature=signature.replace("NATIVE_REVIEW_GIB=5.5","NATIVE_REVIEW_GIB=6.25")
+        previous=previous.replace("NATIVE_REVIEW_GIB=5.5","NATIVE_REVIEW_GIB=6.25")
+        variants=[v for v in (previous,old_signature) if result.count(v)==1]
+        if "NATIVE_REVIEW_GIB" not in result and result.count(legacy)==1:variants.append(legacy)
         if len(variants)!=1:raise RuntimeError("Installed Vision loader drift")
         result=result.replace(variants[0],signature)
+    prior_sizing=sizing.replace('("--batch-size","64"),("--ubatch-size","32")','("--batch-size","128"),("--ubatch-size","64")')
+    if result.count(prior_sizing)==1:
+        result=result.replace(prior_sizing,sizing)
     if sizing not in result:
+        if "if compact_review:" in result:raise RuntimeError("Unexpected Vision buffer settings")
         anchor="    api_key(create=True)\n    helptext="
         if result.count(anchor)!=1:raise RuntimeError("Installed Vision sizing drift")
         result=result.replace(anchor,sizing+anchor)

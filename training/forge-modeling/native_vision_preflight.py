@@ -10,7 +10,7 @@ def vision_preflight_mode(info,available_bytes,gib):
     # An unhealthy, stale, starting, or unknown resident is not cold-ready.
     if info.get("stage")=="waiting_for_capacity" and not info.get("readyMarker"):
         if available_bytes>=7*gib:return "cold-eligible"
-        if available_bytes>=int(6.25*gib):return "compact-eligible"
+        if available_bytes>=int(5.5*gib):return "compact-eligible"
         # The next operation is geometry construction, NOT Vision loading.
         # Permit that independent stage to start with its own 3.5 GiB
         # admission; the later pixel review must still qualify for its profile
@@ -25,8 +25,8 @@ def check_vision_preflight():
     assert vision_preflight_mode(cold,int(7.077*gib),gib)=="cold-eligible"
     assert vision_preflight_mode(cold,7*gib,gib)=="cold-eligible"
     assert vision_preflight_mode(cold,7*gib-1,gib)=="compact-eligible"
-    assert vision_preflight_mode(cold,int(6.25*gib),gib)=="compact-eligible"
-    assert vision_preflight_mode(cold,int(6.25*gib)-1,gib)=="deferred-capacity"
+    assert vision_preflight_mode(cold,int(5.5*gib),gib)=="compact-eligible"
+    assert vision_preflight_mode(cold,int(5.5*gib)-1,gib)=="deferred-capacity"
     assert vision_preflight_mode(cold,int(3.5*gib)-1,gib) is None
     for override in ({"unhealthy":True},{"readyMarker":True},{"weightsReady":False},
                      {"stage":"loading"},{"stage":"failed"},{"stage":"prewarming"},

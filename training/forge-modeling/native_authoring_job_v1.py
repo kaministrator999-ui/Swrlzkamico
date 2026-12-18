@@ -221,6 +221,15 @@ def await_native_vision_capacity(rt,*,compact=False,clock=None,sleep=None,reclai
                "reason":"Waiting for safe sequential Vision admission; availableGiB="+str(round(available/rt.GIB,3))}
         sleep(2)
 
+def watch_native_review(rt,child,finished):
+    # Only the short-lived process owned by this review may be stopped.
+    # Check during blocking HTTP reads as well as during token streaming.
+    while not finished.wait(.25):
+        if child.poll() is not None:return
+        if rt.available()<3*rt.GIB:
+            rt.stop(child)
+            return
+
 def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_images=(),reference_only=False):
     """Review actual native captures using the local Vision service.
     Station already holds the shared CPU lease for this authoring request.
@@ -230,6 +239,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
     import time,urllib.request,socket
     import swrlz_vision_runtime as rt
     fd=None;warm=False;cold=None;port=None;needs_erase=False
+    watcher=None
     try:
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Checking resident Vision readiness and memory admission."}
         if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
@@ -255,6 +265,12 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
             cold=rt.new_native_review(port) if compact else rt.new_model(port)
             if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+            if compact:
+                import threading
+                finished=threading.Event()
+                thread=threading.Thread(target=watch_native_review,args=(rt,cold,finished),daemon=True)
+                thread.start()
+                watcher=thread
         needs_erase=True
         if reference_only:
             images=rt.validate(list(reference_images))
@@ -340,7 +356,10 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
                     if warm:rt.BAD_FILE.touch(mode=0o600,exist_ok=True)
         finally:
             try:
-                if cold is not None:rt.stop(cold)
+                if watcher is not None:
+                    finished.set()
+                    watcher.join()
+                if cold is not None and (watcher is None or cold.poll() is None):rt.stop(cold)
             finally:rt.release(fd)
 
 def apply_targeted_refinement(program,doc):
@@ -1285,7 +1304,7 @@ def selftest():
     # Cold review uses only the authenticated, lease-held local loader and
     # releases its child even when image validation fails.
     from unittest.mock import Mock
-    child=Mock();marker=Mock();marker.exists.return_value=False
+    child=Mock();child.poll.return_value=None;marker=Mock();marker.exists.return_value=False
     cold_rt=SimpleNamespace(available=lambda:8*1024**3,GIB=1024**3,resident_pid=lambda:None,
         READY_FILE=marker,BAD_FILE=marker,ready=lambda:True,lease=lambda wait=0:42,release=Mock(),
         new_model=Mock(return_value=child),stop=Mock(),erase=Mock(),validate=Mock(side_effect=ValueError("FIXTURE_INVALID_IMAGE")))
@@ -1309,8 +1328,8 @@ def selftest():
     try:list(await_native_vision_capacity(cap_rt,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:None))
     except ValueError as exc:assert str(exc)=="VISION_CAPACITY_UNAVAILABLE" and now[0]==24
     else:raise AssertionError("Insufficient Vision memory admitted")
-    cold_rt.NATIVE_REVIEW_GIB=6.25
-    cold_rt.available=lambda:int(6.49*cold_rt.GIB)
+    cold_rt.NATIVE_REVIEW_GIB=5.5
+    cold_rt.available=lambda:int(6.048*cold_rt.GIB)
     cold_rt.new_native_review=Mock(return_value=child)
     with patch.dict(sys.modules,{"swrlz_vision_runtime":cold_rt}):
         gen=inspect_candidate_pixels("Lamp",{"wireframeJpeg":"a","previewJpeg":"b"})
@@ -1322,8 +1341,13 @@ def selftest():
     cold_rt.new_native_review.assert_called_once()
     cold_rt.new_model.assert_called_once()
     assert cold_rt.stop.call_count==2 and cold_rt.release.call_count==2
-    cap_rt.NATIVE_REVIEW_GIB=6.25
-    cap_rt.available=lambda:int(6.25*cap_rt.GIB)-1
+    done=Mock()
+    done.wait.side_effect=[False,False,True]
+    cold_rt.available=Mock(side_effect=[4*cold_rt.GIB,3*cold_rt.GIB-1])
+    watch_native_review(cold_rt,child,done)
+    assert cold_rt.stop.call_count==3 and done.wait.call_count==2
+    cap_rt.NATIVE_REVIEW_GIB=5.5
+    cap_rt.available=lambda:int(5.5*cap_rt.GIB)-1
     now[0]=0
     try:list(await_native_vision_capacity(cap_rt,compact=True,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:None))
     except ValueError as exc:assert str(exc)=="VISION_CAPACITY_UNAVAILABLE"
