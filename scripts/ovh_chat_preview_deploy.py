@@ -1145,7 +1145,9 @@ def patch_vision_capacity_gate(installed,canonical):
         if "NATIVE_REVIEW_GIB" not in result and result.count(legacy)==1:variants.append(legacy)
         if len(variants)!=1:raise RuntimeError("Installed Vision loader drift")
         result=result.replace(variants[0],signature)
-    prior_sizing=sizing.replace('("--batch-size","64"),("--ubatch-size","32")','("--batch-size","128"),("--ubatch-size","64")')
+    earlier=sizing.replace('("--ctx-size","3072")','("--ctx-size","4096")')
+    if result.count(earlier)==1:result=result.replace(earlier,sizing)
+    prior_sizing=earlier.replace('("--batch-size","64"),("--ubatch-size","32")','("--batch-size","128"),("--ubatch-size","64")')
     if result.count(prior_sizing)==1:
         result=result.replace(prior_sizing,sizing)
     if sizing not in result:
@@ -1153,6 +1155,11 @@ def patch_vision_capacity_gate(installed,canonical):
         anchor="    api_key(create=True)\n    helptext="
         if result.count(anchor)!=1:raise RuntimeError("Installed Vision sizing drift")
         result=result.replace(anchor,sizing+anchor)
+    anchor='    if "--api-key-file" not in helptext'
+    flags=canonical[canonical.index("    # Native review is single-use."):canonical.index(anchor,start)]
+    if flags not in result:
+        if result.count(anchor)!=1:raise RuntimeError("Installed Vision capability check drift")
+        result=result.replace(anchor,flags+anchor)
     compile(result,"swrlz_vision_runtime.py","exec")
     return result
 

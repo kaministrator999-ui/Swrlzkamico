@@ -264,7 +264,10 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
             yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading compact Vision for sequential review." if compact else "Loading Vision for sequential review after isolated rendering."}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
             cold=rt.new_native_review(port) if compact else rt.new_model(port)
-            if rt.available()<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
+            remaining=rt.available()
+            if remaining<int(3.5*rt.GIB):
+                yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Vision startup reserve insufficient. availableGiB="+str(round(remaining/rt.GIB,3))}
+                raise ValueError("VISION_MEMORY_PRESSURE")
             if compact:
                 import threading
                 finished=threading.Event()

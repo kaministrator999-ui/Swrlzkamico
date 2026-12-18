@@ -198,10 +198,17 @@ def new_native_review(port):
 def _launch_vision(port,*,compact_review):
     cmd=[str(BIN),"-m",str(MODEL),"--mmproj",str(PROJECTOR),"--host","127.0.0.1","--port",str(port),"--ctx-size","8192","--parallel","1","--threads","8","--threads-batch","8","--batch-size","512","--ubatch-size","256","--n-gpu-layers","0","--no-mmproj-offload","--metrics","--slots","--alias",MODEL_ID]
     if compact_review:
-        for option,value in (("--ctx-size","4096"),("--batch-size","64"),("--ubatch-size","32")):
+        for option,value in (("--ctx-size","3072"),("--batch-size","64"),("--ubatch-size","32")):
             cmd[cmd.index(option)+1]=value
     api_key(create=True)
     helptext=subprocess.check_output([str(BIN),"--help"],stderr=subprocess.STDOUT,text=True,timeout=15)
+    # Native review is single-use. Avoid an extra repacked copy of the
+    # weights and unused warmup buffers when supported by this CPU build.
+    if compact_review:
+        for flag in ("--no-repack","--no-warmup"):
+            if flag in helptext:cmd.append(flag)
+        if "--cache-type-k" in helptext and "q8_0" in helptext:
+            cmd.extend(["--cache-type-k","q8_0"])
     if "--api-key-file" not in helptext or "--slot-save-path" not in helptext:raise RuntimeError("VISION_AUTH_OR_ERASE_UNSUPPORTED")
     cmd.extend(["--api-key-file",str(key_path()),"--slot-save-path",slot_path()])
     # Disable all optional prompt reuse mechanisms exposed by this build.
