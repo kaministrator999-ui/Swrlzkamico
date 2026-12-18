@@ -1283,8 +1283,6 @@ while True:
     time.sleep(2)
 """
         subprocess.run([PYTHON,"-c",readiness_script],cwd=PREVIEW,check=True,timeout=140)
-        probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
-        probe("math","Hey §wyrlz, what is 2 + 2?","math")
         base="http://127.0.0.1:8766"
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
@@ -1489,6 +1487,10 @@ with sync_playwright() as pw:
                    and bool(x.get("wireframeSha256")) for x in (simple,first)):
             raise RuntimeError("No real warm or sequential Vision review completed")
         print("SWRLZ_NATIVE_VISIBLE_ACTIVITY_LIVE_OK",flush=True)
+        # Run unrelated text generation after the memory-sensitive native
+        # review so its working set cannot consume cold Vision headroom.
+        probe("code","Write a Python function double(x) that returns x multiplied by 2. Return only code.","code")
+        probe("math","Hey §wyrlz, what is 2 + 2?","math")
         print("SWRLZ_NATIVE_VISUAL_REVIEW_LIVE_OK",flush=True)
         d=source(first)
         if "ashfang" not in d["name"].casefold() or len(d["parts"])<4 or first["geometry"]["triangles"]<=60:

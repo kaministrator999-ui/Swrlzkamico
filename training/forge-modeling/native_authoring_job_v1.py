@@ -462,7 +462,7 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
         yield status("NATIVE_MODEL_REVISION","Authoring changes against the previous verified native model.")
         if prior.get("family")=="authored" and is_continuation(prompt) and checkpoint_critique(prior) is not None:
             quality=lambda packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None:visual_quality_pass(
-                prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline,reference_images=reference_images)
+                prompt,source_document(packet) if allow_repair else None,generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline,reference_images=reference_images)
             yield from produce_autonomous(prompt,{"family":"authored","lineage":None},quality,request_id=request_id,thread_id=thread_id,resume_packet=prior)
             return
     else:
@@ -518,10 +518,14 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
         yield {"type":"DELTA","text":"The modeling program could not be completed ("+reason+"). "+("The previous model remains unchanged." if old is not None else "No render was generated.")}
         yield {"type":"COMPLETE"};return
     if old is None:
+        # The compressed packet owns the next review. Release the large
+        # construction arrays before Chromium and any cold Vision admission.
+        del program,doc
+        reclaim_native_review_heap()
         # Every next review must inspect the exact latest exported JSON/render,
         # not the original doc or a substitute reference image.
         quality=lambda packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None:visual_quality_pass(
-            prompt,source_document(packet),generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline,reference_images=reference_images)
+            prompt,source_document(packet) if allow_repair else None,generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline,reference_images=reference_images)
         yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality,request_id=request_id,thread_id=thread_id,**({"reference_guided":True} if reference_images else {}))
     else:
         # A bare continuation of an inspected checkpoint gets a new actual

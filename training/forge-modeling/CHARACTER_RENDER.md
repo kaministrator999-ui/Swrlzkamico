@@ -34,3 +34,5 @@ The model limit is 9,000,000 decoded bytes with up to 100,000 vertices and 64 pa
 
 
 New original character builds sample a design once per request. Use seed 42 to repeat procedural choices with the same initial plan. The inferred plan can still vary. Named studies and reference prompts skip random styling. Explicit supported features take precedence. Bobs, braids, buns, waves and curls use mesh changes. Body proportions, garment panels and shoulder profiles share measurements. These are fitted templates with a finite palette. Automatic fitted corrections preserve component identities and UVs, then require a changed capture and a positive visual comparison. Restoring a prior model does not count as a new edit.
+
+Elemental cues such as frost, fire, forest and ocean take precedence over class palettes. Shadow, solar, arcane and steel styles provide additional options. Each palette pairs garment colors, trim and hair gradients. UV borders follow the garment edge and use different grain for silk, matte leather and metal. Use plain or unadorned to omit patterned borders.

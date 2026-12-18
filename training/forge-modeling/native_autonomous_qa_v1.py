@@ -176,6 +176,15 @@ def character_design_qa():
         assert choices[4]=="lilac" and choices[7:]==["violet","open","none","none","short"]
         assert design(prompt,plan,seed)==design(prompt,plan,seed)
     assert len({design("female assassin",plan,i)[1] for i in range(20)})>=4
+    from native_character_v1 import theme_for,THEMES
+    for tag in ("frost","ember","grove","tide","night","sun","arcane","steel"):
+        cue=THEMES[tag][0].split()[0]
+        assert theme_for(cue)==tag
+        for seed in range(4):
+            v=design(cue+" character with silver hair, green eyes and red leather armor",plan,seed)[0]
+            assert (v[4],v[5],v[7])==("silver","red","green")
+    assert theme_for("frost assassin")=="frost"
+    assert theme_for("forest knight")=="grove"
     try:check_fit({"face":{}},{"parts":[{"id":"face"},{"id":"stray"}]})
     except ValueError as exc:assert str(exc)=="UNREQUESTED_PART"
     else:raise AssertionError("unexpected component accepted")

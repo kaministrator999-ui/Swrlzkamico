@@ -50,7 +50,7 @@ def is_character(prompt):
         return False
     if re.search(r"\b(?:nyx(?:en)?|vesper|corvin|character|knight|assassin|mage|warrior)(?:['’]s)? (?:sword|blade|helmet|head|face|armor|mask|weapon|staff|shield|lantern|cape|hair)\b",s):
         return False
-    return bool(re.search(r"\b(?:humanoid|human|woman|man|elf|elven|assassin|duelist|warrior|knight|sorceress|mage|ranger|summoner|paladin|rogue|nyx(?:en)?|vesper|corvin|character)\b",s)
+    return bool(re.search(r"\b(?:humanoid|human|woman|man|elf|elven|assassin|duelist|warrior|knight|sorceress|mage|druid|wizard|necromancer|ranger|summoner|paladin|rogue|nyx(?:en)?|vesper|corvin|character)\b",s)
                 and not re.search(r"\b(?:wolf|sheep|horse|dog|cat|vehicle|building|weapon only|sword only)\b",s))
 
 
@@ -334,6 +334,10 @@ def anatomy_paint(p):
     group=p.get("group","")
     hd=group.startswith("Fine ")
     if hd:group=group[5:]
+    motif=None
+    if group.startswith("Costume "):
+        motif=group.split()[-1]
+        group="Costume"
     if group not in ("Anatomy","Costume") and not group.startswith("Strands "):return None
     key=p["id"].split("-")[0]
     def rgb(c):return tuple(int(c[i:i+2],16) for i in (1,3,5))
@@ -359,8 +363,26 @@ def anatomy_paint(p):
                 if a<=v<=b:
                     y=lo+(hi-lo)*(v-a)/(b-a)
                     break
-            return light(.65+.32*min(1,y/1.4)+.09*math.cos(2*math.pi*(u-.25))
-                         +.085*math.exp(-((y-1.35)/.13)**2))
+            dye=.65+.32*min(1,y/1.4)+.09*math.cos(2*math.pi*(u-.25))+.085*math.exp(-((y-1.35)/.13)**2)
+            if not motif:return light(dye)
+            phase=math.tau*u
+            # Fine grain and a mirrored border following the actual panel hem.
+            if p["material"]=="metal":
+                grain=.05*math.cos(phase*4)+.03*math.sin(v*153+math.cos(phase*6))
+            elif p["material"]=="silk":
+                grain=.036*math.sin(phase*9+v*3)+.022*math.cos(phase*32)*math.sin(v*170)
+            else:grain=.035*math.sin(phase*22+2*math.sin(v*81))
+            n=phase*(4 if key=="panel" else 8)
+            if motif=="frost":line=abs(math.sin(n))**.45
+            elif motif=="ember":line=(.5+.5*math.cos(n+.8*math.sin(2*n)))**3
+            elif motif=="grove":line=abs(math.cos(n))*abs(math.sin(n*.5))
+            elif motif=="tide":line=.5+.5*math.sin(n)
+            elif motif=="sun":line=(.5+.5*math.cos(n))**6
+            elif motif=="arcane":line=abs(math.cos(n))
+            else:line=abs((u*12)%2-1)
+            d=abs(v-.07-.105*line)
+            stitch=.24 if d<.012 else -.11 if d<.024 else 0
+            return light(dye+grain+stitch+(.16 if .025<v<.045 else 0))
     elif key=="hair":
         tip=group.split()[-1]
         end=rgb(tip) if re.fullmatch(r"#[a-fA-F0-9]{6}",tip) else mix(c,(255,230,248),.4)
@@ -435,13 +457,50 @@ def anatomy_paint(p):
     if hd:
         if key=="face":
             return detail.skin_png(c,legacy=p.get("uvPaintSourceH")==256).copy()
-        if key=="eye":w,h=192,96
+        if motif:w,h=128,96
+        elif key=="eye":w,h=192,96
         elif key in ("arm","abdomen","ear","lips"):w,h=128,96
         else:w,h=64,64
     colors=bytes(min(255,max(0,round(a))) for col in ramp for a in col)
     scan=b"".join(b"\0"+bytes(pixel((i+.5)/w,1-(j+.5)/h) for i in range(w)) for j in range(h))
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,3,0,0,0))+chunk(b"PLTE",colors)+chunk(b"IDAT",zlib.compress(scan,9))+chunk(b"IEND",b"")
     return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),"uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+# Each row pairs garment dye, binding, jewel, hair and hair highlight.
+# Motifs are sampled in garment UVs, leaving the anatomy maps untouched.
+THEMES={
+ "frost":("ice icy frost frozen winter glacial snow rime stormglass",
+          ["blue silver cyan ivory cyan","white teal blue silver blue","teal ivory cyan black silver"]),
+ "ember":("fire flame fiery inferno ember lava volcanic molten phoenix",
+          ["obsidian gold orange crimson orange","crimson bronze gold black red","brown red orange brown gold"]),
+ "grove":("forest nature woodland leaf druid briar thorn earth ranger",
+          ["green bronze emerald brown bronze","brown gold green black brown","emerald ivory gold ivory gold"]),
+ "tide":("ocean sea water aquatic tide marine",
+         ["teal silver cyan blue cyan","blue gold teal black teal","cyan ivory blue silver teal"]),
+ "night":("shadow dark night gothic void stealth assassin rogue necromancer",
+          ["obsidian silver violet black violet","black bronze crimson brown crimson","gray violet lilac silver lilac"]),
+ "sun":("holy divine sun solar celestial radiant golden paladin",
+        ["ivory gold blue brown gold","blue gold cyan ivory gold","white bronze gold silver ivory"]),
+ "arcane":("arcane mystic wizard mage sorceress summoner",
+           ["purple silver cyan black lilac","blue gold pink silver pink","teal bronze emerald brown teal"]),
+ "steel":("knight warrior soldier guardian",
+          ["gray gold blue brown bronze","ivory bronze crimson black brown","black silver teal silver ivory"])
+}
+
+def theme_for(s):
+    # Specific elemental cues take precedence over role defaults.
+    s=re.sub(r"\b(?:dark|golden) (?:skin|hair|eyes|complexion|brown|blue|green|red|purple)\b","",s)
+    words=set(re.findall(r"[a-z]+",s))
+    roles={"assassin","rogue","ranger","paladin","necromancer","knight","warrior","soldier","guardian","mage","wizard","sorceress","summoner","druid"}
+    for cues in (words-roles,words):
+        for key,(tags,_) in THEMES.items():
+            if cues.intersection(tags.split()):return key
+    return None
+
+
+def varied(s,seed):
+    return seed is not None and not re.search(r"\b(nyxen|nyx|vesper|corvin|reference|image)\b",s)
 
 
 def design(prompt,values,seed):
@@ -451,14 +510,17 @@ def design(prompt,values,seed):
     v=plan(prompt,values)
     cut=0
     jaw=1.
-    if seed is not None and not re.search(r"\b(nyxen|nyx|vesper|corvin|reference|image)\b",s):
+    if varied(s,seed):
         if re.search(r"\b(assassin|rogue|ranger)\b",s):v[1]="duelist"
         if re.search(r"\b(paladin|warrior)\b",s):v[1]="knight"
-        palettes={"duelist":["black silver violet","brown bronze emerald","gray gold crimson"],
-                  "knight":["gray gold blue","ivory bronze crimson","black silver teal"],
-                  "mage":["purple silver cyan","blue gold pink","teal bronze emerald"]}
-        v[5:8]=rng.choice(palettes[v[1]]).split()
-        v[4]=rng.choice(["brown","black","silver","ivory",v[7]])
+        if re.search(r"\b(wizard|sorceress|summoner|druid|necromancer)\b",s):v[1]="mage"
+        theme=theme_for(s)
+        if theme:
+            dye,binding,jewel,hue,_=rng.choice(THEMES[theme][1]).split()
+            v[4:8]=[hue,dye,binding,jewel]
+        else:
+            # Preserve the planner's palette for themes outside the preset list.
+            v[4]=rng.choice([v[4],"brown","black",v[6]])
         v[3]=rng.choice(OPTIONS[3])
         v[9]=rng.choice(["cape","none"])
         if not re.search(r"\b(?:weapon|unarmed|plain clothes|civilian|peaceful|empty.hand|sword|blade|staff|wand|dagger|bow|axe|shield)\b",s):
@@ -475,8 +537,11 @@ def design(prompt,values,seed):
     elif re.search(r"\b(braids?|braided|bun|bob|curly|curls|wavy|waves)\b",s):
         kind=re.search(r"\b(braids?|braided|bun|bob|curly|curls|wavy|waves)\b",s)[1]
     elif style:kind=style[1]
-    elif seed is not None and not re.search(r"\b(nyxen|nyx|vesper|corvin|reference|image)\b",s):
-        kind=rng.choice(["ponytail","braid","bun","short","bob","wavy","curly"])
+    elif varied(s,seed):
+        styles={"duelist":["ponytail","braid","bun","short","bob"],
+                "knight":["short","swept back","braid","bun","ponytail"],
+                "mage":["long","braid","wavy","curly","bun"]}
+        kind=rng.choice(styles[v[1]])
     else:kind=v[2]
     if kind in ("braids","braided"):kind="braid"
     if kind in ("waves","curls"):kind={"waves":"wavy","curls":"curly"}[kind]
@@ -485,8 +550,8 @@ def design(prompt,values,seed):
     if re.search(r"\b(normal|average|medium) height\b",s):v[11]="average"
     if re.search(r"\b(normal|average build|medium build)\b",s):v[0]="athletic"
     if re.search(r"\bbig\b(?! (?:eyes|sword|hair|shield|axe|staff|cape|boots)\b)",s):v[0]="broad"
-    if re.search(r"\b(big build|big man|big woman|big male|big female|muscular|stocky|heavyset|fat|plus[ -]sized?|fuller|large build)\b",s):v[0]="broad"
-    for idx,slot in [(4,r"(?:long |short |curly |wavy |braided |high )?(?:hair(?! tips)|bun|bob|braids?|ponytail|curls)"),(7,r"eyes?")]:
+    if re.search(r"\b(muscular|stocky|heavyset|fat|plus[ -]sized?|fuller|large build)\b",s):v[0]="broad"
+    for idx,slot in [(5,r"(?:leather |silk |cloth |plate |steel |fitted )?(?:armou?r|clothes|clothing|tunic|dress|outfit|robes?)"),(4,r"(?:long |short |curly |wavy |braided |high )?(?:hair(?! tips)|bun|bob|braids?|ponytail|curls)"),(7,r"eyes?")]:
         m=re.search(r"\b("+"|".join(COLORS)+r") "+slot+r"\b",s)
         if m:v[idx]=m[1]
     return v,kind,cut,jaw
@@ -533,6 +598,8 @@ def build_character(prompt,values,seed=None):
     male=bool(re.search(r"\b(male|man|masculine)\b",s))
     full=bool(re.search(r"\b(fat|heavyset|plus[ -]sized?|fuller|chubby)\b",s))
     fabric=bool(re.search(r"\b(no armou?r|without armou?r|plain clothes|clothing|tunic|robes?|dress)\b",s))
+    theme=theme_for(s) if varied(s,seed) else None
+    if re.search(r"\b(?:plain|unadorned|minimalist|no patterns?)\b",s):theme=None
     skin=dict(umber="#734332",bronze="#A86545",tan="#C58C68",peach="#E8AF94",porcelain="#F3D5C1")[tone]
     hair_color,cloth,edge,glow=[COLORS[x] for x in (hue,base,trim,gem)]
     pair=armor_pair(prompt)
@@ -545,6 +612,9 @@ def build_character(prompt,values,seed=None):
     scale={"short":.91,"average":1,"tall":1.09}[height]
     armor="silk" if fabric or (outfit=="mage" and not re.search(r"armou?r",s)) else "metal"
     hd=detail.high_detail(prompt)
+    if re.search(r"\b(?:leather|suede)\b",s) or (outfit=="duelist" and theme in ("night","grove") and not re.search(r"\b(?:plate|steel|metal|iron|silk)\b",s) and not fabric):
+        armor="matte"
+    if re.search(r"\b(?:silk|satin)\b",s):armor="silk"
     parts=[]
 
     # Ascending elliptical sections (y, half-width, half-depth, x, z). Adjacent
@@ -741,6 +811,15 @@ def build_character(prompt,values,seed=None):
     gradient=re.search(r"\b("+"|".join(COLORS)+r")(?: roots?)?[- ]+(?:to|into)[- ]+("+"|".join(COLORS)+r")(?: hair| tips| ombre| gradient)",prompt.casefold())
     roots=re.search(r"\b("+"|".join(COLORS)+r") roots?\b",prompt.casefold())
     end=COLORS[tip[1]] if tip else COLORS[gradient[2]] if gradient else "light"
+    if re.search(r"\b(?:solid|monochrome|single color|no gradient)\b",s) and end=="light":
+        end=hair_color
+    if theme and end=="light":
+        import random
+        highlight=random.Random(seed).choice(THEMES[theme][1]).split()[4]
+        # Keep explicitly requested solid hair colors in their own hue family.
+        if not re.search(r"\b(?:"+"|".join(COLORS)+r") (?:\w+ ){0,2}(?:hair|braids?|ponytail|bob|bun|curls)\b",s):
+            end=COLORS[highlight]
+        else:end=hair_color
     for p in parts:
         if p["id"].split("-")[0] in ("torso","greave","pauldron","panel","waist","mantle","bracer") and "trim" not in p["id"]:
             p["group"]="Costume"
@@ -752,9 +831,11 @@ def build_character(prompt,values,seed=None):
             if p["id"]=="gorget-rim":p["group"]="Costume"
             if p["group"] in ("Anatomy","Costume") or p["group"].startswith("Strands "):
                 p["group"]="Fine "+p["group"]
+            if theme and p["group"]=="Fine Costume":p["group"]+=" "+theme
             mesh=p["topologyMesh"]
             mesh["positions"][1::3]=[round(v*scale,5) for v in mesh["positions"][1::3]]
             continue
+        if theme and p["group"]=="Costume":p["group"]+=" "+theme
         m=p["topologyMesh"]
         digits=4 if p["group"]=="Anatomy" else 3
         m["positions"]=[round(v*(scale if k%3==1 else 1),digits) or 0 for k,v in enumerate(m["positions"])]
