@@ -658,6 +658,15 @@ def probe(label,prompt,expected,session=None,check=None,min_history=0,expect_nat
         raise RuntimeError("End-to-end generation failed: "+label)
     if expect_native_ack:
         print("SWRLZ_NATIVE_ACK_DIAGNOSTIC "+json.dumps({"phases":phases[:40],"firstAckSec":native_ack,"profile":profile,"tokens":tokens}),file=__import__("sys").stderr,flush=True)
+    # Native recipe-only requests use the deterministic native router, not model prefill.
+    if expect_native_ack and "NATIVE_MODEL_ROUTE" in phases:
+        answer="".join(parts).strip()
+        if first>5 or "cube mesh" not in answer or not any(x.startswith("Native route:") for x in classifier_evidence):
+            raise RuntimeError("Native recipe route acceptance failed: "+label)
+        if any(x in phases for x in ("GITHUB_STAGE_LOCKED","CREATIVE_MUSIC_STARTED","CODER_AUTO_ROUTE","OVH_GUARDED_GENERATION")):
+            raise RuntimeError("Wrong native recipe route: "+label)
+        print("SWRLZ_NATIVE_RECIPE_ROUTE_OK",flush=True)
+        return
     if (expected is not None and (profile!=expected or not isinstance(tokens,int) or tokens>(2200 if expected=="conversation" else 1800 if label=="code" else 512))) or not isinstance(tokens,int):
         raise RuntimeError("Compact profile budget not verified: "+label)
     if label=="math" and not re.search(r"(?<!\d)4(?!\d)","".join(parts)):
