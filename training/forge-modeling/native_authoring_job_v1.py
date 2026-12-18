@@ -1087,6 +1087,12 @@ def selftest():
     assert pieces["hair-ponytail"]["group"]=="Fine Strands "+characters.COLORS["teal"]
     assert pieces["face"]["uvPaintSourceW"]==512
     assert pieces["face"]["uvPaintSourceH"]==384
+    assert pieces["ear-left"]["uvPaintSourceH"]==224
+    assert pieces["ear-right"]["uvPaintPNG"]==pieces["ear-left"]["uvPaintPNG"]
+    left,right=[pieces["ear-"+side]["topologyMesh"] for side in ("left","right")]
+    assert left["indices"]==right["indices"][::-1]
+    assert left["positions"][::3]==[-x for x in right["positions"][::3]]
+    assert len(left["indices"])>12000 and len(pieces["face"]["topologyMesh"]["indices"])>80000
     assert characters.cheek_relief(.045,1.619)<0<characters.cheek_relief(.052,1.653)
     assert characters.fitted_z(.045,1.619)==characters.fitted_z(-.045,1.619)
     assert pieces["hair-ponytail"]["uvPaintSourceH"]==384

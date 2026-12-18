@@ -122,7 +122,16 @@ def surface(x,y):
 
 # Section height, jaw width, anterior and posterior Z. The chin sits
 # ahead of the throat. The posterior contour rises into the occiput.
-SCULPT=detail.spline([
+def smooth_sections(rows):
+    # Binomial smoothing removes slope changes in the jaw and chin.
+    dense=detail.spline(rows,5)
+    for _ in range(5):
+        dense=[dense[0]]+[tuple((x+2*y+z)/4 for x,y,z in zip(a,b,c))
+                         for a,b,c in zip(dense,dense[1:],dense[2:])]+[dense[-1]]
+    return dense
+
+
+SCULPT=smooth_sections([
  (1.549,.014,.094,.066),(1.553,.028,.102,.043),
  (1.562,.043,.106,.016),(1.575,.058,.105,-.013),
  (1.59,.071,.102,-.045),(1.605,.078,.106,-.077),
@@ -132,7 +141,7 @@ SCULPT=detail.spline([
  (1.683,.1,.108,-.119),(1.699,.099,.109,-.12),
  (1.718,.099,.111,-.119),(1.742,.098,.107,-.113),
  (1.767,.091,.095,-.102),(1.79,.075,.074,-.083),
- (1.808,.051,.05,-.057),(1.818,.023,.022,-.027)],4)
+ (1.808,.051,.05,-.057),(1.818,.028,.027,-.031),(1.822,.012,.011,-.013)])
 
 
 def cheek_relief(x,y):
@@ -149,12 +158,12 @@ def sculpt_z(x,y,w,front,back):
     c=math.sqrt(max(0,1-(x/w)**2))
     # Broader anterior plane through the cheek and a narrower nasal ridge.
     z=(front+back)/2+(front-back)/2*c
-    return z+c*(.009*gauss(x-.064,y-1.666,.035,.069)
+    return z+c*(1-(1-min(1,c/.55))**2)*(.009*gauss(x-.064,y-1.666,.035,.069)
             -.009*gauss(x-.043,y-1.686,.025,.013)
             +.005*gauss(x-.042,y-1.704,.031,.011)
             +cheek_relief(x,y)
             +.015*gauss(x,y-1.672,.012,.034)
-            +.017*gauss(x,y-1.652,.013,.012)
+            +.0155*gauss(x,y-1.652,.014,.0135)
             +.009*gauss(x-.014,y-1.646,.008,.007)
             -.002*gauss(x,y-1.632,.004,.008)
             -.003*gauss(x,y-1.594,.026,.007))
@@ -175,7 +184,7 @@ def head(skin,covered,hd=False):
     profile=PROFILE
     if hd:
         profile=SCULPT
-        angles=[math.pi*(.74*t+.26*t**3) for t in (i/56 for i in range(-56,57))]
+        angles=[math.pi*(.61*t+.39*t**3) for t in (i/70 for i in range(-70,71))]
     xyz=[];uv=[];faces=[];n=len(angles)
     for j,(y,w,d,rear) in enumerate(profile):
         for k,a in enumerate(angles):
@@ -252,15 +261,11 @@ def features(parts,skin,iris,open_face,hd=False):
                 y+=.009*(u-.55)+.002*(v-.5)*(1-u)
             return x,y,depth(x,y)+.002
         layer("brow-"+side,"#392030",8,1,brow,sign<0)
+        if hd:
+            parts.append(detail.ear_shell(sign,side,skin))
+            continue
         def ear(u,v):
             t=2*v-1
-            if hd:
-                # Rounded helix around a recessed concha, tapering to a lobe.
-                b=2*u-1
-                r=math.sqrt(b*b+t*t-b*b*t*t)
-                ridge=.007*gauss(r-.79,0,.14,1)+.005*gauss(b+.24,t-.1,.18,.53)
-                x=.104+.005*t+.011*b*math.sqrt(1-.95*t*t)+ridge-.003*gauss(b,t,.46,.56)
-                return sign*x,1.662+.033*t,-.002-.023*b*math.sqrt(1-.97*t*t)-.009*t+ridge
             x=sign*(.086+.004*t+math.sin(2.12*u)*(.006+.032*math.sqrt(max(0,1-t*t))))
             y=1.661+.038*t
             z=.017-.015*u-.03*u**6+.011*math.sin(u*math.tau+1)*math.cos(t*1.4)
@@ -344,6 +349,8 @@ def anatomy_paint(p):
         def pixel(u,v):
             return light(.54 if abs(v-.5)<.05 else .82+.35*gauss(u-.5,v-.24,.31,.15)+.13*math.cos((u-.5)*5))
     elif key=="ear":
+        if hd and p.get("uvPaintSourceH")!=96:
+            return detail.ear_png(c).copy()
         def pixel(u,v):
             q=gauss(u-.5,v-.53,.27,.32)
             return 17+round(q*8) if q>.2 else light(.87+.24*math.sin(u*9))

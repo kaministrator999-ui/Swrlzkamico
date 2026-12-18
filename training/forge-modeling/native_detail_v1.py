@@ -322,3 +322,66 @@ def finish_silhouette(parts,width,edge,cloth,gear):
         seam([(.111,.495,.086),(.117,.358,.047),(.121,.215,.044),(.121,.118,.079)],.003)
         seam([(.061,.025,.041),(.083,.025,.14),(.121,.025,.168),(.16,.025,.14),(.18,.025,.041)])
         parts.append(join(metal,"piping-"+side,"Filigree and edging","Details",edge,"metal"))
+
+
+def auricle(b,t):
+    """Local coordinates run from tragus to rear rim and lobe to apex."""
+    r=math.hypot(b,t)
+    def g(u,v,w,h):
+        return exp(-((b-u)/w)**2-((t-v)/h)**2)
+    rim=exp(-((r-.835)/.119)**2)*(.38+.62*min(1,max(0,(t+.81)*2.4)))
+    bowl=g(-.14,-.09,.37,.34)
+    canal=g(-.27,-.115,.18,.145)
+    # The antihelix curves around the bowl and forks above it.
+    fold=g(.345-.95*(t+.02)**2,-.065,.136,.47)
+    fork=g(.29-.94*(t-.16),.32,.129,.212)+g(.30,.36,.12,.187)
+    tragus=g(-.545,-.15,.154,.181)+.65*g(-.055,-.487,.22,.12)
+    lobe=g(-.07,-.72,.51,.29)
+    lip=g(-.46+.87*(t-.25),.238,.31,.089)
+    bumps=.009*rim+.0055*fold+.004*fork+.0075*tragus+.005*lobe+.004*lip
+    height=bumps-.003*bowl-.0015*canal-.003*r**9
+    shade=.96+.095*rim+.063*fold+.047*fork+.05*tragus+.05*lobe-.14*bowl-.29*canal
+    return height,shade,.068+.16*bowl+.074*lobe
+
+
+def ear_shell(sign,side,skin):
+    # Concentric rings roll behind the helix into the head. The open
+    # attachment is buried beneath the scalp to avoid an internal cap.
+    n=64
+    xyz=[];uv=[];indices=[]
+    def vertex(b,t,inset,s):
+        h=auricle(b,t)[0]-inset
+        x=.105+.005*t+.012*b*(1+.2*t)+h+.005*exp(-3*(b*b+t*t))
+        z=-.003-.009*t-.020*b*(1+.26*t)+.61*h
+        xyz.extend((sign*x,1.662+.034*t,z))
+        uv.extend((.5+s*b,.5+s*t))
+    vertex(0,0,0,0)
+    rings=[(i/28,0) for i in range(1,29)]+[(.99,.003),(.93,.008),(.84,.016),(.72,.027),(.56,.039)]
+    for j,(r,inset) in enumerate(rings):
+        for i in range(n):
+            a=2*pi*i/n
+            vertex(r*cos(a),r*sin(a),inset,.44 if not inset else (.44+.01*(j-27))/r)
+            u=1+j*n+i;v=1+j*n+(i+1)%n
+            indices.extend([0,u,v] if not j else [u-n,u,v,v,v-n,u-n])
+    if sign<0:indices.reverse()
+    return part("ear-"+side,"Sculpted ear "+side,"Anatomy",xyz,uv,indices,skin)
+
+
+@lru_cache(maxsize=8)
+def ear_png(c):
+    w,h=160,224
+    def chunk(name,data):
+        return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
+    raw=bytearray()
+    for j in range(h):
+        raw.append(1);prev=[0,0,0]
+        for i in range(w):
+            b=((i+.5)/w-.5)/.44;t=(.5-(j+.5)/h)/.44
+            _,f,warm=auricle(b,t)
+            for k,v in enumerate(c):
+                value=min(255,round(v*f*(1+warm*(.09,-.46,-.36)[k])))
+                raw.append((value-prev[k])%256);prev[k]=value
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))
+    png+=chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
+            "uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
