@@ -69,16 +69,16 @@ with sync_playwright() as p:
                   const first=rows[0].querySelector('.assistant-body'),last=rows.at(-1);
                   const before=v.scrollHeight;
                   const samples=[];
-                  let prev=await frame(),skipped=0;
+                  let prev=await frame(),skipped=0,turn=0;
                   for(let i=1;i<=48;i++){
                     v.scrollTop=(before-v.clientHeight)*(1-Math.abs(24-i)/24);
-                    const now=await frame();samples.push(now-prev);prev=now;
+                    const now=await frame();if(i===24)turn=v.scrollTop;samples.push(now-prev);prev=now;
                     const node=document.elementFromPoint(v.getBoundingClientRect().left+v.clientWidth/2,v.getBoundingClientRect().top+v.clientHeight/2);
                     if(node?.closest('.rendered-message')?.checkVisibility?.({contentVisibilityAuto:true})===false)skipped++;
                   }
                   samples.sort((a,b)=>a-b);
                   result[mode]={visibility:getComputedStyle(last).contentVisibility,blur:getComputedStyle(first).backdropFilter,
-                    drift:v.scrollHeight-before,p95:Math.round(samples[45]),skipped,top:v.scrollTop};
+                    turn,drift:v.scrollHeight-before,median:Math.round(samples[23]),total:Math.round(samples.reduce((a,b)=>a+b,0)),p95:Math.round(samples[45]),skipped,top:v.scrollTop};
                 }
                 let scans=0;
                 const original=list.querySelectorAll;
@@ -92,6 +92,8 @@ with sync_playwright() as p:
             }""")
             print("SWRLZ_CHAT_SCROLL_TEST",metrics,flush=True)
             assert metrics["updated"]["visibility"]=="visible" and metrics["updated"]["blur"]=="none"
+            assert metrics["updated"]["turn"]>2000 and metrics["updated"]["top"]<5
+            page.wait_for_function("!document.body.classList.contains('sw-reading-motion')",timeout=3000)
             assert metrics["historyScans"]==0 and metrics["updated"]["skipped"]==0
             for selector in (".sw-crown-art",".sw-dock-art",".sw-input-art"):
                 assert page.locator(selector).count()==1

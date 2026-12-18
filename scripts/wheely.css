@@ -346,3 +346,21 @@ body.sw-spectral #chatViewport #messageList .rendered-message{
 }
 body.sw-spectral #chatViewport #messageList .assistant-body pre[hidden],
 body.sw-spectral #chatViewport #messageList .assistant-body .code-head[hidden]{display:none!important}
+
+/* One scroll surface, without forcing a compositor layer per message. */
+body.sw-spectral #chatViewport{will-change:scroll-position;isolation:isolate}
+body.sw-spectral #chatViewport .rendered-message :is(.assistant-head,.assistant-body,.user-meta,.user-bubble,.message-evidence,.station-activity,.assistant-actions,.pin-message){
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  text-shadow:none!important;box-shadow:none!important;
+}
+body.sw-spectral:not(.a11y-reduced-transparency):not(.a11y-high-contrast) #chatViewport .rendered-message .assistant-body{
+  background:rgba(32,28,60,.93)!important
+}
+body.sw-spectral :is(.top-edge,.composer-box,.composer-shell,.composer-collapse,.jump-latest){
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+/* Freeze only decorative motion during a fling. Status and controls stay live. */
+body.sw-spectral.sw-reading-motion :is(.sw-crown-art,.sw-dock-art,.sw-input-art) *,
+body.sw-spectral.sw-reading-motion :is(.sw-wheel-launch,.top-edge,.composer-box)::after{
+  animation-play-state:paused!important
+}

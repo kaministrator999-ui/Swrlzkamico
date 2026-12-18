@@ -228,6 +228,16 @@ function installWheely(adapter) {
     ornament(doc.querySelector(".composer-box"),"sw-input-art","0 0 400 62",'<defs><linearGradient id="swInputLight"><stop stop-color="#7deaff"/><stop offset=".38" stop-color="#a47aff"/><stop offset=".7" stop-color="#dfafff"/><stop offset="1" stop-color="#86eaff"/></linearGradient></defs><g fill="none"><path class="sw-input-rail" d="M52 4 H365 Q395 4 395 31 Q395 58 365 58 H35 Q5 58 5 31 Q5 4 35 4 H52"/><path class="sw-input-glint" d="M20 14 Q28 6 42 6 H55 M8 42 Q13 55 34 56 H52 M274 56 H365 Q390 56 393 37"/><path class="sw-input-orbit" d="M316 61 A44 44 0 0 1 365 5 M306 61 A54 54 0 0 1 365 -5 M325 61 A35 35 0 0 1 365 13"/><path class="sw-input-slash" d="M21 9l7 -5m2 5 7 -5m2 5 7 -5"/><circle cx="307" cy="51" r="1.2" fill="#c9a7ff"/></g>');
     doc.body.classList.add("sw-spectral");
     installWheelyDictation(adapter);
+    const scrollPane=doc.querySelector("#chatViewport");
+    if(scrollPane){
+      let settle=0;
+      const resumeEffects=()=>{clearTimeout(settle);settle=0;doc.body.classList.remove("sw-reading-motion")};
+      scrollPane.addEventListener("scroll",()=>{
+        if(!settle)doc.body.classList.add("sw-reading-motion");
+        clearTimeout(settle);
+        settle=setTimeout(resumeEffects,180);
+      },{passive:true});
+    }
     const footer=doc.querySelector(".composer-shell");
     if(footer&&typeof ResizeObserver!=="undefined"){
       const viewport=doc.querySelector(".chat-viewport");
