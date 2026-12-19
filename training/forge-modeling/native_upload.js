@@ -120,10 +120,9 @@ function prepare(prompt,current,other){
    const visibility=command.match(/^(hide|show)\s+(?:the\s+)?(.+)$/i);
    check(move||rotate||scale||visibility,"Supported edits: move a part, rotate around an axis, scale by a factor, hide or show a part.");
    const target=(visibility?visibility[2]:(move||rotate||scale)[1]).trim().toLowerCase();
-   const groups=[...new Set(doc.parts.map(p=>p.group).filter(g=>typeof g==="string"&&g.toLowerCase()===target))];
-   const parts=groups.length===1?doc.parts.filter(p=>p.group===groups[0]):doc.parts.filter(p=>[p.id,p.name].some(v=>typeof v==="string"&&v.toLowerCase()===target));
-   check(parts.length>0,"No exact part or group match: "+target);
-   check(groups.length===1||parts.length===1,"Ambiguous part: "+target);
+   const selection=resolveComponent(doc,target);
+   const parts=selection.indices.map(i=>doc.parts[i]);
+   check(parts.length>0,"No supported component match: "+target+". Use Inspect parts to identify it.");
    if(move){
     const direction=move[2].toLowerCase(),amount=move[3]?Number(move[3]):0.1;
     check(Number.isFinite(amount)&&amount>0&&amount<=10,"Translation must be between 0 and 10 model units.");
@@ -142,7 +141,7 @@ function prepare(prompt,current,other){
    }else for(const p of parts)p.visible=visibility[1].toLowerCase()==="show";
    const key=randomKey(),next=new File([JSON.stringify(doc)],file.name.replace(/\.json$/i,"")+"-revision.json",{type:"application/json"});
    await parse(next);await database([tid,key],next);
-   notice.textContent="Updated "+target+" ("+parts.length+" parts).";
+   notice.textContent="Updated "+target+" ("+parts.length+" parts; "+selection.evidence+").";
    return key;
   };
  }
@@ -180,6 +179,22 @@ function textureSize(url){
  throw Error("Unsupported JPEG frame.");
 }
 // Compact inspection records: measured geometry and authored metadata, not guessed anatomy.
+const normalizeComponent=v=>String(v??"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const componentAliases=[["helmet","helm","headgear"],["visor","faceplate"],["horn","horns"],["pauldron","pauldrons","shoulder armor"],["gauntlet","gauntlets"],["greave","greaves","shin armor"],["chestplate","breastplate","chest armor"],["sword","blade"],["hair"],["cape","cloak"]];
+function resolveComponent(doc,target){
+ const q=normalizeComponent(target);
+ const rows=doc.parts.map((p,i)=>({i,group:normalizeComponent(p.group),name:normalizeComponent(p.name),id:normalizeComponent(p.id)}));
+ const exact=rows.filter(r=>r.group===q);
+ if(exact.length)return {indices:exact.map(r=>r.i),evidence:"authored group"};
+ const single=rows.filter(r=>r.name===q||r.id===q);
+ if(single.length===1)return {indices:[single[0].i],evidence:"authored identity"};
+ const aliases=componentAliases.find(a=>a.includes(q))||[q];
+ const contains=(value,term)=>(" "+value+" ").includes(" "+term+" ");
+ const candidates=rows.filter(r=>aliases.some(t=>[r.group,r.name,r.id].some(v=>contains(v,t))));
+ // Only use explicitly named assembly members; proximity alone is not proof.
+ return {indices:candidates.map(r=>r.i),evidence:"component label match"};
+}
+window.swrlzUpload.resolveComponent=resolveComponent;
 function inspectModel(doc,T){
  return doc.parts.map((p,index)=>{
   const a=p.topologyMesh.positions,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity);
