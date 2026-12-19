@@ -82,7 +82,8 @@ window.addEventListener("change",async e=>{
 function prepare(prompt,current,other){
  const text=prompt.value.trim();
  if(pending&&pending.owner!==thread()){pending=null;notice.textContent=""}
- if(!replay.test(text)||other){pending=null;notice.textContent="";return null}
+ const edit=/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?(?:move|translate|raise|lower)\b/i.test(text);
+ if((!replay.test(text)&&!edit)||other){pending=null;notice.textContent="";return null}
  const upload=pending;
  if(upload){
   pending=null;
@@ -107,7 +108,27 @@ function prepare(prompt,current,other){
   const raw=String(row.text||row.content||"");
   if(raw.includes("swrlz-native-production-packet-v1"))break;
   const id=raw.match(/\nswrlz-local-model:([a-f0-9]{32})\n/);
-  if(id)return async tid=>{check(tid===current.id,"Conversation changed");return id[1]};
+  if(id)return async tid=>{
+   check(tid===current.id,"Conversation changed");
+   if(!edit)return id[1];
+   const file=await database([tid,id[1]]),doc=await parse(file);
+   check(doc,"Active model unavailable.");
+   const match=text.match(/\b(?:move|translate|raise|lower)\s+(?:the\s+)?(.+?)(?:\s+only)?\s+(up|down|left|right)(?:\s+by\s+(\d+(?:\.\d+)?))?(?:\s+in the (?:render|model))?[.!]?$/i);
+   check(match,"Specify a part and direction, for example: move the helmet up by 0.1.");
+   const target=match[1].trim().toLowerCase(),direction=match[2].toLowerCase();
+   const groups=[...new Set(doc.parts.map(p=>p.group).filter(g=>typeof g==="string"&&g.toLowerCase()===target))];
+   const parts=groups.length===1?doc.parts.filter(p=>p.group===groups[0]):doc.parts.filter(p=>[p.id,p.name].some(v=>typeof v==="string"&&v.toLowerCase()===target));
+   check(parts.length>0,"No exact part or group match: "+target);
+   check(groups.length===1||parts.length===1,"Ambiguous part: "+target);
+   const amount=match[3]?Number(match[3]):0.1;
+   check(Number.isFinite(amount)&&amount>0&&amount<=10,"Translation must be between 0 and 10 model units.");
+   const axis=/up|down/.test(direction)?1:0,sign=/up|right/.test(direction)?1:-1;
+   for(const p of parts){p.position=[...(p.position||[0,0,0])];p.position[axis]+=sign*amount}
+   const key=randomKey(),next=new File([JSON.stringify(doc)],file.name.replace(/\.json$/i,"")+"-revision.json",{type:"application/json"});
+   await parse(next);await database([tid,key],next);
+   notice.textContent="Moved "+target+" "+direction+" by "+amount+" model units.";
+   return key;
+  };
  }
  return null;
 }
