@@ -179,6 +179,18 @@ function textureSize(url){
  }
  throw Error("Unsupported JPEG frame.");
 }
+// Compact inspection records: measured geometry and authored metadata, not guessed anatomy.
+function inspectModel(doc,T){
+ return doc.parts.map((p,index)=>{
+  const a=p.topologyMesh.positions,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity);
+  const matrix=new T.Matrix4().compose(new T.Vector3().fromArray(p.position||[0,0,0]),new T.Quaternion().setFromEuler(new T.Euler(...(p.rotation||[0,0,0]))),new T.Vector3().fromArray(p.scale||[1,1,1]));
+  const v=new T.Vector3();
+  for(let i=0;i<a.length;i+=3){v.fromArray(a,i).applyMatrix4(matrix);lo.min(v);hi.max(v)}
+  const round=v=>v.toArray().map(n=>Math.round(n*100000)/100000);
+  return {index,id:p.id??null,name:p.name??null,group:p.group??null,vertices:a.length/3,triangles:p.topologyMesh.indices.length/3,bounds:{min:round(lo),max:round(hi)},center:round(lo.clone().add(hi).multiplyScalar(.5)),size:round(hi.clone().sub(lo)),material:{color:p.material?.albedoColor??p.color??null,roughness:p.material?.roughness??null,metalness:p.material?.metalness??null,textured:!!p.uvPaintPNG},visible:p.visible!==false};
+ });
+}
+window.swrlzUpload.inspect=async(file)=>inspectModel(await parse(file),await three);
 async function view(card,file,status){
  const [T,doc]=await Promise.all([three,parse(file)]);
  if(!card.isConnected)return;
@@ -302,6 +314,21 @@ async function view(card,file,status){
  action("−",()=>zoom(.8));action("+",()=>zoom(1.25));
  action("Reset",()=>{pivot.rotation.set(0,0,0);camera.position.set(0,0,5);camera.zoom=1;zoom(1)});
  action("Wireframe",()=>{for(const m of meshes)m.material.wireframe=!m.material.wireframe;draw()});
+ action("Inspect parts",()=>{
+  const old=card.querySelector("[data-mesh-inventory]");
+  if(old){old.remove();return}
+  const panel=make("details");panel.dataset.meshInventory="true";panel.open=true;
+  panel.append(make("summary","Mesh inventory"));
+  const records=inspectModel(doc,T);
+  for(const record of records){
+   const row=button([record.group,record.name||record.id||("Part "+record.index)].filter(Boolean).join(" / ")+" · "+record.triangles+" triangles");
+   row.style.cssText="display:block;max-width:100%;white-space:normal;text-align:left";
+   row.onclick=()=>{for(let i=0;i<meshes.length;i++)meshes[i].visible=i===record.index;draw()};
+   panel.append(row);
+  }
+  const restore=button("Restore visibility");restore.onclick=()=>{for(let i=0;i<meshes.length;i++)meshes[i].visible=doc.parts[i].visible!==false;draw()};panel.append(restore);
+  const exportInventory=button("Export inspection JSON");exportInventory.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({schema:"swrlz-mesh-inspection-v1",parts:records},null,2)],{type:"application/json"}));const a=make("a");a.href=url;a.download="mesh-inspection.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};panel.append(exportInventory);card.append(panel);
+ });
  if(!card.hasAttribute("data-checkpoint-view"))action("Original JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
  draw();card.append(canvas,controls);
  status.textContent=card.hasAttribute("data-checkpoint-view")?"Drag to rotate · Pinch or scroll to zoom · Two fingers or Shift-drag to pan":file.name+" · "+meshes.length+" parts · "+triangles+" triangles · static preview";
