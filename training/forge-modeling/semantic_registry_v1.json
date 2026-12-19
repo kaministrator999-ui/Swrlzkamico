@@ -1,0 +1,291 @@
+{
+  "schema": "swyrl-semantic-registry-v1",
+  "components": [
+    {
+      "id": "character",
+      "parent": null,
+      "attachment": null
+    },
+    {
+      "id": "body",
+      "parent": "character",
+      "attachment": null
+    },
+    {
+      "id": "armor",
+      "parent": "character",
+      "attachment": null
+    },
+    {
+      "id": "weapons",
+      "parent": "character",
+      "attachment": null
+    },
+    {
+      "id": "body.head",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.torso",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.neck",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.hair",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.head.face",
+      "parent": "body.head",
+      "attachment": null
+    },
+    {
+      "id": "body.head.ear.left",
+      "parent": "body.head",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left.upper",
+      "parent": "body.arm.left",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left.forearm",
+      "parent": "body.arm.left",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left.elbow",
+      "parent": "body.arm.left",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left.wrist",
+      "parent": "body.arm.left",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left.hand",
+      "parent": "body.arm.left",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.left.clavicle",
+      "parent": "body.arm.left",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.left",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.left.thigh",
+      "parent": "body.leg.left",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.left.knee",
+      "parent": "body.leg.left",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.left.shin",
+      "parent": "body.leg.left",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.left.ankle",
+      "parent": "body.leg.left",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.left.foot",
+      "parent": "body.leg.left",
+      "attachment": null
+    },
+    {
+      "id": "armor.bracer",
+      "parent": "armor",
+      "attachment": null
+    },
+    {
+      "id": "armor.bracer.left",
+      "parent": "armor.bracer",
+      "attachment": "body.arm.left.forearm"
+    },
+    {
+      "id": "armor.pauldron",
+      "parent": "armor",
+      "attachment": null
+    },
+    {
+      "id": "armor.pauldron.left",
+      "parent": "armor.pauldron",
+      "attachment": "body.arm.left.clavicle"
+    },
+    {
+      "id": "armor.gauntlet",
+      "parent": "armor",
+      "attachment": null
+    },
+    {
+      "id": "armor.gauntlet.left",
+      "parent": "armor.gauntlet",
+      "attachment": "body.arm.left.hand"
+    },
+    {
+      "id": "armor.boot",
+      "parent": "armor",
+      "attachment": null
+    },
+    {
+      "id": "armor.boot.left",
+      "parent": "armor.boot",
+      "attachment": "body.leg.left.foot"
+    },
+    {
+      "id": "armor.greave",
+      "parent": "armor",
+      "attachment": null
+    },
+    {
+      "id": "armor.greave.left",
+      "parent": "armor.greave",
+      "attachment": "body.leg.left.shin"
+    },
+    {
+      "id": "body.head.ear.right",
+      "parent": "body.head",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right.upper",
+      "parent": "body.arm.right",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right.forearm",
+      "parent": "body.arm.right",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right.elbow",
+      "parent": "body.arm.right",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right.wrist",
+      "parent": "body.arm.right",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right.hand",
+      "parent": "body.arm.right",
+      "attachment": null
+    },
+    {
+      "id": "body.arm.right.clavicle",
+      "parent": "body.arm.right",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.right",
+      "parent": "body",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.right.thigh",
+      "parent": "body.leg.right",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.right.knee",
+      "parent": "body.leg.right",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.right.shin",
+      "parent": "body.leg.right",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.right.ankle",
+      "parent": "body.leg.right",
+      "attachment": null
+    },
+    {
+      "id": "body.leg.right.foot",
+      "parent": "body.leg.right",
+      "attachment": null
+    },
+    {
+      "id": "armor.bracer.right",
+      "parent": "armor.bracer",
+      "attachment": "body.arm.right.forearm"
+    },
+    {
+      "id": "armor.pauldron.right",
+      "parent": "armor.pauldron",
+      "attachment": "body.arm.right.clavicle"
+    },
+    {
+      "id": "armor.gauntlet.right",
+      "parent": "armor.gauntlet",
+      "attachment": "body.arm.right.hand"
+    },
+    {
+      "id": "armor.boot.right",
+      "parent": "armor.boot",
+      "attachment": "body.leg.right.foot"
+    },
+    {
+      "id": "armor.greave.right",
+      "parent": "armor.greave",
+      "attachment": "body.leg.right.shin"
+    },
+    {
+      "id": "armor.helmet",
+      "parent": "armor",
+      "attachment": "body.head"
+    },
+    {
+      "id": "armor.chestplate",
+      "parent": "armor",
+      "attachment": "body.torso"
+    },
+    {
+      "id": "armor.pants",
+      "parent": "armor",
+      "attachment": "body.torso"
+    },
+    {
+      "id": "armor.cape",
+      "parent": "armor",
+      "attachment": "body.torso"
+    }
+  ],
+  "regionMapping": {
+    "partId": "stable native part identifier",
+    "triangleIndices": "zero-based triangle ordinals in topologyMesh.indices",
+    "topologyRevision": "required when mapping partial geometry"
+  },
+  "selectionPolicy": "Resolve descendants; deduplicate geometry; reject unverified partial selections. Anatomical attachment targets do not imply existing equipment."
+}
