@@ -181,7 +181,31 @@ function textureSize(url){
 // Compact inspection records: measured geometry and authored metadata, not guessed anatomy.
 const normalizeComponent=v=>String(v??"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const componentAliases=[["helmet","helm","headgear"],["visor","faceplate"],["horn","horns"],["pauldron","pauldrons","shoulder armor"],["gauntlet","gauntlets"],["greave","greaves","shin armor"],["chestplate","breastplate","chest armor"],["sword","blade"],["hair"],["cape","cloak"]];
+// Semantic selection takes precedence over legacy names. Partial meshes fail closed.
+function semanticSelection(doc,target){
+ const q=normalizeComponent(target).replace(/^(?:all|both)\s+/,"").replace(/\s+pieces?$/,"");
+ const aliases={"body mesh":"body","main body":"body","bracers":"bracer","boots":"boot","chest piece":"chestplate","clavicle piece":"pauldron","clavicle armor":"pauldron"};
+ const words=q.split(" "),side=words.includes("left")?"left":words.includes("right")?"right":null;
+ const base=words.filter(w=>w!=="left"&&w!=="right").join(" "),term=aliases[base]||base;
+ const indices=[],partial=[];
+ let tagged=false;
+ for(const [i,p] of doc.parts.entries()){
+  const m=p.semantic;if(!m||typeof m!=="object")continue;
+  tagged=true;
+  const labels=[m.system,m.category,m.component,m.assembly,...(Array.isArray(m.tags)?m.tags:[]),...(Array.isArray(m.selectionPaths)?m.selectionPaths:[])].map(normalizeComponent);
+  const match=labels.some(v=>v===term||v===q);
+  if(!match)continue;
+  const actual=normalizeComponent(m.side);
+  if(side&&actual!==side){if(actual==="bilateral"||actual==="both"||!actual)partial.push(i);continue}
+  indices.push(i);
+ }
+ if(partial.length)throw Error("Selection includes shared or unclassified geometry; explicit region mapping required.");
+ if(indices.length)return {indices,evidence:"semantic registry"};
+ if(tagged&&side)throw Error("No verified "+side+" semantic component: "+term);
+ return null;
+}
 function resolveComponent(doc,target){
+ const semantic=semanticSelection(doc,target);if(semantic)return semantic;
  const q=normalizeComponent(target);
  const rows=doc.parts.map((p,i)=>({i,group:normalizeComponent(p.group),name:normalizeComponent(p.name),id:normalizeComponent(p.id)}));
  const exact=rows.filter(r=>r.group===q);
@@ -202,7 +226,7 @@ function inspectModel(doc,T){
   const v=new T.Vector3();
   for(let i=0;i<a.length;i+=3){v.fromArray(a,i).applyMatrix4(matrix);lo.min(v);hi.max(v)}
   const round=v=>v.toArray().map(n=>Math.round(n*100000)/100000);
-  return {index,id:p.id??null,name:p.name??null,group:p.group??null,vertices:a.length/3,triangles:p.topologyMesh.indices.length/3,bounds:{min:round(lo),max:round(hi)},center:round(lo.clone().add(hi).multiplyScalar(.5)),size:round(hi.clone().sub(lo)),material:{color:p.material?.albedoColor??p.color??null,roughness:p.material?.roughness??null,metalness:p.material?.metalness??null,textured:!!p.uvPaintPNG},visible:p.visible!==false};
+  return {index,id:p.id??null,name:p.name??null,group:p.group??null,semantic:p.semantic??null,vertices:a.length/3,triangles:p.topologyMesh.indices.length/3,bounds:{min:round(lo),max:round(hi)},center:round(lo.clone().add(hi).multiplyScalar(.5)),size:round(hi.clone().sub(lo)),material:{color:p.material?.albedoColor??p.color??null,roughness:p.material?.roughness??null,metalness:p.material?.metalness??null,textured:!!p.uvPaintPNG},visible:p.visible!==false};
  });
 }
 function spatialInventory(parts){
