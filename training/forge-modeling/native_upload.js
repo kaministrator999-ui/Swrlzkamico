@@ -82,7 +82,7 @@ window.addEventListener("change",async e=>{
 function prepare(prompt,current,other){
  const text=prompt.value.trim();
  if(pending&&pending.owner!==thread()){pending=null;notice.textContent=""}
- const edit=/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?(?:move|translate|raise|lower)\b/i.test(text);
+ const edit=/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?(?:move|translate|raise|lower|rotate|scale|hide|show)\b/i.test(text) && !replay.test(text);
  if((!replay.test(text)&&!edit)||other){pending=null;notice.textContent="";return null}
  const upload=pending;
  if(upload){
@@ -113,20 +113,36 @@ function prepare(prompt,current,other){
    if(!edit)return id[1];
    const file=await database([tid,id[1]]),doc=await parse(file);
    check(doc,"Active model unavailable.");
-   const match=text.match(/\b(?:move|translate|raise|lower)\s+(?:the\s+)?(.+?)(?:\s+only)?\s+(up|down|left|right)(?:\s+by\s+(\d+(?:\.\d+)?))?(?:\s+in the (?:render|model))?[.!]?$/i);
-   check(match,"Specify a part and direction, for example: move the helmet up by 0.1.");
-   const target=match[1].trim().toLowerCase(),direction=match[2].toLowerCase();
+   const command=text.replace(/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?/i,"").replace(/\s+in the (?:render|model)[.!]?$/i,"").replace(/[.!]$/,"");
+   const move=command.match(/^(?:move|translate|raise|lower)\s+(?:the\s+)?(.+?)(?:\s+only)?\s+(up|down|left|right|forward|backward)(?:\s+by\s+(\d+(?:\.\d+)?))?$/i);
+   const rotate=command.match(/^rotate\s+(?:the\s+)?(.+?)\s+(?:around|on)\s+([xyz])(?:\s+axis)?\s+by\s+(-?\d+(?:\.\d+)?)\s*(?:degrees?)?$/i);
+   const scale=command.match(/^scale\s+(?:the\s+)?(.+?)\s+by\s+(\d+(?:\.\d+)?)(%)?$/i);
+   const visibility=command.match(/^(hide|show)\s+(?:the\s+)?(.+)$/i);
+   check(move||rotate||scale||visibility,"Supported edits: move a part, rotate around an axis, scale by a factor, hide or show a part.");
+   const target=(visibility?visibility[2]:(move||rotate||scale)[1]).trim().toLowerCase();
    const groups=[...new Set(doc.parts.map(p=>p.group).filter(g=>typeof g==="string"&&g.toLowerCase()===target))];
    const parts=groups.length===1?doc.parts.filter(p=>p.group===groups[0]):doc.parts.filter(p=>[p.id,p.name].some(v=>typeof v==="string"&&v.toLowerCase()===target));
    check(parts.length>0,"No exact part or group match: "+target);
    check(groups.length===1||parts.length===1,"Ambiguous part: "+target);
-   const amount=match[3]?Number(match[3]):0.1;
-   check(Number.isFinite(amount)&&amount>0&&amount<=10,"Translation must be between 0 and 10 model units.");
-   const axis=/up|down/.test(direction)?1:0,sign=/up|right/.test(direction)?1:-1;
-   for(const p of parts){p.position=[...(p.position||[0,0,0])];p.position[axis]+=sign*amount}
+   if(move){
+    const direction=move[2].toLowerCase(),amount=move[3]?Number(move[3]):0.1;
+    check(Number.isFinite(amount)&&amount>0&&amount<=10,"Translation must be between 0 and 10 model units.");
+    const axis=/up|down/.test(direction)?1:/forward|backward/.test(direction)?2:0,sign=/up|right|forward/.test(direction)?1:-1;
+    for(const p of parts){p.position=[...(p.position||[0,0,0])];p.position[axis]+=sign*amount}
+   }else if(rotate){
+    const axis="xyz".indexOf(rotate[2].toLowerCase()),angle=Number(rotate[3]);
+    check(Math.abs(angle)<=360,"Rotation must be within 360 degrees.");
+    check(parts.length===1,"Group rotation requires a shared pivot; select a single part.");
+    for(const p of parts){p.rotation=[...(p.rotation||[0,0,0])];p.rotation[axis]+=angle*Math.PI/180}
+   }else if(scale){
+    const factor=Number(scale[2])/(scale[3]?100:1);
+    check(factor>=0.05&&factor<=10,"Scale factor must be between 0.05 and 10.");
+    check(parts.length===1,"Group scaling requires a shared pivot; select a single part.");
+    for(const p of parts)p.scale=(p.scale||[1,1,1]).map(v=>v*factor);
+   }else for(const p of parts)p.visible=visibility[1].toLowerCase()==="show";
    const key=randomKey(),next=new File([JSON.stringify(doc)],file.name.replace(/\.json$/i,"")+"-revision.json",{type:"application/json"});
    await parse(next);await database([tid,key],next);
-   notice.textContent="Moved "+target+" "+direction+" by "+amount+" model units.";
+   notice.textContent="Updated "+target+" ("+parts.length+" parts).";
    return key;
   };
  }
