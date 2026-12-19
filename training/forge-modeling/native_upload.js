@@ -205,7 +205,26 @@ function inspectModel(doc,T){
   return {index,id:p.id??null,name:p.name??null,group:p.group??null,vertices:a.length/3,triangles:p.topologyMesh.indices.length/3,bounds:{min:round(lo),max:round(hi)},center:round(lo.clone().add(hi).multiplyScalar(.5)),size:round(hi.clone().sub(lo)),material:{color:p.material?.albedoColor??p.color??null,roughness:p.material?.roughness??null,metalness:p.material?.metalness??null,textured:!!p.uvPaintPNG},visible:p.visible!==false};
  });
 }
-window.swrlzUpload.inspect=async(file)=>inspectModel(await parse(file),await three);
+function spatialInventory(parts){
+ const min=[0,1,2].map(k=>Math.min(...parts.map(p=>p.bounds.min[k]))),max=[0,1,2].map(k=>Math.max(...parts.map(p=>p.bounds.max[k])));
+ const extent=max.map((v,k)=>v-min[k]),diagonal=Math.hypot(...extent)||1;
+ const round=n=>Math.round(n*100000)/100000;
+ const groups=new Map();
+ for(const p of parts){if(p.group){if(!groups.has(p.group))groups.set(p.group,[]);groups.get(p.group).push(p.index)}}
+ const relations=parts.map(p=>{
+  const nearest=[];
+  for(const q of parts){
+   if(p.index===q.index)continue;
+   const gap=Math.hypot(...[0,1,2].map(k=>Math.max(0,p.bounds.min[k]-q.bounds.max[k],q.bounds.min[k]-p.bounds.max[k])));
+   const centerDistance=Math.hypot(...p.center.map((v,k)=>v-q.center[k]));
+   nearest.push({index:q.index,gap:round(gap/diagonal),centerDistance:round(centerDistance/diagonal),boundsIntersect:gap===0,sameAuthoredGroup:!!p.group&&p.group===q.group});
+  }
+  nearest.sort((a,b)=>a.gap-b.gap||a.centerDistance-b.centerDistance||a.index-b.index);
+  return {index:p.index,normalizedCenter:p.center.map((v,k)=>round(extent[k]?(v-min[k])/extent[k]:.5)),relativeSize:p.size.map((v,k)=>round(extent[k]?v/extent[k]:0)),nearest:nearest.slice(0,6)};
+ });
+ return {schema:"swrlz-mesh-inspection-v2",coordinateSystem:"model XYZ; no inferred anatomical orientation",bounds:{min,max},parts,authoredGroups:[...groups].map(([name,indices])=>({name,indices})),relations};
+}
+window.swrlzUpload.inspect=async(file)=>spatialInventory(inspectModel(await parse(file),await three));
 async function view(card,file,status){
  const [T,doc]=await Promise.all([three,parse(file)]);
  if(!card.isConnected)return;
@@ -342,7 +361,7 @@ async function view(card,file,status){
    panel.append(row);
   }
   const restore=button("Restore visibility");restore.onclick=()=>{for(let i=0;i<meshes.length;i++)meshes[i].visible=doc.parts[i].visible!==false;draw()};panel.append(restore);
-  const exportInventory=button("Export inspection JSON");exportInventory.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({schema:"swrlz-mesh-inspection-v1",parts:records},null,2)],{type:"application/json"}));const a=make("a");a.href=url;a.download="mesh-inspection.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};panel.append(exportInventory);card.append(panel);
+  const exportInventory=button("Export inspection JSON");exportInventory.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(spatialInventory(records),null,2)],{type:"application/json"}));const a=make("a");a.href=url;a.download="mesh-inspection.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};panel.append(exportInventory);card.append(panel);
  });
  if(!card.hasAttribute("data-checkpoint-view"))action("Original JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
  draw();card.append(canvas,controls);
