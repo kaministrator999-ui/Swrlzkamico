@@ -231,11 +231,12 @@ def _paged_command(cmd,helptext,profile):
     elif profile=="paged_refs":
         raise ValueError("VISION_REFERENCE_BUDGET_UNSUPPORTED")
     if "--no-context-shift" in flags:cmd.append("--no-context-shift")
+    if "--threads-http" in flags:cmd.extend(["--threads-http","2"])
     for option,value in (("--batch-size","32"),("--ubatch-size","16"),("--threads","6"),("--threads-batch","6")):
         cmd[cmd.index(option)+1]=value
     if profile=="paged_refs":cmd[cmd.index("--ctx-size")+1]="4096"
     if available()<int(PAGED_REVIEW_GIB*GIB):raise ValueError("VISION_PAGED_CAPACITY_UNAVAILABLE")
-    return [limiter,"--data="+str(PAGED_DATA_BYTES),"--core=0","--",*cmd]
+    return [limiter,"--data="+str(PAGED_DATA_BYTES),"--core=0","--stack=2097152","--",*cmd]
 
 # One sequential, two-capture native review after Chromium has exited.
 # Ordinary Vision, reference uploads and resident prewarming use the full profile.

@@ -1177,7 +1177,9 @@ def patch_vision_capacity_gate(installed,canonical):
         import hashlib
         a=result.index("# Native-only paged review.")
         b=result.index("# One sequential, two-capture",a)
-        if hashlib.sha256(result[a:b].encode()).hexdigest()!="1c3c70cbcf527859840f47ed177aabd167db4200b3c72f170d08a3ba754e2fa8":
+        if hashlib.sha256(result[a:b].encode()).hexdigest() not in {
+                "1c3c70cbcf527859840f47ed177aabd167db4200b3c72f170d08a3ba754e2fa8",
+                "6e7fe1aa83f318898b8a5a07b2ae08ce355e1aef8f98c710a6c97f4645600707"}:
             raise RuntimeError("Installed paged review profile drift")
         result=result[:a]+paged+result[b:]
     if paged not in result or spawn not in result:
@@ -1221,6 +1223,65 @@ def patch_wheel_account(source):
         if card.count('id="'+id+'"')!=1:raise RuntimeError("Account card control missing: "+id)
     if pane>=lo:raise RuntimeError("Unexpected account panel ordering")
     return source[:pane]+"\n<!-- "+marker+" -->\n"+card+"\n"+source[pane:lo]+source[hi:]
+
+def probe_paged_start():
+    """Cold startup only in an isolated interpreter, no prompts or model inputs."""
+    import json, re, socket, subprocess, sys, threading, time
+    from pathlib import Path
+    import swrlz_vision_runtime as rt
+    if not int(rt.PAGED_REVIEW_GIB*rt.GIB)<=rt.available()<int(rt.NATIVE_REVIEW_GIB*rt.GIB):return
+    cpu=rt.cpu_take("native-start-check")
+    if cpu is None:return
+    fd=None
+    child=None
+    readers=[]
+    stats={"case":"paged-start","minFreeMiB":round(rt.available()/2**20)}
+    def monitor(p):
+        while p.poll() is None:
+            try:
+                for line in Path(f"/proc/{p.pid}/status").read_text().splitlines():
+                    name=line.split(":")[0]
+                    if name in ("VmData","RssAnon","RssFile","VmSwap"):
+                        stats[name+"MiB"]=max(stats.get(name+"MiB",0),round(int(line.split()[1])/1024))
+            except (OSError,IndexError,ValueError):pass
+            stats["minFreeMiB"]=min(stats["minFreeMiB"],round(rt.available()/2**20))
+            time.sleep(.1)
+        stats["exit"]=p.returncode
+    def classify(pipe):
+        # Output only static categories. No raw process output leaves this pipe.
+        with pipe:
+            for line in pipe:
+                for category,pattern in (("allocation",b"bad_alloc|cannot allocate|out of memory|failed to alloc|malloc failed"),
+                        ("threads",b"resource temporarily unavailable|failed to create thread"),("arguments",b"invalid argument|unknown argument"),
+                        ("mapping",b"mmap failed|failed to mmap"),("assert",b"assert|aborted"),("projector",b"mmproj|clip_model"),
+                        ("weights",b"model_loader|load_tensors"),("context",b"llama_context|kv_cache"),("ready",b"server is listening")):
+                    if re.search(pattern,line.lower()):stats[category]=True
+    class LaunchObserver:
+        def __getattr__(self,key):return getattr(subprocess,key)
+        def Popen(self,cmd,**kwargs):
+            if cmd[0]!="/usr/bin/prlimit":raise RuntimeError("Unexpected paged command")
+            kwargs["stderr"]=subprocess.PIPE
+            p=subprocess.Popen(cmd,**kwargs)
+            for fn,arg in ((monitor,p),(classify,p.stderr)):
+                readers.append(threading.Thread(target=fn,args=(arg,),daemon=True))
+                readers[-1].start()
+            return p
+    try:
+        fd=rt.lease()
+        if fd is None or rt.READY_FILE.exists() or rt.BAD_FILE.exists():return
+        with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+        rt.subprocess=LaunchObserver()
+        child=rt.new_paged_review(port)
+        stats["fileBacked"]=True
+        if rt.available()<int(3.5*rt.GIB):raise RuntimeError("Vision startup reserve unavailable")
+    finally:
+        try:rt.stop(child)
+        finally:
+            rt.release(fd)
+            rt.cpu_release(cpu)
+            for t in readers:t.join(timeout=2)
+            print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(stats),file=sys.stderr,flush=True)
+
 
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
@@ -1348,6 +1409,7 @@ while True:
     time.sleep(2)
 """
         subprocess.run([PYTHON,"-c",readiness_script],cwd=PREVIEW,check=True,timeout=140)
+        subprocess.run([PYTHON,"-c",inspect.getsource(probe_paged_start)+"\nprobe_paged_start()"],cwd=PREVIEW,check=True,timeout=100)
         base="http://127.0.0.1:8766"
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
