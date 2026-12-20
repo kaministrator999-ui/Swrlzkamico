@@ -1173,6 +1173,13 @@ def patch_vision_capacity_gate(installed,canonical):
     # or drifted host. Leave auth, health, lease and shutdown logic in place.
     paged=canonical[canonical.index("# Native-only paged review."):start]
     spawn=canonical[canonical.index("    # Limit only single-use paged"):canonical.index("    try:\n        deadline=",start)]
+    if paged not in result and "# Native-only paged review." in result:
+        import hashlib
+        a=result.index("# Native-only paged review.")
+        b=result.index("# One sequential, two-capture",a)
+        if hashlib.sha256(result[a:b].encode()).hexdigest()!="1c3c70cbcf527859840f47ed177aabd167db4200b3c72f170d08a3ba754e2fa8":
+            raise RuntimeError("Installed paged review profile drift")
+        result=result[:a]+paged+result[b:]
     if paged not in result or spawn not in result:
         old="\n    p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\n"
         if ("PAGED_REVIEW_GIB" in result or "_paged_command" in result
@@ -1307,6 +1314,11 @@ def deploy_native_worker(rev):
         check_vision_preflight()
         readiness_script=inspect.getsource(vision_preflight_mode)+"\n"+"""import json, re, time
 import swrlz_vision_runtime as rt
+import subprocess
+helptext=subprocess.check_output([str(rt.BIN),"--help"],stderr=subprocess.STDOUT,text=True,timeout=15)
+caps=set(re.findall(r"--[a-z0-9-]+",helptext))
+print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"native-vision-options","features":sorted(caps.intersection(
+    {"--mmap","--no-mmap","--no-repack","--no-warmup","--cache-type-k","--image-max-tokens"}))}),file=__import__('sys').stderr,flush=True)
 deadline=time.monotonic()+120
 cold_samples=0
 while True:

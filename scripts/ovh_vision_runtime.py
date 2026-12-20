@@ -189,10 +189,31 @@ def diagnostic(stage,error=None):
 # cache, so the startup and inference MemAvailable watchdogs remain mandatory.
 PAGED_DATA_BYTES=1152*1024**2
 PAGED_REVIEW_GIB=3.5+PAGED_DATA_BYTES/GIB
+def _weights_mapped(pid):
+    """Verify file-backed weights on the owned child before any inference."""
+    st=MODEL.stat()
+    mapped=0
+    for line in Path(f"/proc/{pid}/maps").read_text().splitlines():
+        addr,perms,offset,dev,ino,*_=line.split(maxsplit=5)
+        if int(ino)!=st.st_ino or "r" not in perms or "w" in perms:continue
+        major,minor=dev.split(":")
+        if os.makedev(int(major,16),int(minor,16))!=st.st_dev:continue
+        lo,hi=addr.split("-")
+        mapped+=int(hi,16)-int(lo,16)
+    # Allow unmapped metadata and alignment gaps, never a heap copy.
+    return st.st_size>0 and mapped>=st.st_size*.90
+
 def new_paged_review(port,*,references=False):
     if not ready() or available()<int(PAGED_REVIEW_GIB*GIB):
         raise ValueError("VISION_PAGED_CAPACITY_UNAVAILABLE")
-    return _launch_vision(port,compact_review="paged_refs" if references else "paged")
+    child=_launch_vision(port,compact_review="paged_refs" if references else "paged")
+    try:
+        if child.poll() is not None or not _weights_mapped(child.pid):
+            raise ValueError("VISION_WEIGHTS_NOT_MAPPED")
+        return child
+    except BaseException:
+        stop(child)
+        raise
 
 def _paged_command(cmd,helptext,profile):
     # prlimit execs the one owned server. No changes to the chat process or
@@ -200,8 +221,10 @@ def _paged_command(cmd,helptext,profile):
     limiter="/usr/bin/prlimit"
     if not os.access(limiter,os.X_OK):raise ValueError("VISION_PAGED_LIMIT_UNAVAILABLE")
     flags=set(re.findall(r"(?<![\w-])--[a-z0-9-]+",helptext))
-    if not {"--no-repack","--no-warmup"}<=flags or not flags.intersection({"--mmap","--no-mmap"}):
-        raise ValueError("VISION_PAGED_FLAGS_UNSUPPORTED")
+    # Older versions expose only --no-mmap and may omit repack/warmup
+    # toggles. Use available switches, then verify the actual kernel mapping.
+    for flag in ("--no-repack","--no-warmup"):
+        if flag in cmd and flag not in flags:cmd.remove(flag)
     if "--mmap" in flags:cmd.append("--mmap")
     if "--image-max-tokens" in flags:
         cmd.extend(["--image-max-tokens","256"])
