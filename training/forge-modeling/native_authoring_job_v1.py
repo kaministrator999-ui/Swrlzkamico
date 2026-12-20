@@ -212,6 +212,8 @@ def planned_new_program(generate,prompt,repair=None,state=None,*,reference=None)
 def error_reason(exc):
     if isinstance(exc,json.JSONDecodeError):return "INVALID_JSON"
     if isinstance(exc,TimeoutError):return "INFERENCE_TIMEOUT"
+    if isinstance(exc,RuntimeError) and str(exc) in ("VISION_START_PROCESS_EXIT","VISION_START_MEMORY_GUARD","VISION_START_TIMEOUT","VISION_CACHE_ERASE_FAILED"):
+        return str(exc)
     if isinstance(exc,ValueError) and re.fullmatch(r"[A-Z_]{1,80}",str(exc)):return str(exc)
     if isinstance(exc,KeyError):return "MISSING_FIELD"
     if isinstance(exc,(TypeError,IndexError)):return "INVALID_FIELD_TYPE"
@@ -232,7 +234,14 @@ def reclaim_native_review_heap():
         trim(0)
     except (ImportError,AttributeError,OSError):pass
 
-def await_native_vision_capacity(rt,*,compact=False,clock=None,sleep=None,reclaim=None):
+def native_review_profile(rt,available,*,compact,paged):
+    """Always prefer the full loader, then compact for native capture pairs."""
+    if available>=7*rt.GIB:return "full"
+    if compact and available>=int(rt.NATIVE_REVIEW_GIB*rt.GIB):return "compact"
+    if paged and available>=int(rt.PAGED_REVIEW_GIB*rt.GIB):return "paged"
+    return None
+
+def await_native_vision_capacity(rt,*,compact=False,paged=False,clock=None,sleep=None,reclaim=None):
     import time
     clock=time.monotonic if clock is None else clock
     sleep=time.sleep if sleep is None else sleep
@@ -244,8 +253,7 @@ def await_native_vision_capacity(rt,*,compact=False,clock=None,sleep=None,reclai
         if available<int(3.5*rt.GIB):raise ValueError("VISION_MEMORY_PRESSURE")
         if rt.resident_pid() is not None:return
         clean=not rt.READY_FILE.exists() and not rt.BAD_FILE.exists()
-        minimum=rt.NATIVE_REVIEW_GIB if compact else 7
-        if clean and available>=int(minimum*rt.GIB):return
+        if clean and native_review_profile(rt,available,compact=compact,paged=paged):return
         if clock()>=deadline:
             raise ValueError("VISION_CAPACITY_UNAVAILABLE" if clean else "VISION_RESIDENT_NOT_READY")
         if clean and not reclaimed:
@@ -279,7 +287,8 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
         # The renderer is already closed. Wait without a Vision lease so
         # the existing manager can reclaim/recover its resident independently.
         compact_ok=not reference_only and not reference_images and callable(getattr(rt,"new_native_review",None))
-        yield from await_native_vision_capacity(rt,compact=compact_ok)
+        paged_ok=callable(getattr(rt,"new_paged_review",None))
+        yield from await_native_vision_capacity(rt,compact=compact_ok,paged=paged_ok)
         fd=rt.lease(wait=2)
         if fd is None:raise ValueError("VISION_LEASE_BUSY")
         pid=rt.resident_pid()
@@ -292,16 +301,22 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
             if rt.READY_FILE.exists() or rt.BAD_FILE.exists() or not rt.ready():
                 raise ValueError("VISION_RESIDENT_NOT_READY")
             free=rt.available()
-            compact=compact_ok and free<7*rt.GIB
-            if free<int((rt.NATIVE_REVIEW_GIB if compact else 7)*rt.GIB):raise ValueError("VISION_CAPACITY_UNAVAILABLE")
-            yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Loading compact Vision for sequential review." if compact else "Loading Vision for sequential review after isolated rendering."}
+            profile=native_review_profile(rt,free,compact=compact_ok,paged=paged_ok)
+            if not profile:raise ValueError("VISION_CAPACITY_UNAVAILABLE")
+            reason={"full":"Loading Vision for sequential review after isolated rendering.",
+                    "compact":"Loading compact Vision for sequential review.",
+                    "paged":"Loading paged Vision for a memory-limited review."}[profile]
+            yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":reason}
             with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
-            cold=rt.new_native_review(port) if compact else rt.new_model(port)
+            if profile=="paged":
+                cold=rt.new_paged_review(port,references=bool(reference_only or reference_images))
+            elif profile=="compact":cold=rt.new_native_review(port)
+            else:cold=rt.new_model(port)
             remaining=rt.available()
             if remaining<int(3.5*rt.GIB):
                 yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":"Vision startup reserve insufficient. availableGiB="+str(round(remaining/rt.GIB,3))}
                 raise ValueError("VISION_MEMORY_PRESSURE")
-            if compact:
+            if profile in ("compact","paged"):
                 import threading
                 finished=threading.Event()
                 thread=threading.Thread(target=watch_native_review,args=(rt,cold,finished),daemon=True)
@@ -339,7 +354,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
         req=urllib.request.Request("http://127.0.0.1:"+str(port)+"/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers(),method="POST")
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         start=time.monotonic();last=start;chunks=[];length=0;terminal=False
-        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Inspecting uploaded reference pixels with resident Vision." if reference_only else "Reviewing the actual wireframe and finished native views with resident Vision."}
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":"Inspecting uploaded reference pixels with local Vision." if reference_only else "Reviewing the actual wireframe and finished native views with local Vision."}
         with native_http(opener,req,timeout=90 if reference_only else 60) as response:
             for line in response:
                 now=time.monotonic()
@@ -351,6 +366,7 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
                 obj=json.loads(raw)
                 if obj.get("error"):raise ValueError("VISION_REVIEW_FAILED")
                 for choice in obj.get("choices",[]):
+                    if choice.get("finish_reason") not in (None,"stop"):raise ValueError("VISION_INCOMPLETE")
                     if choice.get("finish_reason")=="stop":terminal=True
                     piece=choice.get("delta",{}).get("content")
                     if isinstance(piece,str):
@@ -1473,6 +1489,41 @@ def selftest():
     try:list(await_native_vision_capacity(cap_rt,compact=True,clock=lambda:now[0],sleep=lambda s:now.__setitem__(0,now[0]+s),reclaim=lambda:None))
     except ValueError as exc:assert str(exc)=="VISION_CAPACITY_UNAVAILABLE"
     else:raise AssertionError("Insufficient compact memory admitted")
+    # Paged review is a distinct, explicitly supported child. Neither older
+    # runtimes nor ordinary image requests silently receive the lower budget.
+    cold_rt.PAGED_REVIEW_GIB=4.625
+    floor=int(cold_rt.PAGED_REVIEW_GIB*cold_rt.GIB)
+    assert native_review_profile(cold_rt,floor-1,compact=True,paged=True) is None
+    assert native_review_profile(cold_rt,floor,compact=True,paged=True)=="paged"
+    assert native_review_profile(cold_rt,floor,compact=True,paged=False) is None
+    assert native_review_profile(cold_rt,6*cold_rt.GIB,compact=True,paged=True)=="compact"
+    assert native_review_profile(cold_rt,7*cold_rt.GIB,compact=True,paged=True)=="full"
+    cold_rt.new_paged_review=Mock(return_value=child)
+    for kwargs in ({},{"reference_only":True,"reference_images":[{}]},{"reference_images":[{},{}]}):
+        cold_rt.available=lambda:int(4.8*cold_rt.GIB)
+        cold_rt.stop.reset_mock();cold_rt.release.reset_mock();cold_rt.new_paged_review.reset_mock()
+        with patch.dict(sys.modules,{"swrlz_vision_runtime":cold_rt}):
+            gen=inspect_candidate_pixels("Lamp",{"wireframeJpeg":"a","previewJpeg":"b"},**kwargs)
+            next(gen)
+            assert "paged" in next(gen)["reason"]
+            try:next(gen)
+            except ValueError as exc:assert str(exc)=="FIXTURE_INVALID_IMAGE"
+            else:raise AssertionError("Paged review accepted invalid image")
+        cold_rt.new_paged_review.assert_called_once()
+        assert cold_rt.new_paged_review.call_args.kwargs=={"references":bool(kwargs)}
+        cold_rt.stop.assert_called_once_with(child)
+        cold_rt.release.assert_called_once_with(42)
+    for samples,expected in (([floor,floor,floor-1],"VISION_CAPACITY_UNAVAILABLE"),
+                             ([floor,floor,floor,3*cold_rt.GIB],"VISION_MEMORY_PRESSURE")):
+        cold_rt.available=Mock(side_effect=samples)
+        cold_rt.stop.reset_mock();cold_rt.release.reset_mock();cold_rt.new_paged_review.reset_mock()
+        with patch.dict(sys.modules,{"swrlz_vision_runtime":cold_rt}):
+            try:list(inspect_candidate_pixels("Lamp",{}))
+            except ValueError as exc:assert str(exc)==expected
+            else:raise AssertionError("Capacity loss ignored")
+        assert cold_rt.new_paged_review.call_count==cold_rt.stop.call_count==len(samples)-3
+        cold_rt.release.assert_called_once_with(42)
+    print("SWRLZ_NATIVE_PAGED_REVIEW_FIXTURES_OK")
     print("SWRLZ_NATIVE_VISION_CAPACITY_WAIT_FIXTURES_OK")
     print("SWRLZ_NATIVE_AUTHORING_INFERENCE_FIXTURES_OK")
 if __name__=="__main__":selftest()

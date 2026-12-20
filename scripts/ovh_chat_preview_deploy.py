@@ -1169,6 +1169,16 @@ def patch_vision_capacity_gate(installed,canonical):
     if flags not in result:
         if result.count(anchor)!=1:raise RuntimeError("Installed Vision capability check drift")
         result=result.replace(anchor,flags+anchor)
+    # Install both bounded-review fragments together, or reject a partial
+    # or drifted host. Leave auth, health, lease and shutdown logic in place.
+    paged=canonical[canonical.index("# Native-only paged review."):start]
+    spawn=canonical[canonical.index("    # Limit only single-use paged"):canonical.index("    try:\n        deadline=",start)]
+    if paged not in result or spawn not in result:
+        old="\n    p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\n"
+        if ("PAGED_REVIEW_GIB" in result or "_paged_command" in result
+                or result.count(signature)!=1 or result.count(old)!=1):
+            raise RuntimeError("Installed bounded Vision loader drift")
+        result=result.replace(signature,paged+signature).replace(old,"\n"+spawn)
     compile(result,"swrlz_vision_runtime.py","exec")
     return result
 
@@ -1462,7 +1472,8 @@ with sync_playwright() as pw:
                 if quality["verdict"]!="unavailable" and quality["reviewedWireframeSha256"]==packet.get("wireframeSha256"):
                     # Public synthetic test labels only. Never log images or feedback here.
                     modes=[reason for phase,reason in phases if phase=="NATIVE_MODEL_VISION_ADMISSION"]
-                    review_modes[label]=("compact" if any(x.startswith("Loading compact Vision") for x in modes)
+                    review_modes[label]=("paged" if any(x.startswith("Loading paged Vision") for x in modes)
+                                         else "compact" if any(x.startswith("Loading compact Vision") for x in modes)
                                          else "full" if any(x.startswith("Loading Vision") for x in modes) else "resident")
             if not packet.get("wireframeJpeg") or packet.get("wireframeSha256")==packet.get("previewSha256"):raise RuntimeError("Missing distinct native geometry capture")
             if packet.get("textureReceipt",{}).get("parts",0)<1:raise RuntimeError("Native material stage has no UV-painted component")

@@ -184,6 +184,36 @@ def diagnostic(stage,error=None):
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
     except OSError:pass
+# Native-only paged review. Reserve the full 3.5 GiB post-start floor plus
+# a private data budget before launch. File-backed weights still consume
+# cache, so the startup and inference MemAvailable watchdogs remain mandatory.
+PAGED_DATA_BYTES=1152*1024**2
+PAGED_REVIEW_GIB=3.5+PAGED_DATA_BYTES/GIB
+def new_paged_review(port,*,references=False):
+    if not ready() or available()<int(PAGED_REVIEW_GIB*GIB):
+        raise ValueError("VISION_PAGED_CAPACITY_UNAVAILABLE")
+    return _launch_vision(port,compact_review="paged_refs" if references else "paged")
+
+def _paged_command(cmd,helptext,profile):
+    # prlimit execs the one owned server. No changes to the chat process or
+    # other children, and no preexec_fn in the multi-threaded application.
+    limiter="/usr/bin/prlimit"
+    if not os.access(limiter,os.X_OK):raise ValueError("VISION_PAGED_LIMIT_UNAVAILABLE")
+    flags=set(re.findall(r"(?<![\w-])--[a-z0-9-]+",helptext))
+    if not {"--no-repack","--no-warmup"}<=flags or not flags.intersection({"--mmap","--no-mmap"}):
+        raise ValueError("VISION_PAGED_FLAGS_UNSUPPORTED")
+    if "--mmap" in flags:cmd.append("--mmap")
+    if "--image-max-tokens" in flags:
+        cmd.extend(["--image-max-tokens","256"])
+    elif profile=="paged_refs":
+        raise ValueError("VISION_REFERENCE_BUDGET_UNSUPPORTED")
+    if "--no-context-shift" in flags:cmd.append("--no-context-shift")
+    for option,value in (("--batch-size","32"),("--ubatch-size","16"),("--threads","6"),("--threads-batch","6")):
+        cmd[cmd.index(option)+1]=value
+    if profile=="paged_refs":cmd[cmd.index("--ctx-size")+1]="4096"
+    if available()<int(PAGED_REVIEW_GIB*GIB):raise ValueError("VISION_PAGED_CAPACITY_UNAVAILABLE")
+    return [limiter,"--data="+str(PAGED_DATA_BYTES),"--core=0","--",*cmd]
+
 # One sequential, two-capture native review after Chromium has exited.
 # Ordinary Vision, reference uploads and resident prewarming use the full profile.
 NATIVE_REVIEW_GIB=5.5
@@ -215,7 +245,14 @@ def _launch_vision(port,*,compact_review):
     if "--no-cache-prompt" in helptext:cmd.append("--no-cache-prompt")
     if "--cache-ram" in helptext:cmd.extend(["--cache-ram","0"])
     if "--no-cache-idle-slots" in helptext:cmd.append("--no-cache-idle-slots")
-    p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    # Limit only single-use paged native reviews.
+    if compact_review in ("paged","paged_refs"):
+        cmd=_paged_command(cmd,helptext,compact_review)
+        env={k:v for k,v in os.environ.items() if not k.startswith("LLAMA_ARG_")}
+        env.update(MALLOC_ARENA_MAX="2",OMP_NUM_THREADS="6")
+        p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=env)
+    else:
+        p=subprocess.Popen(cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     try:
         deadline=time.monotonic()+50
         while time.monotonic()<deadline:
