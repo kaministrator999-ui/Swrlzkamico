@@ -795,6 +795,9 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
 PAINT_KEYS=("uvPaintPNG","uvPaintSourceW","uvPaintSourceH","uvPaintSourceBytes","uvPaintOffset")
 def procedural_paint(part):
     from native_character_v1 import anatomy_paint
+    from native_detail_v1 import fine_paint
+    finish=fine_paint(part)
+    if finish is not None:return finish
     specialized=anatomy_paint(part)
     if specialized is not None:return specialized
     import struct,zlib,base64
@@ -835,13 +838,18 @@ def finish_materials(doc,prior=None):
         if before is None:
             if not p.get("uvPaintPNG"):p.update(procedural_paint(p))
             continue
-        if p.get("color")==before.get("color") and p.get("material")==before.get("material") and p.get("uvPaintPNG")==before.get("uvPaintPNG"):continue
+        if p.get("uvPaintPNG")==before.get("uvPaintPNG"):
+            if p.get("color")==before.get("color") and p.get("material")==before.get("material"):continue
+        elif p.get("uvPaintPNG"):continue  # Explicitly replaced paint.
         owned=procedural_paint(before)
         if before.get("uvPaintPNG") and (not owned or before["uvPaintPNG"]!=owned["uvPaintPNG"]):continue
         # Don't silently change the appearance of historical material-only assets.
         if not owned or not before.get("uvPaintPNG"):continue
+        # The previous resolution selects the matching UV convention on old
+        # characters. Read it before replacing the paint and its metadata.
+        paint=procedural_paint(p)
         for k in PAINT_KEYS:p.pop(k,None)
-        p.update(procedural_paint(p))
+        p.update(paint)
     stats,raw=validate(doc)
     return stats,raw
 

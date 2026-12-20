@@ -14,6 +14,7 @@ import re
 from collections import Counter
 
 VERSION="swrlz-spatial-library-v1"
+MODEL_SCHEMA="swyrl-model-atelier-v1"
 TAGS={
  "quadruped":r"\b(animal|quadruped|mammal|bear|wolf|dog|cat|sheep|goat|horse|deer|lion|jackal|tortoise|cow|beast|four[- ]legged)\b",
  "avian":r"\b(bird|raven|eagle|owl|avian|feather|wing|falcon)\b",
@@ -51,7 +52,18 @@ ROLE_PATTERNS={
  "layer":r"\b(armor|armour|plate|plates|shell|cloth|hair|feather|feathers)\b",
 }
 
-def spatial_summary(components):
+def component_role(name,category):
+    if category=="character":
+        # Fitted clothing can replace the body surface. A chest insignia
+        # cannot establish torso scale, nor can face-framing hair measure a head.
+        if re.search(r"\b(insignia|emblem|seams?|stitch(?:es|ing)?|trim|inlay|harness|embroidery|"
+                     r"framing|locks?|curls?|hair|greaves?|hem|border)\b",name,re.I):return None
+        if re.search(r"\b(robe|coat|jacket|cloak)\b.*\btail\b",name,re.I):return None
+        if re.search(r"\b(cuirass|gambeson|bodice|jacket shell|breastplate)\b",name,re.I):return "trunk"
+        if re.search(r"\b(sleeves?|trousers?)\b",name,re.I) and not re.search(r"\bwaist\b",name,re.I):return "limb"
+    return next((k for k,pattern in ROLE_PATTERNS.items() if re.search(pattern,name,re.I)),None)
+
+def spatial_summary(components,category=None):
     # Only use bounds that can be mapped exactly by translation. Do not
     # present rotated local AABBs as actual world geometry.
     boxes=[]
@@ -64,7 +76,7 @@ def spatial_summary(components):
             if not all(type(v) in (int,float) and math.isfinite(v) and abs(v)<1e6 for v in [*p,*[x for axis in b for x in axis]]):continue
             bounds=[[axis[0]+p[k],axis[1]+p[k]] for k,axis in enumerate(b)]
             if any(lo>hi for lo,hi in bounds):continue
-            role=next((k for k,pattern in ROLE_PATTERNS.items() if re.search(pattern,str(c.get("name",""))[:160],re.I)),None)
+            role=component_role(str(c.get("name",""))[:160],category)
             if role:boxes.append((role,bounds))
         except (KeyError,TypeError,ValueError,IndexError):continue
     trunks=[b for role,b in boxes if role=="trunk"]
@@ -79,7 +91,8 @@ def spatial_summary(components):
         bs=[b for r,b in boxes if r==role]
         if not bs:continue
         # Select largest examples, not all small cosmetic layers.
-        bs=sorted(bs,key=lambda b:math.prod(max(0,hi-lo) for lo,hi in b),reverse=True)[:4]
+        limit=1 if category=="character" and role in ("head","tail") else 4
+        bs=sorted(bs,key=lambda b:math.prod(max(0,hi-lo) for lo,hi in b),reverse=True)[:limit]
         out[role]=[{"size":[round((hi-lo)/size,2) for lo,hi in b],
                     "centerOffset":[round(((lo+hi)/2-center[k])/size,2) for k,(lo,hi) in enumerate(b)],
                     "trunkAabbOverlap":all(max(x[0],y[0])<=min(x[1],y[1]) for x,y in zip(b,trunk))}
@@ -104,7 +117,7 @@ def read_index(path=None):
             if tag not in TAGS:continue
             n=row.get("parts")
             if type(n) is not int or not 1<=n<=100000:continue
-            clean.append({"category":tag,"parts":n,"spatial":spatial_summary(row.get("components"))})
+            clean.append({"category":tag,"parts":n,"spatial":spatial_summary(row.get("components"),tag)})
         return clean
     except (OSError,ValueError,TypeError,RecursionError):return []
 
@@ -138,24 +151,52 @@ def retrieve(prompt,prior=None,index_path=None):
                 lines.append("Measured anonymous reference proportions (XYZ relative to longest trunk axis; centers relative to trunk center; AABB overlap only, not surface contact; adapt, never copy): "+json.dumps(chosen,separators=(",",":")))
     return "\nRelevant spatial construction knowledge (reference evidence, not a recipe; adapt to user request and current tool budgets): "+" ".join(lines)
 
+def library_document(raw):
+    """Accept either Model Forge JSON or its single File-menu envelope."""
+    def unique_fields(pairs):
+        fields=dict(pairs)
+        if len(fields)!=len(pairs):raise ValueError("DUPLICATE_FIELD")
+        return fields
+    doc=json.loads(raw,object_pairs_hook=unique_fields)
+    if not isinstance(doc,dict) or doc.get("schema")!=MODEL_SCHEMA:raise ValueError("UNKNOWN_SCHEMA")
+    if "model" in doc:
+        if "parts" in doc:raise ValueError("AMBIGUOUS_MODEL")
+        doc=doc["model"]
+        if not isinstance(doc,dict) or doc.get("schema")!=MODEL_SCHEMA:raise ValueError("UNKNOWN_SCHEMA")
+        if "model" in doc:raise ValueError("NESTED_MODEL")
+    parts=doc.get("parts")
+    if not isinstance(parts,list) or not parts:raise ValueError("NO_PARTS")
+    if not isinstance(doc.get("meshGroups",[]),list):raise ValueError("INVALID_GROUPS")
+    seen=set()
+    for part in parts:
+        if not isinstance(part,dict) or not isinstance(part.get("id"),str) or not part["id"].strip():
+            raise ValueError("INVALID_PART")
+        if part["id"] in seen:raise ValueError("DUPLICATE_PART")
+        seen.add(part["id"])
+        mesh=part.get("topologyMesh")
+        if not isinstance(mesh,dict):raise ValueError("INVALID_GEOMETRY")
+        v=mesh.get("positions");ix=mesh.get("indices")
+        if not isinstance(v,list) or not isinstance(ix,list):raise ValueError("INVALID_GEOMETRY")
+        if not v or len(v)%3 or len(ix)%3 or not all(type(x) in (int,float) and math.isfinite(x) for x in v):raise ValueError("INVALID_GEOMETRY")
+        if not all(type(i) is int and 0<=i<len(v)//3 for i in ix):raise ValueError("INVALID_INDEX")
+    return doc
+
+def asset_bytes(path):
+    p=Path(path)
+    if p.stat().st_size>256_000_000:raise ValueError("ASSET_TOO_LARGE")
+    return p.read_bytes()
+
 def analyze(path,category):
     """Extract measured metadata offline from an unpacked native JSON asset."""
     if category not in TAGS:raise ValueError("UNKNOWN_CATEGORY")
     p=Path(path)
-    if p.stat().st_size>256_000_000:raise ValueError("ASSET_TOO_LARGE")
-    raw=p.read_bytes()
-    doc=json.loads(raw)
-    if doc.get("schema")!="swyrl-model-atelier-v1":raise ValueError("UNKNOWN_SCHEMA")
-    parts=doc.get("parts")
-    if not isinstance(parts,list) or not parts:raise ValueError("NO_PARTS")
-    seen=set();vertices=triangles=0;spatial=[]
+    raw=asset_bytes(p)
+    doc=library_document(raw)
+    parts=doc["parts"]
+    vertices=triangles=0;spatial=[]
     for part in parts:
         ident=part["id"]
-        if ident in seen:raise ValueError("DUPLICATE_PART")
-        seen.add(ident)
         mesh=part["topologyMesh"];v=mesh["positions"];ix=mesh["indices"]
-        if not v or len(v)%3 or len(ix)%3 or not all(type(x) in (int,float) and math.isfinite(x) for x in v):raise ValueError("INVALID_GEOMETRY")
-        if not all(type(i) is int and 0<=i<len(v)//3 for i in ix):raise ValueError("INVALID_INDEX")
         vertices+=len(v)//3;triangles+=len(ix)//3
         # Local AABB is exact for stored vertices. Do not pretend local
         # bounds are world bounds for rotated or scaled parts.
@@ -169,11 +210,9 @@ def analyze(path,category):
 
 def revision_delta(before,after):
     def components(path):
-        d=json.loads(Path(path).read_bytes())
-        if d.get("schema")!="swyrl-model-atelier-v1":raise ValueError("UNKNOWN_SCHEMA")
+        d=library_document(asset_bytes(path))
         parts=d["parts"];out={}
         for p in parts:
-            if p["id"] in out:raise ValueError("DUPLICATE_PART")
             payload=[p.get(k) for k in ("topologyMesh","position","rotation","scale")]
             out[p["id"]]=hashlib.sha256(json.dumps(payload,separators=(",",":"),allow_nan=False).encode()).hexdigest()
         return out
@@ -216,14 +255,39 @@ def selftest():
         fixture={"schema":"swyrl-model-atelier-v1","parts":[{"id":"a","topologyMesh":{"positions":[0,0,0,1,0,0,0,1,0],"indices":[0,1,2]}}]}
         f=Path(tmp)/"a.json";g=Path(tmp)/"b.json"
         f.write_text(json.dumps(fixture));assert analyze(f,"prop")["triangles"]==1
+        wrapped={"schema":MODEL_SCHEMA,"model":fixture}
+        g.write_text(json.dumps(wrapped))
+        plain=analyze(f,"prop");file_menu=analyze(g,"prop")
+        assert plain["components"]==file_menu["components"] and plain["sha256"]!=file_menu["sha256"]
+        assert revision_delta(f,g)["unchangedGeometry"]==1
+        for invalid in [None, [], {"model":fixture}, {**wrapped,"parts":[]},
+                        {**wrapped,"model":wrapped}, {**wrapped,"model":None},
+                        {**wrapped,"model":{"parts":fixture["parts"]}},
+                        {**wrapped,"model":{**fixture,"parts":[]}},
+                        {**wrapped,"model":{**fixture,"parts":fixture["parts"]*2}},
+                        {**wrapped,"model":{**fixture,"parts":[{"id":"x","topologyMesh":{}}]}},
+                        {**wrapped,"model":{**fixture,"parts":[None]}}]:
+            g.write_text(json.dumps(invalid))
+            for check in (lambda:analyze(g,"prop"), lambda:revision_delta(f,g)):
+                try:check()
+                except ValueError:pass
+                else:raise AssertionError("Invalid library model accepted")
+        try:library_document('{"schema":"swyrl-model-atelier-v1","model":null,"model":null}')
+        except ValueError as exc:assert str(exc)=="DUPLICATE_FIELD"
+        else:raise AssertionError("Duplicate model field accepted")
         fixture["parts"][0]["topologyMesh"]["positions"][3]=2
-        g.write_text(json.dumps(fixture))
+        g.write_text(json.dumps(wrapped))
         assert revision_delta(f,g)["changedGeometry"]==["a"]
         sample=[{"name":"torso","bounds":[[-1,1],[-.5,.5],[-2,2]],"position":[0,1,0],"rotation":[0,0,0],"scale":[1,1,1]},
                 {"name":"head","bounds":[[-.5,.5],[-.5,.5],[-.5,.5]],"position":[0,1,2],"rotation":[0,0,0],"scale":[1,1,1]}]
         p.write_text(json.dumps({"schema":VERSION,"records":[{"category":"quadruped","parts":2,"components":sample}]}))
         x=retrieve("create a goat",index_path=p)
         assert "Measured anonymous reference proportions" in x and '"trunkSizeXYZ":[0.5,0.25,1.0]' in x and '"trunkAabbOverlap":true' in x
+        trims=[{**sample[1],"name":"chest insignia"},{**sample[0],"name":"face-framing lock"}]
+        assert spatial_summary(trims,"character")=={}
+        for garment in ("armored jacket shell","cuirass","quilted gambeson"):
+            components=[{**sample[0],"name":garment},{**sample[1],"name":"face shell"},*trims]
+            assert spatial_summary(components,"character")==spatial_summary(sample)
     print("SWRLZ_NATIVE_MODEL_LIBRARY_FIXTURES_OK")
 
 if __name__=="__main__":

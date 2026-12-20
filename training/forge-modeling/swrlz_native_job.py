@@ -237,6 +237,10 @@ def _capture_native_packet_once(family,revision,*,reclaim_vision=False):
             yield status("NATIVE_MODEL_RENDER","Capturing native geometry in wireframe, then rendering finished materials.")
             offset=0;pending=b"";seen=set();last_stage="NATIVE_MODEL_BUILD"
             marks={b"LOCAL_ENTRY_OFFLINE":("NATIVE_MODEL_EDITOR_LOCAL_ENTRY","Entered the native editor using its explicit offline workspace control."),b"LOCAL_ENTRY_NORMAL":("NATIVE_MODEL_EDITOR_LOCAL_ENTRY","Entered the native editor using its explicit local workspace control."),b"WIREFRAME_READY":("NATIVE_MODEL_WIREFRAME_READY","Actual wireframe captured and verified."),b"MATERIAL_UPLOAD":("NATIVE_MODEL_TEXTURE_UPLOAD","Loading the finished UV material maps."),b"MATERIAL_VIEWS":("NATIVE_MODEL_MATERIAL_VIEWS","Capturing four finished material views.")}
+            for view,label in (("FRONT","Front view"),("RIGHT","Side view"),("BACK","Rear view"),("THREE","Three-quarter view")):
+                marks[("VIEW_"+view).encode()]=("NATIVE_MODEL_VIEW",label+" captured.")
+            marks[b"DETAIL_FRONT"]=("NATIVE_MODEL_VIEW","Face detail captured.")
+            marks[b"DETAIL_THREE"]=("NATIVE_MODEL_VIEW","Three-quarter detail captured.")
             while True:
                 # pread never changes the child process's shared stderr offset.
                 chunk=os.pread(err.fileno(),16384,offset);offset+=len(chunk)
@@ -318,19 +322,16 @@ def produce(prompt,match,*,revision=None,quality=None):
         g=packet["geometry"]
         if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Native packet budget")
         yield status("NATIVE_MODEL_READY","Native source, wireframe and four material captures verified; "+str(g["parts"])+" editable parts.")
-        summary=("Native §E procedural first pass completed: "+str(g["parts"])+" editable parts, "+
-            str(g["vertices"])+" indexed vertices and "+str(g["triangles"])+" triangles. "
-            "The wireframe and four finished views were captured from the native renderer. "
-            "UV coordinates are present; high-resolution custom painting and AI visual critique are not implemented. "
-            "No active project was changed.")
+        summary=f"I rendered {g['parts']} editable parts in §E. The JSON and four views are ready."
         if revision is not None and revision["lineage"] is not None:
             info=revision["lineage"]
-            summary=("Revision "+str(info["revision"])+" of the existing "+packet["name"]+". "+str(len(info["changedPartIds"]))+" parts changed; "+str(info["preservedParts"])+" parts preserved; "+str(len(info.get("addedPartIds",[])))+" added; "+str(len(info.get("removedPartIds",[])))+" removed. The same native document was revised and captured again. Earlier versions remain in chat. No active project was changed.")
-        elif family=="authored":
-            summary=("Inference-authored native §E model: "+str(g["parts"])+" editable parts, "+str(g["vertices"])+" vertices and "+str(g["triangles"])+" triangles. Actual native wireframe and four material captures; editable JSON. No active project was changed.")
-        if packet.get("qualityReview"):
-            q=packet["qualityReview"]
-            summary+=" Visual review: "+("initial draft reviewed; revised geometry captured, not independently re-reviewed." if q.get("correction")=="captured" else ("draft requires further refinement." if q["verdict"]=="revise" else ("first-pass visual review completed." if q["verdict"]=="acceptable" else "unavailable; quality unverified.")))
+            summary=f"**Revision {info['revision']}** · "+change_summary(info)+" Earlier versions remain in this chat."
+        q=packet.get("qualityReview")
+        if q:
+            if q.get("correction")=="captured":summary+=" The revised render still needs visual review."
+            elif q.get("verdict")=="revise":summary+=" The review found areas to refine."
+            elif q.get("verdict")=="acceptable":summary+=" This version passed visual review."
+            else:summary+=" Visual review was unavailable."
         yield {"type":"DELTA","text":summary}
         # Persist the exact data in the existing owner-scoped chat message.
         # Chunk transport; the client does not render partial packet text.
@@ -360,15 +361,37 @@ class RefinementBudgetExpired(TimeoutError):
 def require_refinement_time(deadline):
     if time.monotonic()>=deadline:raise RefinementBudgetExpired("AUTONOMOUS_REFINEMENT_BUDGET")
 
+def change_summary(info):
+    """Summarize the actual validated diff, never the model's proposed edits."""
+    def display(k):
+        s=re.sub(r"[^a-zA-Z0-9 ]"," ",str(k)[:50]).strip()
+        if s=="gorget rim":return "scarf"
+        if s=="torso cuirass":return "breastplate"
+        if s=="heart gem":return "chest gem"
+        name,_,side=s.rpartition(" ")
+        if side in ("left","right"):
+            return side+" "+{"mantle":"cape panel","panel":"hip panel"}.get(name,name)
+        return s
+    rows=[]
+    for key,label in (("changedPartIds","Updated"),("addedPartIds","Added"),("removedPartIds","Removed")):
+        ids=info.get(key,[])
+        if ids:
+            names=[display(k) for k in ids[:4]]
+            if len(ids)==2 and set(ids)=={"mantle-left","mantle-right"}:names=["both cape panels"]
+            rows.append(label+" "+", ".join(names)+(f" and {len(ids)-4} more" if len(ids)>4 else "")+".")
+    if not rows:return "Rendered the same geometry again."
+    if info.get("preservedParts"):
+        n=info["preservedParts"]
+        rows.append(f"{n} "+("part stayed" if n==1 else "parts stayed")+" unchanged.")
+    return " ".join(rows)
+
+
 def _checkpoint_packet_events(packet,number,max_checkpoints):
     g=packet["geometry"]
     if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:
         raise ValueError("Native checkpoint packet budget")
     quality=packet.get("qualityReview") or {}
     verdict=quality.get("verdict","unavailable")
-    feedback=str(quality.get("feedback") or "").strip()[:220]
-    defects=quality.get("defects") if isinstance(quality.get("defects"),list) else []
-    defects=[str(item).strip()[:180] for item in defects[:4] if isinstance(item,str) and item.strip()]
     # A rendered draft must not claim that visual analysis completed.
     reviewed=(verdict in ("revise","acceptable") and bool(packet.get("wireframeSha256"))
               and quality.get("reviewedWireframeSha256")==packet.get("wireframeSha256"))
@@ -376,16 +399,14 @@ def _checkpoint_packet_events(packet,number,max_checkpoints):
     yield status("NATIVE_MODEL_CHECKPOINT",
         ("Restored starting model" if packet["checkpoint"].get("resumed") else "Checkpoint "+str(number))+" · "+review_label+": "+
         str(g["parts"])+" parts, "+str(g["triangles"])+" triangles; "+verdict+".")
-    changes=packet.get("lineage",{}).get("changedPartIds",[])
-    heading="Checkpoint "+str(number)
-    if packet["checkpoint"].get("resumed"):heading="Restored starting model · no new edits yet"
-    elif changes:heading+=" · Changed "+", ".join(changes[:6])+(" and more" if len(changes)>6 else "")
-    prose=("**"+heading+"** · Native §E JSON geometry and actual captured views. "+
-           str(g["parts"])+" editable parts; "+str(g["triangles"])+" triangles. "+
-           "Vision: "+verdict+". "+
-           (("Next geometry correction: "+feedback+". ") if feedback and verdict=="revise" else "")+
-           "The source is unmodified by inspection. No active §E project was changed.\n\n"+
-           (("**Observed defects**\n"+"".join("- "+item+"\n" for item in defects)+"\n") if defects else ""))
+    restored=packet["checkpoint"].get("resumed")
+    heading="Restored starting model" if restored else f"Checkpoint {number}"
+    info=packet.get("lineage")
+    detail=("No edits yet." if restored else change_summary(info) if info else
+            f"{g['parts']} editable parts with four native §E views.")
+    verdict_text=("Visual review unavailable." if not reviewed else
+                  "Passed visual review." if verdict=="acceptable" else "The review found details to refine.")
+    prose=f"**{heading}** · {detail} {verdict_text}\n\n"
     yield {"type":"DELTA","text":prose}
     body=PACKET_START+json.dumps(packet,ensure_ascii=False,separators=(",",":"))+PACKET_END
     for i in range(0,len(body),24576):

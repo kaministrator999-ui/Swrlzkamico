@@ -117,58 +117,116 @@ def ui(src, root):
 FEED=r'''/* NATIVE_RENDER_FEED_V1 */
 const renderFeed=(()=>{
 
+  // Status comes from this generation only. The timer reports how long the
+  // client has observed it, never an invented completion percentage.
   const stages={
-    EXPLICIT_RENDER:"I received the render instructions.",
-    DESIGN:"I’m planning proportions and materials.",
-    DIRECT:"I’m building the mesh directly from your character description.",
-    DESIGN_OK:"I’ve built the component layout.",
-    LOADING:"I’m checking the modeling service.",
-    PREFILL:"I’m submitting the geometry request.",
-    CONSTRUCTION:"I’m constructing the mesh.",
-    PAINTING:"I’m generating UV textures.",
-    MATERIALS:"I’ve prepared the textures.",
-    MEMORY_WAIT:"I’m waiting for renderer memory.",
-    MEMORY_SERIALIZE:"I’m freeing memory for the renderer.",
-    BUILD:"I’m opening the renderer.",
-    RENDER:"I’m capturing the model views.",
-    WIREFRAME_READY:"I’ve captured the wireframe.",
-    TEXTURE_UPLOAD:"I’m uploading the textures.",
-    MATERIAL_VIEWS:"I’m rendering the material views.",
-    VISION_ADMISSION:"I’m waiting for visual review capacity.",
-    VISION_REVIEW:"I’m inspecting the rendered views.",
-    VISION_RESULT:"I’ve received the visual review.",
-    VISION_REPAIR:"I’m preparing a correction from the review.",
-    CHECKPOINT:"I’m delivering the saved checkpoint.",
-    AUTONOMOUS_CONTINUE:"I’m rendering a proposed correction.",
-    VISION_COMPARE:"I’m comparing the revision with the saved model.",
-    REGRESSION_REJECTED:"I’ve kept the previous checkpoint.",
-    FAILED:"The renderer reported a failure."
+    EXPLICIT_RENDER:"Reading the request", ROUTE:"Starting an editable model",
+    REVISION:"Loading the previous model", RESUME:"Restoring the last checkpoint",
+    STEERING:"Applying your queued direction", REFERENCE_ANALYSIS:"Inspecting your reference",
+    REFERENCE_KNOWLEDGE:"Checking proportions against the model library",
+    REFERENCE_VIEWS:"Checking the reference views", INFERENCE:"Planning the edit",
+    DESIGN:"Planning proportions and materials", DIRECT:"Building the character mesh",
+    DESIGN_OK:"Component layout ready", LOADING:"Connecting to the modeling service",
+    PREFILL:"Preparing the construction plan", DECODING:"Writing the geometry program",
+    CONSTRUCTION:"Building the mesh", PAINTING:"Preparing UV textures",
+    MATERIALS:"UV textures ready", PROGRAM_OK:"Validated the editable JSON",
+    MEMORY_WAIT:"Checking available render memory", MEMORY_RETRY:"Waiting to retry the saved model",
+    MEMORY_SERIALIZE:"Preparing memory for rendering", BUILD:"Opening the §E renderer",
+    RENDER:"Rendering the wireframe", EDITOR_LOCAL_ENTRY:"Rendering the wireframe in §E",
+    WIREFRAME_READY:"Wireframe captured", TEXTURE_UPLOAD:"Loading the material maps",
+    MATERIAL_VIEWS:"Rendering the material views", VISION_ADMISSION:"Waiting for visual review",
+    VISION_REVIEW:"Inspecting the rendered views", VISION_RESULT:"Visual review received",
+    VISION_REPAIR:"Preparing a correction", REPAIR:"Repairing the candidate mesh",
+    CANDIDATE_REJECTED:"Checking a failed geometry validation", CORRECTED_RENDER:"Checking the revised render",
+    BUSY:"Waiting for the renderer", RENDER_REJECTED:"Checking a render failure",
+    VISION_REPAIR_SKIPPED:"Keeping the last verified draft", REFINEMENT_PENDING:"Further refinements recorded",
+    CHECKPOINT:"Returning the saved checkpoint", AUTONOMOUS_CONTINUE:"Rendering a proposed correction",
+    VISION_COMPARE:"Comparing the revision with the last checkpoint", FIT:"Adjusting connected parts",
+    REGRESSION_REJECTED:"Keeping the stronger checkpoint", VISION_UNAVAILABLE:"Visual review unavailable",
+    RETRY_WAIT:"Waiting for the next attempt", READY:"Verified the JSON and views",
+    QUALITY_ACCEPTED:"Visual review passed", STOPPED:"Stopped at a checkpoint",
+    PAUSED:"Paused at a checkpoint", FAILED:"The model could not be completed"
   };
-  let lastId="",lastKey="",lastTime=0,note="";
+  const angles=["Front","Side","Rear","Three-quarter"];
+  const element=(tag,cls,t="")=>{
+    const node=document.createElement(tag);node.className=cls;node.textContent=t;return node;
+  };
+  function makePanel(row){
+    const box=element("section","native-render-update native-activity");
+    const bar=element("div","native-activity-bar");
+    const title=element("strong","","Modeling in §E"),timer=element("span","native-elapsed");
+    const status=element("div","native-now"),info=element("div","native-activity-meta");
+    const views=element("div","native-activity-views"),wait=element("div","native-activity-meta");
+    status.setAttribute("role","status");status.setAttribute("aria-atomic","true");
+    timer.setAttribute("aria-label","Time observed in this chat");
+    bar.append(title,timer);box.append(bar,status,info,views,wait);
+    row.append(box);
+    return {box,title,timer,status,info,views,wait};
+  }
+  const put=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+  let session;
   function show(){
-    const g=stationGeneration;
-    const row=messageList.querySelector(".station-live-message");
-    if(!row||!g||g.threadId!==activeThreadId)return;
-    let box=row.querySelector(".native-render-update");
-    if(g.terminal){box?.remove();return}
-    const item=[...(g.status||[])].reverse().find(x=>/^NATIVE_MODEL_/.test(x.phase));
-    if(!item)return;
-    const key=item.phase.slice(13),reason=String(item.reason||"");
-    const stamp=item.phase+"|"+reason;
-    if(lastId!==g.requestId||stamp!==lastKey){
-      lastTime=Date.now();lastId=g.requestId;lastKey=stamp;
-      note=stages[key]||key.replaceAll("_"," ").toLowerCase();
-      if(key==="DECODING"&&/^Authoring geometry program; \d+ characters generated\.$/.test(reason))note=reason;
+    const g=stationGeneration,row=messageList.querySelector(".station-live-message");
+    if(!row||!g||g.threadId!==activeThreadId||g.terminal){
+      session?.ui?.box.remove();
+      if(row)for(const node of row.querySelectorAll("[data-native-checkpoint-controls]"))node.hidden=true;
+      session=null;return;
     }
-    if(!box){
-      box=document.createElement("div");box.className="native-render-update";
-      box.setAttribute("role","status");
-      box.style.cssText="padding:10px 14px;color:#ddf9ff;background:#0b2039e8;border-radius:14px;margin:6px 0;white-space:pre-wrap";
-      row.prepend(box);
+    if(session?.id!==g.requestId||session?.thread!==g.threadId){
+      session?.ui?.box.remove();session=null;
     }
-    const age=Math.floor((Date.now()-lastTime)/1000);
-    const value=g.cancelRequested?"Stop requested. Waiting for Station confirmation…":note+(age>=30?"\nNo new render milestone received for "+age+"s.":"");
-    if(box.textContent!==value)box.textContent=value;
+    const events=(Array.isArray(g.status)?g.status:[]).filter(e=>typeof e?.phase==="string"&&e.phase.startsWith("NATIVE_MODEL_"));
+    if(!events.length)return;
+    // Checkpoint controls are useful only on the live request, and only
+    // once its packet has verified. Historical copies remain downloadable.
+    row.dataset.nativeRequest=g.requestId;
+    row.dataset.nativeThread=g.threadId;
+    for(const node of row.querySelectorAll("[data-native-checkpoint-controls]")){
+      node.hidden=node.dataset.request!==g.requestId||node.dataset.thread!==g.threadId;
+    }
+    const now=Date.now();
+    if(!session)session={id:g.requestId,thread:g.threadId,start:now,last:now};
+    if(session.ui?.box.parentElement!==row)session.ui=makePanel(row);
+    const ui=session.ui;
+    // A status snapshot may contain only a suffix. Accumulate view receipts
+    // for this pass and clear them on the next actual capture start.
+    for(const item of events){
+      const key=item.phase.slice("NATIVE_MODEL_".length),reason=String(item.reason||"").slice(0,220);
+      if(key==="BUILD"||key==="MATERIAL_VIEWS")session.angles=new Set();
+      if(key==="VIEW"){
+        const label=angles.find(v=>reason===v+" view captured.");
+        if(label)(session.angles??=new Set()).add(label);
+      }
+      if(key==="REVISION"||key==="RESUME")session.editing=true;
+      if(key==="DIFF"||key==="MEASURED"||key==="MESH")session.info=reason;
+      if(key==="VARIANT")session.seed=reason;
+      if(key==="RENDER"&&reason.includes("elapsed "))continue;
+      const generated=key==="DECODING"&&reason.match(/(\d{1,7}) characters generated\./);
+      if(generated)session.note="Writing the geometry program · "+Number(generated[1]).toLocaleString("en-US")+" characters";
+      else if(["MESH","MEASURED","DIFF","VIEW","RETRY","REFERENCE_VIEWS"].includes(key))session.note=reason;
+      else if(key==="VISION_REVIEW"&&reason.includes("uploaded reference"))session.note="Reading the visible landmarks";
+      else if(stages[key])session.note=stages[key];
+    }
+    const last=events.at(-1);
+    const stamp=last.phase+"|"+last.reason+"|"+(last.seq||"");
+    if(stamp!==session.stamp){session.stamp=stamp;session.last=now}
+    const elapsed=Math.max(0,Math.floor((now-session.start)/1000));
+    const age=Math.floor((now-session.last)/1000);
+    put(ui.timer,Math.floor(elapsed/60)+":"+String(elapsed%60).padStart(2,"0"));
+    put(ui.title,session.editing?"Revising in §E":"Modeling in §E");
+    const note=g.cancelRequested?"Stop requested. Waiting for confirmation…":session.note||"Preparing the model";
+    put(ui.status,note);
+    put(ui.info,session.info&&session.info!==note?session.info:session.seed||"");
+    put(ui.wait,age>=25?"Last worker update "+age+" seconds ago.":"");
+    const signature=Array.from(session.angles||[]).join("/");
+    if(signature!==ui.signature){
+      ui.signature=signature;
+      ui.views.replaceChildren();
+      if(signature)for(const v of angles){
+        const done=session.angles.has(v);
+        ui.views.append(element("span",done?"done":"",(done?"✓ ":"")+v));
+      }
+    }
   }
   setInterval(show,1000);
   return show;

@@ -13,7 +13,7 @@ import re
 from swrlz_native_geometry import validate
 
 REFERENCE=re.compile(r"\b(?:it|this|that|same|previous|current|existing|blade[s]?|sword|cube|crystal|model|render|grip|guard|pommel|eclipse sovereign)\b",re.I)
-ACTION=re.compile(r"^\s*(?:please\s+)?(?:can you\s+)?(?:now\s+)?(?:make|add|remove|extend|shorten|enlarge|shrink|move|rotate|replace|widen|broaden|thicken|change|recolor|colour|color|improve|refine|revise|adjust|render|rerender|re-render|continue|keep working|try again|fix)\b",re.I)
+ACTION=re.compile(r"^\s*(?:(?:please|can you|could you|would you|now|just|then)\s+){0,4}(?:make|add|remove|extend|shorten|enlarge|shrink|move|rotate|replace|widen|broaden|thicken|change|recolou?r|colou?r|paint|turn|set|dye|resize|scale|narrow|soften|sharpen|smooth|taper|improve|refine|revise|adjust|render|rerender|re-render|continue|keep working|try again|fix)\b",re.I)
 NEW=re.compile(r"\b(?:new|another|different|from scratch|start over)\b",re.I)
 UNRELATED=re.compile(r"\b(?:github|repository|deploy|code|script|function|api|website|song|lyrics|music)\b",re.I)
 COLORS={"red":"#b83039","blue":"#416bd9","purple":"#9746e8","green":"#2aab73","gold":"#c7a050","silver":"#c4d0e2","black":"#171822","white":"#e9e6df"}
@@ -31,7 +31,7 @@ def guided_continuation(prompt):
 
 def modeling_continuation(prompt):
     if not isinstance(prompt,str):return False
-    return guided_continuation(prompt) or bool(re.fullmatch(r"\s*(?:please\s+)?(?:continue|try again|keep working|keep refining|keep improving|continue refining|continue improving)(?:\s*[,;]?\s*(?:continue|refining|improving|the model|where you left off|from where you left off|where we left off))*\s*[.!]?\s*",prompt.split("\n",1)[0],re.I))
+    return guided_continuation(prompt) or bool(re.fullmatch(r"\s*(?:please\s+)?(?:continue|try again|keep working|keep going|keep refining|keep improving|continue refining|continue improving)(?:\s*[,;]?\s*(?:continue|refining|improving|the model|where you left off|from where you left off|where we left off))*\s*[.!]?\s*",prompt.split("\n",1)[0],re.I))
 
 def revision_request(prompt):
     if modeling_continuation(prompt):return True
@@ -47,11 +47,14 @@ def last_packet(history):
         if not isinstance(row,dict) or row.get("role")!="assistant":continue
         text=row.get("text") or row.get("content")
         if not isinstance(text,str):continue
+        if "swrlz-local-model:" in text and re.search(r"^swrlz-local-model:[a-f0-9]{32}$",text,re.M):return None
         if PACKET_START not in text:continue
         start=text.rfind(PACKET_START)+len(PACKET_START)
         end=text.find(PACKET_END,start)
         if end<0 or end-start>2600000:raise ValueError("PRIOR_ARTIFACT_INCOMPLETE")
-        return packet_from_output(text[start:end].encode())
+        packet=packet_from_output(text[start:end].encode())
+        packet.pop("_pendingEdit",None)  # Never accept transient scope from stored JSON.
+        return packet
     return None
 
 def source_document(packet):
@@ -139,49 +142,192 @@ def prepare(packet,prompt):
     return raw,stats,lineage
 
 
+# A fixed subset of unambiguous edits to known character-builder IDs. No
+# matching against generated prose, untrusted part names, or another thread.
+_PAIRS={"bracer":"bracer","greave":"greave","boot":"boot","eye":"eye",
+        "pauldron":"pauldron","cuff":"cuff","brow":"brow","eyebrow":"brow",
+        "glove":"hand fingers","shoulder plate":"pauldron lames","hip panel":"panel"}
+_ASSEMBLIES={"cape":"mantle-left mantle-right","cloak":"mantle-left mantle-right",
+             "scarf":"gorget-rim","cowl":"gorget-rim","ponytail":"hair-ponytail",
+             "hair clasp":"hair-clasp","belt":"belt-rim","mask":"mask-guard",
+             "breastplate":"torso-cuirass","cuirass":"torso-cuirass","chest plate":"torso-cuirass",
+             "chest gem":"heart-gem","lips":"lips","blade":"blade","grip":"grip"}
+_ASK="Which side should I change, left, right or both?"
+_PRONOUNS=("it","that","them","those")
+_ASK_PART="Which part should I change? You can reply with “scarf” or “both boots”, for example."
+_ASK_PAIR="Please specify left, right or both for each paired part in that edit."
+_MISSING="I couldn’t find that part on this character. Which existing part should I edit?"
+_SAME_COLOR="That selection already uses the requested color. I kept the current model."
+_SAME_FINISH="That selection already uses the requested material. I kept the current model."
+_CUSTOM="That part has custom paint. I kept its texture and the model unchanged."
+_CLARIFICATIONS=(_ASK,_ASK_PART,_ASK_PAIR,_MISSING,_SAME_COLOR,_SAME_FINISH,_CUSTOM)
+_SIDE_CHOICE=re.compile(r"(?:the )?(left|right|both)(?: one| sides?)?(?: please)?[.!]?",re.I)
+
+def _appearance(prompt):
+    if not isinstance(prompt,str) or len(prompt)>240:return
+    from native_character_v1 import COLORS as palette
+    text=" ".join(prompt.casefold().split())
+    m=re.fullmatch(r"(?:(?:please|can you|could you|would you|now|just|then) ){0,4}"
+                   r"(?:make|recolou?r|colou?r|paint|change|turn|set|dye) "
+                   r"(?:(?:the )?(?:colou?r|finish) of )?(?:(?:the|her|his|its|their) )?"
+                   r"([a-z -]{1,55}?) (?:to )?(#[a-f0-9]{6}|[a-z]+)(?: instead| please)?[.?!]?",text)
+    if not m:return
+    target,value=m.groups()
+    if value in ("metal","metallic","silk","matte","gloss","glossy","emissive"):
+        return target,"material",{"metallic":"metal","glossy":"gloss"}.get(value,value)
+    if value in palette or value.startswith("#"):
+        return target,"recolor",palette.get(value,value.upper())
+
+def _targets(target,by,prior):
+    if target in _PRONOUNS:
+        # Only a direct, preceding targeted edit identifies the selection.
+        # A visual review or bulk geometry pass has no single intended target.
+        info=prior.get("lineage")
+        op=info.get("operation") if isinstance(info,dict) else None
+        selected=op.get("targets") if isinstance(op,dict) and op.get("op")=="scoped_edit" else None
+        if (isinstance(selected,list) and 1<=len(selected)<=32 and
+                all(isinstance(k,str) and k in by for k in selected)):
+            return selected,None
+        return None,_ASK_PART
+    if target=="hair":
+        return [k for k in by if k.startswith("hair-") and k!="hair-clasp"],None
+    if target in _ASSEMBLIES:return _ASSEMBLIES[target].split(),None
+    side,_,name=target.partition(" ")
+    if side not in ("both","left","right"):name=target;side=None
+    base=name.removesuffix("s")
+    if base in _PAIRS:
+        if side is None and name==base:return None,_ASK
+        sides=("left","right") if side in ("both",None) else (side,)
+        return [stem+"-"+s for s in sides for stem in _PAIRS[base].split()],None
+    if target in by:return [target],None
+    return None,None
+
+def scoped_edit(prompt,doc,prior):
+    """Return (typed program, clarification). Neither means use ordinary inference."""
+    by={p["id"]:p for p in doc["parts"]}
+    if prior.get("family")!="authored" or not {"torso-cuirass","face","neck-liner"}<=by.keys():
+        return None,None
+    parsed=prior.get("_pendingEdit") or _appearance(prompt)
+    if not parsed:return None,None
+    target,action,value=parsed
+    ids=[]
+    items=target.split(" and ")
+    for item in items:
+        matches,question=_targets(item,by,prior)
+        if question:
+            if len(items)>1:
+                return None,_ASK_PAIR
+            return None,question
+        if matches is None:return None,None
+        if not matches or not all(k in by for k in matches):
+            return None,_MISSING
+        ids.extend(matches)
+    ids=list(dict.fromkeys(ids))
+    field="material" if action=="material" else "color"
+    if all(by[k][field].casefold()==value.casefold() for k in ids):
+        return None,_SAME_COLOR if action=="recolor" else _SAME_FINISH
+    # User-painted maps are authoritative in Material view. Changing only
+    # the underlying tint would falsely report a visible recolor.
+    if action=="recolor":
+        from native_authoring_v1 import procedural_paint
+        for k in ids:
+            p=by[k]
+            if p.get("uvPaintPNG") and p["uvPaintPNG"]!=(procedural_paint(p) or {}).get("uvPaintPNG"):
+                return None,_CUSTOM
+    return {"ops":[{"op":action,"target":k,field:value} for k in ids]},None
+
+def _scope_reply(history,prompt):
+    """Bind a short answer only to the immediately preceding question and asset."""
+    if len(prompt)>48:return
+    answer=" ".join(prompt.casefold().split())
+    rows=history[-6:]
+    def message(row,role):
+        if not isinstance(row,dict) or row.get("role")!=role:return ""
+        value=row.get("text") or row.get("content")
+        return value.strip() if isinstance(value,str) and len(value)<=260 else ""
+    if rows and message(rows[-1],"user")==prompt.strip():rows=rows[:-1]
+    if len(rows)<3:return
+    question=message(rows[-1],"assistant")
+    if question not in (_ASK,_ASK_PART,_MISSING):return
+    request=message(rows[-2],"user")
+    parsed=_appearance(render_command(request) or request)
+    # A first answer can itself be ambiguous, e.g. "it" → "bracer" → "both".
+    if question==_ASK and not parsed and len(rows)>=5 and message(rows[-3],"assistant") in (_ASK_PART,_MISSING):
+        previous=message(rows[-4],"user")
+        parsed=_appearance(render_command(previous) or previous)
+        if not parsed:return
+        parsed=(request.casefold().removeprefix("the ").rstrip(".!"),*parsed[1:])
+        rows=rows[:-2]
+    if not parsed:return
+    target,action,value=parsed
+    if question==_ASK:
+        side=_SIDE_CHOICE.fullmatch(answer)
+        if not side or target not in _PAIRS:return
+        selected=side[1]+" "+target
+    else:
+        if question==_ASK_PART and target not in _PRONOUNS:return
+        selected=re.sub(r"^the ","",answer.rstrip(".!"))
+        # Only fixed known nouns are short answers. Never reinterpret free text.
+        noun=re.sub(r"^(?:both|left|right) ","",selected)
+        if selected not in _ASSEMBLIES and selected!="hair" and noun.removesuffix("s") not in _PAIRS:return
+    try:packet=last_packet([rows[-3]])
+    except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
+    if packet and packet.get("family")=="authored":
+        # Ephemeral routing data only. Never mutate history or an older packet.
+        return {**packet,"_pendingEdit":(selected,action,value)}
+
 def select_prior(thread,prompt):
-    if not isinstance(thread,dict):return None
+    if not isinstance(thread,dict) or not isinstance(prompt,str):return None
+    history=thread.get("messages")
+    if not isinstance(history,list):return None
+    user_text=prompt
+    reply=_scope_reply(history,prompt)
+    if reply is not None:return reply
     explicit=render_command(prompt)
     if explicit is not None:
         # A noun-only command creates a new model; clear edit/rerender commands
         # retain the server-owned previous document.
         if not explicit or NEW.search(explicit):return None
         if re.match(r"^\s*(?:render|rerender|re-render)\s+(?:a|an|another)\b",explicit,re.I):return None
-        if not ACTION.search(explicit):return None
+        if not (ACTION.search(explicit) or modeling_continuation(explicit)):return None
         prompt=explicit
+    # Creation and ordinary conversation should not be consumed by a previous
+    # model just because the user started with "make" or "render".
+    if re.match(r"^\s*(?:(?:please|could you|would you|can you|now)\s+){0,4}(?:make|render)\s+(?:me\s+)?an?\s+",prompt,re.I):
+        return None
     if not revision_request(prompt):
-        # Implicit named edits are only accepted immediately after a model reply.
-        if not isinstance(prompt,str) or len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt) or not ACTION.search(prompt):return None
-        rows=thread.get("messages",[])
-        last=next((m for m in reversed(rows) if isinstance(m,dict) and m.get("role")=="assistant"),None)
-        try:return last_packet([last])
-        except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
-    history=thread.get("messages")
-    if not isinstance(history,list):return None
-    # Only the current owner/thread's verified packet is authoritative.
-    # Skip known failed modeling/search replies but never cross a topic change.
-    if modeling_continuation(prompt):
-        from swrlz_native_job import PACKET_START
-        for row in reversed(history[-40:]):
-            if not isinstance(row,dict):continue
-            value=row.get("text") or row.get("content") or ""
-            if not isinstance(value,str):break
-            if row.get("role")=="user":
-                if modeling_continuation(value) or value==prompt:continue
-                break
-            if row.get("role")!="assistant":continue
-            if PACKET_START in value:
-                try:return last_packet([row])
-                except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
-            if ("Private conversation search encountered a temporary storage or indexing error." in value
-                or "[Native model and render attached to this earlier message.]" in value
-                or "Refinement is incomplete." in value
-                or re.search(r"The modeling program could not be completed \([A-Z_]{1,80}\)\. The previous model remains unchanged\.",value)):
+        if len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt) or not ACTION.search(prompt):return None
+        # "Set a timer" and similar non-model actions must remain in chat.
+        if re.search(r"\b(?:set|turn|paint|dye)\b",prompt,re.I) and not _appearance(prompt):return None
+    # Never resolve "it" by walking past unrelated replies, local-only copies
+    # or a more recent broken checkpoint. Known questions may be answered by
+    # repeating a complete edit, in addition to a short side choice.
+    from swrlz_native_job import PACKET_START
+    skip_edit=False
+    for row in reversed(history[-40:]):
+        if not isinstance(row,dict):continue
+        value=row.get("text") or row.get("content") or ""
+        if not isinstance(value,str):break
+        if row.get("role")=="user":
+            if value==user_text or modeling_continuation(value):continue
+            if skip_edit and _appearance(render_command(value) or value):
+                skip_edit=False
                 continue
             break
-        return None
-    try:return last_packet(history)
-    except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
+        if row.get("role")!="assistant":continue
+        if PACKET_START in value:
+            try:return last_packet([row])
+            except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
+        if value.strip() in _CLARIFICATIONS:
+            skip_edit=True
+            continue
+        if ("Private conversation search encountered a temporary storage or indexing error." in value
+            or "[Native model and render attached to this earlier message.]" in value
+            or "Refinement is incomplete." in value
+            or re.search(r"The modeling program could not be completed \([A-Z_]{1,80}\)\. The previous model remains unchanged\.",value)):
+            continue
+        break
+    return None
 
 def patch_station(source):
     """Use full owner-scoped thread before its bounded inference projection."""
@@ -241,7 +387,55 @@ def patch_router(source):
         yield from _native_revise(payload.get('prompt',''),_prior)
         return""","revise_events as _native_revise","SWRLZ_NATIVE_REVISION_ROUTER_V1",module="swrlz_native_job")
 
+def scoped_selftest():
+    from unittest.mock import patch
+    from swrlz_native_job import PACKET_START,PACKET_END
+    keys="torso-cuirass face neck-liner gorget-rim mantle-left mantle-right bracer-left bracer-right hair-clasp hair-crown hair-lock-left"
+    doc={"parts":[dict(id=k,color="#303040",material="metal") for k in keys.split()]}
+    prior={"family":"authored"}
+    def targets(prompt,p=prior):
+        program,question=scoped_edit(prompt,doc,p)
+        assert not question and program
+        return [op["target"] for op in program["ops"]]
+    assert targets("Could you make her scarf and cape violet?")==["gorget-rim","mantle-left","mantle-right"]
+    assert targets("color the hair #c3abcd")==["hair-crown","hair-lock-left"]
+    assert targets("change the finish of the right bracer to matte")==["bracer-right"]
+    assert scoped_edit("make the bracer gold",doc,prior)==(None,_ASK)
+    assert scoped_edit("make it teal",doc,prior)==(None,_ASK_PART)
+    assert scoped_edit("make her nose smaller",doc,prior)==(None,None)
+    assert scoped_edit("make the scarf red and widen the waist",doc,prior)==(None,None)
+    assert scoped_edit("make the scarf red",doc,{"family":"cube"})==(None,None)
+    assert scoped_edit("make the scarf #303040",doc,prior)==(None,_SAME_COLOR)
+    op={"op":"scoped_edit","targets":["mantle-left","mantle-right"]}
+    assert targets("make it red",{**prior,"lineage":{"operation":op}})==op["targets"]
+    assert scoped_edit("make it red",doc,{**prior,"lineage":{"operation":{"op":"vision-guided-targeted-revision"}}})==(None,_ASK_PART)
+    def assistant(value):return {"role":"assistant","text":value}
+    def user(value):return {"role":"user","content":value}
+    saved=assistant(PACKET_START+"fixture"+PACKET_END)
+    def resolve(rows,request):
+        return select_prior({"messages":rows+[user(request)]},request)
+    with patch("swrlz_native_job.packet_from_output",side_effect=lambda raw:prior.copy()):
+        asked=[saved,user("@render make the bracer violet"),assistant(_ASK)]
+        assert targets("both",resolve(asked,"both"))==["bracer-left","bracer-right"]
+        assert resolve(asked,"make the left bracer teal")==prior
+        asked=[saved,user("make it gold"),assistant(_ASK_PART)]
+        assert targets("scarf",resolve(asked,"scarf"))==["gorget-rim"]
+        asked+=[user("bracer"),assistant(_ASK)]
+        assert targets("left",resolve(asked,"left"))==["bracer-left"]
+        assert resolve(asked+[assistant("Other topic")],"both") is None
+        assert resolve([saved,assistant("Other topic")],"make it red") is None
+        assert resolve([saved,assistant("swrlz-local-model:"+"c"*32)],"make it red") is None
+        assert resolve([saved],"keep going")==prior
+        assert resolve([saved],"set a timer") is None
+        assert resolve([saved],"@render make a new lantern") is None
+        assert resolve([saved],"@render make a lantern") is None
+        assert resolve([saved],"@render could you make the scarf purple?")==prior
+    assert "_pendingEdit" not in prior
+    print("SWRLZ_NATIVE_SCOPED_EDIT_FIXTURES_OK")
+
+
 def selftest():
+    scoped_selftest()
     from swrlz_native_geometry import build
     doc,stats,raw=build("sword")
     p={"modelGzip":base64.b64encode(gzip.compress(raw)).decode(),"geometry":stats}

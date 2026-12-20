@@ -395,8 +395,10 @@ def render(doc,stats):
                 raw=framebuffer_jpeg(page,.85)
                 require(raw[:2]==b"\xff\xd8" and len(raw)>500,"Native viewport JPEG missing")
                 frames.append(base64.b64encode(raw).decode())
+                print("SWRLZ_NATIVE_STAGE VIEW_"+preset.upper(),file=sys.stderr,flush=True)
                 if character and preset in ("front","three"):
                     portraits.append(base64.b64encode(framebuffer_jpeg(page,.91,portrait=True)).decode())
+                    print("SWRLZ_NATIVE_STAGE DETAIL_"+preset.upper(),file=sys.stderr,flush=True)
                 views.append({"view":label,"sha256":sha(raw)})
             require(len({v["sha256"] for v in views})>=3,"Native views did not change")
             print("SWRLZ_NATIVE_FRAMEBUFFER_CAPTURE_OK wireframe+four-material-views",file=sys.stderr,flush=True)

@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
-def check_viewport(page,data,jpeg):
+def open_checkpoint(page,data,jpeg):
     """Render a local checkpoint fixture through the served card and viewer."""
     import base64,gzip,hashlib
     doc=json.loads(data)
@@ -25,6 +25,12 @@ def check_viewport(page,data,jpeg):
     host.get_by_text("Open 3D view",exact=True).click()
     canvas=host.locator("canvas")
     canvas.wait_for()
+    return host
+
+
+def check_viewport(page,data,jpeg):
+    host=open_checkpoint(page,data,jpeg)
+    canvas=host.locator("canvas")
     start=canvas.evaluate("c=>c.toDataURL()")
     host.get_by_text("+",exact=True).click()
     assert canvas.evaluate("c=>c.toDataURL()")!=start
@@ -84,6 +90,126 @@ def check_reading(browser):
     finally:page.close()
 
 
+def check_local_revisions(browser):
+    """Exercise composer, immutable IndexedDB edits and the real WebGL view offline."""
+    import os,base64
+    root=Path(__file__).parent
+    page=browser.new_page(viewport={"width":390,"height":844},has_touch=True)
+    errors=[]
+    page.on("pageerror",lambda err:errors.append(str(err)))
+    page.set_default_timeout(10000)
+    page.route("**/*",lambda r:r.fulfill(body="""<!doctype html><style>
+       body{color:#f1efff;background:#15152a;font:16px system-ui}
+       </style><main id="messageList"></main><textarea id="prompt"></textarea><button id="sendButton">Send</button>""",
+       content_type="text/html") if r.request.resource_type=="document" else r.abort())
+    page.goto("http://127.0.0.1/offline")
+    page.add_script_tag(path=str(root/"native_upload.js"))
+    page.add_script_tag(path=str(root/"native_packet_ui_v1.js"))
+    page.add_script_tag(type="module",content=
+        "import * as T from 'data:text/javascript;base64,"+base64.b64encode(
+          (root/"native_three_vendor.mjs").read_bytes()).decode()+"';window.swrlzUpload.ready(T)")
+    page.evaluate(r"""()=>{
+      window.current={id:"local-qa",messages:[]};
+      window.swrlzModelThread=()=>current.id;
+      const field=document.querySelector("#prompt");
+      window.sendLocal=async text=>{
+        field.value=text;
+        const send=swrlzUpload.prepare(field,current,false);
+        if(!send)return null;
+        const key=await send(current.id);
+        field.value="";
+        current.messages.push({role:"assistant",text:"\nswrlz-local-model:"+key+"\n"});
+        return key;
+      };
+      window.readLocal=async key=>{
+        const db=await new Promise(ok=>indexedDB.open("swrlz-native-files-v1").onsuccess=e=>ok(e.target.result));
+        const read=k=>new Promise(ok=>db.transaction("models").objectStore("models").get([current.id,k]).onsuccess=e=>ok(e.target.result));
+        const entry=await read(key);
+        const doc=entry.source?await read(entry.source):entry;
+        db.close();
+        return JSON.parse(await (doc.file||doc).text());
+      };
+      document.querySelector("#sendButton").onclick=async()=>window.original=await sendLocal(field.value);
+    }""")
+    schema="swyrl-model-atelier-v1"
+    doc=dict(schema=schema,parts=[dict(id="bracer-"+side,position=[x,0,0],color=color,
+         topologyMesh=dict(positions=[-.35,-.5,0,.35,-.5,0,0,.5,0],indices=[0,1,2]))
+         for side,x,color in [("left",-.45,"#9edaff"),("right",.45,"#bda2f0")]])
+    source=dict(schema=schema,model=doc)
+    page.locator("#nativeUploadPicker").set_input_files(dict(name="armour.json",mimeType="application/json",buffer=json.dumps(source).encode()))
+    page.wait_for_function("window.original")
+    send=lambda text:page.evaluate("s=>sendLocal(s)",text)
+    read=lambda key:page.evaluate("k=>readLocal(k)",key)
+    def rejects(text,reason):
+        err=page.evaluate("async s=>{try{await sendLocal(s)}catch(e){return e.message}}",text)
+        assert err and reason in err,(text,err)
+    original=page.evaluate("original")
+    rejects("move it up by 0.02","Name a part")
+    rejects("move the bracer up by 0.02","Choose left")
+    first=send("move the left bracer up by 0.02")
+    materials=page.evaluate("""async model=>{
+      const parts=["matte","silk","metal","gloss",{roughness:0,metalness:0}].map(material=>({...model.parts[0],material}));
+      return (await swrlzUpload.inspect(new File([JSON.stringify({...model,parts})],"test.json")))
+        .parts.map(p=>[p.material.roughness,p.material.metalness]);
+    }""",doc)
+    assert materials==[[.85,.05],[.53,.05],[.28,.68],[.19,.05],[0,0]]
+    assert read(first)["model"]["parts"][0]["position"]==[-.45,.02,0]
+    second=send("Now rotate it around y by -10 degrees")
+    assert abs(read(second)["model"]["parts"][0]["rotation"][1]+.174532925)<1e-7
+    assert read(second)["model"]["parts"][1]==doc["parts"][1]
+    assert read(send("undo"))==read(first)
+    assert read(send("undo the last edit"))==source
+    rejects("undo","first local version")
+    assert read(send("redo"))==read(first)
+    assert read(send("redo that"))==read(second)
+    assert read(send("undo"))==read(first)
+    third=send("scale it by 110%")
+    assert read(third)["model"]["parts"][0]["scale"]==[1.1]*3
+    rejects("redo","no edit to redo")
+    assert read(original)==source and read(second)["model"]["parts"][0].get("scale") is None
+    assert send("render it again")==third
+    for question in ("show me the changes","Could you show how this works?", "move on to the cape","raise the resolution"):
+        assert send(question) is None,question
+    page.evaluate('current.messages.push({role:"assistant",text:"An unrelated answer."})')
+    assert send("move it left") is None and send("undo") is None
+    page.evaluate("current.messages.pop()")
+    assert page.evaluate("""()=>{
+       const part={semantic:{component:"bracer",side:"bilateral"}};
+       try{swrlzUpload.resolveComponent({parts:[part]},"left bracer")}catch(e){return /shared/.test(e.message)}
+    }""")
+    page.evaluate("""key=>{
+       document.querySelector("#messageList").innerHTML='<div class="assistant-body"><pre><code>swrlz-local-model:'+key+'</code></pre></div>';
+       window.current.messages.push({role:"assistant",text:"swrlz-native-production-packet-v1"});
+    }""",third)
+    assert send("move it left") is None
+    page.locator("canvas").wait_for()
+    page.get_by_text("Scaled left bracer to 110%",exact=False).wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    if os.environ.get("SWRLZ_LOCAL_QA_IMAGE"):
+        page.locator(".swrlz-native-packet-card").screenshot(path=os.environ["SWRLZ_LOCAL_QA_IMAGE"])
+    jpeg=page.evaluate("document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]")
+    host=open_checkpoint(page,json.dumps(doc).encode(),jpeg)
+    copy=host.get_by_text("Edit local copy",exact=True)
+    field=page.locator("#prompt")
+    field.fill("Keep this draft")
+    copy.click()
+    assert field.input_value()=="Keep this draft"
+    field.fill("")
+    copy.click()
+    assert field.input_value()=="@render"
+    host.evaluate("n=>n.remove()")
+    page.get_by_text("Cancel",exact=True).click()
+    assert field.input_value()==""
+    host=open_checkpoint(page,json.dumps(doc).encode(),jpeg)
+    host.get_by_text("Edit local copy",exact=True).click()
+    local=send("@render")
+    assert read(local)==doc
+    assert read(send("hide the right bracer"))["parts"][1]["visible"] is False
+    assert read(send("undo"))==doc and read(local)==doc
+    assert not errors,errors
+    page.close()
+    print("SWRLZ_LOCAL_MODEL_REVISIONS_OK",flush=True)
+
 def verify():
     url="http://127.0.0.1:8766/chat/%C2%A7wyrlz/"
     # White base color ensures the red pixel assertion fails if JPEG decoding falls back.
@@ -94,6 +220,10 @@ def verify():
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path="/usr/bin/chromium",chromium_sandbox=True,
             args=["--disable-dev-shm-usage","--enable-unsafe-swiftshader","--disable-background-networking"])
+        if "--local-revisions" in sys.argv:
+            check_local_revisions(browser)
+            browser.close()
+            return
         if "--render-feed" in sys.argv:
             verify_render(browser)
             browser.close()

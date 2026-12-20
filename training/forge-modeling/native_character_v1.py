@@ -50,7 +50,7 @@ def is_character(prompt):
         return False
     if re.search(r"\b(?:nyx(?:en)?|vesper|corvin|character|knight|assassin|mage|warrior)(?:['’]s)? (?:sword|blade|helmet|head|face|armor|mask|weapon|staff|shield|lantern|cape|hair)\b",s):
         return False
-    return bool(re.search(r"\b(?:humanoid|human|woman|man|elf|elven|assassin|duelist|warrior|knight|sorceress|mage|druid|wizard|necromancer|ranger|summoner|paladin|rogue|nyx(?:en)?|vesper|corvin|character)\b",s)
+    return bool(re.search(r"\b(?:humanoid|human|person|woman|man|elf|elven|assassin|duelist|warrior|knight|sorceress|mage|druid|wizard|necromancer|ranger|summoner|paladin|rogue|nyx(?:en)?|vesper|corvin|character)\b",s)
                 and not re.search(r"\b(?:wolf|sheep|horse|dog|cat|vehicle|building|weapon only|sword only)\b",s))
 
 
@@ -178,10 +178,10 @@ def sculpt_z(x,y,w,front,back):
             -.009*gauss(x-.043,y-1.686,.025,.013)
             +.005*gauss(x-.042,y-1.704,.031,.011)
             +cheek_relief(x,y)
-            +.015*gauss(x,y-1.672,.012,.034)
-            +.0155*gauss(x,y-1.652,.014,.0135)
-            +.009*gauss(x-.014,y-1.646,.008,.007)
-            -.002*gauss(x,y-1.632,.004,.008)
+            +.0135*gauss(x,y-1.672,.013,.034)
+            +.0105*gauss(x,y-1.652,.014,.017)
+            +.005*gauss(x-.014,y-1.646,.009,.009)
+            +.0015*gauss(x,y-1.636,.005,.01)
             -.003*gauss(x,y-1.594,.026,.007))
 
 
@@ -230,6 +230,87 @@ def ear_boundary():
     return out
 
 
+# Run the lower face around the underside of the mandible and up the
+# occiput. Use the original UV stations (and original lip/ear landmarks).
+HEAD_ANGLES=tuple(math.pi*(.61*t+.39*t**3) for t in (i/70 for i in range(-70,71)))
+# Half width, front and rear Y, front and rear Z in rest meters.
+JAW=detail.spline([
+    (.046,1.557,1.604,.056,-.078),
+    (.049,1.551,1.608,.079,-.081),
+    (.053,1.556,1.609,.099,-.083),
+    (.061,1.573,1.609,.105,-.086),
+    (.071,1.590,1.610,.102,-.089),
+    (.078,1.605,1.612,.106,-.092),
+    (SCULPT[30][1],SCULPT[30][0],SCULPT[30][0],*SCULPT[30][2:])],5)
+
+
+def jaw_point(j,a,x,y,z):
+    w,fy,by,fz,bz=JAW[j]
+    c=math.cos(a)
+    # Restore the fitted face under the lips, easing the cheek into the ear.
+    blend=max(0,min(1,(j-9)/14))*max(0,min(1,(c-.28)/.57))
+    blend=blend*blend*(3-2*blend)
+    q=(1-c)*.5
+    # Broad lateral blend avoids a tight crease at the jaw angle.
+    point=(w*math.sin(a),fy+(by-fy)*q,fz+(bz-fz)*q)
+    return tuple(v+(orig-v)*blend for v,orig in zip(point,(x,y,z)))
+
+
+def throat(face,torso,skin,scale):
+    """One hollow bridge. Reuse the actual post-fit edges, including their rounding."""
+    xyz=[];uv=[];indices=[]
+    def vertex(point,u,v):
+        xyz.extend(point)
+        uv.extend((u,v))
+    # The shirt has fewer samples and its UV cut is at +X. Walk its last
+    # ring backwards from -Z so the neck and head UV cuts meet at the nape.
+    base=torso["topologyMesh"]["positions"][-49*3:]
+    for k in range(49):
+        i=3*((36-k)%48)
+        vertex(base[i:i+3],k/48,0)
+    upper=face["topologyMesh"]["positions"]
+    n=len(HEAD_ANGLES)
+    for row in range(1,11):
+        t=1-(1-row/10)**1.55
+        start=len(xyz)//3
+        for k,a in enumerate(HEAD_ANGLES):
+            si,co=math.sin(a),math.cos(a)
+            top=upper[3*k:3*k+3]
+            beyond=upper[3*(k+n):3*(k+n)+3]
+            # Sternomastoid relief travels from the medial clavicle to
+            # behind the jaw. Roll the throat forward under the chin.
+            r=.0022*math.sin(math.pi*t)*math.exp(-((abs(a)-.55-1.42*t)/.25)**2)
+            p0=(.065*si,1.51*scale,.058*co)
+            p1=(.042*si,1.532*scale,.052*co-.019)
+            stretch=.017/math.dist(top,beyond)
+            p2=tuple(v-stretch*(b-v) for v,b in zip(top,beyond))
+            point=[(1-t)**3*l+3*t*(1-t)**2*m+3*t*t*(1-t)*h+t**3*v
+                   for l,m,h,v in zip(p0,p1,p2,top)]
+            point[0]+=r*si
+            point[2]+=r*co
+            vertex(point,.5+a/math.tau,t)
+            if row>1 and k:
+                i=start+k
+                indices.extend((i-n-1,i-n,i,i-n-1,i,i-1))
+    # Merge the two increasing angle runs without T junctions.
+    i=j=0
+    while i<48 or j<n-1:
+        if j==n-1 or (i<48 and (i+1)/48<=.5+HEAD_ANGLES[j+1]/math.tau):
+            indices.extend((i,i+1,49+j))
+            i+=1
+        else:
+            indices.extend((i,50+j,49+j))
+            j+=1
+    return part("neck-liner","Throat and nape","Fine Anatomy",xyz,uv,indices,skin)
+
+
+def joined_neck(by):
+    count=3*len(HEAD_ANGLES)
+    return ("neck-liner" in by and "face" in by and
+            by["neck-liner"]["topologyMesh"]["positions"][-count:]==
+            by["face"]["topologyMesh"]["positions"][:count])
+
+
 def head(skin,covered,hd=False):
     half=[.09,.16,.27,.42,.57,.72,.86,.95,1]
     angles=[math.asin(v) for v in half]+[2.03,2.49,2.86,math.pi]
@@ -237,7 +318,7 @@ def head(skin,covered,hd=False):
     profile=PROFILE
     if hd:
         profile=SCULPT
-        angles=[math.pi*(.61*t+.39*t**3) for t in (i/70 for i in range(-70,71))]
+        angles=HEAD_ANGLES
     xyz=[];uv=[];faces=[];n=len(angles)
     for j,(y,w,d,rear) in enumerate(profile):
         for k,a in enumerate(angles):
@@ -245,7 +326,7 @@ def head(skin,covered,hd=False):
             if hd:
                 z=sculpt_z(x,y,w,d,rear) if abs(a)<=math.pi/2 else (d+rear+(d-rear)*math.cos(a))/2
             else:z=facial_depth(x,y,w,d) if abs(a)<=math.pi/2 else rear*math.cos(a)
-            xyz.extend([x,y,z])
+            xyz.extend(jaw_point(j,a,x,y,z) if hd and j<EAR_LO else (x,y,z))
             uv.extend([.5+a/(2*math.pi),(y-1.545)/.278])
             if j and k:
                 if hd and EAR_LO<j<=EAR_HI and EAR_FRONT<=min(abs(k-70),abs(k-71))<EAR_BACK:
@@ -254,6 +335,7 @@ def head(skin,covered,hd=False):
                 i=j*n+k
                 faces.extend([i-n-1,i-n,i,i-n-1,i,i-1])
     for start,y,z,top in [(0,1.547 if hd else 1.544,.079 if hd else .036,False),((len(profile)-1)*n,1.823,0,True)]:
+        if hd and not top:continue
         pole=len(xyz)//3
         xyz.extend([0,y,z]);uv.extend([.5,int(top)])
         for i in range(start,start+n-1):
@@ -313,7 +395,7 @@ def features(parts,skin,iris,open_face,hd=False):
             x=sign*(.015+.061*u)
             y=1.707+.01*math.sin(2.87*u)+.003*u+(.0006+.006*(1-u**2)*(.54+.46*math.sin(u*math.pi)))*(v-.5)
             if hd:
-                y+=.009*(u-.55)+.002*(v-.5)*(1-u)
+                y+=.008*(u-.55)+(.0008-.0038*math.exp(-(u/.11)**2))*(v-.5)*(1-u)
             return x,y,depth(x,y)+.002
         layer("brow-"+side,"#392030",8,1,brow,sign<0)
         if hd:
@@ -591,7 +673,54 @@ def restyle(parts,kind,color,hd,short=False):
                 a[i+1]+=d*.49
 
 
-def build_character(prompt,values,seed=None):
+def flank(y,a,shell):
+    """Paired anatomical planes softened by the fitted garment."""
+    s=math.sin(a)
+    lateral=math.cos(a)**2
+    ribs=.0036*gauss(y-1.282-.046*s,0,.054,1)
+    lat=.0048*gauss(y-1.317,s+.52,.077,.42)
+    oblique=.0031*gauss(y-1.165+.052*s,0,.056,1)
+    hollow=.0046*gauss(y-1.391,s-.04,.042,.6)
+    return lateral*(ribs+lat+oblique-hollow)*(.78 if shell else 1)
+
+
+def fit_chest_details(by):
+    """Sample the fitted front of the cuirass after build and stature changes."""
+    from bisect import bisect_right
+    a=by["torso-cuirass"]["topologyMesh"]["positions"]
+    # Uniform 48-segment sweeps. The first half runs from +X to -X.
+    rows=[(a[k+1],a[k:k+75:3][::-1],a[k+2:k+75:3][::-1]) for k in range(0,len(a),49*3)]
+    heights=[r[0] for r in rows]
+    def interpolate(xs,zs,x):
+        i=max(1,min(len(xs)-1,bisect_right(xs,x)))
+        t=min(1,max(0,(x-xs[i-1])/(xs[i]-xs[i-1])))
+        return zs[i-1]*(1-t)+zs[i]*t
+    def surface(x,y):
+        j=max(1,min(len(rows)-1,bisect_right(heights,y)))
+        local=rows[j-1:j+1]
+        return interpolate(heights[j-1:j+1],[interpolate(xs,zs,x) for _,xs,zs in local],y)
+    for key in ("chest-inlay-left","chest-inlay-right","heart-gem"):
+        if key not in by:continue
+        a=by[key]["topologyMesh"]["positions"]
+        # Retain each section's relief while seating its center on the shell.
+        gem=key=="heart-gem"
+        centers=[]
+        n=6 if gem else 12
+        span=3*(n+1)
+        count=len(a)//span-2
+        for row in range(count+2):
+            start=row*span
+            if row>=count:
+                z0=centers[0 if row==count else -1]
+            else:
+                z0=sum(a[start+2:start+3*n:3])/n
+                centers.append(z0)
+            for i in range(start,start+span,3):
+                x,y,z=a[i:i+3]
+                a[i+2]=round(surface(x,y)+(z-z0)*(.9 if gem else .58)+(.004 if gem else .002),5)
+
+
+def build_character(prompt,values,seed=None,*,reference_colors=None):
     choices,kind,cut,jaw=design(prompt,values,seed)
     build,outfit,hair,tone,hue,base,trim,gem,mask,cape,gear,height=choices
     s=prompt.casefold()
@@ -612,6 +741,7 @@ def build_character(prompt,values,seed=None):
     scale={"short":.91,"average":1,"tall":1.09}[height]
     armor="silk" if fabric or (outfit=="mage" and not re.search(r"armou?r",s)) else "metal"
     hd=detail.high_detail(prompt)
+    cloak,scarf=detail.fabric_colors(prompt,cloth,reference_colors) if hd else (cloth,cloth)
     if re.search(r"\b(?:leather|suede)\b",s) or (outfit=="duelist" and theme in ("night","grove") and not re.search(r"\b(?:plate|steel|metal|iron|silk)\b",s) and not fabric):
         armor="matte"
     if re.search(r"\b(?:silk|satin)\b",s):armor="silk"
@@ -628,7 +758,8 @@ def build_character(prompt,values,seed=None):
             ring=[]
             for k in range(n):
                 a=2*math.pi*k/n
-                ring.append((x+w*math.cos(a),y,z+d*math.sin(a)))
+                r=flank(y,a,key=="torso-cuirass") if hd and key in ("torso-cuirass","abdomen") else 0
+                ring.append((x+(w+r)*math.cos(a),y,z+(d+r)*math.sin(a)))
             rings.append(ring)
         parts.append(strips(key,key.replace("-"," "),key.split("-")[0],rings,color,material,cap=caps))
 
@@ -658,12 +789,8 @@ def build_character(prompt,values,seed=None):
     band("belt-rim",1.067,(.163+waist)*.52,.108,edge,h=.03)
     if not hd:sweep("neck-liner",[(1.46,.086,.07,0,0),(1.51,.063,.06,0,0),(1.595,.059,.063,0,.005)],skin)
     if hd:
-        sweep("neck-liner",[(1.437,.132,.088,0,-.006),(1.459,.096,.071,0,-.009),
-              (1.48,.072,.061,0,-.012),(1.51,.057,.055,0,-.015),
-              (1.541,.053,.055,0,-.014),(1.567,.054,.057,0,-.009),
-              (1.589,.06,.066,0,-.004),(1.611,.069,.073,0,-.003)],skin,n=16)
         sweep("gorget-rim",[(1.441,.121,.104,0,0),(1.46,.129,.111,0,.002),(1.473,.108,.096,0,0),
-               (1.486,.114,.098,0,-.004),(1.498,.092,.082,0,-.011),(1.502,.077,.07,0,-.012)],cloth,"silk",12)
+               (1.486,.114,.098,0,-.004),(1.498,.092,.082,0,-.011),(1.502,.077,.07,0,-.012)],scarf,"silk",12)
         band("gorget-binding",1.495,.1,.089,edge,0,-.01,h=.004)
     else:band("gorget-rim",1.492,.11,.091,edge,h=.032)
     parts.append(head(skin,hair!="bald",hd))
@@ -763,7 +890,7 @@ def build_character(prompt,values,seed=None):
         if cape=="cape":
             limb("mantle",[(.374,.026,.011,.197,-.28),(.547,.147,.024,.149,-.251),
                  (.98,.134,.032,.131,-.199),(1.318,.113,.04,.11,-.141),
-                 (1.45,.103,.045,.103,-.075)],cloth,"silk",8,True)
+                 (1.45,.103,.045,.103,-.075)],cloak,"silk",8,True)
 
     if not re.search(r"\b(?:no|without) (?:a |any )?(?:gem|gems|jewelry|accessories)\b",s):
         sweep("heart-gem",[(1.258,.005,.004,0,.142),(1.319,.038,.019,0,.154),
@@ -776,7 +903,10 @@ def build_character(prompt,values,seed=None):
         else:
             cord("crossguard",[(x-.091,.902,.103),(x+.091,.902,.103)],.014,edge)
             sweep("blade",[(.899,.028,.011,x,.103),(1.39,.034,.009,x,.103),(1.61,.002,.002,x,.103)],edge,"metal",4,True)
-    if hd:detail.finish_silhouette(parts,width,edge,cloth,gear)
+    if hd:
+        from native_limb_v1 import refine_limbs
+        detail.finish_silhouette(parts,width,edge,cloth,gear)
+        refine_limbs(parts,width,build)
     restyle(parts,kind,hair_color,hd,bool(re.search(r"\bshort (?:\w+ ){0,2}(?:hair|curls|waves)\b",s)))
     if fabric:
         parts[:]=[p for p in parts if not p["id"].startswith(("lames-","piping-","pauldron-trim-","heart-gem","chest-inlay"))]
@@ -785,7 +915,7 @@ def build_character(prompt,values,seed=None):
         a=p["topologyMesh"]["positions"]
         for i in range(0,len(a),3):
             x,y,z=a[i:i+3]
-            if key.startswith(("pauldron","lames-")):
+            if key.startswith(("pauldron","lames-")) or (key.startswith("piping-") and y>1.30):
                 # Reshape the whole cap and its matching edge around the shoulder.
                 side=1 if x>0 else -1
                 flare=.83 if fabric else (1.,1.18,.94)[cut]
@@ -840,6 +970,10 @@ def build_character(prompt,values,seed=None):
         digits=4 if p["group"]=="Anatomy" else 3
         m["positions"]=[round(v*(scale if k%3==1 else 1),digits) or 0 for k,v in enumerate(m["positions"])]
         m["uvs"]=[round(x,3) if x not in (0,1) else int(x) for x in m["uvs"]]
+    if hd:
+        by={p["id"]:p for p in parts}
+        fit_chest_details(by)
+        parts.append(throat(by["face"],by["torso-cuirass"],skin,scale))
     # Keep paired textures and mirrored vertex runs within one deflate window.
     parts.sort(key=lambda p:re.sub(r"-(left|right)$","",p["id"]))
     name=re.search(r"\b(?:named|called)\s+([\w-]{1,36})",prompt,re.I)
@@ -866,10 +1000,21 @@ def fit_revision(doc,review):
         gap=lo-bounds("gorget-rim",1)[1] if "gorget-rim" in by else .06
         lift=min(.014*strength,max(0,.066*hi/1.82-gap)) if "neck" in text else 0
         if not lift and factor==1:return
+        sewn=joined_neck(by)
         for key,p in by.items():
             a=p["topologyMesh"]["positions"]
             if key=="neck-liner":
-                for i in range(1,len(a),3):a[i]=round(a[i]+lift*min(1,max(0,(a[i]-lo+.05)/.06)),5)
+                if sewn:
+                    # Pin the collar and use exactly the facial transform at the jaw.
+                    base=min(a[1::3])
+                    for i in range(0,len(a),3):
+                        x,y,z=a[i:i+3]
+                        t=min(1,max(0,(y-base)/(lo-base)))
+                        t=t*t*(3-2*t)
+                        f=1+t*(factor-1)
+                        a[i:i+3]=round(x*f,5),round(lo+(y-lo)*f+lift*t,5),round(z*f,5)
+                else:
+                    for i in range(1,len(a),3):a[i]=round(a[i]+lift*min(1,max(0,(a[i]-lo+.05)/.06)),5)
             if key.startswith(("face","eye-","lash-","ear-","hair-","brow-","mask-","lips")):
                 for i in range(0,len(a),3):
                     x,y,z=a[i:i+3]
@@ -899,6 +1044,8 @@ def fit_revision(doc,review):
 
 
 def check_fit(old,new):
+    if joined_neck(old) and not joined_neck({p["id"]:p for p in new["parts"]}):
+        raise ValueError("FITTED_JAW_DETACHED")
     if set(old)!={p["id"] for p in new["parts"]}:raise ValueError("UNREQUESTED_PART")
     for p in new["parts"]:
         prev=old[p["id"]]

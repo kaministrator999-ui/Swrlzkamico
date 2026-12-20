@@ -43,6 +43,45 @@ nativeStyle.textContent=`
 .swrlz-native-packet-card .native-texture-warning {color:#ffc6ac;white-space:normal}
 .swrlz-native-packet-card canvas {max-width:100%;height:auto;display:block;cursor:grab;outline:1px solid #9181cb44}
 .swrlz-native-packet-card input {box-sizing:border-box;max-width:100%;font:inherit;font-size:16px;min-height:40px}
+
+.native-activity,.native-log,.swrlz-native-packet-card[data-native-packet] {
+  color:#f0ecff; overflow-wrap:anywhere; font:15px/1.45 system-ui,sans-serif; min-width:0;box-sizing:border-box
+}
+[data-native-packet] [data-native-checkpoint-controls][hidden],
+[data-native-packet]:not([data-verified=true]) [data-native-checkpoint-controls] {display:none!important}
+.native-elapsed {font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:13px;color:#acece7}
+.station-live-message:has(> .native-render-update) .native-activity:not(.native-render-update),
+.station-live-message:has(> .native-render-update) .native-log {display:none!important}
+.native-render-update .native-activity-bar strong:before {animation:native-pulse 2s ease-in-out infinite}
+@keyframes native-pulse {50% {box-shadow:0 0 14px #8eecff;transform:rotate(45deg) scale(.76)}}
+@media (prefers-reduced-motion:reduce){.native-render-update .native-activity-bar strong:before{animation:none}}
+.native-activity,.native-log {white-space:normal}
+.native-activity {margin:10px 0;border:1px solid #826ac258;border-radius:15px;padding:13px 16px;
+ background:linear-gradient(110deg,#161c33 15%,#251e3c);box-shadow:inset 3px 0 #a892fc}
+.native-activity-bar,.native-activity-views {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.native-activity-bar {justify-content:space-between;margin-bottom:6px}
+.native-activity-bar strong {display:flex;align-items:center;gap:9px;font-size:13px;color:#cdbcff}
+.native-activity-bar strong:before {content:"";display:inline-block;width:9px;height:9px;transform:rotate(45deg);
+ border:2px solid #95ede8;box-shadow:0 0 10px #8cdeef77,inset 0 0 5px #99e9ff66}
+.native-activity-bar button {cursor:pointer;font:inherit;font-size:12px;background:#100f226b;color:#dfd8ff;
+ padding:6px 10px;border-radius:9px;border:1px solid #b3a5ee55;min-height:34px}
+.native-activity-bar button::after {content:" ▾"}.native-activity-bar button[aria-expanded=true]::after {content:" ▴"}
+.native-activity-bar button:focus-visible {outline:2px solid #8debe7}
+.native-activity [role=status] {font-weight:550;line-height:1.4;color:#f6f3ff}
+.native-activity-meta:not(:empty) {margin-top:6px;font-size:13px;color:#b9c3df}
+.native-activity-views:not(:empty){margin-top:12px}
+.native-activity-views span {font-size:12px;color:#b9bdd8;border-bottom:2px solid #77779055;flex:auto;padding:3px 0}
+.native-activity-views .done {border-color:#74dcd7;color:#99f5ed}
+.native-log.native-log-closed {display:none!important}
+.native-log:not(.native-log-closed) {max-height:265px;overflow:auto;font-size:13px;background:#121629;padding:10px 10px 10px 30px;border-radius:10px}
+.swrlz-native-packet-card[data-native-packet] small {color:#c1cae3;line-height:1.5}
+.swrlz-native-packet-card[data-native-packet] button {max-width:100%;white-space:normal}
+.swrlz-native-packet-card[data-native-packet] [data-native-checkpoint-controls] {padding-top:12px;border-top:1px solid #c7bef92e}
+.swrlz-native-packet-card[data-native-packet] [data-native-checkpoint-controls] input {box-sizing:border-box;max-width:100%}
+.swrlz-native-packet-card[data-native-packet] .native-primary {background:#c4b2ff;color:#1a1236;font-weight:650}
+.swrlz-native-packet-card[data-native-packet] .native-primary:hover {background:#ddd3ff}
+.swrlz-native-packet-card[data-native-packet] .native-title {font-size:1.25em;color:#f7f5ff}
+.swrlz-native-packet-card[data-native-packet] .native-note {margin-top:-7px;color:#b1c1e0}
 `;
 document.head.append(nativeStyle);
 function bytes(value,limit){
@@ -184,6 +223,109 @@ function addViewport(img,getSource,name){
   }
  };
 }
+// Enhance only a modeling log in an assistant response. The original list
+// remains the accessible, exportable fallback for other Markdown clients.
+const activities=new WeakMap(), activityQueue=new Set();
+// Station can put the entire prose segment in a single pre-wrapped
+// text node. Normalize just the modeling log, never interpreting HTML.
+function plainActivity(node){
+ if(!node.isConnected||node.childElementCount||node.closest("pre,[data-native-packet]"))return;
+ const text=node.textContent,marker="**Modeling activity**\n\n";
+ if(!text.includes(marker))return;
+ const rows=text.split("\n"),at=rows.indexOf("**Modeling activity**");
+ if(at<0||rows[at+1]!==""||!rows[at+2]?.startsWith("- "))return;
+ const list=el("ul"),title=el("strong","Modeling activity");
+ let end=at+2;
+ while(rows[end]?.startsWith("- "))list.append(el("li",rows[end++].slice(2)));
+ const prefix=rows.slice(0,at).join("\n").trimEnd();
+ const tail=rows.slice(end).join("\n").trimStart();
+ const label=tail.match(/^\*\*(Revision \d+|Checkpoint \d+|Restored starting model)\*\*/);
+ node.replaceChildren(prefix,title,list);
+ if(label)node.append(el("strong",label[1]),tail.slice(label[0].length));
+ else if(tail)node.append(tail);
+ activityQueue.add(list);
+}
+function activityCandidate(node){
+ const base=node.nodeType===1?node:node.parentElement;
+ if(!base||base.closest("pre,.native-activity,[data-native-packet]"))return;
+ const prose=base.closest(".assistant-body .message-text");
+ if(prose)plainActivity(prose);
+ base.querySelectorAll(".assistant-body .message-text").forEach(plainActivity);
+ const list=base.closest(".assistant-body ul");
+ if(list)activityQueue.add(list);
+ if(base.nodeType===1)base.querySelectorAll(".assistant-body ul").forEach(u=>activityQueue.add(u));
+}
+function presentActivity(list){
+ if(!list.isConnected||!list.closest(".assistant-body"))return;
+ let card=activities.get(list);
+ if(!card){
+   const header=list.previousElementSibling;
+   if(!header||header.textContent.trim()!=="Modeling activity"||
+      !(header.matches("strong")||header.matches("p")&&header.querySelector("strong")))return;
+   const host=el("section"),bar=el("div"),name=el("strong","Modeling activity");
+   const toggle=el("button","Steps"),current=el("div"),views=el("div"),meta=el("div");
+   host.className="native-activity";bar.className="native-activity-bar";
+   current.setAttribute("role","status");current.setAttribute("aria-atomic","true");
+   toggle.type="button";toggle.setAttribute("aria-expanded","false");
+   const expand=()=>{
+     list.classList.toggle("native-log-closed");
+     toggle.setAttribute("aria-expanded",String(!list.classList.contains("native-log-closed")));
+   };
+   toggle.onclick=expand;
+   meta.className="native-activity-meta";views.className="native-activity-views";
+   bar.append(name,toggle);host.append(bar,current,meta,views);
+   list.before(host);header.hidden=true;
+   list.classList.add("native-log","native-log-closed");
+   card={host,current,views,meta,toggle};activities.set(list,card);
+ }
+ const lines=Array.from(list.children,node=>node.textContent.trim()).filter(Boolean);
+ if(!lines.length)return;
+ const latest=lines.at(-1);
+ const summary=lines.findLast(v=>/^Checked \d+ parts|^Updated |^Removed |^Added |^Fitted reference/.test(v))||"";
+ const capture=lines.findLastIndex(v=>/^Render finished material views/.test(v));
+ const pass=lines.slice(capture);
+ const states=["Front","Side","Rear","Three-quarter"];
+ const labels=states.filter(v=>pass.includes(v+" view captured."));
+ const key=[latest,lines.length,summary,capture,labels.join()].join("|");
+ if(card.key===key)return;
+ card.key=key;
+ card.toggle.textContent=lines.length===1?"1 step":lines.length+" steps";
+ card.current.textContent=latest;
+ // Completed revisions have their own change summary directly below the log.
+ card.meta.textContent=summary===latest||latest==="Verified JSON and views"?"":summary;
+ card.views.replaceChildren();
+ if(capture>=0){
+   card.views.setAttribute("aria-label",labels.length+" of 4 material views captured");
+   for(const label of states){
+     const ok=labels.includes(label),tag=el("span",(ok?"✓ ":"")+label);
+     if(ok)tag.className="done";
+     card.views.append(tag);
+   }
+ }
+}
+function compareParent(panel,p,img){
+ const parent=p.lineage?.parentSha256;
+ if(!/^[a-f0-9]{64}$/.test(parent)||parent===p.geometry.sha256)return;
+ const list=panel.closest("#messageList");
+ if(!list)return;
+ const original=Array.from(list.querySelectorAll('[data-native-packet][data-verified=true]')).find(
+   n=>n.dataset.nativeDigest===parent&&(n.compareDocumentPosition(panel)&Node.DOCUMENT_POSITION_FOLLOWING));
+ const previous=original?.querySelector('img[data-native-view="material"]');
+ if(!previous||panel.dataset.compareReady)return;
+ panel.dataset.compareReady="true";
+ const button=el("button","Compare with previous render"),view=el("div");
+ button.type="button";button.setAttribute("aria-expanded","false");
+ button.onclick=()=>{
+   if(view.childElementCount){view.replaceChildren();button.setAttribute("aria-expanded","false");button.textContent="Compare with previous render";return;}
+   const before=el("img");before.alt="Previous version · material views";before.src=previous.src;
+   before.style.cssText="width:100%;height:auto;border-radius:8px";
+   enableNativeZoom(before);
+   view.append(el("strong","Previous version"),before,el("strong","This revision"));
+   button.setAttribute("aria-expanded","true");button.textContent="Hide previous render";
+ };
+ img.before(button,view);
+}
+
 function render(code){
  if(seen.has(code))return;
  const raw=code.textContent.trim();
@@ -200,19 +342,20 @@ function render(code){
  seen.add(code);
  const panel=el("section");panel.className="swrlz-native-packet-card";panel.dataset.nativePacket=SCHEMA;panel.dataset.verified="pending";
  Object.assign(panel.style,{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:"10px",padding:"12px",border:"1px solid #9181cb66",borderRadius:"12px",background:"#141827"});
- const title=el("strong",String(p.name||"Native §E model").slice(0,120));panel.append(title);
- const note=el("div",p.geometry.parts+" editable parts · "+p.geometry.triangles+" triangles · native §E capture");
- note.style.fontSize=".85em";panel.append(note);
- const wireLabel=el("strong","1 · Geometry / wireframe");
+ const title=el("strong",String(p.name||"Native §E model").slice(0,120));title.className="native-title";panel.append(title);
+ const note=el("div",(Number.isInteger(p.lineage?.revision)?"Revision "+p.lineage.revision+" · ":"")+p.geometry.parts+" editable parts · "+Number(p.geometry.triangles).toLocaleString()+" triangles · native §E capture");
+ note.style.fontSize=".85em";note.className="native-note";panel.append(note);
+ const wireLabel=el("strong","Wireframe");
  wireLabel.style.fontSize=".9em";
  const wireImg=el("img");wireImg.alt="Actual §E wireframe capture of the editable model before surface finishing.";wireImg.dataset.nativeView="wireframe";
- Object.assign(wireImg.style,{display:"block",width:"100%",maxWidth:"420px",height:"auto",borderRadius:"8px",margin:"0 auto"});
- if(wire){panel.append(wireLabel,wireImg);}
- const finishLabel=el("strong",wire?"2 · Finished materials":"Native render");finishLabel.style.fontSize=".9em";panel.append(finishLabel);
+ Object.assign(wireImg.style,{display:"block",width:"100%",maxWidth:"250px",height:"auto",borderRadius:"8px",margin:"0 auto"});
+
+ const finishLabel=el("strong",wire?"Material views":"Native render");finishLabel.style.fontSize=".9em";panel.append(finishLabel);
  const img=el("img");img.alt="Four captured native §E viewport views: front, side, rear, and three-quarter.";img.dataset.nativeView="material";
  Object.assign(img.style,{display:"block",width:"100%",height:"auto",borderRadius:"8px"});panel.append(img);
+ if(wire)panel.append(wireLabel,wireImg);
  const actions=el("div");Object.assign(actions.style,{display:"flex",flexWrap:"wrap",gap:"8px"});
- const download=el("button","Download editable §E JSON");download.type="button";download.disabled=true;
+ const download=el("button","Download editable §E JSON");download.className="native-primary";download.type="button";download.disabled=true;
  const preview=el("button","Save render views");preview.type="button";preview.disabled=true;
  const state=el("small","Verifying source and native captures…");actions.append(download,preview);if(wire){const saveWire=el("button","Save wireframe");saveWire.type="button";saveWire.disabled=true;saveWire.onclick=()=>save(new Blob([wire],{type:"image/jpeg"}),slug+"-wireframe.jpg");actions.append(saveWire);panel._enableWire=()=>{saveWire.disabled=false;};}panel.append(actions,state);
 
@@ -221,22 +364,25 @@ function render(code){
  const cp=p.checkpoint;
  if(cp&&Number.isSafeInteger(cp.number)&&cp.number>=1){
    const heading=el("strong",cp.resumed?"Restored starting model":"Checkpoint "+cp.number+(cp.continuous?"":" / "+cp.maxCheckpoints));
-   panel.insertBefore(heading,wire?wireLabel:finishLabel);
+   panel.insertBefore(heading,finishLabel);
    const quality=p.qualityReview||{};
    const feedback=el("div");
-   feedback.textContent="Vision: "+String(quality.verdict||"unavailable")+
+   feedback.textContent=({revise:"Suggested refinement",acceptable:"Visual review passed"})[quality.verdict]||"Visual review unavailable";
+   feedback.textContent+=
      (quality.feedback?" · "+String(quality.feedback).slice(0,220):"");
    feedback.style.fontSize=".86em";
-   panel.insertBefore(feedback,wire?wireLabel:finishLabel);
+   panel.insertBefore(feedback,finishLabel);
    if(Array.isArray(quality.defects)&&quality.defects.length){
      const defects=el("ul");defects.setAttribute("aria-label","Geometry corrections to consider");
      quality.defects.slice(0,4).forEach(entry=>{if(typeof entry==="string"&&entry.trim())defects.append(el("li",entry.slice(0,180)));});
      Object.assign(defects.style,{margin:"0",paddingLeft:"18px",fontSize:".85em"});
-     panel.insertBefore(defects,wire?wireLabel:finishLabel);
+     panel.insertBefore(defects,finishLabel);
    }
    const idOk=v=>typeof v==="string"&&/^[A-Za-z0-9._:-]{1,160}$/.test(v);
    if(idOk(cp.requestId)&&idOk(cp.threadId)){
      const controls=el("div");controls.dataset.nativeCheckpointControls="true";
+     controls.dataset.request=cp.requestId;controls.dataset.thread=cp.threadId;
+     if(code.closest("#messageList"))controls.hidden=true;
      Object.assign(controls.style,{display:"flex",gap:"8px",flexWrap:"wrap",alignItems:"center"});
      const pause=el("button","Pause at next checkpoint");
      const stop=el("button","Stop at next checkpoint");
@@ -246,7 +392,7 @@ function render(code){
      steer.maxLength=1000;steer.setAttribute("aria-label","Steer the next model revision");
      Object.assign(steer.style,{minWidth:"120px",flex:"1 1 180px",padding:"7px",color:"inherit",background:"transparent",border:"1px solid #9181cb66",borderRadius:"8px"});
      const sendSteer=el("button","Queue steering");
-     const result=el("small","Changes apply at a safe checkpoint. Stop now uses the existing chat Stop control.");
+     const result=el("small","While the job is running, send a change for the next checkpoint. Once it ends, use a new chat message.");
      result.setAttribute("role","status");result.dataset.nativeControlResult="true";
      result.style.flexBasis="100%";
      const endpoint="/api/lalm_station/native-model-control";
@@ -274,7 +420,9 @@ function render(code){
      clear.onclick=()=>submit("clear");
      sendSteer.onclick=()=>{if(steer.value.trim())submit("steer",steer.value.trim());};
      steer.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendSteer.click();}});
-     controls.append(pause,stop,clear,steer,sendSteer,result);panel.append(controls);
+     const help=el("strong","Adjust the next revision");
+     help.style.flexBasis="100%";
+     controls.append(help,steer,sendSteer,result,pause,stop,clear);panel.append(controls);
    }
  }
 
@@ -293,8 +441,19 @@ function render(code){
   addViewport(img,()=>verifyPacket(raw,p,jpg,wire),name);
   const q=p.qualityReview;
   const quality=q?.correction==="captured"?"initial draft reviewed; refinement captured (not re-reviewed)":q?.verdict==="revise"?"Vision recommends further refinement":q?.verdict==="acceptable"?"first-pass Vision review completed":q?.verdict==="unavailable"?"Vision review unavailable":"visual quality review pending";
-  state.textContent=wire?("Source, wireframe and material captures verified · "+p.textureReceipt.parts+" UV-painted parts · "+quality):"Source and preview hashes verified · "+quality;
+  state.textContent=(wire?"Verified JSON and views · "+p.textureReceipt.parts+" textured parts":"Verified JSON and preview")+(q&&!cp?" · "+quality:"");
   panel.dataset.verified="true";
+  panel.dataset.nativeDigest=p.geometry.sha256;
+  if(p.lineage?.parentSha256){
+    panel.dataset.nativeParent=p.lineage.parentSha256;
+    panel._compareParent=()=>compareParent(panel,p,img);
+    panel._compareParent();
+  }
+  // Earlier and later packets may finish digest verification out of order.
+  const list=panel.closest("#messageList");
+  if(list)for(const other of list.querySelectorAll('[data-native-packet][data-verified=true]')){
+    if(other.dataset.nativeParent===p.geometry.sha256)other._compareParent?.();
+  }
  }).catch(e=>{state.textContent="Artifact verification failed: "+String(e.message||e);pre.hidden=false;if(head)head.hidden=false;panel.dataset.verified="false";});
 }
 // Examine only new/changed code nodes, not every historical code block
@@ -303,20 +462,24 @@ let pending=false;
 const candidates=new Set();
 function add(code){if(code&&!seen.has(code))candidates.add(code);}
 function collect(node){
+ activityCandidate(node);
  if(node.nodeType!==1){add(node.parentElement?.closest("pre code"));return;}
  add(node.closest("pre code"));
  node.querySelectorAll("pre code").forEach(add);
 }
 function scan(){
  pending=false;
+ for(const list of activityQueue)presentActivity(list);
+ activityQueue.clear();
  const batch=Array.from(candidates);candidates.clear();
  for(const code of batch){if(!code.isConnected||seen.has(code))continue;
   try{render(code);}catch(e){code.dataset.nativeError=String(e.message||e).slice(0,160);}
  }
 }
-function queue(){if(candidates.size&&!pending){pending=true;requestAnimationFrame(scan);}}
+function queue(){if((candidates.size||activityQueue.size)&&!pending){pending=true;requestAnimationFrame(scan);}}
 new MutationObserver(records=>{
  for(const record of records){
+  if(record.target.nodeType===3||record.target.matches?.("ul,li"))activityCandidate(record.target);
   if(record.type==="characterData")add(record.target.parentElement?.closest("pre code"));
   else{
    add(record.target.nodeType===1?record.target.closest("pre code"):null);
@@ -325,5 +488,7 @@ new MutationObserver(records=>{
  }
  queue();
 }).observe(document.body,{childList:true,subtree:true,characterData:true});
+document.querySelectorAll(".assistant-body .message-text").forEach(plainActivity);
+document.querySelectorAll(".assistant-body ul").forEach(u=>activityQueue.add(u));
 document.querySelectorAll("pre code").forEach(add);queue();
 })();

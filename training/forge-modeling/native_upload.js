@@ -32,10 +32,14 @@ function database(key,value){
 }
 function check(v,msg){if(!v)throw Error(msg)}
 const numbers=a=>Array.isArray(a)&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e7);
-async function parse(file){
+async function parse(file){return (await readModel(file)).doc}
+async function readModel(file){
  check(file&&file.size>0&&file.size<=limit,"Attach a native model up to 200 MiB.");
- const doc=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
- if(doc?.schema!=="swyrl-model-atelier-v1")return null;
+ const root=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
+ if(root?.schema!=="swyrl-model-atelier-v1")return {};
+ const wrapped=Object.hasOwn(root,"model");
+ const doc=wrapped?root.model:root;
+ check(!wrapped||(!Object.hasOwn(root,"parts")&&doc?.schema===root.schema&&!Object.hasOwn(doc,"model")),"Choose a single Model Forge or File import JSON.");
  check(Array.isArray(doc.parts)&&doc.parts.length&&doc.parts.length<=2048,"Invalid model part count.");
  let count=0;
  for(const p of doc.parts){
@@ -46,7 +50,7 @@ async function parse(file){
   check(count<=9000000,"Model exceeds preview geometry budget.");
   for(const t of [p.position,p.rotation,p.scale])if(t!=null)check(numbers(t)&&t.length===3,"Invalid part transform.");
  }
- return doc;
+ return {doc,root};
 }
 const randomKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");
 const replay=/^(?:please\s+|(?:can|could|would) you\s+)?@?(?:re-?)?(?:render|show|preview)(?:\s+(?:me|it|this|that|the|my|last|uploaded|attached|3d|file|json|model|again|here|please|in|chat))*[.!?]*$/i;
@@ -79,10 +83,95 @@ window.addEventListener("change",async e=>{
   document.getElementById("sendButton").click();
  }catch(err){target.value="";report(err)}
 },true);
+// Keep full files only for geometry changes. Moving through history writes a
+// small pointer to an immutable file in the same conversation. Legacy keys
+// still contain a File and serve as the root of a new branch.
+async function checkpoint(tid,key){
+ const entry=await database([tid,key]);
+ check(entry,"Model unavailable on this device. Reattach the original JSON.");
+ if(entry instanceof File)return {file:entry,source:key};
+ const source=entry.source||key;
+ const revision=entry.source?await database([tid,source]):entry;
+ const doc=revision instanceof File?{file:revision}:revision;
+ check(doc?.file instanceof File,"Local revision unavailable. Reattach the original JSON.");
+ return {...doc,source,redo:entry.redo,summary:entry.summary||doc.change};
+}
+const historyAction=/^(?:@render\s+)?(?:please\s+)?(undo|redo)(?: (?:that|this|(?:the |my )?(?:last )?(?:edit|change|revision)))?[.!?]*$/i;
+const partReference=/^(?:it|them|that|this|those|these|(?:this|that|those|these|same|last) (?:one|ones|part|parts|group|selection))$/i;
+function editSummary(target,count,move,rotate,scale,visibility){
+ const subject=target+(count===1?"":" ("+count+" parts)");
+ if(move)return "Moved "+subject+" "+move[2].toLowerCase()+" by "+Number(move[3]||.1)+" model units";
+ if(rotate)return "Rotated "+subject+" "+Number(rotate[3])+"° around "+rotate[2].toUpperCase();
+ if(scale)return "Scaled "+subject+" to "+(scale[3]?Number(scale[2])+"%":Number(scale[2])+"×")+" of its previous size";
+ return (visibility[1].toLowerCase()==="hide"?"Hid ":"Showed ")+subject;
+}
+async function revise(tid,id,text,action){
+ notice.textContent="Opening the current local revision…";
+ const last=await checkpoint(tid,id);
+ if(action){
+  const undo=action[1].toLowerCase()==="undo",to=undo?last.parent:last.redo;
+  check(to,undo?"This is the first local version.":"There is no edit to redo on this branch.");
+  const restored=await checkpoint(tid,to);
+  const summary=(undo?"Undid “"+last.change:"Redid “"+restored.change)+"”";
+  const key=randomKey();
+  check(thread()===tid,"Conversation changed.");
+  await database([tid,key],{source:restored.source,redo:undo?id:restored.redo,summary});
+  notice.textContent="";
+  return key;
+ }
+ const file=last.file;
+ const {doc,root}=await readModel(file);
+ check(doc,"Active model unavailable.");
+ const command=text.replace(/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?/i,"").replace(/\s+in the (?:render|model)[.!]?$/i,"").replace(/[.!?]$/,"");
+ const move=command.match(/^(?:move|translate|raise|lower)\s+(?:the\s+)?(.+?)(?:\s+only)?\s+(up|down|left|right|forward|backward)(?:\s+(?:by\s+)?(\d+(?:\.\d+)?))?$/i);
+ const rotate=command.match(/^rotate\s+(?:the\s+)?(.+?)\s+(?:around|on)\s+([xyz])(?:\s+axis)?\s+by\s+(-?\d+(?:\.\d+)?)\s*(?:°|degrees?)?$/i);
+ const scale=command.match(/^scale\s+(?:the\s+)?(.+?)\s+by\s+(\d+(?:\.\d+)?)(%)?$/i);
+ const visibility=command.match(/^(hide|show)\s+(?:the\s+)?(.+)$/i);
+ check(move||rotate||scale||visibility,"Try “move the helmet up by 0.02”, “rotate it around Y by 5 degrees” or “hide the cape”.");
+ const query=(visibility?visibility[2]:(move||rotate||scale)[1]).trim().toLowerCase();
+ const follow=partReference.test(query);
+ if(follow)check(last.indices?.length,"Name a part first. Open Inspect parts to find its name.");
+ const target=follow?last.target:query;
+ const indices=follow?last.indices:resolveComponent(doc,target).indices;
+ const parts=indices.map(i=>doc.parts[i]);
+ check(parts.length>0&&parts.every(Boolean),"No match for “"+target+"”. Use Inspect parts to check the name.");
+ const change=editSummary(target,parts.length,move,rotate,scale,visibility);
+ if(move){
+  const direction=move[2].toLowerCase(),amount=move[3]?Number(move[3]):0.1;
+  check(Number.isFinite(amount)&&amount>0&&amount<=10,"Move by more than 0 and at most 10 model units.");
+  const axis=/up|down/.test(direction)?1:/forward|backward/.test(direction)?2:0,sign=/up|right|forward/.test(direction)?1:-1;
+  for(const p of parts){p.position=[...(p.position||[0,0,0])];p.position[axis]+=sign*amount}
+ }else if(rotate){
+  const axis="xyz".indexOf(rotate[2].toLowerCase()),angle=Number(rotate[3]);
+  check(Math.abs(angle)<=360&&angle!==0,"Choose a nonzero rotation within 360 degrees.");
+  check(parts.length===1,"A group needs a shared pivot. Choose one part to rotate.");
+  for(const p of parts){p.rotation=[...(p.rotation||[0,0,0])];p.rotation[axis]+=angle*Math.PI/180}
+ }else if(scale){
+  const factor=Number(scale[2])/(scale[3]?100:1);
+  check(factor>=0.05&&factor<=10&&factor!==1,"Choose a scale from 0.05 to 10 that changes the size.");
+  check(parts.length===1,"A group needs a shared pivot. Choose one part to scale.");
+  for(const p of parts)p.scale=(p.scale||[1,1,1]).map(v=>v*factor);
+ }else{
+  const show=visibility[1].toLowerCase()==="show";
+  check(parts.some(p=>(p.visible!==false)!==show),"Those parts are already "+(show?"visible.":"hidden."));
+  for(const p of parts)p.visible=show;
+ }
+ notice.textContent="Checking the edited mesh and saving this version…";
+ const key=randomKey(),next=new File([JSON.stringify(root)],file.name.replace(/(?:-revision)?\.json$/i,"")+"-revision.json",{type:"application/json"});
+ await parse(next);
+ check(thread()===tid,"Conversation changed.");
+ await database([tid,key],{file:next,parent:id,target,indices,change});
+ notice.textContent="";
+ return key;
+}
 function prepare(prompt,current,other){
  const text=prompt.value.trim();
  if(pending&&pending.owner!==thread()){pending=null;notice.textContent=""}
- const edit=/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?(?:move|translate|raise|lower|rotate|scale|hide|show)\b/i.test(text) && !replay.test(text);
+ const action=text.match(historyAction);
+ // Ordinary questions should reach chat even while a model is open.
+ const discussion=/^(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:now\s+)?(?:show\s+(?:me|us|how|why|what|which|the changes|the differences|the steps)\b|move\s+on\b|(?:raise|lower)\s+(?:the )?(?:quality|resolution|detail|poly count)\b)/i.test(text);
+ const edit=action||!discussion&&/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?(?:move|translate|raise|lower|rotate|scale|hide|show)\b/i.test(text) && !replay.test(text);
+ if(pending?.copy&&(!replay.test(text)||other)){pending=null;notice.textContent="Local copy cancelled. Send the new request separately.";return false}
  if((!replay.test(text)&&!edit)||other){pending=null;notice.textContent="";return null}
  const upload=pending;
  if(upload){
@@ -98,6 +187,7 @@ function prepare(prompt,current,other){
   if(row.role==="user"&&row.meta?.codeArtifactId){
    const artifact=current.codeArtifacts?.find(a=>a.importedUserSource&&a.id===row.meta.codeArtifactId);
    const files=artifact?.files?.filter(f=>/\.json$/i.test(f.path)&&typeof f.content==="string"&&f.content.includes("swyrl-model-atelier-v1"));
+   if(edit&&files?.length)return null;
    if(files?.length===1)return async tid=>{
     check(tid===current.id,"Conversation changed");
     const key=randomKey(),file=new File([files[0].content],files[0].path,{type:"application/json"});
@@ -108,41 +198,13 @@ function prepare(prompt,current,other){
   const raw=String(row.text||row.content||"");
   if(raw.includes("swrlz-native-production-packet-v1"))break;
   const id=raw.match(/\nswrlz-local-model:([a-f0-9]{32})\n/);
+  // Do not apply a pronoun or undo to a stale device model across an unrelated response.
+  if(edit&&!id)break;
   if(id)return async tid=>{
    check(tid===current.id,"Conversation changed");
    if(!edit)return id[1];
-   const file=await database([tid,id[1]]),doc=await parse(file);
-   check(doc,"Active model unavailable.");
-   const command=text.replace(/^(?:@render\s+)?(?:please\s+)?(?:(?:i need|i want) you to\s+|(?:can|could|would) you\s+)?(?:now\s+)?/i,"").replace(/\s+in the (?:render|model)[.!]?$/i,"").replace(/[.!]$/,"");
-   const move=command.match(/^(?:move|translate|raise|lower)\s+(?:the\s+)?(.+?)(?:\s+only)?\s+(up|down|left|right|forward|backward)(?:\s+by\s+(\d+(?:\.\d+)?))?$/i);
-   const rotate=command.match(/^rotate\s+(?:the\s+)?(.+?)\s+(?:around|on)\s+([xyz])(?:\s+axis)?\s+by\s+(-?\d+(?:\.\d+)?)\s*(?:degrees?)?$/i);
-   const scale=command.match(/^scale\s+(?:the\s+)?(.+?)\s+by\s+(\d+(?:\.\d+)?)(%)?$/i);
-   const visibility=command.match(/^(hide|show)\s+(?:the\s+)?(.+)$/i);
-   check(move||rotate||scale||visibility,"Supported edits: move a part, rotate around an axis, scale by a factor, hide or show a part.");
-   const target=(visibility?visibility[2]:(move||rotate||scale)[1]).trim().toLowerCase();
-   const selection=resolveComponent(doc,target);
-   const parts=selection.indices.map(i=>doc.parts[i]);
-   check(parts.length>0,"No supported component match: "+target+". Use Inspect parts to identify it.");
-   if(move){
-    const direction=move[2].toLowerCase(),amount=move[3]?Number(move[3]):0.1;
-    check(Number.isFinite(amount)&&amount>0&&amount<=10,"Translation must be between 0 and 10 model units.");
-    const axis=/up|down/.test(direction)?1:/forward|backward/.test(direction)?2:0,sign=/up|right|forward/.test(direction)?1:-1;
-    for(const p of parts){p.position=[...(p.position||[0,0,0])];p.position[axis]+=sign*amount}
-   }else if(rotate){
-    const axis="xyz".indexOf(rotate[2].toLowerCase()),angle=Number(rotate[3]);
-    check(Math.abs(angle)<=360,"Rotation must be within 360 degrees.");
-    check(parts.length===1,"Group rotation requires a shared pivot; select a single part.");
-    for(const p of parts){p.rotation=[...(p.rotation||[0,0,0])];p.rotation[axis]+=angle*Math.PI/180}
-   }else if(scale){
-    const factor=Number(scale[2])/(scale[3]?100:1);
-    check(factor>=0.05&&factor<=10,"Scale factor must be between 0.05 and 10.");
-    check(parts.length===1,"Group scaling requires a shared pivot; select a single part.");
-    for(const p of parts)p.scale=(p.scale||[1,1,1]).map(v=>v*factor);
-   }else for(const p of parts)p.visible=visibility[1].toLowerCase()==="show";
-   const key=randomKey(),next=new File([JSON.stringify(doc)],file.name.replace(/\.json$/i,"")+"-revision.json",{type:"application/json"});
-   await parse(next);await database([tid,key],next);
-   notice.textContent="Updated "+target+" ("+parts.length+" parts; "+selection.evidence+").";
-   return key;
+   try{return await revise(tid,id[1],text,action)}
+   catch(err){report(err);throw err}
   };
  }
  return null;
@@ -180,7 +242,7 @@ function textureSize(url){
 }
 // Compact inspection records: measured geometry and authored metadata, not guessed anatomy.
 const normalizeComponent=v=>String(v??"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-const componentAliases=[["helmet","helm","headgear"],["visor","faceplate"],["horn","horns"],["pauldron","pauldrons","shoulder armor"],["gauntlet","gauntlets"],["greave","greaves","shin armor"],["chestplate","breastplate","chest armor"],["sword","blade"],["hair"],["cape","cloak"]];
+const componentAliases=[["helmet","helm","headgear"],["visor","faceplate"],["horn","horns"],["pauldron","pauldrons","shoulder armor"],["gauntlet","gauntlets"],["greave","greaves","shin armor"],["chestplate","breastplate","chest armor"],["sword","blade"],["hair"],["cape","cloak","mantle"],["bracer","bracers"],["boot","boots"],["arm","arms"],["hand","hands"]];
 // Semantic selection takes precedence over legacy names. Partial meshes fail closed.
 function semanticSelection(doc,target){
  const q=normalizeComponent(target).replace(/^(?:all|both)\s+/,"").replace(/\s+pieces?$/,"");
@@ -206,19 +268,38 @@ function semanticSelection(doc,target){
 }
 function resolveComponent(doc,target){
  const semantic=semanticSelection(doc,target);if(semantic)return semantic;
- const q=normalizeComponent(target);
+ const text=normalizeComponent(target);
+ const q=text.replace(/^(?:both|all) /,"");
+ check(q,"Name the part to change.");
  const rows=doc.parts.map((p,i)=>({i,group:normalizeComponent(p.group),name:normalizeComponent(p.name),id:normalizeComponent(p.id)}));
  const exact=rows.filter(r=>r.group===q);
  if(exact.length)return {indices:exact.map(r=>r.i),evidence:"authored group"};
  const single=rows.filter(r=>r.name===q||r.id===q);
  if(single.length===1)return {indices:[single[0].i],evidence:"authored identity"};
- const aliases=componentAliases.find(a=>a.includes(q))||[q];
+ const side=q.match(/^(left|right) (.+)$/);
+ const term=side?side[2]:q;
+ const aliases=componentAliases.find(a=>a.includes(term))||[term];
  const contains=(value,term)=>(" "+value+" ").includes(" "+term+" ");
- const candidates=rows.filter(r=>aliases.some(t=>[r.group,r.name,r.id].some(v=>contains(v,t))));
+ const candidates=rows.filter(r=>{
+  const labels=[r.group,r.name,r.id];
+  return (!side||labels.some(v=>contains(v,side[1])))&&aliases.some(t=>labels.some(v=>contains(v,t)));
+ });
+ if(!side&&text===q&&!q.endsWith("s")&&!["cape","cloak","mantle","hair"].includes(q)
+    &&["left","right"].every(k=>candidates.some(r=>contains(r.id,k)||contains(r.name,k))))
+  throw Error("Choose left "+q+", right "+q+" or both "+q+".");
  // Only use explicitly named assembly members; proximity alone is not proof.
  return {indices:candidates.map(r=>r.i),evidence:"component label match"};
 }
 window.swrlzUpload.resolveComponent=resolveComponent;
+// Match the §E editor's string presets while preserving numeric material
+// overrides, including deliberately polished or nonmetallic zero values.
+function surfaceResponse(spec){
+ const roughness=spec==="gloss"?.19:spec==="metal"?.28:spec==="silk"?.53:.85;
+ return {
+  roughness:Number.isFinite(spec?.roughness)?spec.roughness:roughness,
+  metalness:Number.isFinite(spec?.metalness)?spec.metalness:spec==="metal"?.68:.05
+ };
+}
 function inspectModel(doc,T){
  return doc.parts.map((p,index)=>{
   const a=p.topologyMesh.positions,lo=new T.Vector3(Infinity,Infinity,Infinity),hi=new T.Vector3(-Infinity,-Infinity,-Infinity);
@@ -226,7 +307,7 @@ function inspectModel(doc,T){
   const v=new T.Vector3();
   for(let i=0;i<a.length;i+=3){v.fromArray(a,i).applyMatrix4(matrix);lo.min(v);hi.max(v)}
   const round=v=>v.toArray().map(n=>Math.round(n*100000)/100000);
-  return {index,id:p.id??null,name:p.name??null,group:p.group??null,semantic:p.semantic??null,vertices:a.length/3,triangles:p.topologyMesh.indices.length/3,bounds:{min:round(lo),max:round(hi)},center:round(lo.clone().add(hi).multiplyScalar(.5)),size:round(hi.clone().sub(lo)),material:{color:p.material?.albedoColor??p.color??null,roughness:p.material?.roughness??null,metalness:p.material?.metalness??null,textured:!!p.uvPaintPNG},visible:p.visible!==false};
+  return {index,id:p.id??null,name:p.name??null,group:p.group??null,semantic:p.semantic??null,vertices:a.length/3,triangles:p.topologyMesh.indices.length/3,bounds:{min:round(lo),max:round(hi)},center:round(lo.clone().add(hi).multiplyScalar(.5)),size:round(hi.clone().sub(lo)),material:{color:p.material?.albedoColor??p.color??null,...surfaceResponse(p.material),textured:!!p.uvPaintPNG},visible:p.visible!==false};
  });
 }
 function spatialInventory(parts){
@@ -294,13 +375,13 @@ async function view(card,file,status){
   const spec=p.material||{},rgb=spec.albedoColor;
   const color=numbers(rgb)&&rgb.length>=3?new T.Color().fromArray(rgb).convertSRGBToLinear():
    new T.Color(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:"#b9b5ca");
-  const mat=new T.MeshStandardMaterial({color,side:T.DoubleSide,roughness:Number.isFinite(spec.roughness)?spec.roughness:.56,
-   metalness:spec==="metal"?.72:Number.isFinite(spec.metalness)?spec.metalness:0});
+  const mat=new T.MeshStandardMaterial({color,side:T.DoubleSide,...surfaceResponse(spec)});
   if(spec==="emissive")mat.emissive.copy(color);
   const mesh=new T.Mesh(g,mat);meshes.push(mesh);
   mesh.position.fromArray(p.position||[0,0,0]);mesh.rotation.fromArray(p.rotation||[0,0,0]);
   mesh.scale.fromArray(p.scale||[1,1,1]);mesh.visible=p.visible!==false;root.add(mesh);
   if(p.uvPaintPNG){
+   if(meshes.length===1||meshes.length%8===0)status.textContent="Preparing textures · part "+meshes.length+" of "+doc.parts.length;
    try{
     check(numbers(m.uvs)&&m.uvs.length*3===m.positions.length*2,"Invalid UV coordinates.");
     const [w,h]=textureSize(p.uvPaintPNG);
@@ -387,8 +468,23 @@ async function view(card,file,status){
   const restore=button("Restore visibility");restore.onclick=()=>{for(let i=0;i<meshes.length;i++)meshes[i].visible=doc.parts[i].visible!==false;draw()};panel.append(restore);
   const exportInventory=button("Export inspection JSON");exportInventory.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(spatialInventory(records),null,2)],{type:"application/json"}));const a=make("a");a.href=url;a.download="mesh-inspection.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};panel.append(exportInventory);card.append(panel);
  });
- if(!card.hasAttribute("data-checkpoint-view"))action("Original JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
+ if(card.hasAttribute("data-checkpoint-view")&&card.closest('[data-native-packet][data-verified="true"]')){
+  const owner=thread();
+  action("Edit local copy",()=>{
+   if(!owner||thread()!==owner||!card.isConnected)return report("Reopen this checkpoint in its conversation.");
+   if(field.disabled||field.value.trim()||pending)return report("Finish your current message before editing a copy.");
+   pending={file,key:randomKey(),owner,copy:true};
+   field.value="@render";
+   field.dispatchEvent(new Event("input",{bubbles:true}));
+   notice.textContent="Send to open an editable copy of "+file.name+" on this device. ";
+   const cancel=button("Cancel");
+   cancel.onclick=()=>{pending=null;notice.textContent="";if(field.value==="@render"){field.value="";field.dispatchEvent(new Event("input",{bubbles:true}))}};
+   notice.append(cancel);field.focus();
+  });
+ }
+ if(!card.hasAttribute("data-checkpoint-view"))action("Download JSON",()=>{const a=make("a");a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
  draw();card.append(canvas,controls);
+ status.style.overflowWrap="anywhere";
  status.textContent=card.hasAttribute("data-checkpoint-view")?"Drag to rotate · Pinch or scroll to zoom · Two fingers or Shift-drag to pan":file.name+" · "+meshes.length+" parts · "+triangles+" triangles · static preview";
  }catch(err){dispose();throw err}
 }
@@ -418,9 +514,20 @@ function scan(records){
   const card=make("section"),status=make("small","Loading local model…");
   card.className="swrlz-native-packet-card";card.style.cssText="display:grid;gap:10px;min-width:0";card.append(status);
   (code.closest(".code-block")||code.closest("pre")).replaceWith(card);
-  database([thread(),id[1]]).then(file=>{
-   check(file,"Model unavailable on this device. Reattach the original JSON.");
-   return view(card,file,status);
+  const owner=thread();
+  status.setAttribute("role","status");
+  checkpoint(owner,id[1]).then(revision=>{
+   if(!card.isConnected||owner!==thread())return;
+   if(revision.summary){
+    const summary=make("strong",revision.summary);
+    summary.style.cssText="font-weight:600;line-height:1.4;color:#abeaff;overflow-wrap:anywhere";
+    card.prepend(summary);
+   }
+   const hint=make("small");
+   hint.style.cssText="color:#ccc3ed;white-space:normal;line-height:1.5";
+   const text=revision.target?"Try “move it up by 0.02” to adjust "+revision.target+". ":"Use Inspect parts to find a name. ";
+   hint.textContent=text+[revision.parent&&"Undo",revision.redo&&"Redo"].filter(Boolean).join(" or ")+(revision.parent||revision.redo?" in chat.":"");
+   return view(card,revision.file,status).then(()=>card.append(hint));
   }).catch(err=>status.textContent=String(err.message||"Could not display this model."));
  }
 }

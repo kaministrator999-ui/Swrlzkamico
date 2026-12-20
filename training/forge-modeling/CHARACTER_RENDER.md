@@ -1,38 +1,86 @@
-# Native character drafts
+# §C character work in §E
 
-Try `@render a slender duelist character named Lyra with lilac ponytail, purple armor, silver trim, unmasked, no cape, unarmed` in a new thread. For an existing model use its exact part IDs for edits. Bare rerenders and revisions keep their existing routes.
+## In a conversation
 
-The resident coder chooses twelve fields with a constrained grammar. Explicit supported choices override suggestions. Three builds, three outfits, four hair shapes, skin and palette slots, mask, mantle, weapon and height vary independently. The compiler generates the surfaces locally. These are editable humanoid studies with a shared stance. They have no rig or animation. Requests for facial closeups, individual equipment and creatures belong to the general authoring path.
+Start a new character with a description, or attach reference images and start the message with `@render`. For example, try this text request.
 
-## Construction references
+> @render Create a slender athletic tall female assassin character with a silver ponytail, black fitted armor, silver trim, purple cape, purple scarf, violet eyes, unmasked, unarmed. Seed 5317
 
-- Nyxen R05 Void Duelist and its procedural source informed the waist, rib and shoulder sections, anterior facial depth, neck transition and covered scalp reduction.
-- Vesper R15 Meridian Regent informed the mask, collar, thigh guards and greave overlaps.
-- Corvin Briar Oracle and the construction notes informed layered equipment, a separate focus and visible edge treatment.
+For a reference request, use a front and a side view in a neutral pose. Both should show the scalp and soles. Attached images with just `@render` target the primary subject. To specify what matters, try “@render the primary subject, teal cape and no weapons, unarmed”. A new image request starts a fresh model. An ordinary image question stays in image chat.
 
-Hollowing here means omitting hidden surfaces during generation. The cuirass replaces the covered torso. Arms and legs end inside cuffs and greaves. Panels turn at exposed edges without a solid interior. Hair hides selected rear scalp triangles. No process deletes faces from uploaded originals. This is an independent low-poly construction and does not import the reference meshes.
+Once the editable model appears, keep working in that conversation. For a generated character with a cape and bracers, try these messages in order.
 
-## Refinement
+| Message | Expected behavior |
+| --- | --- |
+| Make the cape teal | Update both panels and report the count of unchanged parts. |
+| Make it violet | Retain those two targets from the verified revision. |
+| Make the bracer matte | Ask which side. |
+| Both | Apply the prior finish request to both bracers. |
+| Make the left bracer red | Change one part. |
+| Continue | Reopen the last verified checkpoint for further review. |
 
-After capture, Vision can request a targeted correction. Re-render and compare before promoting a checkpoint. Pause and stop act at checkpoint boundaries. After four rejected attempts or an unavailable review, retain the verified model and recheck it with a delay of up to 60 seconds. An expired one-hour attempt can retry. There is no checkpoint or attempt count cutoff. A successful review completes the job. The stream still depends on a running worker and connection. Initial validation failures can occur before a checkpoint exists. Geometry inference allows 15 minutes of inactivity and refreshes on content. Corrections allow 2048 tokens each. Vision, memory, JSON size and renderer protections still apply.
+Use **Compare with previous render** to inspect when the matching earlier model is present. Tap a preview to zoom. The expandable activity list preserves the work for review. The live timer measures time observed in this chat. A view is checked only when its capture event arrives. The worker can provide separate face and three-quarter detail events. A verified download confirms integrity and rendering. Check the separate Vision verdict before treating any draft as visually reviewed.
 
-Run native_authoring_job_v1.py for character and slow-stream fixtures, then native_autonomous_qa_v1.py for the checkpoint and control cases. The deployment probe stops after the first verified character packet and checks the requested inclusions and exclusions.
+**Edit local copy** starts a device-side branch. A local JSON attachment also uses the device path. Inspect parts and use commands such as “move the left bracer down by 0.005”, “move it up by 0.005”, “undo” and “redo”. Rotation and scale require one part because group pivots vary. Download the edited JSON to move it to another device. A local edit does not revise the server checkpoint.
 
-## First-pass portraits and materials
+## Construction and boundaries
 
-The R05 v7 facial study informed the arched brows, inset eye sockets, cheek and nose profiles, tapering jaw and shaped lips. The R04 painted body atlas informed placement of the skin gradients, eyelid shading, warm cheeks, vertical strands and navel. The generated meshes and indexed PNGs are independent of the source assets. Portraits use the native camera projection and current face vertices in the same renderer. The four full-body views remain intact.
+- `native_authoring_job_v1.py` routes the request, checks image observations, builds a constrained plan, validates the native document and tracks rendering and visual review. A complete text prompt can use the direct path. Vision provides observations and a separate set of numeric landmarks. Only the user's request supplies explicit overrides. The image route still depends on the resident services.
+- `native_character_v1.py` joins the fitted collar to the jaw and nape after scaling and rounding. The throat reuses the two perimeter samples and stitches their differing counts with triangles. Preserve co-located seams when editing. Ear roots meet the same head surface. `native_limb_v1.py` shapes the arms and legs by cross section. `native_detail_v1.py` creates UV paint. Custom paint takes precedence over a recolor. Full shader support for every PBR channel is outside these checks.
+- `native_landmarks_v1.py` accepts at most ten rows of the form `[1,"front","head",0.46,0,0.54,0.125]`. Images start at one. X is centered at 0.5. Both axes use the subject's height. Y runs down from the scalp. Front controls width and side controls depth. Head, shoulder, waist, hip and knee observations affect nearby surfaces with a common smooth displacement. Width and depth adjustments are limited to 9.5 percent and vertical offsets to 1.2 percent of stature. Exclude hidden, cropped or ambiguous measurements. Unreliable rows drop out. Low-poly requests skip fitting.
+- `native_revision_v1.py` resolves narrow color and finish requests using known authored component IDs. A pronoun needs a preceding targeted revision in the same thread. Color changes refuse unmatched custom paint. Other modeling requests use the existing program and review path. The revision summary comes from validated part differences.
+- `swrlz_native_worker.py` reports captures. `swrlz_native_job.py` verifies packet hashes and preserves renderer admission, timeout and memory checks. `native_upload.py` and `native_packet_ui_v1.js` present the current job and saved chat history. `native_upload.js` owns the local copy and browser storage.
 
-Try `@render a slender duelist with tan skin, lilac hair in a ponytail with violet tips, silver trim, a bare midriff, violet eyes, unmasked and unarmed`. Supported palette words can select roots and tips independently. The abdomen replaces the covered waist only when exposed. The costume uses a shared vertical dye gradient. Mirrored parts share the same color ramp. These are low-poly stylized studies, with painted irises and sculpted features. They do not include facial rigs, simulation or high-resolution production skins.
+## Design references and refinement
 
-## Detailed characters by default
+The original studies informed different parts of the builder. Nyxen R05 supplied rib and shoulder profiles, jaw and nape landmarks, facial planes and the waist transition. The earlier body atlas informed cheek shadows, skin gradients and hair strands. Vesper Meridian Regent informed the mask, collar, thigh guards and greave overlap. Corvin Briar Oracle informed layered equipment, a separate focus and edge treatment. These are independent meshes in a shared neutral stance without animation or rigging.
 
-A new full-body humanoid request uses smooth spline profiles, a dense face and separate curved hair locks. For the smaller build include "low-poly", "lower quality" or "performance mode" in the initial request. Rerenders retain the actual previous geometry. An existing low-poly draft is not silently replaced.
+The planner chooses twelve fields including build, outfit, hairstyle, colors, mask, mantle, weapon and height. Supported text choices take priority. A fixed seed such as `seed 42` repeats procedural variation for the same input plan. The inferred plan itself can vary. Named studies and reference requests skip random styling. Elemental cues take precedence over class palettes. Shadow, solar, arcane and steel styles offer additional choices. Use “plain” to omit patterned trim.
 
-The crown's UVs converge at the gathering point. The asymmetric fringe, temple layers and ponytail have length-based UVs. Their 192 × 384 RGB paint follows each strand and the face uses a 512 × 256 skin map. Rolled seams, layered shoulder guards, individual glove fingers and a folded collar provide additional silhouette detail. The shared posture remains upright.
+Try `@render a slender duelist with tan skin, lilac hair in a ponytail with violet tips, silver trim, a bare midriff, violet eyes, unmasked and unarmed`. The exposed abdomen replaces the covered waist. Covered torso surfaces are omitted under the cuirass. Arms and legs end under the cuffs and greaves. Panels turn at exposed edges. The detailed skull remains complete with hair removed. Uploaded originals retain their surfaces.
 
-The model limit is 9,000,000 decoded bytes with up to 100,000 vertices and 64 parts. The message carries the complete compressed source, with a 2,600,000 byte packet limit. Native checks verify the geometry hash on restore and download. The browser acceptance test uses the detailed character for its JSON download. Large models use more bandwidth and storage, and each retained checkpoint includes its own geometry.
+The full-body default uses spline profiles, detailed ear and face surfaces and separate curved locks. Strand UVs follow their lengths. A typical ponytail map measures 192 × 384 and the face map measures 512 × 384. Rolled seams, guard layers, glove fingers and a folded collar provide silhouette detail. The camera derives portrait framing from the current head vertices. Ask for “low-poly”, “lower quality” or “performance mode” on a new model for smaller geometry. Rerendering preserves the original mesh.
 
+The native authoring budget allows 64 parts and 100,000 vertices. Keep decoded JSON below 9,000,000 bytes and the compressed packet within 2,600,000 bytes. Each checkpoint carries its own complete document and views. These limits apply to generation. Device import uses a separate size budget.
 
-New original character builds sample a design once per request. Use seed 42 to repeat procedural choices with the same initial plan. The inferred plan can still vary. Named studies and reference prompts skip random styling. Explicit supported features take precedence. Bobs, braids, buns, waves and curls use mesh changes. Body proportions, garment panels and shoulder profiles share measurements. These are fitted templates with a finite palette. Automatic fitted corrections preserve component identities and UVs, then require a changed capture and a positive visual comparison. Restoring a prior model does not count as a new edit.
+Vision can request corrections after capture. The worker compares a changed capture with the retained version before promoting an automatic refinement. Pause and stop apply at checkpoint boundaries. Initial validation can fail before a saved draft exists. Repeated rejected attempts or an unavailable review can leave the last verified model available while the worker waits and retries. The refinement loop depends on the connection and a running worker. Inference allows 15 minutes without content and corrections use a 2,048-token generation budget. Renderer, memory and packet limits still apply.
 
-Elemental cues such as frost, fire, forest and ocean take precedence over class palettes. Shadow, solar, arcane and steel styles provide additional options. Each palette pairs garment colors, trim and hair gradients. UV borders follow the garment edge and use different grain for silk, matte leather and metal. Use plain or unadorned to omit patterned borders.
+## Optional private reference library
+
+Build the index on the machine that has access to the source models. Use a local manifest like this.
+
+```json
+{"assets":[{"path":"/private/model.json","category":"character"}],"revisions":[]}
+```
+
+Run the following inside `training/forge-modeling`. Keep both files private and give the service account read access to the index. The default index location is `~/.local/state/swrlz-model-library/index.json`. For another location set `SWRLZ_MODEL_LIBRARY_INDEX` in the service environment.
+
+```sh
+python native_model_library_v1.py --manifest /private/manifest.json --output /private/index.json
+```
+
+The loader accepts raw Model Forge documents and a single File menu wrapper. The planner receives category summaries and bounded numeric examples. Bounds overlap can flag proximity but cannot prove surface contact. With no local index, built-in construction knowledge remains available. Keep source models, private indexes, images and render packets out of Git.
+
+## Repeat the checks
+
+Use Python 3.11 or later with Pillow. Browser checks also require Playwright and Chromium at `/usr/bin/chromium`. Run from this directory.
+
+```sh
+set -e
+python native_model_library_v1.py --selftest
+python native_landmarks_v1.py
+python native_limb_v1.py
+python native_authoring_v1.py
+python native_authoring_job_v1.py
+python native_revision_v1.py
+python swrlz_native_job.py
+python swrlz_native_route.py
+python native_autonomous_qa_v1.py
+node --check native_upload.js
+node --check native_packet_ui_v1.js
+python native_upload_qa.py --local-revisions
+```
+
+For a verified production-format packet generated by the native worker, also run `python native_packet_ui_qa.py native_packet_ui_v1.js < packet.json`. The input must contain the compressed JSON, previews and receipts. A raw Model Forge download alone lacks these fields.
+
+For a hosted acceptance pass, exercise text, two genuine uploaded views, a side clarification and one follow-up. Check matched parent hashes, unchanged topology on recolor, actual material uploads, all four views, Vision review, cancellation, thread switching and comparison on a phone. Use the renderer lock. Two simultaneous direct captures on a small CPU host can exceed the 150-second worker budget. Keep the live project unchanged during preview.

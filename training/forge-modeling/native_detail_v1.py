@@ -13,6 +13,24 @@ def high_detail(prompt):
     return not re.search(r"(?<!not )(?<!no )(?<!avoid )\b(?:low[- ]?poly|low(?:er)?[- ](?:detail|quality|resolution)|optimized mesh|performance mode|mobile[- ]optimized|lightweight mesh|lod[ -]?[2-4])\b",prompt,re.I)
 
 
+def fabric_colors(prompt,default,observed=None):
+    """Allow a separate cloak and collar dye, including 'purple scarf and cape'."""
+    from native_character_v1 import COLORS
+    shades=dict(COLORS,burgundy="#782945",lavender="#B59BDC",plum="#672F68")
+    nouns=r"(?:cloak|cape|mantle|scarf|cowl|collar|gorget)"
+    pattern=(r"\b("+"|".join(shades)+r")[- ](?:silk |cloth |torn |flowing )?("
+             +nouns+r")(?: (?:and|&) ("+nouns+r"))?\b")
+    colors=[shades.get((observed or {}).get(k),default) for k in ("cape","scarf")]
+    text=prompt.casefold()
+    for match in re.finditer(pattern,text):
+        if re.search(r"\b(?:not|no|without|avoid) (?:a |the )?$",text[:match.start()]):
+            continue
+        for item in match.groups()[1:]:
+            if item:
+                colors[int(item not in ("cloak","cape","mantle"))]=shades[match[1]]
+    return tuple(colors)
+
+
 def spline(rows,steps):
     """Cardinal curve with exact endpoints, preserving authored landmarks."""
     out=[]
@@ -279,6 +297,101 @@ def skin_png(c,legacy=False):
     png+=chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
     return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
             "uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+# The stored dimensions also identify older, reproducible versions of a map.
+# These unpatterned HD surfaces use UV landmarks alone so resizing or bending
+# the mesh cannot invalidate a later check for ownership of its paint.
+SKIN_SIZE=128
+COSTUME_SIZE=96
+
+
+def fine_paint(p):
+    key=p["id"].split("-")[0]
+    group=p.get("group")
+    if group=="Fine Anatomy" and key in ("neck","arm"):
+        finish="skin"
+    elif group=="Fine Costume" and key in (
+            "torso","waist","panel","mantle","gorget","pauldron","bracer","greave"):
+        finish=p["material"]
+        if finish not in ("metal","silk","matte"):
+            return None
+    else:
+        return None
+    size=SKIN_SIZE if finish=="skin" else COSTUME_SIZE
+    if p.get("uvPaintSourceH",size)!=size:
+        return None
+    rgb=bytes.fromhex(p["color"][1:])
+    # Upper half of the palette carries a little warmth in a crease or
+    # a lighter exposed fiber / worn edge. Preserve the requested base hue.
+    accent={"skin":(1,-7,-5),"metal":(21,22,24),"silk":(8,7,9),"matte":(10,7,6)}[finish]
+    levels=128 if finish=="skin" else 32
+    colors=bytes(max(0,min(255,round(c*(.68+.64*(i%levels)/levels)+a*(i//levels))))
+                 for i in range(2*levels) for c,a in zip(rgb,accent))
+    def chunk(tag,data):
+        return struct.pack(">I",len(data))+tag+data+struct.pack(">I",zlib.crc32(tag+data)&0xffffffff)
+    header=struct.pack(">IIBBBBB",size,size,8,3,0,0,0)
+    png=(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",header)+chunk(b"PLTE",colors)
+         +chunk(b"IDAT",_surface_indices(key,finish,size,levels))+chunk(b"IEND",b""))
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
+            "uvPaintSourceW":size,"uvPaintSourceH":size,
+            "uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+@lru_cache(maxsize=32)
+def _surface_indices(key,finish,size,levels):
+    """One compact periodic field per shape and finish, shared across colors and sides."""
+    def bell(x,w):
+        return exp(-(x/w)**2)
+    n=size
+    repeat={"pauldron":2,"torso":3,"bracer":1,"greave":1,"waist":3}.get(key,2)
+    raw=bytearray()
+    for j in range(n):
+        v=1-j/(n-1)
+        raw.append(0)
+        for i in range(n):
+            u=i/(n-1)
+            a=math.tau*u
+            accent=False
+            if key=="neck":
+                # Same angular cut as the face. Match skin_png at the
+                # mandible's rest UV (y=1.549) around the whole perimeter.
+                x=abs(u-.5)
+                f=1.012-.19*x-.085*(1.575-1.549)*30
+                tendon=bell(math.tau*x-.55-1.42*v,.30)
+                f+=sin(pi*v)*(.035+.034*tendon)-.066*(1-v)**5
+            elif key=="arm":
+                # Angle and flexion stations correspond to the arm sweep.
+                # Keep the impression of the fold small and warm.
+                front=max(0,sin(a))
+                back=max(0,-sin(a))
+                bend=bell(v-.4,.064)
+                fold=bell(v-.4,.019)*front**3
+                f=.957+.049*front**2*bell(v-.62,.16)+.02*back**2*bell(v-.65,.16)
+                f-=.056*bend+.06*fold+.046*back**3*bell(v-.36,.07)+.088*(2*v-1)**6
+                accent=fold>.26 or bend*back>.68
+            else:
+                # Ring U wraps except for the open panel, where the two
+                # longitudinal borders are actual hems. V follows the sweeps.
+                edge=min(v,1-v,u,1-u) if key=="panel" else min(v,1-v)
+                f=.92+.048*sin(a)-.06*(1-v)**3
+                if finish=="metal":
+                    flow=v+.036*cos(repeat*a)+.018*cos(2*repeat*a)
+                    f+=.055*cos(4*a)+.07*bell(flow-.72,.083)+.018*cos(173*flow)
+                    f+=.19*bell(edge,.025)-.074*bell(edge-.048,.012)
+                    accent=edge<.012
+                elif finish=="silk":
+                    # The cowl wraps across the neck. A cape hangs lengthwise.
+                    fold=13*v+.5*sin(2*a) if key=="gorget" else 6*a+sin(4*v+.3*cos(a))
+                    f+=.074*cos(fold)+.024*cos(33*a)*cos(183*v)
+                    f+=.09*bell(edge,.016)-.083*bell(edge-.03,.013)
+                    accent=edge<.009
+                else:
+                    grain=sin(19*a+2*sin(91*v))*cos(107*v+3*cos(11*a))
+                    f+=.032*grain+.033*cos(repeat*a)-.084*bell(edge-.044,.012)
+                    accent=edge<.013
+            raw.append(min(levels-1,max(0,round((f-.68)*levels/.64)))+levels*accent)
+    return zlib.compress(raw,6)
 
 
 def finish_silhouette(parts,width,edge,cloth,gear):

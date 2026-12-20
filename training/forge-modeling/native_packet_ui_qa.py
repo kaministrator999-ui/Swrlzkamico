@@ -85,6 +85,69 @@ def check_stop_gate(ctx,html):
         print("SWRLZ_STOP_STATUS_GATE_BROWSER_QA_OK",flush=True)
     finally:page.close()
 
+def check_stream(ctx,script):
+    """Exercise the shipped feed in isolation, with synthetic Station status snapshots."""
+    from native_upload import FEED
+    page=ctx.new_page()
+    try:
+        page.set_content('<main id="messageList"><article class="station-live-message"><div class="assistant-body"><p><strong>Modeling activity</strong></p><ul><li>Render finished material views</li><li>Front view captured.</li></ul></div></article></main>')
+        page.add_script_tag(content=script)
+        page.add_script_tag(content="""
+          const messageList=document.querySelector('#messageList');
+          let activeThreadId='a';
+          const stationGeneration={requestId:'job',threadId:'a',status:[]};
+        """+FEED+"""
+          window.update=(key,value)=>{
+            stationGeneration.status.push({phase:'NATIVE_MODEL_'+key,reason:value});
+            renderFeed();
+          };
+          update('REVISION','');update('DECODING','Authoring geometry program; 1839 characters generated.');
+          if(!document.querySelector('.native-now').textContent.includes('1,839 characters'))throw new Error("missing count");
+          update('DIFF','Updated both cape panels. 55 parts stayed unchanged.');
+          update('MATERIAL_VIEWS','');update('VIEW','Front view captured.');
+        """)
+        live=page.locator('.native-render-update')
+        assert live.count()==1 and '55 parts' in live.inner_text()
+        assert live.locator('.done').count()==1
+        page.evaluate("update('RENDER','Native renderer is still working; elapsed 12 seconds.')")
+        assert live.locator('[role=status]').inner_text()=='Front view captured.'
+        page.evaluate("update('VIEW','Side view captured.')")
+        assert live.locator('.done').count()==2
+        page.evaluate("update('BUILD','')")
+        assert live.locator('.done').count()==0
+        page.evaluate("stationGeneration.cancelRequested=true;renderFeed()")
+        assert 'Stop requested' in live.inner_text()
+        page.evaluate("activeThreadId='b';renderFeed()")
+        assert not live.count()
+        page.evaluate("activeThreadId='a';stationGeneration.terminal=true;renderFeed()")
+        assert not live.count()
+        log=page.locator('.native-log')
+        toggle=page.locator('.native-activity button')
+        toggle.wait_for()
+        assert log.is_hidden()
+        toggle.click()
+        assert log.is_visible()
+        page.evaluate("""()=>{const li=document.createElement('li');li.textContent='Rear view captured.';document.querySelector('ul').append(li)}""")
+        page.wait_for_function("document.querySelector('.native-activity [role=status]').textContent==='Rear view captured.'")
+        assert log.is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        assert page.locator('.native-activity').count()==1
+        # Check the plain-text rendering used by Station's fence parser as well.
+        page.evaluate("""source=>{
+          const body=document.querySelector('.assistant-body'),span=document.createElement('div');
+          span.className='message-text';span.textContent=source;body.replaceChildren(span);
+        }""","Working on your model.\n\n**Modeling activity**\n\n- Render finished material views\n- Front view captured.\n- <img src=x>\n\n**Revision 2** · Updated a panel.")
+        page.wait_for_function("document.querySelector('.message-text .native-activity .done')")
+        assert page.locator('.native-log li').count()==3 and not page.locator('.message-text img').count()
+        visible=page.locator('.message-text').inner_text()
+        assert all(t in visible for t in ("Working on your model.","Revision 2","Updated a panel."))
+        assert "**" not in visible and page.locator('.native-log').is_hidden()
+        page.locator('.native-activity button').click()
+        assert "<img src=x>" in page.locator('.native-log').inner_text()
+        print("SWRLZ_MODEL_STREAM_QA_OK",flush=True)
+    finally:page.close()
+
+
 def main():
     packet=json.load(sys.stdin)
     # UI-only checkpoint metadata fixture: does not alter hashed model/render
@@ -108,6 +171,7 @@ def main():
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)[:300]))
         try:
+            check_stream(ctx,script)
             page.goto(origin+"/",wait_until="domcontentloaded")
             assert page.evaluate("document.characterSet")=="UTF-8", "Native packet fixture must decode UTF-8"
             page.locator("pre code").evaluate("(n,t)=>n.textContent=t",json.dumps(packet,ensure_ascii=False,separators=(",",":")))

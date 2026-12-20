@@ -1233,7 +1233,7 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_detail_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_detail_v1.py","native_limb_v1.py","native_landmarks_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
@@ -1604,9 +1604,12 @@ with sync_playwright() as pw:
             print("SWRLZ_GUEST_CHAT_RESTART_LIVE_OK",flush=True)
         # Keep the mobile generation separate from latency probes. A verified
         # browser card can appear before the worker releases its CPU lease.
-        if b"NATIVE_RENDER_FEED_V1" not in originals[ui]:
+        # An older deployment uses the same boundary marker. Probe the actual
+        # mobile interface when the implementation within the boundary changes.
+        if native_upload.FEED.encode() not in originals[ui]:
             subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py"),
                             "--render-feed"],cwd=PREVIEW,check=True,timeout=550)
+            print("SWRLZ_NATIVE_MOBILE_FEED_LIVE_OK",file=sys.stderr,flush=True)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_WORKER_LIVE_OK review_modes="+json.dumps(review_modes,sort_keys=True),flush=True)
     except Exception:
@@ -1626,7 +1629,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "training/forge-modeling/native_detail_v1.py" in changed_paths or "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if {"training/forge-modeling/native_upload.js","training/forge-modeling/native_upload.py","training/forge-modeling/native_upload_qa.py","training/forge-modeling/native_detail_v1.py","training/forge-modeling/native_limb_v1.py","training/forge-modeling/native_landmarks_v1.py"}.intersection(changed_paths) or "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:
