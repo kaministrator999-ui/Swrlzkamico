@@ -192,7 +192,11 @@ PAGED_DATA_BYTES=1152*1024**2
 # caches. The hard per-child data limit shrinks by the same 176 MiB as the
 # admission budget. Do not relax the 3.5 GiB startup or 3 GiB running guards.
 SMALL_DATA_BYTES=976*1024**2
-PAGED_REVIEW_GIB=3.5+SMALL_DATA_BYTES/GIB
+# Below the Q8 budget, reduce the isolated request's K/V cache to Q4.
+# Keep all 2304 context slots and the same image budget. Testing this path
+# requires actual cache support, file mapping and the original reserve.
+MIN_DATA_BYTES=912*1024**2
+PAGED_REVIEW_GIB=3.5+MIN_DATA_BYTES/GIB
 def _weights_mapped(pid):
     """Verify file-backed weights on the owned child before any inference."""
     st=MODEL.stat()
@@ -230,12 +234,17 @@ def _paged_command(cmd,helptext,profile,*,small_only=False):
     for flag in ("--no-repack","--no-warmup"):
         if flag in cmd and flag not in flags:cmd.remove(flag)
     if "--mmap" in flags:cmd.append("--mmap")
-    small=small_only or available()<int(3.5*GIB)+PAGED_DATA_BYTES
-    limit=SMALL_DATA_BYTES if small else PAGED_DATA_BYTES
+    room=available()-int(3.5*GIB)
+    minimum=small_only or room<SMALL_DATA_BYTES
+    small=minimum or room<PAGED_DATA_BYTES
+    limit=MIN_DATA_BYTES if minimum else SMALL_DATA_BYTES if small else PAGED_DATA_BYTES
     qv={"--flash-attn","--cache-type-v"}<=flags and "--cache-type-k" in cmd and "q8_0" in cmd
     if small and not qv:raise ValueError("VISION_SMALL_CACHE_UNSUPPORTED")
     if qv and (small or profile=="paged_refs"):
-        cmd.extend(["--cache-type-v","q8_0","--flash-attn"])
+        fmt="q4_0" if minimum else "q8_0"
+        if fmt not in helptext:raise ValueError("VISION_SMALL_CACHE_UNSUPPORTED")
+        cmd[cmd.index("--cache-type-k")+1]=fmt
+        cmd.extend(["--cache-type-v",fmt,"--flash-attn"])
         # Older llama builds expose the boolean switch without an argument.
         if re.search(r"--flash-attn[^\n]*(?:on\||auto|\[on)",helptext):cmd.append("on")
     if "--image-max-tokens" in flags:

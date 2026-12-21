@@ -269,8 +269,11 @@ def await_native_vision_capacity(rt,*,compact=False,paged=False,clock=None,sleep
             raise ValueError("VISION_CAPACITY_UNAVAILABLE" if clean else "VISION_RESIDENT_NOT_READY")
         if clean and not reclaimed:
             reclaim();reclaimed=True
-        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION",
-               "reason":"Waiting for safe sequential Vision admission; availableGiB="+str(round(available/rt.GIB,3))}
+        message="Waiting for the visual review service to be ready."
+        if clean:
+            floor=rt.PAGED_REVIEW_GIB if paged else rt.NATIVE_REVIEW_GIB if compact else 7
+            message=f"Waiting for memory for visual review · {available/rt.GIB:.2f} GiB available, {floor:.2f} GiB required."
+        yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_ADMISSION","reason":message}
         sleep(2)
 
 def watch_native_review(rt,child,finished):
@@ -811,6 +814,8 @@ def visible_steps(events):
                 line=labels.get(phase)
                 if phase in measured:
                     line=re.sub(r"[^\w #§.,()·+’/-]"," ",reason)[:220]
+                if phase=="NATIVE_MODEL_VISION_ADMISSION" and reason.startswith("Waiting for"):
+                    line="Waiting for memory for visual review" if "memory" in reason else "Waiting for the visual review service"
                 if phase=="NATIVE_MODEL_VISION_ADMISSION" and reason.startswith("Loading "):
                     line="Loading Vision for visual review"
                 if phase=="NATIVE_MODEL_CANDIDATE_REJECTED":

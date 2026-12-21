@@ -1178,6 +1178,7 @@ def patch_vision_capacity_gate(installed,canonical):
         a=result.index("# Native-only paged review.")
         b=result.index("# One sequential, two-capture",a)
         if hashlib.sha256(result[a:b].encode()).hexdigest() not in {
+                "c3a2b901347c2e013c64c897a3c0c820e0e77270a443e848d244e2ddb36d2e43",
                 "8ea157e2318541edb9e736e9dcb317985d99960bb820b6bfbb10fa1a69fb6102",
                 "1c3c70cbcf527859840f47ed177aabd167db4200b3c72f170d08a3ba754e2fa8",
                 "6e7fe1aa83f318898b8a5a07b2ae08ce355e1aef8f98c710a6c97f4645600707"}:
@@ -1307,7 +1308,11 @@ def probe_native_reference():
     stream=reference_or_vision_events({"prompt":task,"visionImages":images,"requestId":rid,"threadId":tid},None)
     output=[];phases=[];codes=[]
     start_mib=round(rt.available()/2**20)
+    reported=set()
     for row in stream:
+        if row.get("phase") in ("NATIVE_MODEL_REFERENCE_SOURCES","NATIVE_MODEL_DESIGN_OK","NATIVE_MODEL_MATERIALS","NATIVE_MODEL_VISION_REVIEW","NATIVE_MODEL_READY") and row["phase"] not in reported:
+            reported.add(row["phase"])
+            print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"pair-progress","step":row["phase"],"freeMiB":round(rt.available()/2**20)}),file=sys.stderr,flush=True)
         if row["type"]=="DELTA":output.append(row["text"])
         if row["type"]=="STATUS":
             phases.append(row["phase"])
@@ -1348,7 +1353,7 @@ def deploy_native_worker(rev):
     import native_authoring_v1,native_authoring_job_v1,native_revision_v1,native_model_library_v1
     native_model_library_v1.selftest()
     from native_guest_chat_v1 import patch_station as patch_guest_station
-    native_authoring_v1.selftest()
+    subprocess.run([PYTHON,str(helper_dir/"native_authoring_v1.py")],cwd=helper_dir,check=True,timeout=120)
     # The HD character fixture creates large temporary meshes. Release
     # its entire allocator before restarting chat and admitting Vision.
     subprocess.run([PYTHON,str(helper_dir/"native_authoring_job_v1.py")],cwd=helper_dir,check=True,timeout=120)
@@ -1650,10 +1655,14 @@ with sync_playwright() as pw:
         marker=preview.find(b"\xff\xc0")
         if marker<0 or struct.unpack_from(">HH",preview,marker+5)!=(996,768):
             raise RuntimeError("Native portrait views missing")
+        # Keep the compressed guest packet for browser QA. Its deserialized
+        # float/index arrays are no longer needed while Vision runs.
+        del pieces,preview
+        native_authoring_job_v1.reclaim_native_review_heap()
         print("SWRLZ_NATIVE_CHARACTER_LIVE_OK",flush=True)
         # A change in image interpretation must also work through the installed
         # image worker. Reuse only the generated public guest test views.
-        if PREVIEW/"native_reference_v1.py" in changed:
+        if PREVIEW/"native_reference_v1.py" in changed or vision_runtime in changed:
             subprocess.run([PYTHON,"-c",inspect.getsource(probe_native_reference)+"\nprobe_native_reference()"],
                 cwd=PREVIEW,input=json.dumps([hero["previewJpeg"],hero["wireframeJpeg"]]).encode(),
                 check=True,timeout=720)
