@@ -50,11 +50,13 @@ nativeStyle.textContent=`
 [data-native-packet] [data-native-checkpoint-controls][hidden],
 [data-native-packet]:not([data-verified=true]) [data-native-checkpoint-controls] {display:none!important}
 .native-elapsed {font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:13px;color:#acece7}
-.station-live-message:has(> .native-render-update) .native-activity:not(.native-render-update),
-.station-live-message:has(> .native-render-update) .native-log {display:none!important}
-.native-render-update .native-activity-bar strong:before {animation:native-pulse 2s ease-in-out infinite}
+/* The live report replaces the current transcript summary. Completed
+   checkpoint sections keep their own expandable history while work runs. */
+.station-live-message:has(> .native-render-update) .native-activity:not(.native-render-update):not(.assistant-body > div:has([data-verified=true]) *),
+.station-live-message:has(> .native-render-update) .native-log:not(.assistant-body > div:has([data-verified=true]) *) {display:none!important}
+.native-render-update:not(.native-waiting) .native-activity-bar strong:before {animation:native-pulse 2s ease-in-out infinite}
 @keyframes native-pulse {50% {box-shadow:0 0 14px #8eecff;transform:rotate(45deg) scale(.76)}}
-@media (prefers-reduced-motion:reduce){.native-render-update .native-activity-bar strong:before{animation:none}}
+@media (prefers-reduced-motion:reduce){.native-render-update:not(.native-waiting) .native-activity-bar strong:before{animation:none}}
 .native-activity,.native-log {white-space:normal}
 .native-activity {margin:10px 0;border:1px solid #826ac258;border-radius:15px;padding:13px 16px;
  background:linear-gradient(110deg,#161c33 15%,#251e3c);box-shadow:inset 3px 0 #a892fc}
@@ -72,6 +74,21 @@ nativeStyle.textContent=`
 .native-activity-views:not(:empty){margin-top:12px}
 .native-activity-views span {font-size:12px;color:#b9bdd8;border-bottom:2px solid #77779055;flex:auto;padding:3px 0}
 .native-activity-views .done {border-color:#74dcd7;color:#99f5ed}
+.native-render-update .native-focus:not(:empty) {margin:7px 0 10px;padding:7px 10px;
+ border-left:2px solid #ae97ff;border-radius:0 7px 7px 0;background:#a488fa15;color:#e0d5ff;font-size:13px}
+.native-render-update .native-report {margin-top:11px;padding-top:9px;border-top:1px solid #aa9ae238}
+.native-render-update .native-update-time {color:#9fe4dc;font:500 12px/1.5 system-ui;font-variant-numeric:tabular-nums}
+.native-render-update .native-worker-detail:not(:empty) {color:#e7eafa;margin-top:3px;font-size:14px;line-height:1.45}
+.native-render-update.native-waiting .native-update-time {color:#ffd49d}
+.native-render-update.native-waiting .native-activity-bar strong:before {border-color:#ffd49d;box-shadow:none}
+.native-render-update .native-updates {margin:6px 0 -6px;font:13px/1.45 system-ui;color:#d4c9ff}
+.native-render-update .native-updates[hidden] {display:none!important}
+.native-updates summary {width:fit-content;cursor:pointer;touch-action:manipulation;padding:9px 4px 9px 0}
+.native-updates summary:focus-visible {outline:2px solid #8debe7;border-radius:4px}
+.native-updates ol {max-height:min(225px,32vh);overflow:auto;overscroll-behavior:contain;
+ list-style:none;padding:0 10px;margin:0 0 9px;background:#101327;border-radius:9px;color:#d7dff3}
+.native-updates li {margin:0;padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+.native-updates li+li {border-top:1px solid #ffffff14}
 .native-log.native-log-closed {display:none!important}
 .native-log:not(.native-log-closed) {max-height:265px;overflow:auto;font-size:13px;background:#121629;padding:10px 10px 10px 30px;border-radius:10px}
 .swrlz-native-packet-card[data-native-packet] small {color:#c1cae3;line-height:1.5}
@@ -239,7 +256,7 @@ function plainActivity(node){
  while(rows[end]?.startsWith("- "))list.append(el("li",rows[end++].slice(2)));
  const prefix=rows.slice(0,at).join("\n").trimEnd();
  const tail=rows.slice(end).join("\n").trimStart();
- const label=tail.match(/^\*\*(Revision \d+|Checkpoint \d+|Restored starting model)\*\*/);
+ const label=tail.match(/^\*\*(Revision \d+|Checkpoint \d+|Restored checkpoint \d+|Restored starting model)\*\*/);
  node.replaceChildren(prefix,title,list);
  if(label)node.append(el("strong",label[1]),tail.slice(label[0].length));
  else if(tail)node.append(tail);

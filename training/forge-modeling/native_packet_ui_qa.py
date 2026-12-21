@@ -87,7 +87,15 @@ def check_stop_gate(ctx,html):
 
 def check_stream(ctx,script):
     """Exercise the shipped feed in isolation, with synthetic Station status snapshots."""
-    from native_upload import FEED
+    from native_upload import FEED,render_progress
+    previous='''/* NATIVE_RENDER_FEED_V1 */
+const renderFeed=()=>{};
+/* END_NATIVE_RENDER_FEED */
+/* NATIVE_UPLOAD_HOOK */
+const message=String(g.text||"").trim()?"Writing the response":"Starting";'''
+    upgraded=render_progress(previous)
+    assert upgraded.count(FEED)==1 and upgraded.count("§E model activity")==1
+    assert render_progress(upgraded)==upgraded
     page=ctx.new_page()
     try:
         page.set_content('<main id="messageList"><article class="station-live-message"><div class="assistant-body"><p><strong>Modeling activity</strong></p><ul><li>Render finished material views</li><li>Front view captured.</li></ul></div></article></main>')
@@ -101,7 +109,8 @@ def check_stream(ctx,script):
             stationGeneration.status.push({phase:'NATIVE_MODEL_'+key,reason:value});
             renderFeed();
           };
-          update('REVISION','');update('DECODING','Authoring geometry program; 1839 characters generated.');
+          window.clock=Date.now();Date.now=()=>window.clock;
+          update('REVISION','Revising the cape from revision 2.');update('DECODING','Authoring geometry program; 1839 characters generated.');
           if(!document.querySelector('.native-now').textContent.includes('1,839 characters'))throw new Error("missing count");
           update('DIFF','Updated both cape panels. 55 parts stayed unchanged.');
           update('MATERIAL_VIEWS','');update('VIEW','Front view captured.');
@@ -111,10 +120,61 @@ def check_stream(ctx,script):
         assert live.locator('.done').count()==1
         page.evaluate("update('RENDER','Native renderer is still working; elapsed 12 seconds.')")
         assert live.locator('[role=status]').inner_text()=='Front view captured.'
+        detail=live.locator('.native-worker-detail')
+        age=live.locator('.native-update-time')
+        history=live.locator('.native-updates')
+        assert 'elapsed 12 seconds.' in detail.inner_text()
+        assert 'cape from revision 2' in live.locator('.native-focus').inner_text()
+        assert page.locator('.native-activity:visible').count()==1
+        # A silent worker and repeated snapshots must not advance the task,
+        # refresh the age, lose the last real receipt, or duplicate history.
+        history.locator('summary').click()
+        count=history.locator('li').count()
+        assert history.locator('li').first.inner_text()=='Front view captured.'
+        page.evaluate("""()=>{
+          window.clock+=657000;renderFeed();
+          stationGeneration.status=stationGeneration.status.slice(-3);renderFeed();
+          renderFeed();
+        }""")
+        assert live.locator('[role=status]').inner_text()=='Waiting for another worker update'
+        assert '10m 57s ago' in age.inner_text() and 'elapsed 12 seconds.' in detail.inner_text()
+        assert history.locator('li').count()==count and history.locator('ol').is_visible()
         page.evaluate("update('VIEW','Side view captured.')")
         assert live.locator('.done').count()==2
+        assert 'just now' in age.inner_text() and 'elapsed 12 seconds.' in history.locator('li').first.inner_text()
+        history.locator('summary').click()
         page.evaluate("update('BUILD','')")
         assert live.locator('.done').count()==0
+        page.evaluate("""()=>{
+          update('RETRY','Checkpoint 3, attempt 2. Review focus · shoulder width. Your directions · keep the cape.');
+          update('AUTONOMOUS_CONTINUE','Rendering a candidate for checkpoint 3. Review focus · shoulder width.');
+          update('CANDIDATE_DIFF','Candidate only · Updated the left pauldron.');
+          update('VISION_COMPARE','Comparing the proposed render against the retained checkpoint.');
+        }""")
+        assert all(t in live.inner_text() for t in ('shoulder width','keep the cape','Candidate only','Comparing the proposed'))
+        page.evaluate("update('REGRESSION_REJECTED','Keeping checkpoint 3.')")
+        assert 'Candidate only' not in live.inner_text() and 'Keeping checkpoint 3' in detail.inner_text()
+        # Numbered receipts can repeat the same text. A replay with an older
+        # cursor, or events belonging to another request, cannot replace one.
+        page.evaluate("""()=>{
+          window.snapshot=(n,text,id='job')=>{
+            stationGeneration.lastSeq=n;
+            stationGeneration.status=[{requestId:id,seq:n,phase:'NATIVE_MODEL_VISION_REVIEW',reason:text}];
+            renderFeed();
+          };
+          snapshot(60,'Inspecting uploaded reference pixels.');
+          window.clock+=28000;snapshot(61,'Inspecting uploaded reference pixels.');
+          window.clock+=4000;snapshot(60,'Old data');snapshot(61,'Inspecting uploaded reference pixels.');
+          snapshot(62,'Unrelated job','other');
+        }""")
+        assert 'Reading the reference' in live.inner_text() and '4s ago' in age.inner_text()
+        assert 'Old data' not in live.text_content() and 'Unrelated job' not in live.text_content()
+        page.evaluate("""()=>{
+          for(let n=63;n<=108;n++)snapshot(n,'Review '+n+' <img src=x> '+('x'.repeat(601)));
+        }""")
+        assert 'Review 108 <img src=x>' in detail.inner_text() and not live.locator('img').count()
+        assert history.locator('li').count()==39
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.evaluate("stationGeneration.cancelRequested=true;renderFeed()")
         assert 'Stop requested' in live.inner_text()
         page.evaluate("activeThreadId='b';renderFeed()")

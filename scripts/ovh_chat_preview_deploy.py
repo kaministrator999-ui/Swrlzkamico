@@ -1283,6 +1283,49 @@ def probe_paged_start():
             print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(stats),file=sys.stderr,flush=True)
 
 
+def probe_native_reference():
+    """Run the installed image route on synthetic views only. No account, auth or HTTP ingress."""
+    import json,re,sys,uuid
+    from native_job_controls_v1 import set_control
+    from native_authoring_job_v1 import reference_or_vision_events
+    from swrlz_native_job import PACKET_START,PACKET_END,packet_from_output
+    from native_revision_v1 import source_document
+    rid,tid=str(uuid.uuid4()),str(uuid.uuid4())
+    images=[{"name":label,"data":"data:image/jpeg;base64,"+data}
+            for label,data in zip(("Material sheet","Geometry sheet"),json.load(sys.stdin))]
+    if len(images)!=2:raise RuntimeError("Missing synthetic paired views")
+    set_control(rid,tid,"stop_next")
+    task="@render Reconstruct the main female duelist character in these two views of the same subject. Use the color sheet for materials and the wireframe for proportions. Keep her unmasked and unarmed."
+    stream=reference_or_vision_events({"prompt":task,"visionImages":images,"requestId":rid,"threadId":tid},None)
+    output=[];phases=[];codes=[]
+    for row in stream:
+        if row["type"]=="DELTA":output.append(row["text"])
+        if row["type"]=="STATUS":
+            phases.append(row["phase"])
+            code=re.fullmatch(r"(?:Reference reconstruction halted|Native modeling program rejected): ([A-Z_]{1,80})",row.get("reason",""))
+            if code:codes.append(code[1])
+    text="".join(output)
+    if PACKET_START not in text or "NATIVE_MODEL_STOPPED" not in phases:
+        # Static phase IDs only, no Vision response, source pixels or prompts.
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"paired-reference-failure","phases":phases[-10:],"codes":codes[-2:]}),file=sys.stderr,flush=True)
+        raise RuntimeError("Paired reference job did not retain a verified checkpoint")
+    packet=packet_from_output(text.rsplit(PACKET_START,1)[1].split(PACKET_END,1)[0].encode())
+    review=packet.get("qualityReview",{})
+    items={p["id"]:p for p in source_document(packet)["parts"]}
+    if not {"face","arm-left","torso-cuirass"}<=items.keys() or not items["face"].get("uvPaintPNG"):
+        raise RuntimeError("Missing reference character surfaces")
+    verdict=review.get("verdict")
+    count=review.get("referenceViewCount",0)
+    print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"paired-reference","views":count,
+        "parts":len(items),"painted":packet["textureReceipt"]["parts"],"verdict":verdict,
+        "style":"NATIVE_MODEL_REFERENCE_STYLE" in phases,"fitted":"NATIVE_MODEL_MEASURED" in phases,
+        "reviewStatus":review.get("reason") if verdict=="unavailable" else "completed"}),file=sys.stderr,flush=True)
+    if verdict not in ("acceptable","revise") or count<2 or len(review.get("referenceSha256",[]))!=count:
+        raise RuntimeError("Paired-reference pixel review missing")
+    print("SWRLZ_NATIVE_PAIRED_REFERENCE_LIVE_OK",file=sys.stderr,flush=True)
+    print("SWRLZ_NATIVE_PAIRED_REFERENCE_QA_JPEG "+packet["previewJpeg"],file=sys.stderr,flush=True)
+
+
 def deploy_native_worker(rev):
     """Install a bounded, native-only production worker and verify end-to-end delivery."""
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
@@ -1311,7 +1354,7 @@ def deploy_native_worker(rev):
     ui=PREVIEW/"chat/§wyrlz/index.html"
     router=PREVIEW/"model_router.py"
     updates={}
-    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_detail_v1.py","native_limb_v1.py","native_landmarks_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
+    for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_detail_v1.py","native_limb_v1.py","native_landmarks_v1.py","native_reference_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
@@ -1599,6 +1642,12 @@ with sync_playwright() as pw:
         if marker<0 or struct.unpack_from(">HH",preview,marker+5)!=(996,768):
             raise RuntimeError("Native portrait views missing")
         print("SWRLZ_NATIVE_CHARACTER_LIVE_OK",flush=True)
+        # A change in image interpretation must also work through the installed
+        # image worker. Reuse only the generated public guest test views.
+        if PREVIEW/"native_reference_v1.py" in changed:
+            subprocess.run([PYTHON,"-c",inspect.getsource(probe_native_reference)+"\nprobe_native_reference()"],
+                cwd=PREVIEW,input=json.dumps([hero["previewJpeg"],hero["wireframeJpeg"]]).encode(),
+                check=True,timeout=720)
         simple_session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-guest-durable-"+str(uuid.uuid4()))
         simple=native_probe("simple-lantern","@render a lantern.","authored",session=simple_session,checkpoint_action="stop_next")
         if simple.get("checkpoint",{}).get("number")!=1:
@@ -1714,7 +1763,7 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if {"training/forge-modeling/native_upload.js","training/forge-modeling/native_upload.py","training/forge-modeling/native_upload_qa.py","training/forge-modeling/native_detail_v1.py","training/forge-modeling/native_limb_v1.py","training/forge-modeling/native_landmarks_v1.py"}.intersection(changed_paths) or "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
+    if {"training/forge-modeling/native_upload.js","training/forge-modeling/native_upload.py","training/forge-modeling/native_upload_qa.py","training/forge-modeling/native_detail_v1.py","training/forge-modeling/native_limb_v1.py","training/forge-modeling/native_landmarks_v1.py","training/forge-modeling/native_reference_v1.py"}.intersection(changed_paths) or "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
     if "training/forge-modeling/swrlz_native_route.py" in changed_paths:

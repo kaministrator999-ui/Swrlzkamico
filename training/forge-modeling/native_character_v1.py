@@ -718,22 +718,141 @@ def fit_chest_details(by):
             for i in range(start,start+span,3):
                 x,y,z=a[i:i+3]
                 a[i+2]=round(surface(x,y)+(z-z0)*(.9 if gem else .58)+(.004 if gem else .002),5)
+    return surface
 
 
-def build_character(prompt,values,seed=None,*,reference_colors=None):
+def _sheet_hair(parts,style,color):
+    """Keep the braid on the temple and let the rest of the tail fall free."""
+    if style!="braided_ponytail":return
+    k=next(i for i,p in enumerate(parts) if p["id"]=="hair-fringe-left")
+    fringe=parts[k]
+    plaits=[fringe]
+    for j in range(3):
+        guide=[]
+        for i in range(23):
+            t=i/22
+            a=math.tau*(3*t+j/3)
+            guide.append((-.072-.034*math.sin(math.pi*t)+.005*math.cos(a),
+                          1.751+.051*t+.006*math.sin(a),.089-.172*t,
+                          .003+.004*math.sin(math.pi*t)))
+        plaits.append(detail.lock(guide,j,steps=1,n=7,depth=.87,axis=(0,1,0)))
+    parts[k]=detail.join(plaits,fringe["id"],"Twin temple braids","Hair",color)
+
+
+def _sheet_layers(parts,style,width,cloth,edge,panel,fur,scale,surface,armored):
+    """Fit raised borders to the rendered shell and hip panels, after scaling."""
+    from math import sin,cos,pi
+    by={p["id"]:p for p in parts}
+    motif=style.get("motif")
+    trim=[]
+    def bead(path,r=.003):
+        trim.append(detail.lock([(*p,r) for p in path],0,steps=1,n=6,depth=.94,axis=(0,0,1)))
+    if style.get("collar")=="fur":
+        # Radiating guard hairs with buried roots and a broken lower silhouette.
+        tufts=[]
+        for i in range(32):
+            a=math.tau*i/32
+            side=cos(a);front=sin(a)
+            lift=.019*sin(13*a)+.011*cos(17*a)
+            length=.025*cos(7*a)
+            path=[(.075*side,1.49,-.009+.067*front,.018),
+                  ((.149+.02*length)*side,1.51+lift,-.009+.097*front,.044),
+                  ((.21+length)*side,1.49+lift,-.008+.124*front,.028),
+                  ((.241+length)*side,1.435+lift+.024*cos(3*a),.143*front,.001)]
+            tufts.append(detail.lock([(x*width,y*scale,z,w) for x,y,z,w in path],
+                                    1.7*i,steps=2,n=7,depth=.60,axis=(-front,0,side)))
+        parts.append(detail.join(tufts,"gorget-fur","Layered fur mantle","Fur",fur,"matte"))
+    if motif not in ("celestial","heraldic"):return
+    star=motif=="celestial"
+    # Short spear-point front for the skirmisher, long shield for the vanguard.
+    def banner(u,v):
+        t=2*u-1
+        w=.042+.028*v if star else .085+.015*v
+        hem=.565+.127*abs(t) if star else .342+.107*abs(t)
+        y=hem+(1.065-hem)*v
+        z=.114+.085*(1-v)**.57-.012*t*t+.007*sin(3*pi*t)*sin(pi*v)
+        return t*w,y*scale,z
+    patch(parts,"tabard",panel,16,12,banner)
+    parts[-1].update(group="Fine Costume",name="Pleated pointed tabard",material="silk")
+    for u in (0,1):
+        bead([banner(u,j/12) for j in range(13)])
+    bead([banner(i/16,0) for i in range(17)])
+    if armored:
+        # Bilinear interpolation of the spline cloth grid keeps both tassets
+        # clear of the actual folds even when waist and stature change.
+        plates=[]
+        for side,sgn in (("left",-1),("right",1)):
+            a=by["panel-"+side]["topologyMesh"]["positions"]
+            def guard(u,v):
+                col=11+18*u
+                row=(9.4 if star else 8.3)+2.25*u+(1.15 if star else -.75)*sin(pi*u)
+                row+=(15.84-row)*v
+                i,j=int(col),int(row)
+                def coord(k):
+                    def mix(q):
+                        p=3*(31*q+i)+k
+                        return a[p]+(a[p+3]-a[p])*(col-i)
+                    return mix(j)+(mix(j+1)-mix(j))*(row-j)
+                x,y,z=(coord(k) for k in range(3))
+                shell=.007+(.009 if star else .021)*sin(pi*u)*sin(pi*v)
+                angle=-.46+u*1.58
+                return x+sgn*shell*cos(angle),y,z+shell*sin(angle)
+            patch(plates,"hip",cloth,18,6,guard,sgn>0)
+            bead([guard(i/18,0) for i in range(19)],.0036)
+            bead([guard(1,j/6) for j in range(7)])
+        parts.append(detail.join(plates,"hip-plates","Swept tassets","Fine Costume",cloth,"metal"))
+    if "heart-gem" in by:
+        # The front filigree radius follows the fitted torso rather than a
+        # plane through the outermost chest point.
+        def ridge(points):
+            bead([(x,y*scale,surface(x,y*scale)+.004)
+                  for x,y in detail.spline(points,3)],.0034)
+        for sign in (-1,1):
+            if star:
+                ridge([(0,1.216),(.024*sign,1.282),(.092*sign,1.315),
+                       (.026*sign,1.34),(0,1.396)])
+            else:
+                ridge([(0,1.214),(.042*sign,1.263),(.059*sign,1.347),
+                       (.019*sign,1.341),(0,1.36)])
+    # At the part cap, batch matching metal inlays into the embossed edging
+    # after fitting. Keep accessories, cloth and joints independently editable.
+    if len(parts)>=64:
+        for key in ("chest-inlay-left","chest-inlay-right"):
+            if key in by:
+                trim.append(by[key])
+                parts.remove(by[key])
+    if trim:parts.append(detail.join(trim,"heraldry","Raised heraldry and hems","Details",edge,"metal"))
+
+
+def build_character(prompt,values,seed=None,*,reference_colors=None,reference_style=None):
     choices,kind,cut,jaw=design(prompt,values,seed)
+    style=reference_style or {}
+    palette=style.get("palette",{})
+    if style.get("hair"):
+        kind={"braided_ponytail":"ponytail","braided":"braid"}.get(style["hair"],style["hair"])
+        choices[2]={"wavy":"long","braid":"ponytail"}.get(kind,kind)
+    face=style.get("face")
+    if face:jaw={"angular":.932,"soft":1.047,"oval":.982}[face]
+    if style.get("motif")=="celestial":cut=1
+    elif style.get("motif")=="heraldic":cut=2
     build,outfit,hair,tone,hue,base,trim,gem,mask,cape,gear,height=choices
     s=prompt.casefold()
     male=bool(re.search(r"\b(male|man|masculine)\b",s))
     full=bool(re.search(r"\b(fat|heavyset|plus[ -]sized?|fuller|chubby)\b",s))
-    fabric=bool(re.search(r"\b(no armou?r|without armou?r|plain clothes|clothing|tunic|robes?|dress)\b",s))
+    fabric=style.get("armor")=="cloth" or bool(re.search(r"\b(no armou?r|without armou?r|plain clothes|clothing|tunic|robes?|dress)\b",s))
     theme=theme_for(s) if varied(s,seed) else None
     if re.search(r"\b(?:plain|unadorned|minimalist|no patterns?)\b",s):theme=None
     skin=dict(umber="#734332",bronze="#A86545",tan="#C58C68",peach="#E8AF94",porcelain="#F3D5C1")[tone]
     hair_color,cloth,edge,glow=[COLORS[x] for x in (hue,base,trim,gem)]
+    skin=palette.get("skin",skin)
+    hair_color=palette.get("hair",hair_color)
+    cloth=palette.get("armor",cloth)
+    edge=palette.get("trim",edge)
+    iris=palette.get("eyes",glow)
+    glow=palette.get("gem",glow)
     pair=armor_pair(prompt)
     panel_color=COLORS[pair[2]] if pair else cloth
-    dark="#241F32"
+    dark=palette.get("leather","#241F32")
     width,waist={"slender":(.91,.105),"athletic":(1,.123),"broad":(1.19,.158)}[build]
     if male:width*=1.065;waist+=.009
     if full:width=max(width,1.18);waist=.191
@@ -741,7 +860,15 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
     scale={"short":.91,"average":1,"tall":1.09}[height]
     armor="silk" if fabric or (outfit=="mage" and not re.search(r"armou?r",s)) else "metal"
     hd=detail.high_detail(prompt)
+    celestial=hd and style.get("motif")=="celestial"
+    heraldic=hd and style.get("motif")=="heraldic"
     cloak,scarf=detail.fabric_colors(prompt,cloth,reference_colors) if hd else (cloth,cloth)
+    cloak=palette.get("cape",cloak)
+    scarf=palette.get("scarf",scarf)
+    panel_color=palette.get("panel",panel_color)
+    if not fabric:
+        if style.get("armor")=="leather":armor="matte"
+        if style.get("armor")=="plate":armor="metal"
     if re.search(r"\b(?:leather|suede)\b",s) or (outfit=="duelist" and theme in ("night","grove") and not re.search(r"\b(?:plate|steel|metal|iron|silk)\b",s) and not fabric):
         armor="matte"
     if re.search(r"\b(?:silk|satin)\b",s):armor="silk"
@@ -788,15 +915,24 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
     sweep("torso-cuirass",body,cloth,armor,16)
     band("belt-rim",1.067,(.163+waist)*.52,.108,edge,h=.03)
     if not hd:sweep("neck-liner",[(1.46,.086,.07,0,0),(1.51,.063,.06,0,0),(1.595,.059,.063,0,.005)],skin)
-    if hd:
+    collar=style.get("collar")
+    if hd and collar=="scarf":
+        sweep("gorget-rim",[(1.411,.146,.119,0,.005),(1.437,.153,.131,0,0),
+             (1.456,.126,.112,0,-.004),(1.473,.139,.12,0,-.006),
+             (1.494,.111,.096,0,-.011),(1.511,.117,.1,0,-.013),
+             (1.533,.089,.079,0,-.017)],scarf,"silk",12)
+        band("gorget-binding",1.53,.094,.081,edge,0,-.017,h=.003)
+    elif hd and collar!="none":
         sweep("gorget-rim",[(1.441,.121,.104,0,0),(1.46,.129,.111,0,.002),(1.473,.108,.096,0,0),
-               (1.486,.114,.098,0,-.004),(1.498,.092,.082,0,-.011),(1.502,.077,.07,0,-.012)],scarf,"silk",12)
+               (1.486,.114,.098,0,-.004),(1.498,.092,.082,0,-.011),(1.502,.077,.07,0,-.012)],
+               cloth if collar=="gorget" else scarf,"metal" if collar=="gorget" else "silk",12)
         band("gorget-binding",1.495,.1,.089,edge,0,-.01,h=.004)
-    else:band("gorget-rim",1.492,.11,.091,edge,h=.032)
+    elif not hd and collar!="none":band("gorget-rim",1.492,.11,.091,edge,h=.032)
     parts.append(head(skin,hair!="bald",hd))
-    features(parts,skin,glow,mask=="open",hd)
+    features(parts,skin,iris,mask=="open",hd)
     if hd and hair!="bald":
         detail.hair_mesh(parts,hair,hair_color,edge)
+        _sheet_hair(parts,style.get("hair"),hair_color)
     elif hair!="bald":
         # Sloped hairline with a rear fall and swept forehead.
         rings=[]
@@ -868,11 +1004,20 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
         # Wraparound thigh guard / open robe panel. Turn the hem back toward
         # the body, leaving the occluded lining unbuilt. Never bridge the slit.
         low={"mage":.18,"knight":.62,"duelist":.49}[outfit]+(0,.07,-.06)[cut]
+        if heraldic:low=.285
+        if celestial:low=.385
         if fabric and re.search(r"\b(?:robe|robes|dress)\b",s):low=.17
+        # Both edges of the turned hem follow the same profile. Alternate long
+        # points with raised notches and cut the front back to expose the knee.
+        angles=[-1.42,-1.05,-.6,0,.53,.9,1.15]
+        split=celestial and low>.17
+        offsets=[.095,-.035,.107,.235,.025,.18,.31] if split else [
+            (.09,-.07,.035)[cut]*math.sin(a) for a in angles]
         rows=[]
         for y,w,d in [(low,.276,.159),(low+.016,.288,.17),(.836,.218,.15),(.975,.193,.127),(1.056,.16,.11)]:
-            rows.append([(sign*w*math.cos(a),y+((.09,-.07,.035)[cut]*math.sin(a) if y<.71 else 0),d*math.sin(a)-.009)
-                         for a in [-1.42,-1.05,-.6,0,.53,.9,1.15]])
+            if split and y<.71:w+=.024
+            rows.append([(sign*w*math.cos(a),y+(dy if y<.71 else 0),d*math.sin(a)-.009)
+                         for a,dy in zip(angles,offsets)])
         if hd:
             rows=[detail.spline(row,5) for row in rows]
             rows=list(zip(*(detail.spline(column,4) for column in zip(*rows))))
@@ -885,10 +1030,14 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
                 a=nc*j+k
                 tri=[a,a+nc,a+1,a+1,a+nc,a+nc+1]
                 ids.extend(tri if sign>0 else tri[::-1])
-        parts.append(part("panel-"+side,"Turned split panel","Garments",pts,tex,ids,panel_color,armor))
+        parts.append(part("panel-"+side,"Turned split panel","Garments",pts,tex,ids,panel_color,
+                          "silk" if style.get("motif") in ("celestial","heraldic") else armor))
         cord("binding-"+side,[row[-1] for row in rows],.008,edge)
         if cape=="cape":
-            limb("mantle",[(.374,.026,.011,.197,-.28),(.547,.147,.024,.149,-.251),
+            hem=[(.374,.026,.011,.197,-.28),(.547,.147,.024,.149,-.251)]
+            if celestial:hem=[(.478,.012,.008,.313,-.325),(.676,.117,.022,.205,-.281)]
+            if heraldic:hem=[(.33,.153,.018,.154,-.28),(.547,.149,.024,.15,-.251)]
+            limb("mantle",[*hem,
                  (.98,.134,.032,.131,-.199),(1.318,.113,.04,.11,-.141),
                  (1.45,.103,.045,.103,-.075)],cloak,"silk",8,True)
 
@@ -907,6 +1056,8 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
         from native_limb_v1 import refine_limbs
         detail.finish_silhouette(parts,width,edge,cloth,gear)
         refine_limbs(parts,width,build)
+        for p in parts:
+            if p["id"].startswith("fingers-"):p["color"]=dark
     restyle(parts,kind,hair_color,hd,bool(re.search(r"\bshort (?:\w+ ){0,2}(?:hair|curls|waves)\b",s)))
     if fabric:
         parts[:]=[p for p in parts if not p["id"].startswith(("lames-","piping-","pauldron-trim-","heart-gem","chest-inlay"))]
@@ -919,15 +1070,38 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
                 # Reshape the whole cap and its matching edge around the shoulder.
                 side=1 if x>0 else -1
                 flare=.83 if fabric else (1.,1.18,.94)[cut]
+                accent=style.get("shoulder")
+                if not fabric:
+                    if celestial:flare*=.86
+                    if heraldic:flare*=1.24
+                if accent=="asymmetric":flare*=1.2 if side<0 else .87
+                if accent=="layered":flare*=1.085
+                if accent=="fitted":flare=.91
+                if accent in ("layered","asymmetric") and (accent=="layered" or side<0):
+                    tip=max(0,(abs(x)-shoulder)/.12)
+                    y+=.043*tip**2*math.exp(-((y-1.44)/.056)**2)
                 x=side*(shoulder+(abs(x)-shoulder)*flare)
                 y=1.36+(y-1.36)*(.85 if fabric else (1.,.93,1.19)[cut])
                 z*=.91 if fabric else (1.,1.1,1.)[cut]
             if key in ("grip","crossguard","blade","focus"):z-=.023
             elif key.startswith(("face","ear-","brow-","lash-","eye-","lips","mask-","hair-")):
+                if face:
+                    # Move the sockets, eyelids and brows together. Keep the
+                    # ring coordinates shared between skull and ears intact.
+                    q={"angular":1.,"soft":-.58,"oval":.24}[face]
+                    y+=q*.0045*max(-1,min(1,(abs(x)-.032)/.036))*gauss(y-1.689,z-.106,.028,.045)
+                    z+=q*(.003*gauss(abs(x)-.055,y-1.656,.031,.017)
+                           -.002*gauss(abs(x)-.046,y-1.611,.029,.029))*min(1,max(0,z/.072))
                 x*=.95*(1+(jaw-1+(.055 if male else 0))*math.exp(-((y-1.595)/.055)**2))
                 y=1.56+(y-1.55)*.95
                 z*=.95
             elif key=="neck-liner":y+=.01*min(1,max(0,(y-1.51)*15))
+            elif key=="gorget-rim" and collar=="scarf":
+                y+=.008*math.sin(3*math.atan2(x,z)+51*y)*min(1,(1.533-y)**2/.00085)
+            elif key.startswith("mantle-") and style.get("cape") in ("short","long"):
+                t=max(0,1.45-y)
+                y+=t*(.51 if style["cape"]=="short" else -.16)
+                z-=.014*math.cos(41*x)*min(1,t*3)
             elif abs(x)<.25*width and not key.startswith(("arm-","bracer","pauldron","lames","piping","hand","finger","cuff")):
                 if full:
                     belly=math.exp(-((y-1.10)/.19)**2)
@@ -972,8 +1146,12 @@ def build_character(prompt,values,seed=None,*,reference_colors=None):
         m["uvs"]=[round(x,3) if x not in (0,1) else int(x) for x in m["uvs"]]
     if hd:
         by={p["id"]:p for p in parts}
-        fit_chest_details(by)
+        surface=fit_chest_details(by)
         parts.append(throat(by["face"],by["torso-cuirass"],skin,scale))
+        if style:
+            _sheet_layers(parts,style,width,cloth,edge,palette.get("panel",cloak),
+                          palette.get("fur","#CABDAA"),scale,surface,not fabric)
+            detail.reference_finishes(parts,style,edge)
     # Keep paired textures and mirrored vertex runs within one deflate window.
     parts.sort(key=lambda p:re.sub(r"-(left|right)$","",p["id"]))
     name=re.search(r"\b(?:named|called)\s+([\w-]{1,36})",prompt,re.I)

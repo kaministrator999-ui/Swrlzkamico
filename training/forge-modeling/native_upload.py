@@ -121,26 +121,31 @@ const renderFeed=(()=>{
   // client has observed it, never an invented completion percentage.
   const stages={
     EXPLICIT_RENDER:"Reading the request", ROUTE:"Starting an editable model",
-    REVISION:"Loading the previous model", RESUME:"Restoring the last checkpoint",
-    STEERING:"Applying your queued direction", REFERENCE_ANALYSIS:"Inspecting your reference",
+    REVISION:"Working from the previous model", RESUME:"Restored the last checkpoint",
+    STEERING:"Direction received", REFERENCE_ANALYSIS:"Inspecting your reference",
     REFERENCE_KNOWLEDGE:"Checking proportions against the model library",
-    REFERENCE_VIEWS:"Checking the reference views", INFERENCE:"Planning the edit",
+    REFERENCE_VIEWS:"Checking the reference views", INFERENCE:"Preparing the model program",
+    REFERENCE_SOURCES:"Identifying reference sheets", REFERENCE_STYLE:"Matching the reference materials",
+    REFERENCE_CHOICE:"Checking the selected subject", CANDIDATE_DIFF:"Checking proposed changes",
+    COMPARISON_RESULT:"Comparison received", DIFF:"Changes measured", MEASURED:"Reference proportions fitted",
+    LOCAL_EDIT_REJECTED:"An edit was skipped", LOCAL_GEOMETRY_REPAIRED:"Geometry adjusted",
+    REFINEMENT_BUDGET:"Refinement attempt ended", INFERENCE_QUEUED:"Waiting for an inference slot",
     DESIGN:"Planning proportions and materials", DIRECT:"Building the character mesh",
     DESIGN_OK:"Component layout ready", LOADING:"Connecting to the modeling service",
-    PREFILL:"Preparing the construction plan", DECODING:"Writing the geometry program",
+    PREFILL:"Preparing the construction plan", DECODING:"Generating model instructions",
     CONSTRUCTION:"Building the mesh", PAINTING:"Preparing UV textures",
     MATERIALS:"UV textures ready", PROGRAM_OK:"Validated the editable JSON",
-    MEMORY_WAIT:"Checking available render memory", MEMORY_RETRY:"Waiting to retry the saved model",
+    MEMORY_WAIT:"Waiting for render memory", MEMORY_RETRY:"Waiting to retry the saved model",
     MEMORY_SERIALIZE:"Preparing memory for rendering", BUILD:"Opening the §E renderer",
-    RENDER:"Rendering the wireframe", EDITOR_LOCAL_ENTRY:"Rendering the wireframe in §E",
+    RENDER:"Rendering in §E", EDITOR_LOCAL_ENTRY:"Opened the §E workspace",
     WIREFRAME_READY:"Wireframe captured", TEXTURE_UPLOAD:"Loading the material maps",
-    MATERIAL_VIEWS:"Rendering the material views", VISION_ADMISSION:"Waiting for visual review",
+    MATERIAL_VIEWS:"Rendering the material views", VISION_ADMISSION:"Checking visual review availability",
     VISION_REVIEW:"Inspecting the rendered views", VISION_RESULT:"Visual review received",
     VISION_REPAIR:"Preparing a correction", REPAIR:"Repairing the candidate mesh",
-    CANDIDATE_REJECTED:"Checking a failed geometry validation", CORRECTED_RENDER:"Checking the revised render",
+    CANDIDATE_REJECTED:"Candidate failed validation", CORRECTED_RENDER:"Reviewing a revision",
     BUSY:"Waiting for the renderer", RENDER_REJECTED:"Checking a render failure",
     VISION_REPAIR_SKIPPED:"Keeping the last verified draft", REFINEMENT_PENDING:"Further refinements recorded",
-    CHECKPOINT:"Returning the saved checkpoint", AUTONOMOUS_CONTINUE:"Rendering a proposed correction",
+    CHECKPOINT:"Returning the saved checkpoint", AUTONOMOUS_CONTINUE:"Continuing from the saved model",
     VISION_COMPARE:"Comparing the revision with the last checkpoint", FIT:"Adjusting connected parts",
     REGRESSION_REJECTED:"Keeping the stronger checkpoint", VISION_UNAVAILABLE:"Visual review unavailable",
     RETRY_WAIT:"Waiting for the next attempt", READY:"Verified the JSON and views",
@@ -156,15 +161,90 @@ const renderFeed=(()=>{
     const bar=element("div","native-activity-bar");
     const title=element("strong","","Modeling in §E"),timer=element("span","native-elapsed");
     const status=element("div","native-now"),info=element("div","native-activity-meta");
-    const views=element("div","native-activity-views"),wait=element("div","native-activity-meta");
+    const views=element("div","native-activity-views"),focus=element("div","native-focus");
+    const report=element("div","native-report"),age=element("div","native-update-time");
+    const detail=element("div","native-worker-detail");
+    const history=element("details","native-updates"),summary=element("summary",""),list=element("ol","");
+    list.setAttribute("aria-label","Earlier worker reports, most recent first");
+    list.reversed=true;
+    history.append(summary,list);report.append(age,detail);
+    detail.setAttribute("aria-live","polite");
     status.setAttribute("role","status");status.setAttribute("aria-atomic","true");
     timer.setAttribute("aria-label","Time observed in this chat");
-    bar.append(title,timer);box.append(bar,status,info,views,wait);
+    bar.append(title,timer);box.append(bar,focus,status,info,views,report,history);
     row.append(box);
-    return {box,title,timer,status,info,views,wait};
+    return {box,title,timer,status,focus,info,views,report,age,detail,history,summary,list};
   }
   const put=(node,text)=>{if(node.textContent!==text)node.textContent=text};
   let session;
+  // Station can replay the same window, send just its tail after sync, or
+  // deliver numbered events over the stream. Replaying a window isn't a
+  // worker update. Never use a timer tick as evidence of more work.
+  const same=(a,b)=>a.seq&&b.seq?a.seq===b.seq:a.key===b.key&&a.reason===b.reason;
+  function receive(g,now){
+    const events=[];
+    const source=Array.isArray(g.status)?g.status.slice(-256):[];
+    const cursor=Number(g.lastSeq)||0;
+    if(cursor&&cursor<session.cursor)return;
+    session.cursor=Math.max(cursor,session.cursor);
+    for(const item of source){
+      if(typeof item?.phase!=="string"||item.requestId&&item.requestId!==g.requestId)continue;
+      const native=item.phase.startsWith("NATIVE_MODEL_");
+      if(!native&&!(item.phase==="INFERENCE_QUEUED"&&(events.length||session.latest)))continue;
+      const key=native?item.phase.slice("NATIVE_MODEL_".length):item.phase;
+      const reason=typeof item.reason==="string"?item.reason.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g," ").trim().slice(0,600):"";
+      const seq=Number(item.seq);
+      events.push({key,reason,seq:Number.isSafeInteger(seq)&&seq>0?seq:0});
+    }
+    if(!events.length)return;
+    const previous=session.window;
+    let skip=Math.min(previous.length,events.length);
+    while(skip&&!events.slice(0,skip).every((v,i)=>same(v,previous[previous.length-skip+i])))skip--;
+    if(skip===events.length)return;
+    if(!skip&&previous.some((_,i)=>previous.length-i>=events.length&&events.every((v,j)=>same(v,previous[i+j]))))return;
+    for(const item of events.slice(skip)){
+      const {key,reason,seq}=item;
+      if(seq&&seq<=session.seq)continue;
+      if(seq)session.seq=seq;
+      session.last=now;
+      session.window.push(item);
+      if(session.window.length>256)session.window.shift();
+      if(key==="BUILD"||key==="MATERIAL_VIEWS")session.angles=new Set();
+      if(key==="VIEW"){
+        const label=angles.find(v=>reason===v+" view captured.");
+        if(label)(session.angles??=new Set()).add(label);
+      }
+      if(["REVISION","RESUME","STEERING","AUTONOMOUS_CONTINUE","CANDIDATE_DIFF"].includes(key))session.editing=true;
+      if(["REVISION","RESUME","STEERING","RETRY","AUTONOMOUS_CONTINUE"].includes(key)){
+        // The attempt report can also carry user directions. Keep that
+        // richer scope through the subsequent render and comparison.
+        if(key!=="AUTONOMOUS_CONTINUE"||session.focusKey!=="RETRY"){
+          session.focus=reason;session.focusKey=key;
+        }
+        session.change="";
+      }
+      if(key==="DIFF"||key==="CANDIDATE_DIFF")session.change=reason;
+      if(["REGRESSION_REJECTED","VISION_REPAIR_SKIPPED","CANDIDATE_REJECTED","RENDER_REJECTED"].includes(key))session.change="";
+      const generated=key==="DECODING"&&reason.match(/(\d{1,7}) characters generated\./);
+      let label=stages[key];
+      if(generated)label="Generating model instructions · "+Number(generated[1]).toLocaleString("en-US")+" characters";
+      if(key==="VIEW"&&reason)label=reason;
+      if(key==="MESH")label="Mesh checked";
+      if(key==="VARIANT")label="Character design selected";
+      if(key==="VISION_REVIEW"&&reason.includes("uploaded reference"))label="Reading the reference images";
+      if(key==="VISION_REVIEW"&&reason.startsWith("Comparing the candidate"))label=stages.VISION_COMPARE;
+      if(key==="RETRY")label="Preparing another attempt";
+      // A renderer heartbeat reports elapsed time, not a new wireframe pass.
+      if(key==="RENDER"&&reason.includes("elapsed "))label=session.latest?.label||"Rendering in §E";
+      session.latest={label:label||"Modeling update",reason};
+      const message=reason||session.latest.label;
+      if(session.log.at(-1)!==message){
+        session.log.push(message);
+        if(session.log.length>40)session.log.shift();
+        session.version++;
+      }
+    }
+  }
   function show(){
     const g=stationGeneration,row=messageList.querySelector(".station-live-message");
     if(!row||!g||g.threadId!==activeThreadId||g.terminal){
@@ -172,11 +252,13 @@ const renderFeed=(()=>{
       if(row)for(const node of row.querySelectorAll("[data-native-checkpoint-controls]"))node.hidden=true;
       session=null;return;
     }
-    if(session?.id!==g.requestId||session?.thread!==g.threadId){
-      session?.ui?.box.remove();session=null;
+    const now=Date.now();
+    if(session?.id!==g.requestId||session?.thread!==g.threadId||!session){
+      session?.ui?.box.remove();
+      session={id:g.requestId,thread:g.threadId,start:now,window:[],seq:0,cursor:0,log:[],version:0};
     }
-    const events=(Array.isArray(g.status)?g.status:[]).filter(e=>typeof e?.phase==="string"&&e.phase.startsWith("NATIVE_MODEL_"));
-    if(!events.length)return;
+    receive(g,now);
+    if(!session.latest){session.start=now;return}
     // Checkpoint controls are useful only on the live request, and only
     // once its packet has verified. Historical copies remain downloadable.
     row.dataset.nativeRequest=g.requestId;
@@ -184,40 +266,34 @@ const renderFeed=(()=>{
     for(const node of row.querySelectorAll("[data-native-checkpoint-controls]")){
       node.hidden=node.dataset.request!==g.requestId||node.dataset.thread!==g.threadId;
     }
-    const now=Date.now();
-    if(!session)session={id:g.requestId,thread:g.threadId,start:now,last:now};
-    if(session.ui?.box.parentElement!==row)session.ui=makePanel(row);
-    const ui=session.ui;
-    // A status snapshot may contain only a suffix. Accumulate view receipts
-    // for this pass and clear them on the next actual capture start.
-    for(const item of events){
-      const key=item.phase.slice("NATIVE_MODEL_".length),reason=String(item.reason||"").slice(0,220);
-      if(key==="BUILD"||key==="MATERIAL_VIEWS")session.angles=new Set();
-      if(key==="VIEW"){
-        const label=angles.find(v=>reason===v+" view captured.");
-        if(label)(session.angles??=new Set()).add(label);
-      }
-      if(key==="REVISION"||key==="RESUME")session.editing=true;
-      if(key==="DIFF"||key==="MEASURED"||key==="MESH")session.info=reason;
-      if(key==="VARIANT")session.seed=reason;
-      if(key==="RENDER"&&reason.includes("elapsed "))continue;
-      const generated=key==="DECODING"&&reason.match(/(\d{1,7}) characters generated\./);
-      if(generated)session.note="Writing the geometry program · "+Number(generated[1]).toLocaleString("en-US")+" characters";
-      else if(["MESH","MEASURED","DIFF","VIEW","RETRY","REFERENCE_VIEWS"].includes(key))session.note=reason;
-      else if(key==="VISION_REVIEW"&&reason.includes("uploaded reference"))session.note="Reading the visible landmarks";
-      else if(stages[key])session.note=stages[key];
+    if(session.ui?.box.parentElement!==row){
+      const open=session.ui?.history.open;
+      session.ui=makePanel(row);
+      session.ui.history.open=!!open;
     }
-    const last=events.at(-1);
-    const stamp=last.phase+"|"+last.reason+"|"+(last.seq||"");
-    if(stamp!==session.stamp){session.stamp=stamp;session.last=now}
+    const ui=session.ui;
     const elapsed=Math.max(0,Math.floor((now-session.start)/1000));
-    const age=Math.floor((now-session.last)/1000);
+    const age=Math.max(0,Math.floor((now-session.last)/1000));
     put(ui.timer,Math.floor(elapsed/60)+":"+String(elapsed%60).padStart(2,"0"));
     put(ui.title,session.editing?"Revising in §E":"Modeling in §E");
-    const note=g.cancelRequested?"Stop requested. Waiting for confirmation…":session.note||"Preparing the model";
+    const {label,reason}=session.latest;
+    const note=g.cancelRequested?"Stop requested. Waiting for confirmation…":
+      age>=25?"Waiting for another worker update":label;
     put(ui.status,note);
-    put(ui.info,session.info&&session.info!==note?session.info:session.seed||"");
-    put(ui.wait,age>=25?"Last worker update "+age+" seconds ago.":"");
+    const latest=reason||label;
+    put(ui.focus,session.focus&&session.focus!==latest?session.focus:"");
+    put(ui.info,session.change&&session.change!==latest&&session.change!==session.focus?session.change:"");
+    ui.box.classList.toggle("native-waiting",age>=25||!!g.cancelRequested);
+    const since=age>=60?Math.floor(age/60)+"m "+(age%60)+"s":age+"s";
+    put(ui.age,"Last worker update · received "+(age===0?"just now":since+" ago"));
+    put(ui.detail,latest===note?"":latest);
+    if(ui.version!==session.version){
+      const prior=session.log.slice(0,-1);
+      ui.history.hidden=!prior.length;
+      put(ui.summary,session.version>40?"Earlier updates · latest "+prior.length:prior.length===1?"1 earlier update":prior.length+" earlier updates");
+      ui.list.replaceChildren(...prior.reverse().map(text=>element("li","",text)));
+      ui.version=session.version;
+    }
     const signature=Array.from(session.angles||[]).join("/");
     if(signature!==ui.signature){
       ui.signature=signature;
@@ -226,6 +302,7 @@ const renderFeed=(()=>{
         const done=session.angles.has(v);
         ui.views.append(element("span",done?"done":"",(done?"✓ ":"")+v));
       }
+      ui.views.setAttribute("aria-label",String(session.angles?.size||0)+" of 4 material views captured");
     }
   }
   setInterval(show,1000);
@@ -394,6 +471,11 @@ def render_progress(src):
     # commented out by literal slash-n separators.
     src=re.sub(r"// Keep the last completed Station generation[^\n]*?stationGeneration=syncedGeneration;",
                lambda m:m[0].replace(r"\n","\n"),src)
+    # The detailed worker report belongs to the native card, not the
+    # Station indicator shared with ordinary conversation.
+    original='const message=String(g.text||"").trim()?"Writing the response":'
+    if src.count(original)==1:
+        src=src.replace(original,'const message=(g.status||[]).some(e=>String(e?.phase||"").startsWith("NATIVE_MODEL_"))?"§E model activity":String(g.text||"").trim()?"Writing the response":')
     begin="/* NATIVE_RENDER_FEED_V1 */"
     end="/* END_NATIVE_RENDER_FEED */"
     if begin in src:

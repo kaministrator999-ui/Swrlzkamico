@@ -256,7 +256,7 @@ def strand_png(base,tip,crown):
 
 
 @lru_cache(maxsize=8)
-def skin_png(c,legacy=False):
+def skin_png(c,legacy=False,mark="none"):
     # Soft albedo fields in face UV space. Keep cast shadows in the renderer.
     w,h=512,256 if legacy else 384
     def chunk(name,data):
@@ -289,8 +289,21 @@ def skin_png(c,legacy=False):
                 f+=.048*g(0,1.674,.017,.035)-.044*g(.032,1.661,.015,.019)
                 f+=.021*g(.102,lift+.012,.049,.009)+.027*g(0,1.577,.04,.012)
                 f-=.24*g(.021,1.644,.007,.0024)+.09*g(0,1.6,.04,.005)
+            # One cheek only. Place the mark below the lateral eyelid and
+            # feather its boundary at the native resolution of the face.
+            ink=0.
+            if mark!="none" and i<w//2 and .063<x<.161 and 1.625<y<1.678:
+                dx=x-.111-.45*(y-1.662)
+                if mark=="star":
+                    dy=(y-1.662)/(.014 if y>=1.662 else .024)
+                    d=sqrt(abs(dx)/.029)+sqrt(abs(dy))
+                    ink=.86*min(1.,max(0.,(1.13-d)*7))
+                elif mark=="slash":
+                    t=(y-1.634)/.042
+                    ink=.80*min(1.,max(0.,(.006*sin(pi*t)-abs(dx-.007*(t-.5)))*600))
             for k,v in enumerate(c):
                 value=round(v*f*(1-warm-shadow)+warm*tint[k]+shadow*(53,21,64)[k])
+                if ink:value=round(value*(1-ink)+(70,32,88)[k]*ink)
                 value=max(0,min(255,value))
                 raw.append((value-prev[k])%256);prev[k]=value
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))
@@ -309,6 +322,8 @@ COSTUME_SIZE=96
 def fine_paint(p):
     key=p["id"].split("-")[0]
     group=p.get("group")
+    if isinstance(group,str) and group.startswith("Fine Reference "):
+        return _reference_paint(p,group[15:])
     if group=="Fine Anatomy" and key in ("neck","arm"):
         finish="skin"
     elif group=="Fine Costume" and key in (
@@ -517,3 +532,230 @@ def ear_png(c):
     png+=chunk(b"IDAT",zlib.compress(raw,6))+chunk(b"IEND",b"")
     return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
             "uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+# A reference recipe survives export as a native group, just as "Fine Strands"
+# carries the hair gradient. Every paint operation depends on the group, part id,
+# color and material only. Retouching the mesh cannot break UV paint ownership.
+_PLATE_KEYS={"pauldron","lames","greave","bracer","torso","waist","hip","mask"}
+_FABRIC_KEYS={"panel","mantle","tabard"}
+_HIDE_KEYS={"boot","thigh","hand","fingers"}
+
+
+def reference_finishes(parts,style,edge):
+    """Assign new surfaces only when the character builder has reference data."""
+    if not style:return
+    motif=style.get("motif","plain")
+    if motif not in ("celestial","heraldic"):motif="plain"
+    mark=style.get("eye_mark","none")
+    if not isinstance(edge,str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}",edge):return
+    accent=edge.upper()
+    for p in parts:
+        ident=p["id"];key=ident.split("-")[0]
+        if ident=="face" and mark in ("slash","star"):
+            recipe="Skin "+mark
+        elif key=="eye":
+            recipe="Iris"
+            p["material"]="silk"  # Moderate response at the shallow corneal arc.
+        elif key=="hair" and p["group"].startswith("Fine Strands "):
+            recipe="Locks "+p["group"].split()[-1]
+        elif ident=="gorget-fur":
+            recipe="Fur"
+            p["material"]="matte"
+        elif key in _HIDE_KEYS:
+            recipe="Leather"
+        elif (key in _PLATE_KEYS|_FABRIC_KEYS or ident=="gorget-rim") and "trim" not in ident:
+            recipe="Costume "+motif+" "+accent
+        else:
+            continue
+        p["group"]="Fine Reference "+recipe
+
+
+def _reference_paint(p,recipe):
+    ident=p["id"];color=p["color"]
+    # Imported files may have edited group names. Only reconstruct recognized
+    # recipes so the existing custom-paint comparison remains authoritative.
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}",color):return None
+    rgb=tuple(bytes.fromhex(color[1:]))
+    if ident=="face" and recipe in ("Skin star","Skin slash"):
+        return skin_png(rgb,mark=recipe.split()[-1]).copy()
+    if ident in ("eye-left","eye-right") and recipe=="Iris":
+        return _iris(rgb,ident=="eye-left").copy()
+    if ident.startswith("hair-") and re.fullmatch(r"Locks (?:light|#[a-fA-F0-9]{6})",recipe):
+        end=recipe[6:]
+        tip=tuple(bytes.fromhex(end[1:])) if end!="light" else tuple(.70*c+.30*t for c,t in zip(rgb,(255,230,248)))
+        return _fibers(rgb,tip,"crown" if ident=="hair-crown" else "strand").copy()
+    if recipe=="Fur" and ident=="gorget-fur":
+        return _fibers(rgb,tuple(.61*c+.39*244 for c in rgb),"fur").copy()
+    key=ident.split("-")[0]
+    if recipe=="Leather" and key in _HIDE_KEYS:
+        return _brocade("hide",rgb,rgb,"plain",p["material"]).copy()
+    if re.fullmatch(r"Costume (?:celestial|heraldic|plain) #[a-fA-F0-9]{6}",recipe):
+        _,motif,tone=recipe.split()
+        # Sleeves and greaves share a longitudinal cut. Distinct open cloth
+        # and closed drapery maps avoid sewing a border across the cape.
+        kind={"hip":"hip","waist":"torso","pauldron":"cap","lames":"cap",
+              "panel":"panel","tabard":"tabard","mantle":"mantle",
+              "torso":"torso","gorget":"collar"}.get(key,"limb")
+        return _brocade(kind,rgb,tuple(bytes.fromhex(tone[1:])),motif,p["material"]).copy()
+    return None
+
+
+def _indexed_texture(w,h,ramp,rows):
+    def chunk(tag,b):
+        return struct.pack(">I",len(b))+tag+b+struct.pack(">I",zlib.crc32(tag+b)&0xffffffff)
+    colors=bytes(max(0,min(255,round(v))) for tone in ramp for v in tone)
+    header=struct.pack(">IIBBBBB",w,h,8,3,0,0,0)
+    png=(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",header)+chunk(b"PLTE",colors)
+         +chunk(b"IDAT",zlib.compress(rows,6))+chunk(b"IEND",b""))
+    return {"uvPaintPNG":"data:image/png;base64,"+base64.b64encode(png).decode(),
+            "uvPaintSourceW":w,"uvPaintSourceH":h,"uvPaintSourceBytes":len(png),"uvPaintOffset":[0,0]}
+
+
+@lru_cache(maxsize=16)
+def _iris(rgb,left):
+    # Eye strips run inner -> outer on each side. Unmirror the two pin lights
+    # so both eyes reflect the same direction. Iris spokes are polar in UV.
+    w,h=144,64
+    ramp=[(239,224,218),(212,190,191),(184,154,167),(44,25,49),(23,13,29),(255,253,250)]
+    ramp.extend(tuple(c*(.36+i*.031)+.045*i*i for c in rgb) for i in range(32))
+    raw=bytearray()
+    for j in range(h):
+        raw.append(0)
+        y=1-2*(j+.5)/h
+        for i in range(w):
+            u=(i+.5)/w
+            x=(u-.5)*4.94*(-1 if left else 1)
+            r=math.hypot(x,.84*y)
+            if y>.79-.11*u or y<-.88:idx=3
+            elif (x+.27)**2+(.84*y-.29)**2<.014 or (x-.40)**2+(.84*y+.30)**2<.0032:idx=5
+            elif r<.355:idx=4
+            elif r<.855:
+                a=math.atan2(.84*y,x)
+                f=15-8*y+3.2*sin(37*a+r*3)+2.3*cos(24*a-r)+4*sin(7*r)
+                idx=6+min(31,max(0,round(f)))
+            elif r<.982:idx=3
+            else:idx=2 if y>.51 else 1 if y>.28 or abs(x)>2 else 0
+            raw.append(idx)
+    return _indexed_texture(w,h,ramp,raw)
+
+
+@lru_cache(maxsize=16)
+def _fibers(base,tip,kind):
+    # A quantized tip gradient leaves more of the inline packet for geometry.
+    # Same strand direction as lock(). The crown has its own flow toward the tie.
+    fur=kind=="fur";crown=kind=="crown"
+    w,h=(128,128) if fur else (192,384)
+    ramp=[]
+    for i in range(8):
+        for j in range(32):
+            f=.49+.028*j
+            ramp.append(tuple((c+(t-c)*i/7)*f+max(0,j-20)*1.3 for c,t in zip(base,tip)))
+    raw=bytearray()
+    for j in range(h):
+        raw.append(0)
+        t=j/(h-1)
+        dye=0 if crown else 32*round(7*t*t*(3-2*t))
+        shine=.04 if fur else .16*exp(-((t-.31)/.125)**2)+.09*exp(-((t-.75)/.13)**2)
+        base_tone=.77+.094*sin(pi*t)+shine
+        for i in range(w):
+            a=math.tau*i/(w-1)
+            theta=a+.022*sin(t*6+2*a)
+            if fur:
+                grain=.12*cos(10*theta)+.084*sin(theta*46+8*t)+.065*cos(28*a+2*sin(7*t+3*a))
+            else:
+                grain=.086*cos(theta*(16 if crown else 8))+.044*sin(28*theta)+.023*cos(47*theta)+.061*cos(2*a)
+            raw.append(dye+min(31,max(0,round((base_tone+grain-.49)/.028))))
+    return _indexed_texture(w,h,ramp,raw)
+
+
+def _crest(x,y,motif):
+    """Mirrored radial stars and trefoil heraldry in local garment space."""
+    x=abs(x)
+    if motif=="celestial":
+        r=math.hypot(x,y)
+        diamond=x+.72*abs(y)
+        return (abs(diamond-.62)<.065 or sqrt(x)+sqrt(abs(y)*.78)<.86 or
+                (abs(r-.49)<.046 and x>.14) or abs(x-.66)+abs(y-.42)<.10)
+    if motif=="heraldic":
+        # Center lance, rolled outer petals, bar and lower chevron.
+        return ((abs(y-.29)+x*2.5<.46 and x>.06) or
+                (abs(math.hypot(x-.34,y-.08)-.23)<.064 and y>-.09) or
+                (abs(y+.16)<.06 and x<.4) or abs(y+.73-1.08*x)<.067 or
+                x+.52*abs(y+.40)<.10)
+    return False
+
+
+@lru_cache(maxsize=64)
+def _brocade(kind,base,edge,motif,finish):
+    # Open wrap panels, frontal plackets and tubular capes have different cuts.
+    # Palette entries 0..31 are ground color and 32..63 are the observed trim.
+    hide=kind=="hide"
+    width,height={"tabard":(96,192),"panel":(192,160),"mantle":(192,256),
+                  "torso":(192,192),"hide":(64,72)}.get(kind,(128,96))
+    ramp=[tuple(c*(.53+.026*i) for c in tone) for tone in (base,edge) for i in range(32)]
+    metal=finish=="metal";cloth=finish=="silk"
+    open_uv=kind in ("tabard","panel","hip")
+    ornate=motif!="plain" and not hide
+    raw=bytearray()
+    for j in range(height):
+        raw.append(0)
+        v=1-j/(height-1)
+        for i in range(width):
+            u=i/(width-1)
+            a=math.tau*u
+            border=min(v,1-v)
+            if open_uv:border=min(border,u,1-u)
+            # d follows the local bilateral center of the front and rear strips.
+            d=abs(u-.5) if open_uv else abs((u%.5)-.25)*2
+            f=.90+.055*sin(a)-.07*(1-v)**3
+            if metal:
+                field=v+.045*cos(a*2)+.022*cos(a*6)
+                f+=.064*cos(4*a)+.066*exp(-((field-.66)/.083)**2)+.021*cos(197*field)
+                f+=.22*exp(-(border/.025)**2)-.12*exp(-((border-.053)/.014)**2)
+            elif cloth:
+                fold=21*v+.52*sin(2*a) if kind=="collar" else 6*a+.6*sin(4*v+.2*cos(a))
+                f+=.097*cos(fold)+.023*cos(33*a)*cos(151*v)+.064*v
+                f-=.086*exp(-((border-.046)/.016)**2)
+            else:
+                grain=sin(19*a+2*sin(91*v))*cos(107*v+3*cos(11*a))
+                f+=.051*grain+.049*cos(3*a)-.106*exp(-((border-.069)/.021)**2)
+            paint=False
+            if hide:
+                if .041<border<.064 and (u*20)%1<.59:f+=.23
+            elif ornate:
+                if kind in _FABRIC_KEYS:
+                    # Place the cartouche away from the turned hem on hip wraps.
+                    y0=.34 if kind!="panel" else .48
+                    if kind=="tabard":
+                        # Invert banner()'s angled hem and compensate for the
+                        # tall, narrow cut so the compass keeps its proportions.
+                        x=d/.40
+                        span=.651 if motif=="celestial" else .723
+                        y=((v-y0)*span+.214*d*(1-v))/(.082 if motif=="celestial" else .105)
+                    else:
+                        x=d/.22
+                        y=(v-y0)/.17
+                    seam=v-y0+.19-.16*d
+                    paint=(border<.015 or .031<border<.045 or
+                           (x<.85 and abs(y)<1.06 and _crest(x,y,motif)) or
+                           abs(seam)<.008 or (d<.009 and y>1.03 and v<.88))
+                    if (.060<border<.074 and int(49*v+15*u)%2==1):paint=True
+                elif kind=="torso":
+                    line=v-.34-.67*d
+                    paint=(abs(line)<.012 or abs(line-.047)<.005 or
+                           (d<.105 and abs(v-.535)<.12 and _crest(d/.13,(v-.535)/.13,motif)))
+                    if .012<abs(line)<.027:f-=.15
+                elif kind in ("limb","cap","hip"):
+                    phase=a*(2 if kind=="limb" else 4)
+                    scallop=(1-cos(phase))*.5
+                    arch=1-abs(cos(phase*.5)) if motif=="celestial" else scallop
+                    y=v-.15-.26*arch
+                    paint=abs(y)<.013 or border<.017 or (kind=="hip" and .036<border<.058)
+                    if motif=="celestial" and abs(y-.117)+.52*(1-scallop)<.047:paint=True
+                    if .013<abs(y)<.033:f-=.19
+                elif kind=="collar":paint=.046<border<.071 and (u*31)%1<.81
+            if paint:
+                f=1.03+.094*sin(3*a)+.108*cos(91*v+6*a)
+            raw.append((32 if paint else 0)+min(31,max(0,round((f-.53)/.026))))
+    return _indexed_texture(width,height,ramp,raw)
