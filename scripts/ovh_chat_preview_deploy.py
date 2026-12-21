@@ -1178,6 +1178,7 @@ def patch_vision_capacity_gate(installed,canonical):
         a=result.index("# Native-only paged review.")
         b=result.index("# One sequential, two-capture",a)
         if hashlib.sha256(result[a:b].encode()).hexdigest() not in {
+                "8ea157e2318541edb9e736e9dcb317985d99960bb820b6bfbb10fa1a69fb6102",
                 "1c3c70cbcf527859840f47ed177aabd167db4200b3c72f170d08a3ba754e2fa8",
                 "6e7fe1aa83f318898b8a5a07b2ae08ce355e1aef8f98c710a6c97f4645600707"}:
             raise RuntimeError("Installed paged review profile drift")
@@ -1260,6 +1261,8 @@ def probe_paged_start():
         def __getattr__(self,key):return getattr(subprocess,key)
         def Popen(self,cmd,**kwargs):
             if cmd[0]!="/usr/bin/prlimit":raise RuntimeError("Unexpected paged command")
+            stats["limitMiB"]=int(cmd[1].split("=")[1])//2**20
+            stats["ctx"]=int(cmd[cmd.index("--ctx-size")+1])
             kwargs["stderr"]=subprocess.PIPE
             p=subprocess.Popen(cmd,**kwargs)
             for fn,arg in ((monitor,p),(classify,p.stderr)):
@@ -1271,7 +1274,11 @@ def probe_paged_start():
         if fd is None or rt.READY_FILE.exists() or rt.BAD_FILE.exists():return
         with socket.socket() as sock:sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
         rt.subprocess=LaunchObserver()
-        child=rt.new_paged_review(port)
+        # In this isolated process exercise the bounded cache even with spare
+        # RAM. Keep real host accounting and the same safety guards.
+        command=rt._paged_command
+        rt._paged_command=lambda *args:command(*args,small_only=True)
+        child=rt.new_paged_review(port,references=True)
         stats["fileBacked"]=True
         if rt.available()<int(3.5*rt.GIB):raise RuntimeError("Vision startup reserve unavailable")
     finally:
@@ -1286,6 +1293,7 @@ def probe_paged_start():
 def probe_native_reference():
     """Run the installed image route on synthetic views only. No account, auth or HTTP ingress."""
     import json,re,sys,uuid
+    import swrlz_vision_runtime as rt
     from native_job_controls_v1 import set_control
     from native_authoring_job_v1 import reference_or_vision_events
     from swrlz_native_job import PACKET_START,PACKET_END,packet_from_output
@@ -1298,6 +1306,7 @@ def probe_native_reference():
     task="@render Reconstruct the main female duelist character in these two views of the same subject. Use the color sheet for materials and the wireframe for proportions. Keep her unmasked and unarmed."
     stream=reference_or_vision_events({"prompt":task,"visionImages":images,"requestId":rid,"threadId":tid},None)
     output=[];phases=[];codes=[]
+    start_mib=round(rt.available()/2**20)
     for row in stream:
         if row["type"]=="DELTA":output.append(row["text"])
         if row["type"]=="STATUS":
@@ -1307,7 +1316,7 @@ def probe_native_reference():
     text="".join(output)
     if PACKET_START not in text or "NATIVE_MODEL_STOPPED" not in phases:
         # Static phase IDs only, no Vision response, source pixels or prompts.
-        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"paired-reference-failure","phases":phases[-10:],"codes":codes[-2:]}),file=sys.stderr,flush=True)
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"paired-reference-failure","phases":phases[-10:],"codes":codes[-2:],"startMiB":start_mib,"endMiB":round(rt.available()/2**20)}),file=sys.stderr,flush=True)
         raise RuntimeError("Paired reference job did not retain a verified checkpoint")
     packet=packet_from_output(text.rsplit(PACKET_START,1)[1].split(PACKET_END,1)[0].encode())
     review=packet.get("qualityReview",{})
@@ -1422,7 +1431,7 @@ import subprocess
 helptext=subprocess.check_output([str(rt.BIN),"--help"],stderr=subprocess.STDOUT,text=True,timeout=15)
 caps=set(re.findall(r"--[a-z0-9-]+",helptext))
 print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"native-vision-options","features":sorted(caps.intersection(
-    {"--mmap","--no-mmap","--no-repack","--no-warmup","--cache-type-k","--image-max-tokens"}))}),file=__import__('sys').stderr,flush=True)
+    {"--mmap","--no-mmap","--no-repack","--no-warmup","--cache-type-k","--cache-type-v","--flash-attn","--image-max-tokens"}))}),file=__import__('sys').stderr,flush=True)
 deadline=time.monotonic()+120
 cold_samples=0
 while True:

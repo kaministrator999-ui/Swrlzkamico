@@ -188,7 +188,11 @@ def diagnostic(stage,error=None):
 # a private data budget before launch. File-backed weights still consume
 # cache, so the startup and inference MemAvailable watchdogs remain mandatory.
 PAGED_DATA_BYTES=1152*1024**2
-PAGED_REVIEW_GIB=3.5+PAGED_DATA_BYTES/GIB
+# A narrower single-request profile is allowed only with quantized K and V
+# caches. The hard per-child data limit shrinks by the same 176 MiB as the
+# admission budget. Do not relax the 3.5 GiB startup or 3 GiB running guards.
+SMALL_DATA_BYTES=976*1024**2
+PAGED_REVIEW_GIB=3.5+SMALL_DATA_BYTES/GIB
 def _weights_mapped(pid):
     """Verify file-backed weights on the owned child before any inference."""
     st=MODEL.stat()
@@ -215,7 +219,7 @@ def new_paged_review(port,*,references=False):
         stop(child)
         raise
 
-def _paged_command(cmd,helptext,profile):
+def _paged_command(cmd,helptext,profile,*,small_only=False):
     # prlimit execs the one owned server. No changes to the chat process or
     # other children, and no preexec_fn in the multi-threaded application.
     limiter="/usr/bin/prlimit"
@@ -226,17 +230,26 @@ def _paged_command(cmd,helptext,profile):
     for flag in ("--no-repack","--no-warmup"):
         if flag in cmd and flag not in flags:cmd.remove(flag)
     if "--mmap" in flags:cmd.append("--mmap")
+    small=small_only or available()<int(3.5*GIB)+PAGED_DATA_BYTES
+    limit=SMALL_DATA_BYTES if small else PAGED_DATA_BYTES
+    qv={"--flash-attn","--cache-type-v"}<=flags and "--cache-type-k" in cmd and "q8_0" in cmd
+    if small and not qv:raise ValueError("VISION_SMALL_CACHE_UNSUPPORTED")
+    if qv and (small or profile=="paged_refs"):
+        cmd.extend(["--cache-type-v","q8_0","--flash-attn"])
+        # Older llama builds expose the boolean switch without an argument.
+        if re.search(r"--flash-attn[^\n]*(?:on\||auto|\[on)",helptext):cmd.append("on")
     if "--image-max-tokens" in flags:
-        cmd.extend(["--image-max-tokens","256"])
+        cmd.extend(["--image-max-tokens","160" if small else "256"])
     elif profile=="paged_refs":
         raise ValueError("VISION_REFERENCE_BUDGET_UNSUPPORTED")
     if "--no-context-shift" in flags:cmd.append("--no-context-shift")
     if "--threads-http" in flags:cmd.extend(["--threads-http","2"])
     for option,value in (("--batch-size","32"),("--ubatch-size","16"),("--threads","6"),("--threads-batch","6")):
         cmd[cmd.index(option)+1]=value
-    if profile=="paged_refs":cmd[cmd.index("--ctx-size")+1]="4096"
-    if available()<int(PAGED_REVIEW_GIB*GIB):raise ValueError("VISION_PAGED_CAPACITY_UNAVAILABLE")
-    return [limiter,"--data="+str(PAGED_DATA_BYTES),"--core=0","--stack=2097152","--",*cmd]
+    if small:cmd[cmd.index("--ctx-size")+1]="2304"
+    elif profile=="paged_refs":cmd[cmd.index("--ctx-size")+1]="4096" if qv else "3072"
+    if available()<int(3.5*GIB)+limit:raise ValueError("VISION_PAGED_CAPACITY_UNAVAILABLE")
+    return [limiter,"--data="+str(limit),"--core=0","--stack=2097152","--",*cmd]
 
 # One sequential, two-capture native review after Chromium has exited.
 # Ordinary Vision, reference uploads and resident prewarming use the full profile.

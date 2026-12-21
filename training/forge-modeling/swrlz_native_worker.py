@@ -200,6 +200,12 @@ def framebuffer_jpeg(page,quality,portrait=False):
     require(raw[:2]==b"\xff\xd8" and 500<len(raw)<MAX_ASSET,"Native framebuffer JPEG missing")
     return raw
 
+def has_portrait(parts):
+    # A reference skin recipe changes the paint group, not the face target.
+    # Restrict this to generated anatomy and its two recognized markings.
+    groups=("Anatomy","Fine Anatomy","Fine Reference Skin slash","Fine Reference Skin star")
+    return any(p["id"]=="face" and p.get("group") in groups for p in parts)
+
 def render(doc,stats):
     global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS
     _STARTUP_DIAGNOSTICS=None
@@ -380,7 +386,7 @@ def render(doc,stats):
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"
             frames=[];views=[];portraits=[]
-            character=any(p["id"]=="face" and p.get("group") in ("Anatomy","Fine Anatomy") for p in doc["parts"])
+            character=has_portrait(doc["parts"])
             canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
             for label,preset in (("Front","front"),("Side","right"),("Rear","back"),("Three-quarter","three")):

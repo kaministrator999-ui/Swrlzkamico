@@ -151,7 +151,11 @@ _ASSEMBLIES={"cape":"mantle-left mantle-right","cloak":"mantle-left mantle-right
              "scarf":"gorget-rim","cowl":"gorget-rim","ponytail":"hair-ponytail",
              "hair clasp":"hair-clasp","belt":"belt-rim","mask":"mask-guard",
              "breastplate":"torso-cuirass","cuirass":"torso-cuirass","chest plate":"torso-cuirass",
-             "chest gem":"heart-gem","lips":"lips","blade":"blade","grip":"grip"}
+             "chest gem":"heart-gem","lips":"lips","blade":"blade","grip":"grip",
+             "fur collar":"gorget-fur","fur mantle":"gorget-fur","fur":"gorget-fur",
+             "hip plates":"hip-plates","both hip plates":"hip-plates","hip armor":"hip-plates",
+             "tabard":"tabard","front tabard":"tabard","cape panels":"mantle-left mantle-right",
+             "both cape panels":"mantle-left mantle-right"}
 _ASK="Which side should I change, left, right or both?"
 _PRONOUNS=("it","that","them","those")
 _ASK_PART="Which part should I change? You can reply with “scarf” or “both boots”, for example."
@@ -165,7 +169,8 @@ _SIDE_CHOICE=re.compile(r"(?:the )?(left|right|both)(?: one| sides?)?(?: please)
 
 def _appearance(prompt):
     if not isinstance(prompt,str) or len(prompt)>240:return
-    from native_character_v1 import COLORS as palette
+    from native_character_v1 import COLORS
+    palette=dict(COLORS,navy="#243455",burgundy="#782945",lavender="#B8A8D9",steel="#9C9CAA")
     text=" ".join(prompt.casefold().split())
     m=re.fullmatch(r"(?:(?:please|can you|could you|would you|now|just|then) ){0,4}"
                    r"(?:make|recolou?r|colou?r|paint|change|turn|set|dye) "
@@ -390,7 +395,7 @@ def patch_router(source):
 def scoped_selftest():
     from unittest.mock import patch
     from swrlz_native_job import PACKET_START,PACKET_END
-    keys="torso-cuirass face neck-liner gorget-rim mantle-left mantle-right bracer-left bracer-right hair-clasp hair-crown hair-lock-left"
+    keys="torso-cuirass face neck-liner gorget-rim gorget-fur hip-plates tabard mantle-left mantle-right bracer-left bracer-right hair-clasp hair-crown hair-lock-left"
     doc={"parts":[dict(id=k,color="#303040",material="metal") for k in keys.split()]}
     prior={"family":"authored"}
     def targets(prompt,p=prior):
@@ -398,6 +403,9 @@ def scoped_selftest():
         assert not question and program
         return [op["target"] for op in program["ops"]]
     assert targets("Could you make her scarf and cape violet?")==["gorget-rim","mantle-left","mantle-right"]
+    assert targets("make both hip plates steel")==["hip-plates"]
+    assert targets("make the fur collar ivory")==["gorget-fur"]
+    assert targets("make her cape and tabard navy")==["mantle-left","mantle-right","tabard"]
     assert targets("color the hair #c3abcd")==["hair-crown","hair-lock-left"]
     assert targets("change the finish of the right bracer to matte")==["bracer-right"]
     assert scoped_edit("make the bracer gold",doc,prior)==(None,_ASK)

@@ -366,6 +366,7 @@ def require_refinement_time(deadline):
 def display_part(k):
     s=re.sub(r"[^a-zA-Z0-9 ]+"," ",str(k)[:40]).strip()
     if s=="gorget rim":return "scarf"
+    if s=="gorget fur":return "fur collar"
     if s=="torso cuirass":return "breastplate"
     if s=="heart gem":return "chest gem"
     name,_,side=s.rpartition(" ")

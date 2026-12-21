@@ -91,14 +91,19 @@ def choose_identity(prompt,obs,n):
     """Require a single identified character. If a subset is chosen re-read only it."""
     sheets=obs.get("sheets",[])
     names={name.casefold() for name,_ in sheets if name}
-    if len(names)>1 and not re.search(r"\b(?:same|one) (?:person|character|subject)\b",prompt,re.I):
+    if len(names)>1 and (n>2 or not re.search(r"\b(?:same|one) (?:person|character|subject)\b",prompt,re.I)):
         chosen={label for label in names if re.search(r"\b"+re.escape(label)+r"\b",prompt.casefold())}
         if len(chosen)!=1:return []
         return [j for j,(name,_) in enumerate(sheets) if name.casefold() in chosen]
     # Two distinct, unlabelled color / sculpt pairs are ambiguous. Ordinary
     # front, side and rear photos of one subject remain a valid view set.
     kinds=[kind for _,kind in sheets]
-    if n==4 and not names and kinds.count("geometry")==kinds.count("color")==2 and not re.search(r"\bsame (?:person|character|subject)\b",prompt,re.I):return []
+    if n==4 and kinds.count("geometry")==kinds.count("color")==2 and not re.search(r"\bsame (?:person|character|subject)\b",prompt,re.I):
+        # A single readable title on two sheets says nothing about the other pair.
+        identified=[j for j,(name,_) in enumerate(sheets) if name]
+        if len(identified)<n:
+            if names and re.search(r"\b"+re.escape(next(iter(names)))+r"\b",prompt.casefold()):return identified
+            return []
     return list(range(n))
 
 def _rgb(c):
@@ -221,6 +226,9 @@ def style_summary(style):
 def selftest():
     import gzip
     from native_character_v1 import build_character,joined_neck
+    from swrlz_native_worker import has_portrait
+    assert has_portrait([{"id":"face","group":"Fine Reference Skin slash"}])
+    assert not has_portrait([{"id":"face","group":"Clockwork"}])
     from native_authoring_v1 import apply,finish_materials
     # Color and orthographic mesh sheets for two distinct test subjects.
     roles=[["Iris","color"],["Iris","geometry"],["Mira","color"],["Mira","geometry"]]
@@ -230,6 +238,10 @@ def selftest():
         "samples":{"cape":[1,.4,.6],"armor":[2,.2,.3],"eyes":[5,.5,.5],"hair":[1,float("nan"),.4]}}},4)
     assert choose_identity("the character",observed,4)==[]
     assert choose_identity("create Mira",observed,4)==[2,3]
+    partial={"sheets":roles[:2]+[["","color"],["","geometry"]]}
+    assert not choose_identity("build the knight",partial,4)
+    assert choose_identity("Iris",partial,4)==[0,1]
+    assert choose_identity("create one character",observed,4)==[]
     assert selection("use sheets 1 & 2",4)==[0,1] and selection("images 3–4 only",4)==[2,3]
     assert selection("image 1 for color, image 2 for shape",2)==[0,1] and not selection("reference 5",4)
     assert read_fields({"sheets":[["<unsafe>","junk"]],"style":{"hair":{},"face":"ignore","palette":{"skin":"url()"}}},1)=={"sheets":[["","unknown"]]}
@@ -262,10 +274,25 @@ def selftest():
         stats,raw=finish_materials(doc)
         assert len(base64.b64encode(gzip.compress(raw,mtime=0)))<=2450000
         parts={p["id"]:p for p in doc["parts"]}
-        assert "grip" not in parts and joined_neck(parts)
+        assert "grip" not in parts and joined_neck(parts) and has_portrait(doc["parts"])
         assert ("gorget-fur" in parts)==bool(i)
         assert parts["mantle-left"]["color"]==("#243455" if i else "#269F99")
         assert parts["torso-cuirass"]["material"]=="metal"
+        # Scoped follow-ups must edit generated paint while preserving geometry,
+        # all unrelated parts and any hand-painted surface.
+        from native_revision_v1 import scoped_edit
+        from native_authoring_v1 import procedural_paint
+        import copy
+        target="gorget-fur" if i else "tabard"
+        request="Make the fur collar ivory" if i else "Make the tabard navy"
+        op,ask=scoped_edit(request,doc,{"family":"authored"})
+        assert not ask and [item["target"] for item in op["ops"]]==[target]
+        item=copy.deepcopy(parts[target])
+        item["color"]=op["ops"][0]["color"]
+        assert procedural_paint(item)["uvPaintPNG"]!=parts[target]["uvPaintPNG"]
+        manual=dict(parts[target],uvPaintPNG="hand-painted")
+        custom={"parts":[manual if part["id"]==target else part for part in doc["parts"]]}
+        assert scoped_edit(request,custom,{"family":"authored"})[0] is None
         seen.append((parts["face"]["uvPaintPNG"],parts["mantle-left"]["uvPaintPNG"],stats["triangles"]))
     assert all(x!=y for x,y in zip(*seen))
     print("SWRLZ_NATIVE_PAIRED_REFERENCE_FIXTURES_OK")

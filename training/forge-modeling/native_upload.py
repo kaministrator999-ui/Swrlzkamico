@@ -121,7 +121,7 @@ const renderFeed=(()=>{
   // client has observed it, never an invented completion percentage.
   const stages={
     EXPLICIT_RENDER:"Reading the request", ROUTE:"Starting an editable model",
-    REVISION:"Working from the previous model", RESUME:"Restored the last checkpoint",
+    REVISION:"Working from the previous model", SCOPED_EDIT:"Applying the selected finish", RESUME:"Restored the last checkpoint",
     STEERING:"Direction received", REFERENCE_ANALYSIS:"Inspecting your reference",
     REFERENCE_KNOWLEDGE:"Checking proportions against the model library",
     REFERENCE_VIEWS:"Checking the reference views", INFERENCE:"Preparing the model program",
