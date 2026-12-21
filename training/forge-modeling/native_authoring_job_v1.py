@@ -285,7 +285,7 @@ def watch_native_review(rt,child,finished):
             rt.stop(child)
             return
 
-def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_images=(),reference_only=False):
+def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_images=(),reference_only=False,brief=False):
     """Review actual native captures using the local Vision service.
     Station already holds the shared CPU lease for this authoring request.
     Acquire only the separate Vision lease; never reacquire the CPU lease.
@@ -369,8 +369,8 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
                 content[0]["text"]+="\nThe first images are original references; A and B follow. Judge improvement ONLY toward those references, matching corresponding angles and geometric landmarks, not surface decoration. If either appears less faithful or comparison is uncertain, do not mark improved."
         if not reference_only:
             content[0]["text"]+="\nFor people, check hair attachment to scalp or tie only. A ponytail should hang freely, never attach to armor. Check grip against palm in several views. Avoid speculative rigging defects."
-        if limited and reference_only:
-            content[0]["text"]="Request: "+json.dumps(prompt,ensure_ascii=False)+"\n"+reference_style.compact_guide(len(images))
+        if (limited or brief) and reference_only:
+            content[0]["text"]="Request: "+json.dumps(prompt[:240] if brief else prompt,ensure_ascii=False)+"\n"+reference_style.compact_guide(len(images),brief)
         elif limited and reference_images:
             # Keep room for the images and the complete review, including when
             # the full build prompt also contains the uploaded sheet description.
@@ -387,10 +387,8 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
             content.append({"type":"text","text":image["name"][:32] if limited else image["name"]})
             content.append({"type":"image_url","image_url":{"url":image["data"]}})
         body={"model":rt.MODEL_ID,"messages":[{"role":"user","content":content}],"temperature":0.1,"max_tokens":760 if reference_only else 280,"stream":True,"response_format":{"type":"json_object"},"cache_prompt":False}
-        if limited and reference_only:
-            body.pop("response_format")
-            body["grammar"]=reference_style.compact_grammar(len(images),character=reference_character(prompt,{"observations":""}))
-            body["max_tokens"]=512
+        if (limited or brief) and reference_only:
+            body["max_tokens"]=280 if brief else 340
         req=urllib.request.Request("http://127.0.0.1:"+str(port)+"/v1/chat/completions",data=json.dumps(body).encode(),headers=rt.headers(),method="POST")
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
         start=time.monotonic();last=start;chunks=[];length=0;terminal=False
@@ -411,8 +409,9 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
                 if obj.get("error"):
                     # Never copy server error text, input data or model tokens to chat.
                     error=obj["error"]
-                    detail=str(error.get("message",""))[:500].lower() if isinstance(error,dict) else ""
+                    detail=str(error)[:500].lower()
                     code=("VISION_CONTEXT_LIMIT" if "context" in detail or "too long" in detail else
+                          "VISION_ALLOCATION_FAILED" if "alloc" in detail or "out of memory" in detail else
                           "VISION_GRAMMAR_ERROR" if "grammar" in detail else "VISION_REVIEW_FAILED")
                     raise ValueError(code)
                 for choice in obj.get("choices",[]):
@@ -1037,9 +1036,14 @@ def _reference_render_events(prompt,images,request_id="",thread_id=""):
             yield status("NATIVE_MODEL_REFERENCE_ANALYSIS","Inspecting "+str(len(batch))+" uploaded image(s) for the main subject and its visible views.")
             try:
                 return (yield from inspect_candidate_pixels(prompt,None,reference_images=batch,reference_only=True))
-            except TimeoutError:
-                yield status("NATIVE_MODEL_REFERENCE_ANALYSIS","Reference inference timed out. Retrying visual inspection once.")
-                return (yield from inspect_candidate_pixels(prompt,None,reference_images=batch,reference_only=True))
+            except (ValueError,TimeoutError) as exc:
+                if not isinstance(exc,(TimeoutError,json.JSONDecodeError)) and str(exc) not in (
+                        "VISION_CONTEXT_LIMIT","VISION_INCOMPLETE","VISION_REVIEW_FAILED","VISION_OUTPUT_BUDGET",
+                        "REFERENCE_OBSERVATION_INVALID","REFERENCE_OBSERVATION_EMPTY"):
+                    raise
+                # Retry once with the same images. Never salvage partial JSON.
+                yield status("NATIVE_MODEL_REFERENCE_ANALYSIS","Reference inspection did not finish. Retrying with a shorter description.")
+                return (yield from inspect_candidate_pixels(prompt,None,reference_images=batch,reference_only=True,brief=True))
         batch=[images[i] for i in chosen]
         observation=yield from analyze(batch)
         target=reference_style.choose_identity(prompt,observation,len(batch))
