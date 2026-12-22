@@ -257,3 +257,4 @@ jobs:
           git push origin HEAD:main
 # Release request: SE610-SE614 environment navigation and hierarchy, 2026-12-22.
 # Retry after unified framing and level navigation corrections.
+# Verify native startup lifecycle correction bf930c20.
