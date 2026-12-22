@@ -125,6 +125,31 @@ jobs:
           if ! remote "swrlz-pinned engine-check $STAGED_SHA" > "$d/smoke"; then
             echo "Candidate gate failed; safe revision-stage diagnostics:"
             grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/smoke" || true
+            mkdir -p browser-smoke-evidence
+            python3 - "$d/smoke" <<'PY'
+          import base64,io,json,sys,zipfile,hashlib,re
+          from pathlib import Path
+          rows=[s.split(' ',1)[1] for s in Path(sys.argv[1]).read_text().splitlines() if s.startswith('SWRLZ_ENGINE_QA_ZIP ')]
+          if len(rows)!=1:
+              print('No browser diagnostic archive returned by server')
+              sys.exit(0)
+          raw=base64.b64decode(rows[0],validate=True)
+          assert len(raw)<=8*1024*1024
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              info=z.getinfo('receipt.json')
+              assert info.file_size<=256*1024
+              r=json.loads(z.read(info))
+              out=Path('browser-smoke-evidence')
+              diagnostic={k:r.get(k) for k in ('ok','error','errors','missing','featureEvidence','durationMs','screenshots')}
+              (out/'failure-receipt.json').write_text(json.dumps(diagnostic,indent=2))
+              for name,digest in r.get('screenshots',{}).items():
+                  if not re.fullmatch(r'[A-Za-z0-9_-]+\.(jpg|png)',name):continue
+                  info=z.getinfo(name)
+                  if info.file_size>2*1024*1024:continue
+                  data=z.read(info)
+                  if hashlib.sha256(data).hexdigest()==digest:(out/name).write_bytes(data)
+              print('Browser failure receipt retained as workflow artifact')
+          PY
             exit 1
           fi
           mkdir -p browser-smoke-evidence
