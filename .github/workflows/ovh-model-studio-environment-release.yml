@@ -227,3 +227,4 @@ jobs:
           git commit -m 'Restore baseline after environment viewport preflight failure'
           git push origin HEAD:main
 # Release request: SE610-SE614 environment navigation and hierarchy, 2026-12-22.
+# Retry after unified framing and level navigation corrections.
