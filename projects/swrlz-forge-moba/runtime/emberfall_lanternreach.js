@@ -68,11 +68,12 @@ async function efLoadLanternreach(){
  if(playing||simulating)throw Error('Stop the active session before opening Lanternreach');
  clearAll();
  efLanternreach.prepared?.dispose();
- applyProjectMeta({name:'Emberfall · Lanternreach',template:efLanternreach.id,kind:ef194.kind,environment:'starter',arpg:{schema:'emberfall-arpg-v1',zone:'Lanternreach',exploration:true}});
+ applyProjectMeta({name:'Emberfall · Lanternreach',template:efLanternreach.id,kind:ef194.kind,environment:'spatial-workspace',environmentSettings:{showTerrain:false,showScenery:false,fogNear:400,fogFar:1000},arpg:{schema:'emberfall-arpg-v1',zone:'Lanternreach',exploration:true}});
  const town=prepared.town.root,hero=prepared.hero.root;
  markActor(town,'group',{name:'Lanternreach B08',baked:true,folder:'Lanternreach/Environment',colliderRadius:0,role:'lanternreach-town'});
  markActor(hero,'hero',{name:'Nyxen · Player',team:'blue',baked:true,folder:'Lanternreach/Player',role:'emberfall-player',colliderRadius:prepared.collision.radius});
  efLanternreach.prepared=prepared;
+ applyEnvironmentSettings();clearGroup(waterGroup);
  setProjectBackground('#111b24');
  finishTemplate('hero');ef194FrameMap(false);initializeHistory();markSaved();
  ef194Status('Lanternreach prepared · Play to explore');
@@ -101,7 +102,7 @@ function efRestoreLanternreachActor(data,prepared){
  actor.position.fromArray(data.position||[0,0,0]);
  actor.rotation.set(...(data.rotation||[0,0,0]));
  actor.scale.fromArray(data.scale||[1,1,1]);
- actor.userData.spawnPos=actor.position.clone();
+ actor.userData.spawnPos=actor.position.toArray();
  syncActorVisibility(actor);
  return actor;
 }
@@ -110,7 +111,8 @@ function efInstallLanternreachLifecycle(){
  efInstallLanternreachSerialization();
  if(efLanternreach.lifecycleInstalled)return;
  efLanternreach.lifecycleInstalled=true;
- const nativeFromData=fromData,nativeLoadProject=loadProject;
+ const nativeFromData=fromData,nativeLoadProject=loadProject,nativeGhost=applyGhostVisual;
+ applyGhostVisual=function(actor){if(actor===efLanternreach.prepared?.town.root||actor===efLanternreach.prepared?.hero.root||actor.userData?.role==='lanternreach-town'||actor.userData?.role==='emberfall-player'&&actor.children.some(c=>c.isSkinnedMesh))return;return nativeGhost(actor);};
  fromData=function(data){
   if(data?.nativeAsset?.schema!==efLanternreachRefs.schema)return nativeFromData(data);
   if(!efLanternreach.prepared)throw Error('Preload Lanternreach before restoring actors');
@@ -124,9 +126,12 @@ function efInstallLanternreachLifecycle(){
    if(!efLanternreach.prepared)throw Error('Use Lanternreach asynchronous project open before restoring this project');
   }
   const result=nativeLoadProject(project,options);
+  if(refs.length){applyEnvironmentSettings();clearGroup(waterGroup);}
   if(!refs.length&&efLanternreach.prepared){efLanternreach.prepared.dispose();efLanternreach.prepared=null;}
   return result;
  };
+ const fileInput=document.getElementById('fileInput');
+ if(fileInput){const previousHandler=fileInput.onchange;fileInput.onchange=async function(event){const file=this.files?.[0];if(!file)return;let project;try{project=JSON.parse(await file.text());}catch(e){return previousHandler?.call(this,event);}if(!project?.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema))return previousHandler?.call(this,event);try{await window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project);markSaved();toast('Lanternreach loaded.');}catch(e){alert(e.message);}finally{this.value='';}};}
  window.SWYRL_ENGINE_LANTERNREACH_PROJECT=Object.freeze({
   open:async(project,options={})=>{
    if(playing||simulating||efLanternreach.busy)throw Error('Stop the active session before opening Lanternreach');
