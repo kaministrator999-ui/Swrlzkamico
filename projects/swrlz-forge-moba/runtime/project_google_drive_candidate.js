@@ -7,6 +7,45 @@
  const provider=createProvider((...args)=>fetch(...args),()=>Date.now()<expires?token:'');
  // Narrow authorized archive bridge: never exposes the OAuth token.
  window.SWYRL_ENGINE_DRIVE_ARCHIVES=Object.freeze({read:async(id,onProgress)=>{const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.readArchive(id,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');return result;}});
+ // Pinned town package: sequential bounded extraction.
+ window.SWYRL_ENGINE_LANTERNREACH_ASSETS=Object.freeze({open:async(onProgress)=>{
+  const result=await window.SWYRL_ENGINE_DRIVE_ARCHIVES.read('13oshYBaGPNeMAq1SGtEmdPA6nTwx9WXY',onProgress);
+  const bytes=result.bytes, view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!=='bc0018a5689c99bf43da9ed3933cee34e1d973f3d315ae233122ccf2df96e4e3')throw Error('Unexpected Lanternreach package revision.');
+  const u16=p=>view.getUint16(p,true),u32=p=>view.getUint32(p,true);
+  let end=-1;for(let p=bytes.length-22;p>=Math.max(0,bytes.length-65557);p--){if(u32(p)===0x06054b50&&p+22+u16(p+20)===bytes.length){end=p;break;}}
+  if(end<0||u16(end+4)||u16(end+6)||u16(end+8)!==2||u16(end+10)!==2)throw Error('Unsupported town ZIP directory.');
+  const expected=new Map([['Act-I-Lanternreach-B08.json',95827523],['Nyxen-R04-Waist-Flow-Main.json',21131719]]);
+  const entries=new Map();let p=u32(end+16);const directoryEnd=p+u32(end+12);
+  if(directoryEnd!==end)throw Error('Invalid ZIP directory bounds.');
+  for(let i=0;i<2;i++){
+   if(p+46>directoryEnd||u32(p)!==0x02014b50)throw Error('Invalid ZIP entry.');
+   const flags=u16(p+8),method=u16(p+10),packed=u32(p+20),size=u32(p+24),nl=u16(p+28),extra=u16(p+30),comment=u16(p+32),local=u32(p+42);
+   if(p+46+nl+extra+comment>directoryEnd)throw Error('Invalid ZIP name bounds.');
+   const name=new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(p+46,p+46+nl));
+   if(!expected.has(name)||entries.has(name)||size!==expected.get(name)||(flags&1)||![0,8].includes(method)||local+30>u32(end+16)||u32(local)!==0x04034b50)throw Error('Unexpected ZIP member.');
+   const start=local+30+u16(local+26)+u16(local+28);
+   if(start+packed>u32(end+16))throw Error('Invalid ZIP payload bounds.');
+   entries.set(name,{start,packed,size,method});p+=46+nl+extra+comment;
+  }
+  if(p!==directoryEnd)throw Error('Unexpected ZIP directory data.');
+  let busy=false;
+  return Object.freeze({names:[...entries.keys()],readModel:async(name)=>{
+   if(busy)throw Error('Read one town asset at a time.');
+   const e=entries.get(name);if(!e)throw Error('Unknown town asset.');
+   busy=true;try{
+    const blob=new Blob([bytes.subarray(e.start,e.start+e.packed)]);
+    const stream=e.method===8?blob.stream().pipeThrough(new DecompressionStream('deflate-raw')):blob.stream();
+    const reader=stream.getReader(),out=new Uint8Array(e.size);let offset=0;
+    try{for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.byteLength>out.length)throw Error('Expanded asset exceeds expected size.');out.set(value,offset);offset+=value.byteLength;}}catch(err){await reader.cancel().catch(()=>{});throw err;}finally{reader.releaseLock();}
+    if(offset!==e.size)throw Error('Expanded asset size mismatch.');
+    const model=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(out));
+    if(model.schema!=='swyrl-model-atelier-v1'||model.parts?.length!==(name.startsWith('Act-I')?1193:1)||(!name.startsWith('Act-I')&&!model.rigging))throw Error('Invalid town native model.');
+    return model;
+   }finally{busy=false;}
+  }});
+ }});
  const ws=()=>window.SWYRL_ENGINE_WORKSPACES;
  const native=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
  const validate=m=>window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(m)===true && window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate?.(m)===true;
