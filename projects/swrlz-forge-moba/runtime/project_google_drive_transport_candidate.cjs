@@ -86,5 +86,19 @@ module.exports = function createDriveProvider(fetcher, getToken) {
   if(!eligible(saved)||Number(saved.size)!==bytes.length||saved.sha256Checksum?.toLowerCase()!==hash)throw Error('Drive did not confirm the saved bytes. Refresh before creating another copy.');
   return saved;
  }
- return Object.freeze({list,meta,read,saveCopy,parseModel,eligible,organize});
+ async function readArchive(id,onProgress=()=>{}){
+  const before=await meta(id),size=Number(before.size),limit=64*1024*1024;
+  if(before.trashed||before.capabilities?.canDownload===false||!/\.zip$/i.test(before.name)||!Number.isSafeInteger(size)||size<=0||size>limit||!before.version||! /^[a-f0-9]{64}$/i.test(before.sha256Checksum||''))throw Error('Expected a downloadable checksum-verified ZIP up to 64 MiB.');
+  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
+  if(!response.body?.getReader)throw Error('Streaming Drive downloads unavailable.');
+  const reader=response.body.getReader(),bytes=new Uint8Array(size);let offset=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.byteLength>size)throw Error('Archive exceeds declared size.');bytes.set(value,offset);offset+=value.byteLength;onProgress({phase:'download',loaded:offset,total:size});}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  const after=await meta(id);
+  if(offset!==size||after.version!==before.version||after.size!==before.size||after.sha256Checksum!==before.sha256Checksum)throw Error('Archive changed during download.');
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!==before.sha256Checksum.toLowerCase())throw Error('Archive checksum mismatch.');
+  return {bytes,metadata:after};
+ }
+ return Object.freeze({list,meta,read,readArchive,saveCopy,parseModel,eligible,organize});
 };
