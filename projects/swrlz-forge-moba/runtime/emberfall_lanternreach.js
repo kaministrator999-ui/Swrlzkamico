@@ -12,6 +12,12 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  onProgress('Preparing Nyxen');
  const character=await archive.readModel('Nyxen-R04-Waist-Flow-Main.json');
  hero=efNativeActorVisual(THREE,character);
+ onProgress('Preparing Nyxen textures');
+ const heroTextures=await hero.loadTextures(32*1024*1024);
+ onProgress('Preparing town textures');
+ const townTextures=await town.loadTextures(64*1024*1024);
+ if(heroTextures.failed||townTextures.failed)onProgress('Some textures could not be decoded; geometry retained');
+
  onProgress('Preparing authored collision');
  const collision=efBuildCollision(THREE,await loadCollision('1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl'));
  const y=collision.floor(0,150,0);
@@ -25,7 +31,7 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  const clip=speed<.05?'idle':speed<3.5?'walk':speed<6.3?'run':'run_sprint';
  hero.animate(clip,dt);return speed;
  }
- return {root,town,hero,collision,update,dispose(){hero.dispose();town.dispose();root.removeFromParent();}};
+ return {root,town,hero,collision,update,textureReport:{hero:heroTextures,town:townTextures},dispose(){hero.dispose();town.dispose();root.removeFromParent();}};
  }catch(e){hero?.dispose();town?.dispose();throw e;}
 }
 
