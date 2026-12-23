@@ -36,6 +36,29 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
 }
 
 const efLanternreach={id:'emberfall-lanternreach',prepared:null,busy:false};
+const efLanternreachRefs=Object.freeze({
+ schema:'swyrl-lanternreach-assets-v1',
+ archive:'13oshYBaGPNeMAq1SGtEmdPA6nTwx9WXY',
+ sha256:'bc0018a5689c99bf43da9ed3933cee34e1d973f3d315ae233122ccf2df96e4e3',
+ town:'Act-I-Lanternreach-B08.json',
+ character:'Nyxen-R04-Waist-Flow-Main.json',
+ collision:'1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl'
+});
+function efLanternreachActorReference(actor){
+ const role=actor?.userData?.role;
+ if(role==='lanternreach-town')return {...efLanternreachRefs,asset:'town'};
+ if(role==='emberfall-player'&&actor===efLanternreach.prepared?.hero.root)return {...efLanternreachRefs,asset:'character'};
+ return null;
+}
+function efLanternreachValidateReference(ref){
+ return !!ref&&['town','character'].includes(ref.asset)&&Object.entries(efLanternreachRefs).every(([key,value])=>ref[key]===value);
+}
+async function efLanternreachPreload(records){
+ const refs=records.filter(d=>d.nativeAsset?.schema===efLanternreachRefs.schema);
+ if(refs.length!==2||!refs.every(d=>efLanternreachValidateReference(d.nativeAsset))||new Set(refs.map(d=>d.nativeAsset.asset)).size!==2)throw Error('Invalid Lanternreach saved asset references');
+ return efPrepareLanternreach(THREE,{onProgress:p=>ef194Status(typeof p==='string'?p:'Restoring Lanternreach assets…')});
+}
+
 async function efLoadLanternreach(){
  if(efLanternreach.busy||playing||simulating)return false;
  efLanternreach.busy=true;
