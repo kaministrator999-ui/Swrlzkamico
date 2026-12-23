@@ -47,6 +47,7 @@ def apply(html):
     # and independent project factory. Direct ?project= and user-saved defaults
     # both reach this same native starter builder.
     hook="""
+efInstallLanternreachLifecycle();
 const ef194NativeTemplate=createProjectFromTemplate;
 createProjectFromTemplate=function(template,force=false){
  if(template===efLanternreach.id){
