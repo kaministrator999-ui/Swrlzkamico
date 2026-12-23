@@ -11,6 +11,18 @@ def patch(source):
     for old,new in CHANGES:
         if source.count(old)!=1: raise RuntimeError('Unexpected source anchor: '+old[:100])
         source=source.replace(old,new,1)
+    # Reuse the exact, receipt-verified offline Three.js module without expanding
+    # the installed server's fixed asset allowlist.
+    import base64
+    vendor=Path(__file__).resolve().parents[1]/'training/forge-modeling/native_three_vendor.mjs'
+    receipt=json.loads(vendor.with_suffix('.json').read_text())
+    data=vendor.read_bytes()
+    assert receipt['version']=='0.169.0' and len(data)==receipt['bytes']
+    assert hashlib.sha256(data).hexdigest()==receipt['sha256']
+    old='THREE=await import("https://cdn.jsdelivr.net/npm/three@0.169.0/+esm");({OrbitControls}=await import("https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js/+esm"));({TransformControls}=await import("https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/TransformControls.js/+esm"))'
+    new='THREE=await import("data:text/javascript;base64,'+base64.b64encode(data).decode('ascii')+'");({OrbitControls,TransformControls}=THREE)'
+    assert source.count(old)==1, 'Unexpected renderer startup imports'
+    source=source.replace(old,new,1)
     return source
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--source',default=BASE);p.add_argument('--output',required=True);a=p.parse_args()
