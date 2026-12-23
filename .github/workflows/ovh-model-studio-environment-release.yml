@@ -140,7 +140,7 @@ jobs:
               assert info.file_size<=256*1024
               r=json.loads(z.read(info))
               out=Path('browser-smoke-evidence')
-              diagnostic={k:r.get(k) for k in ('ok','error','errors','missing','featureEvidence','durationMs','screenshots')}
+              diagnostic={k:r.get(k) for k in ('ok','error','errors','missing','featureEvidence','durationMs','screenshots','startupReadiness','blockedRequests','consoleErrors')}
               (out/'failure-receipt.json').write_text(json.dumps(diagnostic,indent=2))
               for name,digest in r.get('screenshots',{}).items():
                   if not re.fullmatch(r'[A-Za-z0-9_-]+\.(jpg|png)',name):continue
@@ -258,3 +258,5 @@ jobs:
 # Release request: SE610-SE614 environment navigation and hierarchy, 2026-12-22.
 # Retry after unified framing and level navigation corrections.
 # Verify native startup lifecycle correction bf930c20.
+
+# Verify offline Three.js 169 candidate with existing restricted browser gate.
