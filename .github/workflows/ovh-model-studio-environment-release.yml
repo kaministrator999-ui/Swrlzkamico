@@ -277,3 +277,5 @@ jobs:
 # Verify floating environment viewport controls before publication.
 
 # Verify mobile dock repositioning above native camera rail.
+
+# Verify SE616 saved-workspace lifecycle reconciliation 932fd8b6.
