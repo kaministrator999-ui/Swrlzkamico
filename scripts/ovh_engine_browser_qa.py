@@ -206,7 +206,7 @@ def main():
                 assets[rel]=data
     def read(rel):
         return assets[rel] if rel in assets else load_file(LIVE,rel)
-    errors=[]; missing=[]; shots={}; served={}; result={'mode':mode,'executionHost':socket.gethostname(),'browserExecutable':CHROMIUM,'origin':ORIGIN,'transport':'server filesystem through isolated browser routes; not authenticated HTTP','accountIntegrationVerified':False,'sandbox':True}
+    errors=[]; missing=[]; blocked=[]; console_errors=[]; shots={}; served={}; result={'mode':mode,'executionHost':socket.gethostname(),'browserExecutable':CHROMIUM,'origin':ORIGIN,'transport':'server filesystem through isolated browser routes; not authenticated HTTP','accountIntegrationVerified':False,'sandbox':True}
     result.update(profile=profile,viewport=viewport,deviceScaleFactor=1,isMobile=mobile,hasTouch=mobile)
     if plan is not None:result.update(evidenceSchema=PLAN_SCHEMA,planName=plan['name'],planSha256=plan_digest(plan),featureEvidence=[],visualApproval=False)
     start=time.monotonic()
@@ -218,6 +218,7 @@ def main():
         def route(r):
             u=urlsplit(r.request.url)
             if u.scheme+'://'+u.netloc!=ORIGIN or r.request.method!='GET':
+                if len(blocked)<40:blocked.append({'origin':u.scheme+'://'+u.netloc,'method':r.request.method,'resourceType':r.request.resource_type})
                 r.abort();return
             rel=unquote(u.path).lstrip('/') or 'index.html'
             if not re.fullmatch(r'[A-Za-z0-9_. /§-]+',rel) or '..' in rel.split('/') or rel.startswith('.'):
@@ -232,6 +233,9 @@ def main():
         context.route_web_socket('**/*',lambda ws:ws.close())
         page=context.new_page()
         page.on('pageerror',lambda e:errors.append(str(e)[:500]))
+        page.on('console',lambda m:console_errors.append(m.text[:500]) if m.type=='error' and len(console_errors)<20 else None)
+        def readiness():
+            return page.evaluate("""()=>({build:!!window.SWRLZ_FORGE_BUILD?.version,uv:!!window.SWYRL_ENGINE_UV_UNWRAP,startupInterface:!!window.SWYRL_ENGINE_STARTUP_476, startupReady:(()=>{try{return !!window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready}catch{return false}})(),editorReady:document.documentElement.classList.contains('se127-editor-ready'),gateHidden:document.getElementById('se476StartupGate')?.hidden===true})""")
         page.on('popup',lambda p:p.close())
         forge_mode=b'candidate-15-model-forge-native-roundtrip' in read('modeler.html')
         def handle_dialog(d):
@@ -302,6 +306,8 @@ def main():
                     result.update(ok=True,realStarterCard=True,sceneSha256=scene_hash,labels=labels)
         except Exception as e:
             result.update(ok=False,error=str(e)[:1000])
+            try:result['startupReadiness']=readiness()
+            except Exception:pass
             if plan is not None:
                 failure={'feature':'session-startup','status':'FAILED','reason':str(e)[:700],'screenshot':None,'captureError':None,'visualReview':'PENDING'}
                 try:failure['screenshot']=shot('00-FAILED-session-startup')
@@ -311,8 +317,11 @@ def main():
                 try:shot('failure')
                 except Exception:pass
         finally:
+            if 'startupReadiness' not in result:
+                try:result['startupReadiness']=readiness()
+                except Exception:pass
             context.close();browser.close()
-    result.update(errors=errors[:20],missing=missing[:30],served=served,durationMs=round((time.monotonic()-start)*1000),screenshots={k:sha(v) for k,v in shots.items()})
+    result.update(errors=errors[:20],missing=missing[:30],blockedRequests=blocked,consoleErrors=console_errors,served=served,durationMs=round((time.monotonic()-start)*1000),screenshots={k:sha(v) for k,v in shots.items()})
     out=io.BytesIO()
     with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
         z.writestr('receipt.json',json.dumps(result,indent=2))
