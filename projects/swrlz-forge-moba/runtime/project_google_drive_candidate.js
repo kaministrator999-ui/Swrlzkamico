@@ -8,7 +8,7 @@
  // Narrow authorized archive bridge: never exposes the OAuth token.
  window.SWYRL_ENGINE_DRIVE_ARCHIVES=Object.freeze({read:async(id,onProgress)=>{const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.readArchive(id,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');return result;}});
  // Pinned town package: sequential bounded extraction.
- window.SWYRL_ENGINE_LANTERNREACH_ASSETS=Object.freeze({open:async(onProgress)=>{
+ window.SWYRL_ENGINE_LANTERNREACH_ASSETS=Object.freeze({loadCollision:async(id,onProgress)=>{if(id!=='1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl')throw Error('Unexpected collision asset');const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.read(id,d=>d?.schema==='swyrl-model-atelier-v1'&&Array.isArray(d.parts)&&d.parts.length===119&&!!d.gameplayLayout?.walkability,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');if(Number(result.metadata.size)!==2483982)throw Error('Unexpected collision revision size');return result.model;},open:async(onProgress)=>{
   const result=await window.SWYRL_ENGINE_DRIVE_ARCHIVES.read('13oshYBaGPNeMAq1SGtEmdPA6nTwx9WXY',onProgress);
   const bytes=result.bytes, view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
