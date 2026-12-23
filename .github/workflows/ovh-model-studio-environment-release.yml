@@ -160,7 +160,19 @@ jobs:
           assert len(rows)==1,'Missing actual starter smoke evidence'
           raw=base64.b64decode(rows[0],validate=True);assert len(raw)<=8*1024*1024
           with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              r=json.loads(z.read('receipt.json'))
+              info=z.getinfo('receipt.json')
+              assert info.file_size<=256*1024
+              r=json.loads(z.read(info))
+              out=Path('browser-smoke-evidence')
+              (out/'receipt.json').write_text(json.dumps(r,indent=2))
+              import re
+              for name,digest in r.get('screenshots',{}).items():
+                  if not re.fullmatch(r'[A-Za-z0-9_-]+\.(jpg|png)',name):continue
+                  info=z.getinfo(name)
+                  if info.file_size>2*1024*1024:continue
+                  data=z.read(info)
+                  if hashlib.sha256(data).hexdigest()==digest:(out/name).write_bytes(data)
+              print('Browser feature results:',json.dumps(r.get('featureEvidence',[]))[:12000],flush=True)
               m=json.loads(Path('.deploy/engine-runtime/payload/manifest.json').read_text())
               assert r['ok'] and r['sandbox'] and r['mode']=='candidate' and r['realStarterCard'] and not r['errors'] and not r['missing']
               assert r['profile']=='mobile' and r['planName']=='runtime-release-smoke'
@@ -168,7 +180,7 @@ jobs:
               assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
               assert r['planSha256']==hashlib.sha256(json.dumps(m['capturePlan'],sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
               assert [x['feature'] for x in r['featureEvidence']]==['native-model-open','explore-controls']
-              assert all(x['status']=='SUCCESS' and x['screenshot'] in r['screenshots'] for x in r['featureEvidence'])
+              assert all(x['status']=='SUCCESS' and x['screenshot'] in r['screenshots'] for x in r['featureEvidence']), 'Required viewport feature failed; see retained receipt'
               for name,digest in r['screenshots'].items():
                   assert name in ('starter-library.jpg','01-SUCCESS-native-model-open.jpg','02-SUCCESS-explore-controls.jpg')
                   data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
