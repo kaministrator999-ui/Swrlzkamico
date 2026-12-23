@@ -24,7 +24,22 @@ function efNativeActorVisual(THREE, document) {
  if(rig){skeleton=new THREE.Skeleton(rig.bones.map(b=>bones.get(b.id)));skeleton.calculateInverses();for(const mesh of root.children)if(mesh.isSkinnedMesh)mesh.bind(skeleton,mesh.matrixWorld.clone());}
  const pose=values=>{for(const [id,bone] of bones)bone.rotation.set(...(values?.[id]||[0,0,0]));root.updateMatrixWorld(true);skeleton?.update();};
  if(rig)pose(rig.pose);
- return {root,pose,clips:rig?.clips||{},dispose};
+ let active='',elapsed=0;
+ function animate(name,dt){
+  const clip=rig?.clips?.[name];if(!clip)return false;
+  const frames=clip.timeline;if(!Array.isArray(frames)||!frames.length)return false;
+  // Accept only explicit time/pose keyframes; fail visibly for unknown formats.
+  if(!frames.every(f=>Number.isFinite(f.time)&&f.pose&&typeof f.pose==='object'))return false;
+  if(active!==name){active=name;elapsed=0;}
+  elapsed+=Math.max(0,dt);const duration=Number(clip.duration)||frames[frames.length-1].time;
+  const time=duration>0?(clip.loop?elapsed%duration:Math.min(elapsed,duration)):0;
+  let right=frames.findIndex(f=>f.time>=time);if(right<0)right=frames.length-1;
+  const b=frames[right],a=frames[Math.max(0,right-1)],w=b.time>a.time?Math.max(0,Math.min(1,(time-a.time)/(b.time-a.time))):0;
+  const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),ea=new THREE.Euler(),eb=new THREE.Euler();
+  for(const [id,bone] of bones){ea.set(...(a.pose[id]||[0,0,0]));eb.set(...(b.pose[id]||[0,0,0]));qa.setFromEuler(ea);qb.setFromEuler(eb);bone.quaternion.copy(qa.slerp(qb,w));}
+  root.updateMatrixWorld(true);skeleton?.update();return true;
+ }
+ return {root,pose,animate,clips:rig?.clips||{},dispose};
  }catch(e){dispose();throw e;}
  function dispose(){root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});skeleton?.dispose();for(const t of textures.values())t.dispose();}
 }
