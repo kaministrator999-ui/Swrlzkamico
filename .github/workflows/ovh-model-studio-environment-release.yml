@@ -84,7 +84,7 @@ jobs:
           u=Path('.deploy/engine-uv/payload')
           m=json.loads((r/'manifest.json').read_text())
           assert m['qaOnly'] and not m['environmentViewport']['visualApproval']
-          m['capturePlan']={'schema':'swrlz-browser-capture-plan-v1','name':'runtime-release-smoke','fixture':'clean-topology-humanoid','steps':[{'name':'native-model-open','actions':[{'op':'visible','selector':'#seModelWheelLaunch'},{'op':'visible','selector':'[data-se615-dock]'},{'op':'visible','selector':'[data-se611-fog]'},{'op':'visible','selector':'[data-se615-frame]'}]},{'name':'explore-controls','actions':[{'op':'visible','selector':'[data-se612-nav]'},{'op':'click','selector':'[data-se612-nav] > summary'},{'op':'visible','selector':'[data-joystick]'}]}]}
+          m['capturePlan']={'schema':'swrlz-browser-capture-plan-v1','name':'runtime-release-smoke','fixture':'clean-topology-humanoid','steps':[{'name':'native-model-open','actions':[{'op':'visible','selector':'#seModelWheelLaunch'},{'op':'visible','selector':'[data-se615-dock]'},{'op':'visible','selector':'[data-se611-fog]'},{'op':'visible','selector':'[data-se615-frame]'}]},{'name':'explore-controls','actions':[{'op':'visible','selector':'[data-se612-nav]'},{'op':'click','selector':'[data-se612-nav] > summary'},{'op':'visible','selector':'[data-joystick]'}]},{'name':'fog-off','actions':[{'op':'click','selector':'[data-se612-nav] > summary'},{'op':'click_if_visible','selector':'[data-se611-fog][aria-pressed="true"]'},{'op':'attribute','selector':'[data-se611-fog]','attribute':'aria-pressed','value':'false'}]},{'name':'fog-on','actions':[{'op':'click','selector':'[data-se611-fog]'},{'op':'attribute','selector':'[data-se611-fog]','attribute':'aria-pressed','value':'true'}]}]}
           (r/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
           p=u/'manifest.json';uv=json.loads(p.read_text())
           uv['assets']={**uv['assets'],**uv.pop('unchangedAssets',{})}
@@ -179,10 +179,10 @@ jobs:
               assert r['sceneSha256']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
               assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
               assert r['planSha256']==hashlib.sha256(json.dumps(m['capturePlan'],sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()).hexdigest()
-              assert [x['feature'] for x in r['featureEvidence']]==['native-model-open','explore-controls']
+              assert [x['feature'] for x in r['featureEvidence']]==['native-model-open','explore-controls','fog-off','fog-on']
               assert all(x['status']=='SUCCESS' and x['screenshot'] in r['screenshots'] for x in r['featureEvidence']), 'Required viewport feature failed; see retained receipt'
               for name,digest in r['screenshots'].items():
-                  assert name in ('starter-library.jpg','01-SUCCESS-native-model-open.jpg','02-SUCCESS-explore-controls.jpg')
+                  assert name in ('starter-library.jpg','01-SUCCESS-native-model-open.jpg','02-SUCCESS-explore-controls.jpg','03-SUCCESS-fog-off.jpg','04-SUCCESS-fog-on.jpg')
                   data=z.read(name);assert hashlib.sha256(data).hexdigest()==digest
                   (Path('browser-smoke-evidence')/name).write_bytes(data)
               (Path('browser-smoke-evidence')/'receipt.json').write_text(json.dumps(r,indent=2))
