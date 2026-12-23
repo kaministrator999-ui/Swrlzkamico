@@ -18,8 +18,36 @@ def vision_preflight_mode(info,available_bytes,gib):
         if available_bytes>=int(3.5*gib):return "deferred-capacity"
     return None
 
+def wait_for_reference_capacity(read,minimum,*,sleep,samples=12):
+    """Reject a persistent cold-start shortfall before touching the installed chat.
+
+    A verified resident follows the existing warm branch. The normal startup
+    guards, per-request admission and live pixel checks still run afterwards.
+    """
+    stable=0
+    if samples<2:raise ValueError("Two or more capacity samples required")
+    for n in range(samples):
+        free,warm=read()
+        needed=int(3.5*1024**3) if warm else minimum
+        stable=stable+1 if free>=needed else 0
+        if stable==2:break
+        if n+1<samples:sleep(2)
+    return {"case":"reference-capacity","availableMiB":free//1024**2,
+            "requiredMiB":needed//1024**2,"residentReady":warm,
+            "samples":n+1,"admitted":stable>=2}
+
+
 def check_vision_preflight():
     gib=1024**3
+    initial=4496*1024**2
+    for values,warm,expected in (([initial-1]*3,False,False),
+                                 ([initial,initial-1,initial],False,False),
+                                 ([initial-1,initial,initial],False,True),
+                                 ([int(3.5*gib)]*2,True,True)):
+        it=iter(values)
+        result=wait_for_reference_capacity(lambda:(next(it),warm),initial,
+                                           sleep=lambda _:None,samples=len(values))
+        assert result["admitted"] is expected and result["samples"]==len(values)
     cold={"weightsReady":True,"unhealthy":False,"residentReady":False,
           "readyMarker":False,"stage":"waiting_for_capacity"}
     assert vision_preflight_mode(cold,int(7.077*gib),gib)=="cold-eligible"

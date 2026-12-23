@@ -1413,6 +1413,23 @@ def deploy_native_worker(rev):
     for p,data in updates.items():
         if p.is_symlink():raise RuntimeError("Unexpected native worker symlink")
         if p.suffix==".py":compile(data,str(p),"exec")
+    # Reference changes require a real Vision comparison after capture.
+    # When it cannot even start, preserve the deployed UI and all active jobs.
+    if any(updates[p]!=originals[p] for p in (PREVIEW/"native_reference_v1.py",vision_runtime)):
+        import inspect
+        from native_vision_preflight import wait_for_reference_capacity
+        candidate=runpy.run_path(str(SOURCE/"scripts/ovh_vision_runtime.py"))
+        minimum=int(candidate["PAGED_REVIEW_GIB"]*candidate["GIB"])
+        capacity_script=inspect.getsource(wait_for_reference_capacity)+"""
+import json,sys,time
+import swrlz_vision_runtime as rt
+result=wait_for_reference_capacity(lambda:(rt.available(),rt.resident_pid() is not None),
+                                   int(sys.argv[1]),sleep=time.sleep)
+print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(result),file=sys.stderr,flush=True)
+if not result["admitted"]:
+    sys.exit("Insufficient memory for reference review. No preview files changed. Retry when capacity is available.")
+"""
+        subprocess.run([PYTHON,"-B","-c",capacity_script,str(minimum)],cwd=PREVIEW,check=True,timeout=65)
     changed=[]
     try:
         for p,data in updates.items():
