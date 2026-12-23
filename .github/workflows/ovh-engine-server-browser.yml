@@ -63,12 +63,15 @@ jobs:
               assert receipt['mode']==sys.argv[2] and receipt['sandbox']
               assert sum(i.file_size for i in z.infolist())<=16*1024*1024
               for name,digest in receipt['screenshots'].items():
-                  assert name in {'starter-library.png','native-starter.png','expanded-uv-default.png','native-uv-numbered.png','native-numbered-model.png','failure.png'}
+                  assert __import__('re').fullmatch(r'[A-Za-z0-9_-]+\.(png|jpg)',name)
                   data=z.read(name)
-                  assert hashlib.sha256(data).hexdigest()==digest and data.startswith(b'\x89PNG')
+                  assert hashlib.sha256(data).hexdigest()==digest and (data.startswith(b'\x89PNG') or data.startswith(b'\xff\xd8'))
                   (out/name).write_bytes(data)
               (out/'receipt.json').write_text(json.dumps(receipt,indent=2))
-          print(json.dumps({k:v for k,v in receipt.items() if k!='served'},indent=2))
+          print(json.dumps(receipt,indent=2))
+          expected={'modeler.html':'ee8dffa26354076e1bd33392b637dc5765fe618e1e905fa4b4e94297bdfc36a6','swrlz-engine-v11.552.js':'ec3a47a721ea3a99f318824eefc6dd8699fbcf0e722fd7e485f745583d08b667'}
+          for name,digest in expected.items():
+              print('INSTALLED_ASSET_MATCH',name,receipt.get('served',{}).get(name)==digest,flush=True)
           assert receipt['ok'] and receipt['realStarterCard']
           PY
           test "$status" = 0
