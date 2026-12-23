@@ -1,0 +1,25 @@
+name: OVH Owner Control Source Validation
+on:
+  pull_request:
+    paths:
+      - 'hosting/slot-8445/**'
+      - 'tests/test_ovh_owner_control.py'
+      - '.github/workflows/ovh-owner-control-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate owner restart source and tests
+        run: |
+          python -m py_compile hosting/slot-8445/service_control.py hosting/slot-8445/telemetry.py
+          python -m unittest discover -s tests -p 'test_ovh_owner_control.py' -v
+      - name: Validate dashboard JavaScript
+        run: node --check hosting/slot-8445/dashboard.js
