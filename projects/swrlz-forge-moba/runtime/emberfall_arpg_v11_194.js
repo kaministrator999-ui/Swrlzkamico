@@ -101,7 +101,7 @@ function ef194Start(){
  if(ef194.session)return true;
  const hero=ef194Actor('emberfall-player');
  const foes=actors.filter(a=>['emberfall-enemy','emberfall-boss'].includes(a.userData.role));
- if(!hero||foes.length<2){ef194Status('Emberfall needs its Player and Enemy actors.');return false;}
+ if(!hero||(!currentProject?.arpg?.exploration&&foes.length<2)){ef194Status('Emberfall needs its Player and Enemy actors.');return false;}
  const group=new THREE.Group();group.name='Emberfall · transient Play visuals';scene.add(group);
  const pet=ef194CombatObject(0x75e4fa,.30);pet.name='Wayfarer Lantern · companion';
  group.add(pet);
@@ -114,7 +114,7 @@ function ef194Start(){
   hero,monsters,group,pet,vfx:[],loot:[],inventory:[],hp:115,maxHp:115,
   mana:65,maxMana:65,potions:3,level:1,xp:0,xpNeeded:50,
   skillPoints:0,skills:{slash:1,bolt:1,nova:1},attackBonus:0,armor:0,
-  gold:0,kills:0,quest:'Defeat the Cinder Warden',complete:false,dead:false,
+  gold:0,kills:0,quest:currentProject?.arpg?.exploration?'Explore the town':'Defeat the Cinder Warden',complete:false,dead:false,
   target:null,attackTarget:null,cooldowns:{slash:0,bolt:0,nova:0,pet:0},
   look:new THREE.Vector3(0,0,-1),cameraDistance:1.0,lastDamage:0,time:0
  };
@@ -233,11 +233,10 @@ function ef194SkillUp(id){
 function ef194MoveCamera(immediate=false){
  const s=ef194.session;if(!s)return;
  const p=ef194HeroPosition(s),d=23*s.cameraDistance;
- const desired=new THREE.Vector3(p.x+d*.77,19*s.cameraDistance,p.z+d);
- if(immediate)perspectiveCamera.position.copy(desired);
- else perspectiveCamera.position.lerp(desired,.12);
+ const desired=new THREE.Vector3(p.x+d*.77,p.y+19*s.cameraDistance,p.z+d);
+ perspectiveCamera.position.copy(desired);
  perspectiveCamera.fov=48;
- perspectiveCamera.lookAt(p.x,0.5,p.z);perspectiveCamera.updateProjectionMatrix();
+ perspectiveCamera.lookAt(p.x,p.y+.5,p.z);perspectiveCamera.updateProjectionMatrix();
  perspectiveCamera.updateMatrixWorld(true);
 }
 function ef194PointerPoint(event){
@@ -264,6 +263,25 @@ function ef194SelectPoint(p,button=0){
   THREE.MathUtils.clamp(p.z,-20.5,20.5));}
  return true;
 }
+function ef194StickInput(){
+ const xr=renderer.xr?.getSession?.();
+ let x=ef194.stick?.x||0,y=ef194.stick?.y||0;
+ if(xr){const left=Array.from(xr.inputSources||[]).find(i=>i.handedness==='left'&&i.gamepad);const a=left?.gamepad?.axes||[];x=a.length>=4?a[2]:a[0]||0;y=a.length>=4?a[3]:a[1]||0;}
+ const m=Math.hypot(x,y);if(m<.15)return null;
+ const strength=Math.min(1,(m-.15)/.85),n=strength/m;
+ return {x:(x*.792+y*.610)*n,z:(-x*.610+y*.792)*n};
+}
+function ef194InstallStick(hud){
+ const pad=document.createElement('div');pad.id='ef194MoveStick';pad.setAttribute('aria-label','Movement joystick');
+ pad.style.cssText='position:absolute;bottom:64px;left:18px;width:112px;height:112px;border-radius:50%;background:#17212c99;border:2px solid #b5c5d8aa;touch-action:none;pointer-events:auto;z-index:5';
+ const knob=document.createElement('div');knob.style.cssText='position:absolute;left:36px;top:36px;width:36px;height:36px;border-radius:50%;background:#c8d4dfbb;pointer-events:none';pad.appendChild(knob);hud.appendChild(pad);
+ let pointer=null;const reset=()=>{pointer=null;ef194.stick=null;knob.style.transform='';};
+ const move=e=>{if(e.pointerId!==pointer)return;const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width*.35),y=(e.clientY-r.top-r.height/2)/(r.height*.35);const m=Math.max(1,Math.hypot(x,y));x/=m;y/=m;ef194.stick={x,y};knob.style.transform='translate('+x*36+'px,'+y*36+'px)';e.preventDefault();e.stopPropagation();};
+ pad.addEventListener('pointerdown',e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e);});pad.addEventListener('pointermove',move);
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{if(e.pointerId===pointer)reset();});
+ window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
+ ef194.resetStick=reset;
+}
 function ef194Update(dt){
  const s=ef194.session;if(!s||paused)return;
  dt=Math.max(0,Math.min(.05,Number(dt)||0));s.time+=dt;
@@ -274,6 +292,8 @@ function ef194Update(dt){
    (ef194.down.has('a')||ef194.down.has('arrowleft')?1:0);
   let dz=(ef194.down.has('s')||ef194.down.has('arrowdown')?1:0)-
    (ef194.down.has('w')||ef194.down.has('arrowup')?1:0);
+  const stick=ef194StickInput();
+  if(stick){dx=stick.x;dz=stick.z;s.target=null;s.attackTarget=null;}
   if(!dx&&!dz&&s.target){
    dx=s.target.x-pos.x;dz=s.target.z-pos.z;
    if(Math.hypot(dx,dz)<.26){s.target=null;dx=0;dz=0;}
@@ -281,7 +301,7 @@ function ef194Update(dt){
   const mag=Math.hypot(dx,dz);
   if(mag>.001){
    dx/=mag;dz/=mag;
-   const step=Math.min(7*dt,mag);
+   const step=stick?7*dt*Math.min(1,mag):Math.min(7*dt,mag);
    pos.x=THREE.MathUtils.clamp(pos.x+dx*step,-21.5,21.5);
    pos.z=THREE.MathUtils.clamp(pos.z+dz*step,-20.5,20.5);
    pos.y=terrainHeight(pos.x,pos.z);
@@ -355,7 +375,7 @@ function ef194RefreshHud(force=false){
 function ef194ShowHud(show){
  if(!ef194.hud)ef194InstallHud();
  ef194.hud.hidden=!show;
- if(!show)ef194.down.clear();
+ if(!show){ef194.down.clear();ef194.resetStick?.();}
 }
 function ef194InstallHud(){
  if(ef194.hud)return ef194.hud;
@@ -376,7 +396,7 @@ function ef194InstallHud(){
   '<button id="ef194Potion"><b>♥ HEAL</b><small id="ef194Potions">POTION ×3</small></button></div>'+
   '<div class="ef194-tip">Tap ground to move · tap enemy to chase + strike · WASD / arrows · click loot to collect automatically</div>';
  (document.getElementById('viewport')?.parentElement||document.body).appendChild(hud);
- ef194.hud=hud;
+ ef194.hud=hud;ef194InstallStick(hud);
  const el=id=>hud.querySelector('#'+id);
  el('ef194Slash').onclick=()=>ef194Cast('slash');
  el('ef194Bolt').onclick=()=>ef194Cast('bolt');
