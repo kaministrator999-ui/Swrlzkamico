@@ -19,3 +19,23 @@ jobs:
             echo "PATH $path"
             curl --noproxy '*' --connect-timeout 10 --max-time 20 -sS -D - -o /dev/null -w 'status=%{http_code} tls=%{ssl_verify_result} remote=%{remote_ip} total=%{time_total}\n' "https://$h$path" || echo "CURL_FAILURE $?"
           done
+      - name: Verify public asset identity against sealed release
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for asset in modeler.html swrlz-engine-v11.552.js; do
+            curl --noproxy '*' --fail --location --connect-timeout 15 --max-time 60 -H 'Cache-Control: no-cache' -sS -D "$d/$asset.headers" -o "$d/$asset" "https://swrlz-engine.duckdns.org/$asset"
+            sha256sum "$d/$asset"
+            wc -c "$d/$asset"
+            grep -Ei '^(HTTP/|content-type:|cache-control:|etag:|age:|last-modified:)' "$d/$asset.headers" || true
+          done
+          python3 - "$d" <<'PY'
+          import pathlib,sys,hashlib,re
+          d=pathlib.Path(sys.argv[1])
+          expected={'modeler.html':'ee8dffa26354076e1bd33392b637dc5765fe618e1e905fa4b4e94297bdfc36a6','swrlz-engine-v11.552.js':'ec3a47a721ea3a99f318824eefc6dd8699fbcf0e722fd7e485f745583d08b667'}
+          for name,h in expected.items():
+              print('PUBLIC_ASSET_MATCH',name,hashlib.sha256((d/name).read_bytes()).hexdigest()==h)
+          print('PUBLIC_RUNTIME_REFERENCES',re.findall(r'src=["\x27]([^"\x27]*swrlz-engine[^"\x27]*\.js[^"\x27]*)', (d/'modeler.html').read_text()))
+          print('PUBLIC_DOCK_CODE', 'function se615Dock()' in (d/'swrlz-engine-v11.552.js').read_text())
+          PY
