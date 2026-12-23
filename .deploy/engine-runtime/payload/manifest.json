@@ -42,14 +42,104 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Environment viewport smoke pending"
-    ]
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+    "profiles": {
+      "mobile": {
+        "mode": "candidate",
+        "executionHost": "swrlz-server",
+        "browserExecutable": "/usr/bin/chromium",
+        "origin": "https://40.160.61.231",
+        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
+        "accountIntegrationVerified": false,
+        "sandbox": true,
+        "profile": "mobile",
+        "viewport": {
+          "width": 412,
+          "height": 915
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": true,
+        "hasTouch": true,
+        "evidenceSchema": "swrlz-browser-capture-plan-v1",
+        "planName": "runtime-release-smoke",
+        "planSha256": "eaa8130c3981fe72ab763ff74a7cccd720496ed8c38408e8b8a3cc9f912d0e7e",
+        "featureEvidence": [
+          {
+            "feature": "native-model-open",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "01-SUCCESS-native-model-open.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "explore-controls",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "02-SUCCESS-explore-controls.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "fog-off",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "03-SUCCESS-fog-off.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "fog-on",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "04-SUCCESS-fog-on.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          }
+        ],
+        "visualApproval": false,
+        "chromiumVersion": "156.0.8078.159",
+        "browserDisplay": {
+          "width": 412,
+          "height": 915,
+          "dpr": 1,
+          "screenWidth": 412,
+          "screenHeight": 915,
+          "touch": 1,
+          "coarse": true,
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+        },
+        "ok": true,
+        "realStarterCard": true,
+        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "errors": [],
+        "missing": [],
+        "served": {
+          "modeler.html": "ee8dffa26354076e1bd33392b637dc5765fe618e1e905fa4b4e94297bdfc36a6",
+          "swrlz-engine-v11.552.js": "23b72af58179193ca065187c11f0249cb428ed08b670a56bb3525f461ec4c96e",
+          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
+        },
+        "durationMs": 20469,
+        "screenshots": {
+          "starter-library.jpg": "7b0ead2da284dd7e6e7a7aa4deb7494c94be9954289e768c7a6995a4a6aa7f53",
+          "01-SUCCESS-native-model-open.jpg": "5ff0256155f077bebb1343ff39106dd3c717dc4298f2089fcbe47eeb966e5da2",
+          "02-SUCCESS-explore-controls.jpg": "5d9c12d85e036bd5785d46a91e1e677396d3388dbd4bb6c1cb4a988cbf3cabc9",
+          "03-SUCCESS-fog-off.jpg": "9deaf1ea25eddc6aa0d693e544c48380c5b183f543dc49480bc68d7281670d97",
+          "04-SUCCESS-fog-on.jpg": "f11a34e9178eeb30ca7bb6053628a8e1da1f54b98a786ebd3cf4a2e559be5a9a"
+        }
+      }
+    }
   },
-  "sourceCommit": "672c36228420f3dbe1d456c24a90aabbd42e284d",
-  "browserRun": 51226794969,
-  "qaOnly": true,
+  "sourceCommit": "add22757a2a6e66e0121c17cf8ee90c38e63a352",
+  "browserRun": 51272441583,
+  "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
@@ -190,85 +280,8 @@
       "sha256": "23b72af58179193ca065187c11f0249cb428ed08b670a56bb3525f461ec4c96e",
       "bytes": 10677146
     },
-    "visualApproval": false
-  },
-  "capturePlan": {
-    "schema": "swrlz-browser-capture-plan-v1",
-    "name": "runtime-release-smoke",
-    "fixture": "clean-topology-humanoid",
-    "steps": [
-      {
-        "name": "native-model-open",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "#seModelWheelLaunch"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-se615-dock]"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-se611-fog]"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-se615-frame]"
-          }
-        ]
-      },
-      {
-        "name": "explore-controls",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "[data-se612-nav]"
-          },
-          {
-            "op": "click",
-            "selector": "[data-se612-nav] > summary"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-joystick]"
-          }
-        ]
-      },
-      {
-        "name": "fog-off",
-        "actions": [
-          {
-            "op": "click",
-            "selector": "[data-se612-nav] > summary"
-          },
-          {
-            "op": "click_if_visible",
-            "selector": "[data-se611-fog][aria-pressed=\"true\"]"
-          },
-          {
-            "op": "attribute",
-            "selector": "[data-se611-fog]",
-            "attribute": "aria-pressed",
-            "value": "false"
-          }
-        ]
-      },
-      {
-        "name": "fog-on",
-        "actions": [
-          {
-            "op": "click",
-            "selector": "[data-se611-fog]"
-          },
-          {
-            "op": "attribute",
-            "selector": "[data-se611-fog]",
-            "attribute": "aria-pressed",
-            "value": "true"
-          }
-        ]
-      }
-    ]
+    "visualApproval": false,
+    "publishedSource": "add22757a2a6e66e0121c17cf8ee90c38e63a352",
+    "releaseMode": "live-development-smoke-tested"
   }
 }
