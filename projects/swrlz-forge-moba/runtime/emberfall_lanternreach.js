@@ -1,6 +1,7 @@
 // Lanternreach preparation is transactional: no scene mutation until all assets validate.
 async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  const provider=window.SWYRL_ENGINE_LANTERNREACH_ASSETS;
+ loadCollision=loadCollision||provider?.loadCollision;
  if(!provider||typeof loadCollision!=='function')throw Error('Lanternreach asset providers unavailable');
  const archive=await provider.open(onProgress);
  let town,hero;
@@ -26,4 +27,27 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  }
  return {root,town,hero,collision,update,dispose(){hero.dispose();town.dispose();root.removeFromParent();}};
  }catch(e){hero?.dispose();town?.dispose();throw e;}
+}
+
+const efLanternreach={id:'emberfall-lanternreach',prepared:null,busy:false};
+async function efLoadLanternreach(){
+ if(efLanternreach.busy||playing||simulating)return false;
+ efLanternreach.busy=true;
+ let prepared;
+ try{
+ prepared=await efPrepareLanternreach(THREE,{onProgress:p=>ef194Status(typeof p==='string'?p:'Loading Lanternreach assets…')});
+ if(playing||simulating)throw Error('Stop the active session before opening Lanternreach');
+ clearAll();
+ efLanternreach.prepared?.dispose();
+ applyProjectMeta({name:'Emberfall · Lanternreach',template:efLanternreach.id,kind:ef194.kind,environment:'starter',arpg:{schema:'emberfall-arpg-v1',zone:'Lanternreach',exploration:true}});
+ const town=prepared.town.root,hero=prepared.hero.root;
+ markActor(town,'group',{name:'Lanternreach B08',baked:true,folder:'Lanternreach/Environment',colliderRadius:0,role:'lanternreach-town'});
+ markActor(hero,'hero',{name:'Nyxen · Player',team:'blue',baked:true,folder:'Lanternreach/Player',role:'emberfall-player',colliderRadius:prepared.collision.radius});
+ efLanternreach.prepared=prepared;
+ setProjectBackground('#111b24');
+ finishTemplate('hero');ef194FrameMap(false);initializeHistory();markSaved();
+ ef194Status('Lanternreach prepared · Play to explore');
+ return true;
+ }catch(e){prepared?.dispose();ef194Status('Lanternreach: '+e.message);return false;}
+ finally{efLanternreach.busy=false;}
 }
