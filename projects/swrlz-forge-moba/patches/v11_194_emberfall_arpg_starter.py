@@ -14,6 +14,7 @@ def once(html,old,new):
 def apply(html):
     root=Path(__file__).resolve().parents[1]
     js=(root/'runtime/emberfall_arpg_v11_194.js').read_text(encoding='utf-8')
+    js='\n'.join((root/'runtime'/name).read_text(encoding='utf-8') for name in ['emberfall_native_actor.js','emberfall_collision.js','emberfall_lanternreach.js'])+'\n'+js
     css=(root/'runtime/emberfall_arpg_v11_194.css').read_text(encoding='utf-8')
     html=once(html,'window.SWRLZ_FORGE_BUILD=',js+'\nwindow.SWRLZ_FORGE_BUILD=')
     html=html.replace('</head>','<style id="ef194Style">\n'+css+'\n</style>\n</head>',1)
@@ -22,6 +23,11 @@ def apply(html):
       '<span class="template-tag">HACK-AND-SLASH RPG STARTER</span>'
       '<p>Explore the blighted vale. Hunt enemy packs, slash, cast spells, collect gear, level skills and defeat the Cinder Warden.</p>'
       '<span class="hint">Create editable dark-fantasy ARPG</span></button>')
+    card+=('<button class="project-card ef194-project-card" data-project-template="emberfall-lanternreach">'
+      '<span class="project-icon">🏰</span><strong>Emberfall · Lanternreach</strong>'
+      '<span class="template-tag">TOWN EXPLORATION STARTER</span>'
+      '<p>Explore Lanternreach B08 as Nyxen. Requires connected Google Drive assets.</p>'
+      '<span class="hint">Open Lanternreach</span></button>')
     html=once(html,'<span class="hint den-glow">Open Frostveil Maul</span></button>',
       '<span class="hint den-glow">Open Frostveil Maul</span></button>'+card)
     html=html.replace('</head>','<style id="ef194ProjectCard">'
@@ -43,6 +49,10 @@ def apply(html):
     hook="""
 const ef194NativeTemplate=createProjectFromTemplate;
 createProjectFromTemplate=function(template,force=false){
+ if(template===efLanternreach.id){
+  if(dirty&&!force&&!confirm('Open Lanternreach and discard unsaved changes?'))return false;
+  return efLoadLanternreach();
+ }
  if(template!==ef194.id)return ef194NativeTemplate(template,force);
  if(dirty&&!force&&!confirm('Create Emberfall and discard unsaved changes?'))return false;
  return ef194MakeStarter();
@@ -51,7 +61,12 @@ const ef194NativePlay=beginPlay,ef194NativeSimulate=beginSimulate,ef194NativeSto
 beginPlay=function(...args){
  if(currentProject?.kind!==ef194.kind)return ef194NativePlay(...args);
  const result=ef194NativePlay(...args);
- if(playing&&!ef194.session)ef194Start();
+ if(playing&&!ef194.session){
+  ef194Start();
+  if(ef194.session&&currentProject?.template===efLanternreach.id&&efLanternreach.prepared){
+   ef194.session.lanternreach=efLanternreach.prepared;
+  }
+ }
  return result;
 };
 beginSimulate=function(...args){
