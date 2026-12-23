@@ -1417,14 +1417,16 @@ def deploy_native_worker(rev):
     # When it cannot even start, preserve the deployed UI and all active jobs.
     if any(updates[p]!=originals[p] for p in (PREVIEW/"native_reference_v1.py",vision_runtime)):
         import inspect
-        from native_vision_preflight import wait_for_reference_capacity
+        from native_vision_preflight import wait_for_reference_capacity,swap_snapshot
         candidate=runpy.run_path(str(SOURCE/"scripts/ovh_vision_runtime.py"))
         minimum=int(candidate["PAGED_REVIEW_GIB"]*candidate["GIB"])
-        capacity_script=inspect.getsource(wait_for_reference_capacity)+"""
+        capacity_script=inspect.getsource(swap_snapshot)+"\n"+inspect.getsource(wait_for_reference_capacity)+"""
 import json,sys,time
 import swrlz_vision_runtime as rt
 result=wait_for_reference_capacity(lambda:(rt.available(),rt.resident_pid() is not None),
                                    int(sys.argv[1]),sleep=time.sleep)
+with open("/proc/meminfo") as mem:
+    result.update(swap_snapshot(mem))
 print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(result),file=sys.stderr,flush=True)
 if not result["admitted"]:
     sys.exit("Insufficient memory for reference review. No preview files changed. Retry when capacity is available.")

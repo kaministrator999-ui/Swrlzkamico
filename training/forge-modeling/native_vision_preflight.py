@@ -18,6 +18,17 @@ def vision_preflight_mode(info,available_bytes,gib):
         if available_bytes>=int(3.5*gib):return "deferred-capacity"
     return None
 
+def swap_snapshot(lines):
+    """Swap is diagnostic only. The renderer and Vision need available RAM."""
+    fields={"SwapTotal:":"swapTotalMiB","SwapFree:":"swapFreeMiB"}
+    out={}
+    for line in lines:
+        row=line.split()
+        if len(row)==3 and row[0] in fields and row[1].isdecimal() and row[2]=="kB":
+            out[fields[row[0]]]=int(row[1])//1024
+    return out
+
+
 def wait_for_reference_capacity(read,minimum,*,sleep,samples=12):
     """Reject a persistent cold-start shortfall before touching the installed chat.
 
@@ -39,6 +50,10 @@ def wait_for_reference_capacity(read,minimum,*,sleep,samples=12):
 
 def check_vision_preflight():
     gib=1024**3
+    assert swap_snapshot(["SwapTotal: 134217728 kB","SwapFree: 104857600 kB",
+                          "MemAvailable: 4096000 kB","SwapFree: invalid kB"])=={
+                              "swapTotalMiB":131072,"swapFreeMiB":102400}
+    assert swap_snapshot([])=={}
     initial=4496*1024**2
     for values,warm,expected in (([initial-1]*3,False,False),
                                  ([initial,initial-1,initial],False,False),
