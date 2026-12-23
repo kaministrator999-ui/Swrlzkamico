@@ -42,14 +42,84 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Environment viewport smoke pending"
-    ]
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+    "profiles": {
+      "mobile": {
+        "mode": "candidate",
+        "executionHost": "swrlz-server",
+        "browserExecutable": "/usr/bin/chromium",
+        "origin": "https://40.160.61.231",
+        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
+        "accountIntegrationVerified": false,
+        "sandbox": true,
+        "profile": "mobile",
+        "viewport": {
+          "width": 412,
+          "height": 915
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": true,
+        "hasTouch": true,
+        "evidenceSchema": "swrlz-browser-capture-plan-v1",
+        "planName": "runtime-release-smoke",
+        "planSha256": "2ceee23f4756312e26446c57b72ac847b5fcc54cde260ed9e3c0bcca1e897bfc",
+        "featureEvidence": [
+          {
+            "feature": "native-model-open",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "01-SUCCESS-native-model-open.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "explore-controls",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "02-SUCCESS-explore-controls.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          }
+        ],
+        "visualApproval": false,
+        "chromiumVersion": "156.0.8078.159",
+        "browserDisplay": {
+          "width": 412,
+          "height": 915,
+          "dpr": 1,
+          "screenWidth": 412,
+          "screenHeight": 915,
+          "touch": 1,
+          "coarse": true,
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+        },
+        "ok": true,
+        "realStarterCard": true,
+        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "errors": [],
+        "missing": [],
+        "served": {
+          "modeler.html": "ee8dffa26354076e1bd33392b637dc5765fe618e1e905fa4b4e94297bdfc36a6",
+          "swrlz-engine-v11.552.js": "b229f6b99e5ae06214bd0751731f48e50b8836478482b16d6713789ca4799935",
+          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
+        },
+        "durationMs": 19415,
+        "screenshots": {
+          "starter-library.jpg": "0afac3dea9ee1d17e49550293243bd682cca59829e4c865406d7050fe914515e",
+          "01-SUCCESS-native-model-open.jpg": "886104ff2adcd1349cf9f67c37f3fff547bc863bd6c88e22804e8dda856699cb",
+          "02-SUCCESS-explore-controls.jpg": "2eb448508efb6bf7c6b7261bca2ded14872c35b3df0534e6a84b15423d125b3b"
+        }
+      }
+    }
   },
-  "sourceCommit": "30ea25291c34cf2074afc36948bb803e50dd2f7e",
-  "browserRun": 51217383911,
-  "qaOnly": true,
+  "sourceCommit": "d9532158ef48963f18c68a953e9817f54f779c1b",
+  "browserRun": 51225737626,
+  "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
@@ -170,51 +240,8 @@
       "sha256": "b229f6b99e5ae06214bd0751731f48e50b8836478482b16d6713789ca4799935",
       "bytes": 10675496
     },
-    "visualApproval": false
-  },
-  "capturePlan": {
-    "schema": "swrlz-browser-capture-plan-v1",
-    "name": "runtime-release-smoke",
-    "fixture": "clean-topology-humanoid",
-    "steps": [
-      {
-        "name": "native-model-open",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "#seModelWheelLaunch"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-se615-dock]"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-se611-fog]"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-se615-frame]"
-          }
-        ]
-      },
-      {
-        "name": "explore-controls",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "[data-se612-nav]"
-          },
-          {
-            "op": "click",
-            "selector": "[data-se612-nav] > summary"
-          },
-          {
-            "op": "visible",
-            "selector": "[data-joystick]"
-          }
-        ]
-      }
-    ]
+    "visualApproval": false,
+    "publishedSource": "d9532158ef48963f18c68a953e9817f54f779c1b",
+    "releaseMode": "live-development-smoke-tested"
   }
 }
