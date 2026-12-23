@@ -46,3 +46,35 @@ document.querySelectorAll('[data-nav="release"]').forEach(a=>a.addEventListener(
 el('refresh').addEventListener('click',()=>{if(!el('view-release').hidden)loadDeployments(true)});
 setInterval(()=>{if(!document.hidden&&!el('view-release').hidden)loadDeployments()},10000);
 if(!el('view-release').hidden)loadDeployments(true);
+
+/* OVH_OWNER_INFERENCE_CONTROL_V2: no token persistence; owner-authorized POST only. */
+let controlAvailable=false,controlPending=false;
+async function loadOwnerControl(){
+ try{
+  const r=await fetch('/api/control/status',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error('Status unavailable');
+  const d=await r.json(),st=d.state||{};
+  rows('controlStatus',[['Service',d.service],['Systemd',st.ActiveState||'unknown'],['Owner grant',d.configured?'Restricted broker reachable':'Not provisioned'],['Restart policy',d.restartPolicy]]);
+  controlAvailable=d.configured===true;
+  el('controlRestart').disabled=!controlAvailable||controlPending;
+  if(!controlAvailable)put('controlMessage','Read-only: administrator must provision the restricted root broker and owner token.');
+ }catch(e){controlAvailable=false;el('controlRestart').disabled=true;put('controlMessage','Service control status unavailable; no action possible.')}
+}
+el('controlRestart').addEventListener('click',async()=>{
+ if(controlPending||!controlAvailable)return;
+ const token=el('controlToken').value;
+ if(!token){put('controlMessage','Enter owner control token.');return}
+ if(!confirm('Restart swrlz-inference.service only if idle? This may reload the 30B model.'))return;
+ controlPending=true;el('controlRestart').disabled=true;put('controlMessage','Checking idle state and requesting restart…');
+ try{
+  const r=await fetch('/api/control/restart',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-SWRLZ-Control-Token':token},body:'{}',signal:AbortSignal.timeout(195000)});
+  const d=await r.json();
+  if(!r.ok)throw Error(d.error+(d.reason?' · '+d.reason:''));
+  put('controlMessage',d.message||'Restart completed; verify model health.');
+  update();
+ }catch(e){put('controlMessage','No verified restart: '+e.message)}
+ finally{controlPending=false;el('controlToken').value='';await loadOwnerControl()}
+});
+document.querySelectorAll('[data-nav="workload"]').forEach(a=>a.addEventListener('click',loadOwnerControl));
+loadOwnerControl();
+

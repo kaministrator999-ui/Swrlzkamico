@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Read-only browser acceptance against actual loopback dashboard; publish masked screenshots only."""
-import base64, json, os, sys
+import base64, json, os, sys, subprocess
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 ORIGIN='http://127.0.0.1:8768'
 def main():
     assert os.geteuid()!=0
+    subprocess.run([sys.executable,str(Path(__file__).with_name("test_owner_control.py"))],check=True,timeout=20)
     receipts=[]
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,chromium_sandbox=True,args=['--disable-dev-shm-usage','--disable-background-networking'],timeout=20000)
@@ -54,6 +56,14 @@ def main():
                         assert not errors
                         print("SWRLZ_DEPLOYMENT_MONITOR_BROWSER_OK "+label,flush=True)
                     if target=="workload":
+                        control=ctx.request.get(ORIGIN+"/api/control/status",timeout=8000)
+                        assert control.ok and control.json()["service"]=="swrlz-inference.service"
+                        page.locator("#controlStatus dd").first.wait_for(state="visible",timeout=10000)
+                        assert page.locator("#controlRestart").is_visible()
+                        assert page.locator("#controlToken").get_attribute("type")=="password"
+                        if not control.json()["configured"]:
+                            assert page.locator("#controlRestart").is_disabled()
+                        print("SWRLZ_OWNER_CONTROL_BROWSER_OK "+label,flush=True)
                         assert "30B Coder" in page.locator("#workloads").inner_text()
                         assert "4B Vision" in page.locator("#workloads").inner_text()
                         assert "Shared inference slot" in page.locator("#runtime").inner_text()
@@ -82,3 +92,4 @@ def main():
         finally: browser.close()
     print('SWRLZ_DASHBOARD_BROWSER_OK '+json.dumps(receipts),flush=True)
 if __name__=='__main__': main()
+

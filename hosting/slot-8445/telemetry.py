@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Fixed, read-only Linux telemetry API and allowlisted static assets."""
-import fcntl, json, math, os, platform, shutil, ssl, stat, sys, threading, time, urllib.request, urllib.error, sqlite3, re
+import fcntl, json, math, os, platform, shutil, ssl, stat, sys, threading, time, urllib.request, urllib.error, sqlite3, re, secrets
+from urllib.parse import urlsplit
+import service_control
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT=Path(__file__).resolve().parent
@@ -255,9 +257,41 @@ def actions_forever():
         time.sleep(180)
 ASSETS={'/':('index.html','text/html; charset=utf-8'),'/index.html':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/dashboard.js':('dashboard.js','text/javascript; charset=utf-8')}
 class Handler(BaseHTTPRequestHandler):
+    def _control_response(self,code,payload):
+        data=json.dumps(payload,separators=(",",":"),allow_nan=False).encode()
+        self.send_response(code)
+        self.send_header('Content-Type','application/json; charset=utf-8')
+        self.send_header('Content-Length',str(len(data)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        if self.path!='/api/control/restart':
+            self._control_response(404,{'ok':False,'error':'Unknown control route'});return
+        # A POST must originate from this dashboard, not a foreign website.
+        origin=self.headers.get('Origin','')
+        host=self.headers.get('Host','')
+        try: parsed=urlsplit(origin)
+        except ValueError:
+            self._control_response(403,{'ok':False,'error':'Invalid origin'});return
+        if not origin or parsed.scheme not in ('https','http') or parsed.netloc!=host or not host or parsed.path or parsed.query or parsed.fragment or parsed.username:
+            self._control_response(403,{'ok':False,'error':'Same-origin request required'});return
+        if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
+            self._control_response(415,{'ok':False,'error':'JSON content type required'});return
+        if self.headers.get('Content-Length')!='2' or self.rfile.read(2)!=b'{}':
+            self._control_response(400,{'ok':False,'error':'Expected empty JSON object'});return
+        token=self.headers.get('X-SWRLZ-Control-Token','')
+        if len(token)>512:
+            self._control_response(403,{'ok':False,'error':'Authorization rejected'});return
+        code,result=service_control.restart_owner(token)
+        self._control_response(code,result)
+
     def do_GET(self):
         try:
-            if self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
+            if self.path=='/api/control/status': data=json.dumps(service_control.status(),allow_nan=False).encode(); mime='application/json'
+            elif self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/deployments': data=json.dumps(actions_snapshot(),allow_nan=False).encode(); mime='application/json'
             elif self.path in ('/api/history?seconds=300','/api/history?seconds=86400','/api/history?seconds=604800'):
                 data=json.dumps(history(int(self.path.split('=')[1])),allow_nan=False).encode(); mime='application/json'
@@ -282,3 +316,4 @@ if __name__=='__main__':
         threading.Thread(target=collect_forever,daemon=True).start()
         threading.Thread(target=actions_forever,daemon=True).start()
         ThreadingHTTPServer(('127.0.0.1',8768),Handler).serve_forever()
+
