@@ -84,7 +84,7 @@ jobs:
           u=Path('.deploy/engine-uv/payload')
           m=json.loads((r/'manifest.json').read_text())
           assert m['qaOnly'] and not m['environmentViewport']['visualApproval']
-          m['capturePlan']={'schema':'swrlz-browser-capture-plan-v1','name':'runtime-release-smoke','fixture':'clean-topology-humanoid','steps':[{'name':'native-model-open','actions':[{'op':'visible','selector':'#seModelWheelLaunch'}]}]}
+          m['capturePlan']={'schema':'swrlz-browser-capture-plan-v1','name':'runtime-release-smoke','fixture':'clean-topology-humanoid','steps':[{'name':'native-model-open','actions':[{'op':'visible','selector':'#seModelWheelLaunch'},{'op':'visible','selector':'[data-se615-dock]'},{'op':'visible','selector':'[data-se611-fog]'},{'op':'visible','selector':'[data-se615-frame]'},{'op':'visible','selector':'[data-se612-nav]'}]}]}
           (r/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
           p=u/'manifest.json';uv=json.loads(p.read_text())
           uv['assets']={**uv['assets'],**uv.pop('unchangedAssets',{})}
@@ -260,3 +260,5 @@ jobs:
 # Verify native startup lifecycle correction bf930c20.
 
 # Verify offline Three.js 169 candidate with existing restricted browser gate.
+
+# Verify floating environment viewport controls before publication.
