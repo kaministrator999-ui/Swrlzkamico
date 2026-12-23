@@ -89,3 +89,17 @@ function efInstallLanternreachSerialization(){
   return data;
  };
 }
+
+function efRestoreLanternreachActor(data,prepared){
+ if(!efLanternreachValidateReference(data.nativeAsset))throw Error('Invalid Lanternreach asset reference');
+ const actor=data.nativeAsset.asset==='town'?prepared.town.root:prepared.hero.root;
+ if(actor.parent===scene&&actors.includes(actor))return actor;
+ markActor(actor,data.type,{name:data.name,baked:data.baked,team:data.team,role:data.role,folder:data.folder,tags:data.tags,components:data.components,colliderRadius:data.colliderRadius,manualVisible:data.manualVisible,editorLayerIds:data.editorLayerIds,groupParentId:data.groupParentId,groupChildIds:data.groupChildIds});
+ actor.userData.id=data.id;
+ actor.position.fromArray(data.position||[0,0,0]);
+ actor.rotation.set(...(data.rotation||[0,0,0]));
+ actor.scale.fromArray(data.scale||[1,1,1]);
+ actor.userData.spawnPos=actor.position.clone();
+ syncActorVisibility(actor);
+ return actor;
+}
