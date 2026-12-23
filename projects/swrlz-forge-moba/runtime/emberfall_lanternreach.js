@@ -82,6 +82,8 @@ async function efLoadLanternreach(){
 }
 
 function efInstallLanternreachSerialization(){
+ if(efLanternreach.serializationInstalled)return;
+ efLanternreach.serializationInstalled=true;
  const nativeActorData=actorData;
  actorData=function(actor){
   const data=nativeActorData(actor),ref=efLanternreachActorReference(actor);
@@ -102,4 +104,42 @@ function efRestoreLanternreachActor(data,prepared){
  actor.userData.spawnPos=actor.position.clone();
  syncActorVisibility(actor);
  return actor;
+}
+
+function efInstallLanternreachLifecycle(){
+ efInstallLanternreachSerialization();
+ if(efLanternreach.lifecycleInstalled)return;
+ efLanternreach.lifecycleInstalled=true;
+ const nativeFromData=fromData,nativeLoadProject=loadProject;
+ fromData=function(data){
+  if(data?.nativeAsset?.schema!==efLanternreachRefs.schema)return nativeFromData(data);
+  if(!efLanternreach.prepared)throw Error('Preload Lanternreach before restoring actors');
+  return efRestoreLanternreachActor(data,efLanternreach.prepared);
+ };
+ loadProject=function(project,options={}){
+  const records=project?.scene?.actors||[];
+  const refs=records.filter(d=>d.nativeAsset?.schema===efLanternreachRefs.schema);
+  if(refs.length){
+   if(refs.length!==2||!refs.every(d=>efLanternreachValidateReference(d.nativeAsset)))throw Error('Invalid Lanternreach project references');
+   if(!efLanternreach.prepared)throw Error('Use Lanternreach asynchronous project open before restoring this project');
+  }
+  const result=nativeLoadProject(project,options);
+  if(!refs.length&&efLanternreach.prepared){efLanternreach.prepared.dispose();efLanternreach.prepared=null;}
+  return result;
+ };
+ window.SWYRL_ENGINE_LANTERNREACH_PROJECT=Object.freeze({
+  open:async(project,options={})=>{
+   if(playing||simulating||efLanternreach.busy)throw Error('Stop the active session before opening Lanternreach');
+   efLanternreach.busy=true;
+   let prepared,previous=efLanternreach.prepared;
+   try{
+    prepared=await efLanternreachPreload(project.scene.actors);
+    efLanternreach.prepared=prepared;
+    const result=loadProject(project,options);
+    previous?.dispose();
+    return result;
+   }catch(e){prepared?.dispose();efLanternreach.prepared=previous;throw e;}
+   finally{efLanternreach.busy=false;}
+  }
+ });
 }
