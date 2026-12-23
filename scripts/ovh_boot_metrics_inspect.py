@@ -23,6 +23,15 @@ def memory_inventory():
         key,_,value=row.partition(":")
         if key in allowed:mem[key]=round(int(value.split()[0])/1024,1)
     emit("MEMORY_HOST",mem)
+    # A single sample cannot distinguish a transient browser peak from a
+    # sustained native review shortfall. No models, leases or restarts.
+    import time
+    samples=[mem["MemAvailable"]]
+    for _ in range(5):
+        time.sleep(2)
+        available=next(line for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemAvailable:"))
+        samples.append(round(int(available.split()[1])/1024,1))
+    emit("MEMORY_NATIVE_WINDOW",{"samplesMiB":samples,"minMiB":min(samples),"maxMiB":max(samples)})
     units=("swrlz-inference.service","swrlz-chat-preview.service",
            "postgresql@15-swrlzaccounts.service","nginx.service")
     for unit in units:
