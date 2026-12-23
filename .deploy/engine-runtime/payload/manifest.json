@@ -12,8 +12,8 @@
       "bytes": 850880
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "ecd16e880df769f74374977e94a6de06eb1b822765f3ea6c50a8e1f802158094",
-      "bytes": 9695482
+      "sha256": "2e32788d494a83f22b55e24e82f3e20154840b8a2062a479be5cfc062afdd63e",
+      "bytes": 10673206
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
@@ -42,6 +42,15 @@
     }
   },
   "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Environment viewport smoke pending"
+    ]
+  },
+  "sourceCommit": "bd52ecd0b33bc5abde5b45b89460539313782218",
+  "browserRun": 49748313000,
+  "qaOnly": true,
+  "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -97,65 +106,6 @@
       }
     }
   },
-  "sourceCommit": "bd52ecd0b33bc5abde5b45b89460539313782218",
-  "browserRun": 49748313000,
-  "qaOnly": false,
-  "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "origin": "https://40.160.61.231",
-        "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "info": {
-          "version": "v11.546",
-          "startup": {
-            "ready": true,
-            "finished": false,
-            "account": "pending",
-            "rows": 0,
-            "opening": false,
-            "selection": null,
-            "default": null
-          },
-          "bridge": true,
-          "frame": null,
-          "uv": {
-            "ready": false,
-            "busy": false,
-            "seamMode": "inspect",
-            "markedSeams": 0
-          },
-          "signalLost": false
-        },
-        "labels": {
-          "enabled": true,
-          "model": true,
-          "labels": 93,
-          "target": "clean-topology-humanoid-base",
-          "selected": "clean-topology-humanoid-base",
-          "meshCount": 5,
-          "attached": true
-        },
-        "errors": [],
-        "realStarterCard": true,
-        "accountMode": "explicit-local-workspace",
-        "accountIntegrationVerified": false,
-        "driveLibraryUI": true,
-        "driveReload": true,
-        "rigControlSeparation": true,
-        "served": {
-          "modeler.html": "04aa61da18ab6f29ead29859639b2532b7ffa65611d97f8ebea6dc317d801417",
-          "swrlz-engine-v11.552.js": "6e964e261f7c0da49ef8823dfca616778de33de3484c339eab087e64d7623c3e"
-        },
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "missing": [],
-        "qaHost": "github-actions",
-        "visualApproval": false
-      }
-    }
-  },
   "driveLibrary": {
     "schema": "swrlz-drive-library-v1",
     "baseline": {
@@ -189,5 +139,33 @@
     "visualApproval": false,
     "publishedSource": "bd52ecd0b33bc5abde5b45b89460539313782218",
     "releaseMode": "live-development-smoke-tested"
+  },
+  "environmentViewport": {
+    "schema": "swrlz-environment-viewport-v1",
+    "baseline": {
+      "sha256": "ecd16e880df769f74374977e94a6de06eb1b822765f3ea6c50a8e1f802158094",
+      "bytes": 9695482
+    },
+    "candidate": {
+      "sha256": "2e32788d494a83f22b55e24e82f3e20154840b8a2062a479be5cfc062afdd63e",
+      "bytes": 10673206
+    },
+    "visualApproval": false
+  },
+  "capturePlan": {
+    "schema": "swrlz-browser-capture-plan-v1",
+    "name": "runtime-release-smoke",
+    "fixture": "clean-topology-humanoid",
+    "steps": [
+      {
+        "name": "native-model-open",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelWheelLaunch"
+          }
+        ]
+      }
+    ]
   }
 }
