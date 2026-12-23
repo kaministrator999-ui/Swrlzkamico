@@ -6,7 +6,6 @@ renderer. Geometry is constructed by the bounded native geometry worker.
 The resulting packet includes the exact native JSON and actual viewport pixels.
 """
 import base64
-import copy
 import gzip
 import hashlib
 import json
@@ -314,7 +313,11 @@ def render(doc,stats):
             if page.locator("#seReleaseNotesDialog[open]").count():page.locator("#seReleaseNotesClose").click()
             # Existing native modeler route creates an isolated scratch document.
             def install_model(source):
-                receipt=page.evaluate("""doc=>{
+                # Send one compact JSON argument. Per-number protocol objects
+                # otherwise duplicate every vertex and index in Python and Node.
+                payload=json.dumps(source,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+                receipt=page.evaluate("""payload=>{
+              const doc=JSON.parse(payload);
               const ws=window.SWYRL_ENGINE_WORKSPACES,r=window.SWRLZ_NATIVE_CAPTURE_PROBE;
               if(!ws?.modelerActive?.()||!ws.loadStandaloneModel||!r?.validate||!r?.snapshot)return {failure:'CAPTURE_API_UNAVAILABLE'};
               const blank={schema:'swyrl-model-atelier-v1',name:'Production scratch',parts:[],meshGroups:[],references:[],poseFrames:[],poseNeutral:{},editedAt:'local'};
@@ -333,16 +336,16 @@ def render(doc,stats):
               }
               if(!r.markCanvas())return {failure:'CAPTURE_CANVAS_UNAVAILABLE'};
               return {build:String(window.SWRLZ_FORGE_BUILD.version),ids};
-            }""",source)
+            }""",payload)
                 if receipt.get("failure"):raise CaptureFailure(receipt["failure"])
                 return receipt
             # Phase 1: exact same geometry in a material-free scratch document.
-            bare=copy.deepcopy(doc)
-            for p in bare["parts"]:
-                for key in list(p):
-                    if key.startswith("uvPaint") or key=="pbrSurface":p.pop(key,None)
+            # Serialization is the copy boundary. Share read-only mesh arrays.
+            bare={**doc,"parts":[{k:v for k,v in p.items()
+                    if not k.startswith("uvPaint") and k!="pbrSurface"} for p in doc["parts"]]}
             _CAPTURE_PHASE="wireframe-load"
             install=install_model(bare)
+            del bare
             require(install["build"] and len(install["ids"])==stats["parts"],"Native geometry load receipt missing")
             canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
@@ -371,6 +374,7 @@ def render(doc,stats):
             # Phase 2: load the finished document, verify exact topology and UV
             # maps in the native snapshot, then wait for actual GPU upload.
             _CAPTURE_PHASE="materials-load"
+            print("SWRLZ_NATIVE_STAGE MATERIAL_LOAD",file=sys.stderr,flush=True)
             install=install_model(doc)
             require(install["build"] and len(install["ids"])==stats["parts"],"Native load receipt missing")
             texture_count=sum(bool(p.get("uvPaintPNG")) for p in doc["parts"])

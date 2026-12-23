@@ -238,6 +238,7 @@ def _capture_native_packet_once(family,revision,*,reclaim_vision=False):
             offset=0;pending=b"";seen=set();last_stage="NATIVE_MODEL_BUILD"
             last_receipt="Renderer process started."
             marks={b"LOCAL_ENTRY_OFFLINE":("NATIVE_MODEL_EDITOR_LOCAL_ENTRY","Entered the native editor using its explicit offline workspace control."),b"LOCAL_ENTRY_NORMAL":("NATIVE_MODEL_EDITOR_LOCAL_ENTRY","Entered the native editor using its explicit local workspace control."),b"WIREFRAME_READY":("NATIVE_MODEL_WIREFRAME_READY","Actual wireframe captured and verified."),b"MATERIAL_UPLOAD":("NATIVE_MODEL_TEXTURE_UPLOAD","Loading the finished UV material maps."),b"MATERIAL_VIEWS":("NATIVE_MODEL_MATERIAL_VIEWS","Capturing four finished material views.")}
+            marks[b"MATERIAL_LOAD"]=("NATIVE_MODEL_MATERIAL_LOAD","Loading the textured model and checking each imported part against the source.")
             for view,label in (("FRONT","Front view"),("RIGHT","Side view"),("BACK","Rear view"),("THREE","Three-quarter view")):
                 marks[("VIEW_"+view).encode()]=("NATIVE_MODEL_VIEW",label+" captured.")
             marks[b"DETAIL_FRONT"]=("NATIVE_MODEL_VIEW","Face detail captured.")

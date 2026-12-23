@@ -138,7 +138,7 @@ const renderFeed=(()=>{
     MEMORY_WAIT:"Waiting for render memory", MEMORY_RETRY:"Waiting to retry the saved model",
     MEMORY_SERIALIZE:"Preparing memory for rendering", BUILD:"Opening the §E renderer",
     RENDER:"Rendering in §E", EDITOR_LOCAL_ENTRY:"Opened the §E workspace",
-    WIREFRAME_READY:"Wireframe captured", TEXTURE_UPLOAD:"Loading the material maps",
+    WIREFRAME_READY:"Wireframe captured", MATERIAL_LOAD:"Checking imported parts and textures", TEXTURE_UPLOAD:"Loading the material maps",
     MATERIAL_VIEWS:"Rendering the material views", VISION_ADMISSION:"Checking visual review availability",
     VISION_REVIEW:"Inspecting the rendered views", VISION_RESULT:"Visual review received",
     VISION_REPAIR:"Preparing a correction", REPAIR:"Repairing the candidate mesh",

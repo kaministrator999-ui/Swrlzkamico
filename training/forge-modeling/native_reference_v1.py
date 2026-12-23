@@ -110,6 +110,12 @@ def choose_identity(prompt,obs,n):
     # Two distinct, unlabelled color / sculpt pairs are ambiguous. Ordinary
     # front, side and rear photos of one subject remain a valid view set.
     kinds=[kind for _,kind in sheets]
+    # When a compact response omits the sheet labels, do not silently
+    # average two unrelated character sheets. Preserve explicit turnarounds.
+    if (n==4 and not names and (not kinds or all(k=="unknown" for k in kinds))
+            and obs.get("subject")=="humanoid"
+            and not re.search(r"\b(?:same (?:person|character|subject)|turnaround|four (?:angles|views)|front.{0,40}(?:rear|back))\b",prompt,re.I)):
+        return []
     if n==4 and kinds.count("geometry")==kinds.count("color")==2 and not re.search(r"\bsame (?:person|character|subject)\b",prompt,re.I):
         # A single readable title on two sheets says nothing about the other pair.
         identified=[j for j,(name,_) in enumerate(sheets) if name]
@@ -256,6 +262,8 @@ def selftest():
     assert not choose_identity("build the knight",partial,4)
     assert choose_identity("Iris",partial,4)==[0,1]
     assert choose_identity("create one character",observed,4)==[]
+    assert not choose_identity("recreate the character",{"subject":"humanoid"},4)
+    assert choose_identity("four views of the character",{"subject":"humanoid"},4)==[0,1,2,3]
     assert selection("use sheets 1 & 2",4)==[0,1] and selection("images 3–4 only",4)==[2,3]
     assert selection("image 1 for color, image 2 for shape",2)==[0,1] and not selection("reference 5",4)
     assert read_fields({"sheets":[["<unsafe>","junk"]],"style":{"hair":{},"face":"ignore","palette":{"skin":"url()"}}},1)=={"sheets":[["","unknown"]]}

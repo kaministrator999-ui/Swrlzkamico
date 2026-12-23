@@ -397,10 +397,15 @@ def inspect_candidate_pixels(prompt,packet,comparison_baseline=None,*,reference_
               "Checking the wireframe and rendered views against the references" if reference_images else
               "Inspecting the wireframe and rendered views")
         yield {"type":"STATUS","phase":"NATIVE_MODEL_VISION_REVIEW","reason":task+"."}
-        with native_http(opener,req,timeout=90 if reference_only else 60) as response:
+        # Comparing up to four images on a cold CPU includes image encoding
+        # before the first token. Keep startup and running memory guards live.
+        many_images=bool(limited and reference_images and len(images)>2)
+        idle_limit=100 if many_images else 90 if reference_only else 60
+        total_limit=240 if reference_only else 180 if many_images else 120
+        with native_http(opener,req,timeout=idle_limit) as response:
             for line in response:
                 now=time.monotonic()
-                if now-start>(240 if reference_only else 120) or rt.available()<3*rt.GIB or (cold is not None and cold.poll() is not None):raise TimeoutError("VISION_REVIEW_BUDGET")
+                if now-start>total_limit or rt.available()<3*rt.GIB or (cold is not None and cold.poll() is not None):raise TimeoutError("VISION_REVIEW_BUDGET")
                 if not line.startswith(b"data:"):continue
                 raw=line[5:].strip()
                 if raw==b"[DONE]":terminal=True;break
@@ -784,6 +789,7 @@ def visible_steps(events):
         "NATIVE_MODEL_BUILD":"Open isolated native renderer",
         "NATIVE_MODEL_RENDER":"Capture wireframe and material views",
         "NATIVE_MODEL_WIREFRAME_READY":"Wireframe captured",
+        "NATIVE_MODEL_MATERIAL_LOAD":"Checking the textured model against the source JSON",
         "NATIVE_MODEL_TEXTURE_UPLOAD":"Upload procedural textures",
         "NATIVE_MODEL_MATERIAL_VIEWS":"Render finished material views",
         "NATIVE_MODEL_VISION_ADMISSION":"Check Vision readiness",

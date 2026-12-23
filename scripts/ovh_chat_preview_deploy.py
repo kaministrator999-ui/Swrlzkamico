@@ -1178,6 +1178,7 @@ def patch_vision_capacity_gate(installed,canonical):
         a=result.index("# Native-only paged review.")
         b=result.index("# One sequential, two-capture",a)
         if hashlib.sha256(result[a:b].encode()).hexdigest() not in {
+                "17c26b0646636b17d21671b99f510985076849aa7f6c6330e2d03cc1284b6aff",
                 "c3a2b901347c2e013c64c897a3c0c820e0e77270a443e848d244e2ddb36d2e43",
                 "8ea157e2318541edb9e736e9dcb317985d99960bb820b6bfbb10fa1a69fb6102",
                 "1c3c70cbcf527859840f47ed177aabd167db4200b3c72f170d08a3ba754e2fa8",
@@ -1318,6 +1319,9 @@ def probe_native_reference():
             phases.append(row["phase"])
             code=re.fullmatch(r"(?:Reference reconstruction halted|Native modeling program rejected): ([A-Z_]{1,80})",row.get("reason",""))
             if code:codes.append(code[1])
+            if row["phase"]=="NATIVE_MODEL_RENDER_REJECTED":
+                problem=re.match(r"^((?:NATIVE_RENDER_|CAPTURE_)[A-Z_]{1,50}) stage=([a-z-]{1,32})\b",row.get("reason",""))
+                if problem:codes.append(problem[1]+"@"+problem[2])
     text="".join(output)
     if PACKET_START not in text or "NATIVE_MODEL_STOPPED" not in phases:
         # Static phase IDs only, no Vision response, source pixels or prompts.

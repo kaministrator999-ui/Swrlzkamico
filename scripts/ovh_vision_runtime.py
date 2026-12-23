@@ -241,7 +241,10 @@ def _paged_command(cmd,helptext,profile,*,small_only=False):
     qv={"--flash-attn","--cache-type-v"}<=flags and "--cache-type-k" in cmd and "q8_0" in cmd
     if small and not qv:raise ValueError("VISION_SMALL_CACHE_UNSUPPORTED")
     if qv and (small or profile=="paged_refs"):
-        fmt="q4_0" if minimum else "q8_0"
+        # Multi-image inspection needs extra transient projector space under
+        # the small data ceiling. Keep the same limit and all source images.
+        compact_refs=small and profile=="paged_refs" and "q4_0" in helptext
+        fmt="q4_0" if minimum or compact_refs else "q8_0"
         if fmt not in helptext:raise ValueError("VISION_SMALL_CACHE_UNSUPPORTED")
         cmd[cmd.index("--cache-type-k")+1]=fmt
         cmd.extend(["--cache-type-v",fmt,"--flash-attn"])
