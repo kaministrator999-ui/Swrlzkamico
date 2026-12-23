@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/ovh_chat_preview_deploy.py'
+      - 'scripts/ovh_chat_activity_ui.py'
       - 'training/forge-modeling/route_decision_receipts_v1.py'
       - 'training/forge-modeling/swrlz_classifier_receipts.py'
       - 'training/forge-modeling/swrlz_native_route.py'
@@ -134,6 +135,14 @@ jobs:
           grep -Eq '^SWRLZ_PINNED_RESTORE_OK [0-9a-f]{40}$' "$d/build-result"
           grep -E '^SWRLZ_PINNED_(SOURCE|ACTION|RESTORE)_OK [0-9a-f]{40}$' "$d/build-result"
           grep -Fxq "$GITHUB_SHA" "$d/build-result"
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_chat_activity_ui.py &&
+             ! git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Evq '^(scripts/ovh_chat_(activity_ui|preview_deploy)\.py|\.github/workflows/ovh-chat-preview-deploy\.yml)$'; then
+            test "$(grep -c '^SWRLZ_MODEL_STREAM_QA_OK$' "$d/build-result")" -eq 3
+            grep -Fx SWRLZ_DOUBLE_ENTER_UI_QA_OK "$d/build-result"
+            grep -Fx SWRLZ_STOP_STATUS_GATE_BROWSER_QA_OK "$d/build-result"
+            grep -Fx SWRLZ_NATIVE_ACTIVITY_UI_LIVE_OK "$d/build-result"
+            exit 0
+          fi
           if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^(training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_(detail|limb|landmarks|reference|model_library)_v1\.py|native_character_v1\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_guest_chat_v1\.py|native_vision_preflight\.py|native_upload(\.js|(_qa)?\.py)|native_packet_ui_v1\.js|native_packet_ui_qa\.py|native_job_controls_v1\.py)|scripts/ovh_vision_runtime\.py)$'; then
             grep -Fxq SWRLZ_NATIVE_WORKER_LIVE_OK "$d/build-result"
             grep -Fx SWRLZ_NATIVE_CHARACTER_LIVE_OK "$d/build-result"

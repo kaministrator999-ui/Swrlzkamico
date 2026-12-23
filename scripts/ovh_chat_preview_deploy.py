@@ -1762,7 +1762,7 @@ with sync_playwright() as pw:
         # browser card can appear before the worker releases its CPU lease.
         # An older deployment uses the same boundary marker. Probe the actual
         # mobile interface when the implementation within the boundary changes.
-        if native_upload.FEED.encode() not in originals[ui]:
+        if native_upload.FEED.encode() not in originals[ui] or PREVIEW/"native_reference_v1.py" in changed:
             subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py"),
                             "--render-feed"],cwd=PREVIEW,check=True,timeout=550)
             print("SWRLZ_NATIVE_MOBILE_FEED_LIVE_OK",file=sys.stderr,flush=True)
@@ -1785,6 +1785,13 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
+    if "scripts/ovh_chat_activity_ui.py" in changed_paths and set(changed_paths)<={
+            "scripts/ovh_chat_activity_ui.py","scripts/ovh_chat_preview_deploy.py",".github/workflows/ovh-chat-preview-deploy.yml"}:
+        import sys
+        sys.path.insert(0,str(SOURCE/"scripts"))
+        from ovh_chat_activity_ui import deploy
+        deploy(rev,SOURCE,PREVIEW,write_atomic,health,restart)
+        return
     if {"training/forge-modeling/native_upload.js","training/forge-modeling/native_upload.py","training/forge-modeling/native_upload_qa.py","training/forge-modeling/native_detail_v1.py","training/forge-modeling/native_limb_v1.py","training/forge-modeling/native_landmarks_v1.py","training/forge-modeling/native_reference_v1.py"}.intersection(changed_paths) or "training/forge-modeling/native_character_v1.py" in changed_paths or "training/forge-modeling/native_model_library_v1.py" in changed_paths or "training/forge-modeling/native_guest_chat_v1.py" in changed_paths or "training/forge-modeling/native_vision_preflight.py" in changed_paths or "scripts/ovh_vision_runtime.py" in changed_paths or "training/forge-modeling/native_revision_v1.py" in changed_paths or "training/forge-modeling/native_authoring_v1.py" in changed_paths or "training/forge-modeling/native_authoring_job_v1.py" in changed_paths or "training/forge-modeling/swrlz_native_worker.py" in changed_paths or "training/forge-modeling/swrlz_native_job.py" in changed_paths or "training/forge-modeling/swrlz_native_geometry.py" in changed_paths or "training/forge-modeling/native_packet_ui_v1.js" in changed_paths or "training/forge-modeling/native_packet_ui_qa.py" in changed_paths or "training/forge-modeling/native_job_controls_v1.py" in changed_paths:
         deploy_native_worker(rev)
         return
