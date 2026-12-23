@@ -275,3 +275,5 @@ jobs:
 # Verify offline Three.js 169 candidate with existing restricted browser gate.
 
 # Verify floating environment viewport controls before publication.
+
+# Verify mobile dock repositioning above native camera rail.
