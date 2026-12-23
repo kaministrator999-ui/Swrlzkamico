@@ -289,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             if self.path=='/api/control/status': data=json.dumps(service_control.status(),allow_nan=False).encode(); mime='application/json'
-            elif if self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
+            elif self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/deployments': data=json.dumps(actions_snapshot(),allow_nan=False).encode(); mime='application/json'
             elif self.path in ('/api/history?seconds=300','/api/history?seconds=86400','/api/history?seconds=604800'):
                 data=json.dumps(history(int(self.path.split('=')[1])),allow_nan=False).encode(); mime='application/json'
