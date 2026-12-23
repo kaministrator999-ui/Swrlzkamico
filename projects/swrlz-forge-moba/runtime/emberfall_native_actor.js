@@ -2,6 +2,7 @@
 function efNativeActorVisual(THREE, document) {
  if(document?.schema!=='swyrl-model-atelier-v1'||!Array.isArray(document.parts))throw Error('Invalid native model');
  const root=new THREE.Group(),rig=document.rigging, bones=new Map(),textures=new Map();
+ const paintJobs=[];let disposed=false;
  let skeleton=null;
  try {
  if(rig){
@@ -13,7 +14,7 @@ function efNativeActorVisual(THREE, document) {
   const t=p.topologyMesh,g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(t.positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(t.uvs,2));g.setIndex(t.indices);g.computeVertexNormals();
   const m=new THREE.MeshStandardMaterial({color:p.color||'#ffffff',roughness:.85});
-  // Texture loading is deliberately deferred until a bounded texture provider is attached.
+  if(typeof p.uvPaintPNG==='string'&&p.uvPaintPNG.startsWith('data:image/'))paintJobs.push({uri:p.uvPaintPNG,material:m});
   const skin=p.skinning;
   if(skin){if(!rig||skin.indices.length!==t.positions.length/3*4||skin.weights.length!==skin.indices.length)throw Error('Invalid skin '+p.id);g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skin.indices,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skin.weights,4));}
   const mesh=skin?new THREE.SkinnedMesh(g,m):new THREE.Mesh(g,m);
@@ -39,7 +40,25 @@ function efNativeActorVisual(THREE, document) {
   for(const [id,bone] of bones){ea.set(...(a.pose[id]||[0,0,0]));eb.set(...(b.pose[id]||[0,0,0]));qa.setFromEuler(ea);qb.setFromEuler(eb);bone.quaternion.copy(qa.slerp(qb,w));}
   root.updateMatrixWorld(true);skeleton?.update();return true;
  }
- return {root,pose,animate,clips:rig?.clips||{},dispose};
+ async function loadTextures(budget=48*1024*1024){
+ const groups=new Map();for(const j of paintJobs){if(!groups.has(j.uri))groups.set(j.uri,[]);groups.get(j.uri).push(j.material);}
+ const cap=Math.min(2048,2**Math.floor(Math.log2(Math.sqrt(budget/(Math.max(1,groups.size)*6)))));
+ if(cap<16)throw Error('Texture budget too small');
+ let loaded=0,failed=0;
+ for(const [uri,materials] of groups){
+ if(disposed)break;
+ let bitmap;
+ try{
+ const blob=await (await fetch(uri)).blob();
+ bitmap=await createImageBitmap(blob,{resizeWidth:cap,resizeHeight:cap,resizeQuality:'high',imageOrientation:'flipY'});
+ if(disposed){bitmap.close();break;}
+ const texture=new THREE.Texture(bitmap);texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;textures.set(uri,texture);
+ for(const material of materials){material.map=texture;material.needsUpdate=true;}loaded++;
+ }catch(e){bitmap?.close();failed++;}
+ }
+ return {loaded,failed,cap};
+ }
+ return {root,pose,animate,loadTextures,clips:rig?.clips||{},dispose};
  }catch(e){dispose();throw e;}
- function dispose(){root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});skeleton?.dispose();for(const t of textures.values())t.dispose();}
+ function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});skeleton?.dispose();for(const t of textures.values()){t.dispose();t.image?.close?.();}textures.clear();}
 }
