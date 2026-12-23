@@ -7,8 +7,8 @@ other hosting provider, or change to the dashboard's NoNewPrivileges setting
 is needed. A root-installed broker accepts just status and the fixed restart
 operation for swrlz-inference.service; the dashboard only forwards an
 explicit same-origin POST and the owner's token. Root checks the Unix peer
-UID, token, service state, both local model metrics, and exclusive shared
-CPU lease. It holds the lease until the systemd restart job completes and
+UID, token, service state, local model activity, and exclusive deployment, CPU and vision leases.
+It holds all three leases until the systemd restart job completes and
 checks active state before releasing it. Concurrent requests are rejected,
 and the broker enforces a 120-second cooldown after each attempted restart.
 A broker process restart resets its in-memory cooldown.
@@ -29,11 +29,24 @@ permission to modify the root-installed script, service, or configuration.
   Do not enable if that shared trust boundary is unacceptable; isolate the
   dashboard identity and review the runtime file ownership contract first.
 * Confirm that all relevant inference admission paths use the same stable
-  .cpu-inference.lock inode and that no direct, uncoordinated inference clients
-  can admit new work during the restart. Do not provision until that is true.
-  Missing lock, changed inode, inaccessible vision key, unavailable metrics,
-  active/queued work, or unstable systemd state all reject the operation.
-  The broker does not acquire a second lock to inspect telemetry.
+  .cpu-inference.lock inode (text and vision) or .inference.lock inode
+  (isolated native pixel review). The pinned deployment checkout.lock also
+  excludes legacy deployment probes. Confirm the live deployment and any
+  local direct callers respect these leases. Do not provision if uncoordinated
+  clients can admit work. All three locks are nonblocking, inode-checked,
+  and never reopened through dashboard telemetry.
+* Coder metrics must report zero active and queued work. Vision normally
+  must also report zero. The sole exception is explicit connection refusal
+  on the authenticated Vision metrics endpoint plus a fresh (<=60 seconds)
+  capacity-wait diagnostic with no error and less than 7.125 GiB available,
+  explicit idle CPU state, absent ready/unhealthy markers, two listener-refusal and two process
+  checks, and exactly one recognized llama-server process: the inference
+  unit MainPID on coder port 16947. Any unknown, busy, stale, inaccessible,
+  malformed or unexpected state rejects. This is not an exception for
+  timeout, authorization failure, or a loaded but unresponsive Vision model.
+  Confirm the live coder executable and service MainPID match this contract.
+  The checkout lock must be root:swrlz-deploy mode 0660 and all runtime
+  private files must match the configured peer UID.
 * From a **root-controlled reviewed copy** (not the deploy-writable checkout),
   install restart_broker.py as /usr/local/libexec/swrlz-owner-restart.py
   root:root mode 0755, and swrlz-owner-restart.service as
