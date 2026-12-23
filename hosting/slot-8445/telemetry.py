@@ -273,8 +273,10 @@ class Handler(BaseHTTPRequestHandler):
         # A POST must originate from this dashboard, not a foreign website.
         origin=self.headers.get('Origin','')
         host=self.headers.get('Host','')
-        parsed=urlsplit(origin)
-        if not origin or parsed.scheme not in ('https','http') or parsed.netloc!=host or not host:
+        try: parsed=urlsplit(origin)
+        except ValueError:
+            self._control_response(403,{'ok':False,'error':'Invalid origin'});return
+        if not origin or parsed.scheme not in ('https','http') or parsed.netloc!=host or not host or parsed.path or parsed.query or parsed.fragment or parsed.username:
             self._control_response(403,{'ok':False,'error':'Same-origin request required'});return
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             self._control_response(415,{'ok':False,'error':'JSON content type required'});return
@@ -283,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
         token=self.headers.get('X-SWRLZ-Control-Token','')
         if len(token)>512:
             self._control_response(403,{'ok':False,'error':'Authorization rejected'});return
-        code,result=service_control.restart_owner(token,inference_details)
+        code,result=service_control.restart_owner(token)
         self._control_response(code,result)
 
     def do_GET(self):
@@ -314,3 +316,4 @@ if __name__=='__main__':
         threading.Thread(target=collect_forever,daemon=True).start()
         threading.Thread(target=actions_forever,daemon=True).start()
         ThreadingHTTPServer(('127.0.0.1',8768),Handler).serve_forever()
+

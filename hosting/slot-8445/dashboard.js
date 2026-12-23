@@ -47,17 +47,17 @@ el('refresh').addEventListener('click',()=>{if(!el('view-release').hidden)loadDe
 setInterval(()=>{if(!document.hidden&&!el('view-release').hidden)loadDeployments()},10000);
 if(!el('view-release').hidden)loadDeployments(true);
 
-/* OVH_OWNER_INFERENCE_CONTROL_V1: no token persistence; owner-authorized POST only. */
+/* OVH_OWNER_INFERENCE_CONTROL_V2: no token persistence; owner-authorized POST only. */
 let controlAvailable=false,controlPending=false;
 async function loadOwnerControl(){
  try{
   const r=await fetch('/api/control/status',{cache:'no-store',signal:AbortSignal.timeout(5000)});
   if(!r.ok)throw Error('Status unavailable');
   const d=await r.json(),st=d.state||{};
-  rows('controlStatus',[['Service',d.service],['Systemd',st.ActiveState||'unknown'],['Owner grant',d.configured?'Token configured; permission not yet tested':'Not provisioned'],['Restart policy',d.restartPolicy]]);
+  rows('controlStatus',[['Service',d.service],['Systemd',st.ActiveState||'unknown'],['Owner grant',d.configured?'Restricted broker reachable':'Not provisioned'],['Restart policy',d.restartPolicy]]);
   controlAvailable=d.configured===true;
   el('controlRestart').disabled=!controlAvailable||controlPending;
-  if(!controlAvailable)put('controlMessage','Read-only: administrator must install token and restricted sudo permission.');
+  if(!controlAvailable)put('controlMessage','Read-only: administrator must provision the restricted root broker and owner token.');
  }catch(e){controlAvailable=false;el('controlRestart').disabled=true;put('controlMessage','Service control status unavailable; no action possible.')}
 }
 el('controlRestart').addEventListener('click',async()=>{
@@ -77,3 +77,4 @@ el('controlRestart').addEventListener('click',async()=>{
 });
 document.querySelectorAll('[data-nav="workload"]').forEach(a=>a.addEventListener('click',loadOwnerControl));
 loadOwnerControl();
+
