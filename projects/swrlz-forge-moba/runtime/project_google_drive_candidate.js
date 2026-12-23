@@ -5,6 +5,8 @@
  let fullRead=false,canSave=false,authorizing=false,activeTab='local',search='',folders=[],folderPath=[],allModels=false;
  let token='',expires=0,epoch=0,busy=false,rows=[],client=null,pickerReady=false,preparing=false,prepared=false,pickerOpen=false;
  const provider=createProvider((...args)=>fetch(...args),()=>Date.now()<expires?token:'');
+ // Narrow authorized archive bridge: never exposes the OAuth token.
+ window.SWYRL_ENGINE_DRIVE_ARCHIVES=Object.freeze({read:async(id,onProgress)=>{const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.readArchive(id,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');return result;}});
  const ws=()=>window.SWYRL_ENGINE_WORKSPACES;
  const native=()=>window.SWYRL_ENGINE_MODEL_FORGE_NATIVE;
  const validate=m=>window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(m)===true && window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate?.(m)===true;
@@ -364,5 +366,19 @@
   if(!eligible(saved)||Number(saved.size)!==bytes.length||saved.sha256Checksum?.toLowerCase()!==hash)throw Error('Drive did not confirm the saved bytes. Refresh before creating another copy.');
   return saved;
  }
- return Object.freeze({list,meta,read,saveCopy,parseModel,eligible,organize});
+ async function readArchive(id,onProgress=()=>{}){
+  const before=await meta(id),size=Number(before.size),limit=64*1024*1024;
+  if(before.trashed||before.capabilities?.canDownload===false||!/\.zip$/i.test(before.name)||!Number.isSafeInteger(size)||size<=0||size>limit||!before.version||! /^[a-f0-9]{64}$/i.test(before.sha256Checksum||''))throw Error('Expected a downloadable checksum-verified ZIP up to 64 MiB.');
+  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
+  if(!response.body?.getReader)throw Error('Streaming Drive downloads unavailable.');
+  const reader=response.body.getReader(),bytes=new Uint8Array(size);let offset=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.byteLength>size)throw Error('Archive exceeds declared size.');bytes.set(value,offset);offset+=value.byteLength;onProgress({phase:'download',loaded:offset,total:size});}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  const after=await meta(id);
+  if(offset!==size||after.version!==before.version||after.size!==before.size||after.sha256Checksum!==before.sha256Checksum)throw Error('Archive changed during download.');
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(hash!==before.sha256Checksum.toLowerCase())throw Error('Archive checksum mismatch.');
+  return {bytes,metadata:after};
+ }
+ return Object.freeze({list,meta,read,readArchive,saveCopy,parseModel,eligible,organize});
 });
