@@ -46,7 +46,7 @@ const efLanternreachRefs=Object.freeze({
 });
 function efLanternreachActorReference(actor){
  const role=actor?.userData?.role;
- if(role==='lanternreach-town')return {...efLanternreachRefs,asset:'town'};
+ if(role==='lanternreach-town'&&actor===efLanternreach.prepared?.town.root)return {...efLanternreachRefs,asset:'town'};
  if(role==='emberfall-player'&&actor===efLanternreach.prepared?.hero.root)return {...efLanternreachRefs,asset:'character'};
  return null;
 }
@@ -79,4 +79,13 @@ async function efLoadLanternreach(){
  return true;
  }catch(e){prepared?.dispose();ef194Status('Lanternreach: '+e.message);return false;}
  finally{efLanternreach.busy=false;}
+}
+
+function efInstallLanternreachSerialization(){
+ const nativeActorData=actorData;
+ actorData=function(actor){
+  const data=nativeActorData(actor),ref=efLanternreachActorReference(actor);
+  if(ref)data.nativeAsset=ref;
+  return data;
+ };
 }
