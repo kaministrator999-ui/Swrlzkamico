@@ -8,6 +8,13 @@ CHANGES = json.loads("[[\"function renderParts(){\",\"/* SE610 environment-aware
 # SE611 focus and viewport shortcuts are consolidated in CHANGES.
 
 def patch(source):
+    if "revision:'SE620'" in source:
+        return source
+    if 'function se618Status()' in source:
+        for old,new in json.loads("[[\"function se615Dock(){if(!se617UIReady())return null;const view=$m('Viewport');let dock=view.querySelector('[data-se615-dock]');if(!dock){dock=document.createElement('div');dock.dataset.se615Dock='1';dock.style.cssText='position:absolute;left:8px;top:112px;z-index:35;max-width:min(280px,80%);max-height:calc(100% - 260px);overflow:auto;overscroll-behavior:contain;background:#201a32ed;color:#eee5ff;border:1px solid #776399;border-radius:9px;padding:6px;display:flex;flex-direction:column;gap:5px;touch-action:manipulation';for(const event of ['pointerdown','pointermove','pointerup','click','dblclick','wheel','touchstart','touchmove','touchend'])dock.addEventListener(event,e=>e.stopPropagation());view.append(dock);}return dock;}\",\"function se615Dock(){if(!se617UIReady())return null;const view=$m('Viewport');let dock=panel.querySelector('[data-se615-dock]');if(!dock){dock=document.createElement('div');dock.dataset.se615Dock='1';dock.style.cssText='position:absolute!important;left:8px!important;top:112px!important;z-index:3902!important;max-width:min(280px,80%);max-height:240px;overflow:auto;overscroll-behavior:contain;background:#201a32ed;color:#eee5ff;border:1px solid #776399;border-radius:9px;padding:6px;display:flex!important;flex-direction:column;gap:5px;touch-action:manipulation';for(const event of ['pointerdown','pointermove','pointerup','click','dblclick','wheel','touchstart','touchmove','touchend'])dock.addEventListener(event,e=>e.stopPropagation());view.append(dock);}return dock;}\"],[\"revision:'SE618'\",\"revision:'SE620'\"],[\"badge.textContent='SE618 · '\",\"badge.textContent='SE620 · '\"]]"):
+            if source.count(old)!=1: raise RuntimeError('Unexpected viewport anchor: '+old[:100])
+            source=source.replace(old,new,1)
+        return source
     if "revision:'SE619'" in source:
         return source
     if 'function se618Status()' in source:
