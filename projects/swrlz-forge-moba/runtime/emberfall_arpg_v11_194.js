@@ -302,11 +302,16 @@ function ef194Update(dt){
   if(mag>.001){
    dx/=mag;dz/=mag;
    const step=stick?7*dt*Math.min(1,mag):Math.min(7*dt,mag);
-   pos.x=THREE.MathUtils.clamp(pos.x+dx*step,-21.5,21.5);
-   pos.z=THREE.MathUtils.clamp(pos.z+dz*step,-20.5,20.5);
-   pos.y=terrainHeight(pos.x,pos.z);
-   s.look.set(dx,0,dz);s.hero.rotation.y=Math.atan2(dx,dz);
+   if(s.lanternreach){s.lanternreach.update(dx*step,dz*step,dt);}
+   else{
+    pos.x=THREE.MathUtils.clamp(pos.x+dx*step,-21.5,21.5);
+    pos.z=THREE.MathUtils.clamp(pos.z+dz*step,-20.5,20.5);
+    pos.y=terrainHeight(pos.x,pos.z);
+    s.hero.rotation.y=Math.atan2(dx,dz);
+   }
+   s.look.set(dx,0,dz);
   }
+  if(mag<=.001&&s.lanternreach)s.lanternreach.update(0,0,dt);
   if(s.attackTarget?.alive){
    const e=s.attackTarget;
    const distance=Math.hypot(pos.x-e.actor.position.x,pos.z-e.actor.position.z);
