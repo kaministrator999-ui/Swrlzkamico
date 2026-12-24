@@ -1,8 +1,5 @@
 name: OVH Model Studio environment viewport release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/ovh-model-studio-environment-release.yml']
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -38,8 +35,8 @@ jobs:
       - name: Build isolated environment-scale viewport candidate
         run: |
           set -euo pipefail
-          python3 scripts/ovh_model_studio_environment_viewport.py --output "$RUNNER_TEMP/environment-candidate.mjs"
-          node --check "$RUNNER_TEMP/environment-candidate.mjs"
+          python3 scripts/build_lanternreach_candidate.py --output "$RUNNER_TEMP/lanternreach-overlay"
+          node --check "$RUNNER_TEMP/lanternreach-overlay/swrlz-engine-v11.552.js"
           python3 - <<'PY'
           import hashlib,json,os,shutil
           from pathlib import Path
@@ -54,11 +51,17 @@ jobs:
           shutil.copytree(root,dest)
           p=dest/'overlay/swrlz-engine-v11.552.js'
           baseline=rec(p.read_bytes())
-          candidate=(Path(os.environ['RUNNER_TEMP'])/'environment-candidate.mjs').read_bytes()
+          overlay=Path(os.environ['RUNNER_TEMP'])/'lanternreach-overlay'
+          candidate=(overlay/'swrlz-engine-v11.552.js').read_bytes()
           assert b'SE610 environment-aware editor viewport' in candidate
           assert rec(candidate)!=baseline
           p.write_bytes(candidate)
           m['assets']['swrlz-engine-v11.552.js']=rec(candidate)
+          for name in ('index.html','modeler.html'):
+              data=(overlay/name).read_bytes()
+              assert b'emberfall-lanternreach' in data
+              (dest/'overlay'/name).write_bytes(data)
+              m['assets'][name]=rec(data)
           m['priorBrowserReceipt']=m['browserReceipt']
           m['qaOnly']=True
           m['browserReceipt']={'realStarterCard':False,'errors':['Environment viewport smoke pending']}
@@ -74,7 +77,7 @@ jobs:
           git fetch origin main
           git checkout --detach origin/main
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_model_studio_environment_viewport.py scripts/ovh_engine_browser_qa.py .github/workflows/ovh-model-studio-environment-release.yml
+          git diff --quiet "$GITHUB_SHA" HEAD -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts projects/swrlz-forge-moba/runtime .github/workflows/ovh-model-studio-environment-release.yml
           BASE=$(git rev-parse HEAD)
           cp -a "$RUNNER_TEMP/environment-candidate/." .deploy/engine-runtime/payload/
           python3 - <<'PY'
