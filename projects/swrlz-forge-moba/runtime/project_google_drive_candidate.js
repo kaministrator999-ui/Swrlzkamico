@@ -322,7 +322,7 @@
 })(function createDriveProvider(fetcher, getToken) {
  const ROOT='https://www.googleapis.com/drive/v3/files';
  const UPLOAD='https://www.googleapis.com/upload/drive/v3/files';
- const LIMIT=32*1024*1024;
+ const LIMIT=200*1024*1024;
  const FIELDS='id,name,mimeType,size,version,modifiedTime,sha256Checksum,trashed,parents,appProperties,capabilities(canDownload)';
  const fileId=id=>{if(typeof id!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(id))throw Error('Invalid Drive file ID.');return id;};
  const query=(url,params)=>url+'?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
@@ -385,12 +385,12 @@
  }
  async function read(id,validate,onProgress=()=>{}){
   const before=await meta(id);
-  if(!eligible(before))throw Error('Only authorized native JSON files up to 32 MiB can be opened.');
+  if(!eligible(before))throw Error('Only authorized native JSON files up to 200 MiB can be opened.');
   onProgress({phase:'download',loaded:0,total:Number(before.size)});
   const response=await cacheRequest('asset/'+fileId(id)).catch(()=>request(query(ROOT+'/'+fileId(id),{alt:'media'})));
   if(!response.body?.getReader)throw Error('Streaming Drive downloads are unavailable in this browser.');
   const reader=response.body.getReader(),chunks=[];let total=0;
-  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT)throw Error('Drive file exceeds 32 MiB.');chunks.push(value);onProgress({phase:'download',loaded:total,total:Number(before.size)});}}
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT)throw Error('Drive file exceeds 200 MiB.');chunks.push(value);onProgress({phase:'download',loaded:total,total:Number(before.size)});}}
   catch(e){await reader.cancel().catch(()=>{});throw e;}
   finally{reader.releaseLock();}
   const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
@@ -406,7 +406,7 @@
  async function saveCopy(name,model,validate){
   if(!validate(model)||model?.schema!=='swyrl-model-atelier-v1')throw Error('Invalid native model.');
   const bytes=new TextEncoder().encode(JSON.stringify(model));
-  if(bytes.length>LIMIT)throw Error('Model exceeds 32 MiB.');
+  if(bytes.length>LIMIT)throw Error('Model exceeds 200 MiB.');
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
   const filename=String(name||'Untitled model').trim().replace(/[\x00-\x1f]/g,'').slice(0,140).replace(/\.json$/i,'')+'.json';
   const initiation=await request(query(UPLOAD,{uploadType:'resumable',fields:FIELDS}),{
@@ -419,8 +419,8 @@
   return saved;
  }
  async function readArchive(id,onProgress=()=>{}){
-  const before=await meta(id),size=Number(before.size),limit=64*1024*1024;
-  if(before.trashed||before.capabilities?.canDownload===false||!/\.zip$/i.test(before.name)||!Number.isSafeInteger(size)||size<=0||size>limit||!before.version||! /^[a-f0-9]{64}$/i.test(before.sha256Checksum||''))throw Error('Expected a downloadable checksum-verified ZIP up to 64 MiB.');
+  const before=await meta(id),size=Number(before.size),limit=200*1024*1024;
+  if(before.trashed||before.capabilities?.canDownload===false||!/\.zip$/i.test(before.name)||!Number.isSafeInteger(size)||size<=0||size>limit||!before.version||! /^[a-f0-9]{64}$/i.test(before.sha256Checksum||''))throw Error('Expected a downloadable checksum-verified ZIP up to 200 MiB.');
   const response=await cacheRequest('asset/'+fileId(id)).catch(()=>request(query(ROOT+'/'+fileId(id),{alt:'media'})));
   if(!response.body?.getReader)throw Error('Streaming Drive downloads unavailable.');
   const reader=response.body.getReader(),bytes=new Uint8Array(size);let offset=0;
