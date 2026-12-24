@@ -14,7 +14,7 @@ function efNativeActorVisual(THREE, document) {
   const t=p.topologyMesh,g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(t.positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(t.uvs,2));g.setIndex(t.indices);g.computeVertexNormals();
   const m=new THREE.MeshStandardMaterial({color:p.color||'#ffffff',roughness:.85});
-  if(typeof p.uvPaintPNG==='string'&&p.uvPaintPNG.startsWith('data:image/'))paintJobs.push({uri:p.uvPaintPNG,material:m});
+  if(typeof p.uvPaintPNG==='string'&&p.uvPaintPNG.startsWith('data:image/')){m.color.set('#ffffff');paintJobs.push({uri:p.uvPaintPNG,material:m,offset:p.uvPaintOffset||[0,0],limit:p.uvPaintMaxSize||8192,w:p.uvPaintSourceW,h:p.uvPaintSourceH});}
   const skin=p.skinning;
   if(skin){if(!rig||skin.indices.length!==t.positions.length/3*4||skin.weights.length!==skin.indices.length)throw Error('Invalid skin '+p.id);g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skin.indices,4));g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skin.weights,4));}
   const mesh=skin?new THREE.SkinnedMesh(g,m):new THREE.Mesh(g,m);
@@ -41,24 +41,29 @@ function efNativeActorVisual(THREE, document) {
   root.updateMatrixWorld(true);skeleton?.update();return true;
  }
  async function loadTextures(budget=48*1024*1024){
- const groups=new Map();for(const j of paintJobs){if(!groups.has(j.uri))groups.set(j.uri,[]);groups.get(j.uri).push(j.material);}
- const cap=Math.min(2048,2**Math.floor(Math.log2(Math.sqrt(budget/(Math.max(1,groups.size)*6)))));
+ const groups=new Map();for(const j of paintJobs){if(!groups.has(j.uri))groups.set(j.uri,[]);groups.get(j.uri).push(j);}
+ const cap=Math.min(2048,2**Math.floor(Math.log2(Math.sqrt(budget/(Math.max(1,groups.size)*10)))));
  if(cap<16)throw Error('Texture budget too small');
  let loaded=0,failed=0;
- for(const [uri,materials] of groups){
+ for(const [uri,jobs] of groups){
  if(disposed)break;
- let bitmap;
+ let bitmap,probe;
  try{
  const blob=await (await fetch(uri)).blob();
- bitmap=await createImageBitmap(blob,{resizeWidth:cap,resizeHeight:cap,resizeQuality:'high',imageOrientation:'flipY'});
+ let w=jobs[0].w,h=jobs[0].h;
+ if(!(w>0&&h>0)){probe=await createImageBitmap(blob);w=probe.width;h=probe.height;probe.close();probe=null;}
+ const limit=Math.min(cap,...jobs.map(j=>j.limit)),factor=Math.min(1,limit/Math.max(w,h));
+ bitmap=await createImageBitmap(blob,{resizeWidth:Math.max(1,Math.round(w*factor)),resizeHeight:Math.max(1,Math.round(h*factor)),resizeQuality:'high',imageOrientation:'flipY'});
  if(disposed){bitmap.close();break;}
- const texture=new THREE.Texture(bitmap);texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;textures.set(uri,texture);
- for(const material of materials){material.map=texture;material.needsUpdate=true;}loaded++;
- }catch(e){bitmap?.close();failed++;}
+ const texture=new THREE.Texture(bitmap);texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()||1);texture.needsUpdate=true;textures.set(uri,texture);
+ const variants=new Map();
+ for(const j of jobs){const key=j.offset.join(',');let t=variants.get(key);if(!t){t=variants.size?texture.clone():texture;t.offset.set(...j.offset);t.needsUpdate=true;variants.set(key,t);if(t!==texture)textures.set(uri+'#'+key,t);}j.material.map=t;j.material.needsUpdate=true;}loaded++;
+ }catch(e){probe?.close();bitmap?.close();failed++;console.warn('Lanternreach texture decode',e);}
+ await new Promise(resolve=>setTimeout(resolve,16));
  }
  return {loaded,failed,cap};
  }
  return {root,pose,animate,loadTextures,clips:rig?.clips||{},dispose};
  }catch(e){dispose();throw e;}
- function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});skeleton?.dispose();for(const t of textures.values()){t.dispose();t.image?.close?.();}textures.clear();}
+ function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});skeleton?.dispose();const images=new Set();for(const t of textures.values()){t.dispose();images.add(t.image);}for(const image of images)image?.close?.();textures.clear();}
 }
