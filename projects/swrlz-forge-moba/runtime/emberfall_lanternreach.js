@@ -16,7 +16,7 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  onProgress('Preparing Nyxen textures');
  const heroTextures=await hero.loadTextures(32*1024*1024);
  onProgress('Preparing town textures');
- const townTextures=await town.loadTextures(64*1024*1024);
+ const townTextures=await town.loadTextures(96*1024*1024);
  if(heroTextures.failed||townTextures.failed)onProgress('Some textures could not be decoded; geometry retained');
 
  onProgress('Preparing authored collision');
@@ -35,7 +35,7 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  const next=collision.move(local,target.x-local.x,target.z-local.z);
  p.copy(next.applyMatrix4(town.root.matrixWorld));
  const distance=Math.hypot(p.x-old.x,p.z-old.z),speed=dt>0?distance/dt:0;
- if(distance>1e-5)hero.root.rotation.y=Math.atan2(p.x-old.x,p.z-old.z);
+ if(distance>1e-5){const targetYaw=Math.atan2(p.x-old.x,p.z-old.z),delta=targetYaw-hero.root.rotation.y,shortest=Math.atan2(Math.sin(delta),Math.cos(delta)),limit=4*Math.PI*Math.max(0,dt);hero.root.rotation.y+=Math.max(-limit,Math.min(limit,shortest));}
  const clip=speed<.05?'idle':speed<3.5?'walk':speed<6.3?'run':'run_sprint';
  hero.animate(clip,dt);return speed;
  }
