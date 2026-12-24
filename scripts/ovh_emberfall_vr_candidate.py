@@ -14,9 +14,29 @@ def build(dest):
             js=raw.decode()
             if 'se181XR.emberfallEntryOwned=true;beginPlay();' not in js:
                 js=integrate_emberfall_play_entry(js)
-            js=once(js,'if(se181XRActiveModel()){return window.SWYRL_ENGINE_MODEL_VR?.enter?.()||false}','if(currentProject?.kind!=="emberfall-arpg"&&se181XRActiveModel()){return window.SWYRL_ENGINE_MODEL_VR?.enter?.()||false}')
-            js=once(js,'s.xrRig.lookAt(p.x,p.y+.5,p.z);','s.xrRig.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(desired,new THREE.Vector3(p.x,p.y+.5,p.z),new THREE.Vector3(0,1,0)));')
-            js=once(js,'if(typeof ef194!=="undefined"&&ef194.session)ef194MoveCamera(true);se181XR.controllers=','if(typeof ef194!=="undefined"&&ef194.session){camera=perspectiveCamera;ef194MoveCamera(true)}se181XR.controllers=')
+            # The sealed baseline already contains the physically verified VR entry.
+            assert 'if(currentProject?.kind!=="emberfall-arpg"&&se181XRActiveModel())' in js
+            js=once(js,'se191XR.framebufferScale=currentProject?.kind==="sheep-tag"?.72:.8;', 'se191XR.framebufferScale=currentProject?.kind==="emberfall-arpg"?1:currentProject?.kind==="sheep-tag"?.72:.8;')
+            js=once(js,'const wanted={off:0,low:.25,medium:.5,high:1}[se380Prefs.foveation];','const wanted=currentProject?.kind==="emberfall-arpg"?.25:{off:0,low:.25,medium:.5,high:1}[se380Prefs.foveation];')
+            js=once(js,'s.xrRig.add(perspectiveCamera);', '''s.xrRig.add(perspectiveCamera);
+   s.xrTextureRestore=new Map();
+   const maxAniso=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+   scene.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material])){const t=m?.map;if(t?.isTexture&&t.generateMipmaps&&t.anisotropy<maxAniso&&!s.xrTextureRestore.has(t)){s.xrTextureRestore.set(t,t.anisotropy);t.anisotropy=maxAniso;t.needsUpdate=true;}}});
+  ''')
+            js=once(js,'s.xrRig.remove(perspectiveCamera);','for(const [t,a] of (s.xrTextureRestore||[])){t.anisotropy=a;t.needsUpdate=true;}s.xrTextureRestore=null;s.xrRig.remove(perspectiveCamera);')
+            js=once(js,'perspectiveCamera.position.set(0,0,0);\n  perspectiveCamera.quaternion.identity();','''const frame=renderer.xr.getFrame?.(),space=renderer.xr.getReferenceSpace?.();
+  const pose=frame&&space?frame.getViewerPose(space):null;
+  if(pose&&!s.xrRestPose){
+   const q=pose.transform.orientation,v=pose.transform.position;
+   s.xrRestPose={space,q:new THREE.Quaternion(q.x,q.y,q.z,q.w),p:new THREE.Vector3(v.x,v.y,v.z)};
+  }
+  if(pose&&s.xrRestPose?.space!==space)s.xrRestPose=null;
+  if(s.xrRestPose){
+   s.xrRig.quaternion.multiply(s.xrRestPose.q.clone().invert());
+   s.xrRig.position.sub(s.xrRestPose.p.clone().applyQuaternion(s.xrRig.quaternion));
+  }
+  perspectiveCamera.position.set(0,0,0);
+  perspectiveCamera.quaternion.identity();''')
             raw=js.encode()
         elif rel in ('index.html','modeler.html'):
             html=raw.decode()
