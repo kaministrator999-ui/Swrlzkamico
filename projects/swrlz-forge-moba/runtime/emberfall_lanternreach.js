@@ -138,6 +138,16 @@ function efInstallLanternreachLifecycle(){
   if(!refs.length&&efLanternreach.prepared){efLanternreach.prepared.dispose();efLanternreach.prepared=null;}
   return result;
  };
+ const nativeRestoreHistory=restoreHistory;
+ restoreHistory=function(index){
+  if(efLanternreach.busy||index<0||index>=history.length)return;
+  const project=JSON.parse(history[index].snapshot);
+  if(!project.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema)||efLanternreach.prepared)return nativeRestoreHistory(index);
+  const entry=history[index],before=revision;
+  return window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project,{preserveHistory:true,guard:()=>revision===before&&history[index]===entry}).then(()=>{
+   historyIndex=index;revision++;markDirty();updateHistoryUI();editorLog('Restored: '+entry.label);
+  }).catch(e=>toast('History restore failed: '+e.message));
+ };
  const fileInput=document.getElementById('fileInput');
  if(fileInput){const previousHandler=fileInput.onchange;fileInput.onchange=async function(event){const file=this.files?.[0];if(!file)return;let project;try{project=JSON.parse(await file.text());}catch(e){return previousHandler?.call(this,event);}if(!project?.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema))return previousHandler?.call(this,event);try{await window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project);markSaved();toast('Lanternreach loaded.');}catch(e){alert(e.message);}finally{this.value='';}};}
  window.SWYRL_ENGINE_LANTERNREACH_PROJECT=Object.freeze({
@@ -146,7 +156,9 @@ function efInstallLanternreachLifecycle(){
    efLanternreach.busy=true;
    let prepared,previous=efLanternreach.prepared;
    try{
+    const before=revision, priorProject=currentProject;
     prepared=await efLanternreachPreload(project.scene.actors);
+    if(playing||simulating||revision!==before||currentProject!==priorProject||options.guard&&!options.guard())throw Error('Workspace changed during asset loading');
     efLanternreach.prepared=prepared;
     const result=loadProject(project,options);
     previous?.dispose();
