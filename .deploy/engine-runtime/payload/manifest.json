@@ -12,8 +12,8 @@
       "bytes": 856925
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "a0c4d117dad21d579b728e204584302a7afc9fa4fd5daf2b0e266510357296f7",
-      "bytes": 10702250
+      "sha256": "c30bfb383224f73e31ef7112cbc7da82fbf7d66c28a72703591db05b67957aeb",
+      "bytes": 10707420
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
@@ -42,6 +42,15 @@
     }
   },
   "browserReceipt": {
+    "realStarterCard": false,
+    "errors": [
+      "Environment viewport smoke pending"
+    ]
+  },
+  "sourceCommit": "113118628b15203f562c589163c1f3a12710de43",
+  "browserRun": 51486028493,
+  "qaOnly": true,
+  "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
     "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -137,105 +146,6 @@
       }
     }
   },
-  "sourceCommit": "113118628b15203f562c589163c1f3a12710de43",
-  "browserRun": 51486028493,
-  "qaOnly": false,
-  "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "evidenceSchema": "swrlz-browser-capture-plan-v1",
-        "planName": "runtime-release-smoke",
-        "planSha256": "eaa8130c3981fe72ab763ff74a7cccd720496ed8c38408e8b8a3cc9f912d0e7e",
-        "featureEvidence": [
-          {
-            "feature": "native-model-open",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "01-SUCCESS-native-model-open.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "explore-controls",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "02-SUCCESS-explore-controls.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "fog-off",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "03-SUCCESS-fog-off.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "fog-on",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "04-SUCCESS-fog-on.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          }
-        ],
-        "visualApproval": false,
-        "chromiumVersion": "156.0.8078.159",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "1796e630602ceb2ec33b402f4c8275caf6b9c772d3a7a3bcebfea21e9d386493",
-          "swrlz-engine-v11.552.js": "7994757746aabad744ab70c86c6d2d86e9ff9af35fc70a345cf54f0916e29532",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 23898,
-        "screenshots": {
-          "starter-library.jpg": "0b0a4ec3bc4d85c1d8e92cdeb549281dda2e3e9d8815b0482892955452c88325",
-          "01-SUCCESS-native-model-open.jpg": "b95a040fc3ce0d9451e19b5dcd9edf7033aa108c8b4e72afcbfac6e2ceaa4fef",
-          "02-SUCCESS-explore-controls.jpg": "3f44fedd18c77f280ae4e0d4e8bb7006e035c64a2af264b590935b65160d1820",
-          "03-SUCCESS-fog-off.jpg": "7d7cf0fe27b5fd498b6e34a6f60f8f00aed993c11a7b765715d977d21b721088",
-          "04-SUCCESS-fog-on.jpg": "0f2f9cfc4b619975872d9910c6315268a2594f6656e73174ad384037f135b771"
-        }
-      }
-    }
-  },
   "driveLibrary": {
     "schema": "swrlz-drive-library-v1",
     "baseline": {
@@ -273,15 +183,92 @@
   "environmentViewport": {
     "schema": "swrlz-environment-viewport-v1",
     "baseline": {
-      "sha256": "7994757746aabad744ab70c86c6d2d86e9ff9af35fc70a345cf54f0916e29532",
-      "bytes": 10701889
-    },
-    "candidate": {
       "sha256": "a0c4d117dad21d579b728e204584302a7afc9fa4fd5daf2b0e266510357296f7",
       "bytes": 10702250
     },
-    "visualApproval": false,
-    "publishedSource": "113118628b15203f562c589163c1f3a12710de43",
-    "releaseMode": "live-development-smoke-tested"
+    "candidate": {
+      "sha256": "c30bfb383224f73e31ef7112cbc7da82fbf7d66c28a72703591db05b67957aeb",
+      "bytes": 10707420
+    },
+    "visualApproval": false
+  },
+  "capturePlan": {
+    "schema": "swrlz-browser-capture-plan-v1",
+    "name": "runtime-release-smoke",
+    "fixture": "clean-topology-humanoid",
+    "steps": [
+      {
+        "name": "native-model-open",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "#seModelWheelLaunch"
+          },
+          {
+            "op": "visible",
+            "selector": "[data-se615-dock]"
+          },
+          {
+            "op": "visible",
+            "selector": "[data-se611-fog]"
+          },
+          {
+            "op": "visible",
+            "selector": "[data-se615-frame]"
+          }
+        ]
+      },
+      {
+        "name": "explore-controls",
+        "actions": [
+          {
+            "op": "visible",
+            "selector": "[data-se612-nav]"
+          },
+          {
+            "op": "click",
+            "selector": "[data-se612-nav] > summary"
+          },
+          {
+            "op": "visible",
+            "selector": "[data-joystick]"
+          }
+        ]
+      },
+      {
+        "name": "fog-off",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "[data-se612-nav] > summary"
+          },
+          {
+            "op": "click_if_visible",
+            "selector": "[data-se611-fog][aria-pressed=\"true\"]"
+          },
+          {
+            "op": "attribute",
+            "selector": "[data-se611-fog]",
+            "attribute": "aria-pressed",
+            "value": "false"
+          }
+        ]
+      },
+      {
+        "name": "fog-on",
+        "actions": [
+          {
+            "op": "click",
+            "selector": "[data-se611-fog]"
+          },
+          {
+            "op": "attribute",
+            "selector": "[data-se611-fog]",
+            "attribute": "aria-pressed",
+            "value": "true"
+          }
+        ]
+      }
+    ]
   }
 }
