@@ -62,6 +62,8 @@ def integrate_emberfall_play_entry(source):
     return source
 
 def html_candidate(html):
+    # The UI section uses this ID; a style element must not match its display:grid rule.
+    html=once(html, '<style id="se513WeightStudio">', '<style id="se513WeightStudioCSS">')
     marker='/* Google Drive standalone model provider candidate; short-lived access tokens remain tab-session scoped. */'
     if html.count(marker)!=1:
         raise ValueError('Existing Drive provider missing or ambiguous')
