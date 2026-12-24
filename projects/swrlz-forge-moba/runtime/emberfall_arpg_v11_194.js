@@ -236,6 +236,21 @@ function ef194MoveCamera(immediate=false){
  const s=ef194.session;if(!s)return;
  const p=ef194HeroPosition(s),d=23*s.cameraDistance;
  const desired=new THREE.Vector3(p.x+d*.77,p.y+19*s.cameraDistance,p.z+d);
+ // Three.js composes the application camera parent with the tracked XR eye poses.
+ if(renderer.xr?.isPresenting){
+  if(!s.xrRig){
+   s.xrPreviousParent=perspectiveCamera.parent;
+   s.xrRig=new THREE.Group();s.xrRig.name='Emberfall fixed-angle XR rig';scene.add(s.xrRig);
+   s.xrRig.add(perspectiveCamera);
+  }
+  s.xrRig.position.copy(desired);
+  s.xrRig.lookAt(p.x,p.y+.5,p.z);
+  perspectiveCamera.position.set(0,0,0);
+  perspectiveCamera.quaternion.identity();
+  s.xrRig.updateMatrixWorld(true);
+  return;
+ }
+ ef194ReleaseCameraRig(s);
  perspectiveCamera.position.copy(desired);
  perspectiveCamera.fov=48;
  perspectiveCamera.lookAt(p.x,p.y+.5,p.z);perspectiveCamera.updateProjectionMatrix();
@@ -452,9 +467,15 @@ function ef194InstallInput(){
  },true);
  window.addEventListener('blur',()=>ef194.down.clear());
 }
+function ef194ReleaseCameraRig(s){
+ if(!s?.xrRig)return;
+ s.xrRig.remove(perspectiveCamera);
+ if(s.xrPreviousParent)s.xrPreviousParent.add(perspectiveCamera);
+ s.xrRig.removeFromParent();s.xrRig=null;
+}
 function ef194Stop(){
  if(!ef194.session)return;
- const s=ef194.session;ef194.session=null;ef194.down.clear();
+ const s=ef194.session;ef194ReleaseCameraRig(s);ef194.session=null;ef194.down.clear();
  if(s.lanternreach){s.lanternreach.hero.animate('idle',0);setHeroBodyVisible(s.hero,true);}
  ef194ShowHud(false);
  for(const obj of [...s.group.children])ef194Dispose(obj);
