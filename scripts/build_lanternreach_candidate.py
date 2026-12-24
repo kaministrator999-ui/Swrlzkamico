@@ -44,7 +44,26 @@ def build(source):
     source=source[:a]+modules+'\nefInstallLanternreachLifecycle();\n'+hooks+source[c:]
     return integrate_emberfall_xr(integrate_project_loading(source))
 
+def integrate_emberfall_play_entry(source):
+    # Request XR directly from the user gesture; start gameplay only after consent.
+    # Preserve an already-running desktop session on failure or exit.
+    source=once(source,
+        'se181XR.session=requested;se191XRInstallLanding();',
+        '''se181XR.session=requested;if(currentProject?.kind==="emberfall-arpg"&&!ef194.session){se181XR.emberfallEntryOwned=true;beginPlay();if(!ef194.session){if(playing)stopSession();throw Error("Emberfall gameplay initialization failed")}}se191XRInstallLanding();''')
+    source=once(source,
+        'function se192VRFrame(){if(!se181XR.session||!renderer.xr.isPresenting)return;',
+        'function se192VRFrame(){if(!se181XR.session||!renderer.xr.isPresenting)return;if(ef194.session){se192PanelsVisible(false);for(const record of se181XR.controllers){if(record.ray)record.ray.visible=false;if(record.se192?.beam)record.se192.beam.visible=false;if(record.se192?.dot)record.se192.dot.visible=false}return;}')
+    source=once(source,
+        'function se192Select(record){',
+        'function se192Select(record){if(ef194.session){const hit=se192Raycast(record);if(hit?.exit)void se181XRExit();return;}')
+    source=once(source,
+        'se181XR.session=null;se181XR.busy=false;se181XRLabel();',
+        'se181XR.session=null;se181XR.busy=false;if(se181XR.emberfallEntryOwned){se181XR.emberfallEntryOwned=false;if(playing||simulating)stopSession()}se181XRLabel();')
+    return source
+
 def html_candidate(html):
+    # The UI section uses this ID; a style element must not match its display:grid rule.
+    html=once(html, '<style id="se513WeightStudio">', '<style id="se513WeightStudioCSS">')
     marker='/* Google Drive standalone model provider candidate; short-lived access tokens remain tab-session scoped. */'
     if html.count(marker)!=1:
         raise ValueError('Existing Drive provider missing or ambiguous')
@@ -72,7 +91,7 @@ def main():
     out=args.output.resolve()
     if out.exists() or BASE.resolve() in out.parents:
         raise ValueError('Use a new candidate directory outside the sealed overlay')
-    source=texture_patch(build(viewport_patch((BASE/JS).read_text('utf-8'))))
+    source=integrate_emberfall_play_entry(texture_patch(build(viewport_patch((BASE/JS).read_text('utf-8')))))
     pages={name:html_candidate((BASE/name).read_text('utf-8')) for name in ('index.html','modeler.html')}
     shutil.copytree(BASE,out)
     (out/JS).write_text(source,'utf-8')
