@@ -30,6 +30,15 @@ def build(source):
         'emberfall_native_actor.js','emberfall_collision.js',
         'emberfall_lanternreach.js','emberfall_arpg_v11_194.js'))
     hooks=source[b:c]
+    if 'efInstallLanternreachLifecycle();' in source:
+        # Published overlays already contain the integration hooks. Refresh only the runtime modules.
+        start='// Native world projection. No additional renderer or animation loop.'
+        if source.count(start)!=1 or hooks.count('if(template===efLanternreach.id)')!=1:
+            raise ValueError('Unexpected integrated Lanternreach boundaries')
+        a=source.index(start)
+        if not a<source.index('const ef194=')<b:
+            raise ValueError('Unexpected integrated module order')
+        return source[:a]+modules+'\nefInstallLanternreachLifecycle();\n'+source[b:]
     hooks=once(hooks,'if(template!==ef194.id)',"""if(template===efLanternreach.id){if(dirty&&!force&&!confirm('Open Lanternreach and discard unsaved changes?'))return false;return efLoadLanternreach()}if(template!==ef194.id)""")
     source=source[:a]+modules+'\nefInstallLanternreachLifecycle();\n'+hooks+source[c:]
     return integrate_emberfall_xr(integrate_project_loading(source))
@@ -43,6 +52,11 @@ def html_candidate(html):
     provider=(RUNTIME/'project_google_drive_candidate.js').read_text('utf-8')
     assert '</script' not in provider.lower()
     html=html[:a]+provider+'\n'+html[b:]
+    existing='data-project-template="emberfall-lanternreach"'
+    if html.count(existing)==1:
+        return html
+    if existing in html:
+        raise ValueError('Duplicate Lanternreach cards')
     anchor='data-project-template="emberfall-arpg"'
     if html.count(anchor)!=1:
         raise ValueError('Existing starter card missing or ambiguous')
