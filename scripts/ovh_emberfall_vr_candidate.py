@@ -22,7 +22,7 @@ def build(dest):
             html=raw.decode()
             if '<style id="se513WeightStudio">' in html:html=once(html,'<style id="se513WeightStudio">','<style id="se513WeightStudioCSS">')
             # Keep the view menu above the environment dock (3902).
-            if 'position:absolute;top:92px;left:8px;z-index:2600;' in html:if 'position:absolute;top:92px;left:8px;z-index:2600;' in html:html=once(html,'position:absolute;top:92px;left:8px;z-index:2600;','position:absolute;top:92px;left:8px;z-index:3903;')
+            if 'position:absolute;top:92px;left:8px;z-index:2600;' in html:html=once(html,'position:absolute;top:92px;left:8px;z-index:2600;','position:absolute;top:92px;left:8px;z-index:3903;')
             raw=html.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         m['assets'][rel]=rec(raw)
