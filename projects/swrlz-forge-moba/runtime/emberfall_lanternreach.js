@@ -3,6 +3,7 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  const provider=window.SWYRL_ENGINE_LANTERNREACH_ASSETS;
  loadCollision=loadCollision||provider?.loadCollision;
  if(!provider||typeof loadCollision!=='function')throw Error('Lanternreach asset providers unavailable');
+ onProgress('Downloading and verifying Drive archive');
  const archive=await provider.open(onProgress);
  let town,hero;
  try{
@@ -20,7 +21,8 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
 
  onProgress('Preparing authored collision');
  const collision=efBuildCollision(THREE,await loadCollision('1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl'));
- const y=collision.floor(0,150,0);
+ onProgress('Checking arrival spawn');
+ const y=collision.floor(0,150);
  if(y===null||collision.blocked(0,y,150))throw Error('Arrival spawn is not walkable');
  hero.root.position.set(0,y,150);hero.root.rotation.y=Math.PI;
  const root=new THREE.Group();root.name='Lanternreach B08';root.add(town.root,hero.root);
@@ -68,9 +70,11 @@ async function efLanternreachPreload(records){
 async function efLoadLanternreach(){
  if(efLanternreach.busy||playing||simulating)return false;
  efLanternreach.busy=true;
- let prepared;
+ let prepared,stage='Starting Lanternreach';
+ const report=p=>{if(typeof p==='string')stage=p;const detail=typeof p==='string'?p:p?.total?stage+' · '+Math.floor(100*p.loaded/p.total)+'%':stage;ef194Status(detail);};
  try{
- prepared=await efPrepareLanternreach(THREE,{onProgress:p=>ef194Status(typeof p==='string'?p:'Loading Lanternreach assets…')});
+ prepared=await efPrepareLanternreach(THREE,{onProgress:report});
+ report('Installing scene actors');
  if(playing||simulating)throw Error('Stop the active session before opening Lanternreach');
  clearAll();
  efLanternreach.prepared?.dispose();
@@ -84,7 +88,7 @@ async function efLoadLanternreach(){
  finishTemplate('hero');ef194FrameMap(false);initializeHistory();markSaved();
  ef194Status('Lanternreach prepared · Play to explore');
  return true;
- }catch(e){prepared?.dispose();ef194Status('Lanternreach: '+e.message);return false;}
+ }catch(e){prepared?.dispose();const message='Lanternreach failed at '+stage+': '+String(e?.message||e);ef194Status(message);console.error(message,e);alert(message);return false;}
  finally{efLanternreach.busy=false;}
 }
 
