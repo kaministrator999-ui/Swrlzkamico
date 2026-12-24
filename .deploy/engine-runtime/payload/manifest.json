@@ -42,14 +42,94 @@
     }
   },
   "browserReceipt": {
-    "realStarterCard": false,
-    "errors": [
-      "Browser verification pending"
-    ]
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+    "profiles": {
+      "mobile": {
+        "mode": "candidate",
+        "executionHost": "swrlz-server",
+        "browserExecutable": "/usr/bin/chromium",
+        "origin": "https://40.160.61.231",
+        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
+        "accountIntegrationVerified": false,
+        "sandbox": true,
+        "profile": "mobile",
+        "viewport": {
+          "width": 412,
+          "height": 915
+        },
+        "deviceScaleFactor": 1,
+        "isMobile": true,
+        "hasTouch": true,
+        "evidenceSchema": "swrlz-browser-capture-plan-v1",
+        "planName": "emberfall-vr-smoke",
+        "planSha256": "5421ec31878659e9e4ebd488c45eeddbb62bb51e7b833224f10cc0e7ee3e1c49",
+        "featureEvidence": [
+          {
+            "feature": "native-model-open",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "01-SUCCESS-native-model-open.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "material-mode",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "02-SUCCESS-material-mode.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          },
+          {
+            "feature": "solid-mode",
+            "status": "SUCCESS",
+            "reason": "",
+            "screenshot": "03-SUCCESS-solid-mode.jpg",
+            "captureError": null,
+            "visualReview": "PENDING",
+            "observations": []
+          }
+        ],
+        "visualApproval": false,
+        "chromiumVersion": "156.0.8078.159",
+        "browserDisplay": {
+          "width": 412,
+          "height": 915,
+          "dpr": 1,
+          "screenWidth": 412,
+          "screenHeight": 915,
+          "touch": 1,
+          "coarse": true,
+          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
+        },
+        "ok": true,
+        "realStarterCard": true,
+        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "errors": [],
+        "missing": [],
+        "served": {
+          "modeler.html": "c23f53a778f9780e2986c037ecb0a2c39457e66a4843c617ff6f0b9a04a91df3",
+          "swrlz-engine-v11.552.js": "852752168a35405a61907663c8debf457240e7c66e64d56da010b00c6e791fe5",
+          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
+          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
+        },
+        "durationMs": 20803,
+        "screenshots": {
+          "starter-library.jpg": "0998c4286cc175b9a22eb27d39e906b4f91a855ba8ce044a12ba1bd5a7dcb249",
+          "01-SUCCESS-native-model-open.jpg": "8ed110082af9fbd89ca1154985031f5bbd2e06520862c0451db2065fc26306f5",
+          "02-SUCCESS-material-mode.jpg": "81af17af95453c8313feb7bea9c51bb45dc7735959133c6ac6a4956c8d099ef6",
+          "03-SUCCESS-solid-mode.jpg": "467ab3f4bf10c73c771efb5b4eb555bcbf6bd6d717e1c7ba66fd67b8b306e369"
+        }
+      }
+    }
   },
-  "sourceCommit": "41f8c53c94299968ef8608c0dbb4dc8a56c40953",
-  "browserRun": 51661312062,
-  "qaOnly": true,
+  "sourceCommit": "c64412d6e051ab330954980998f8e04a5dad05d9",
+  "browserRun": 51666030754,
+  "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
     "errors": [],
@@ -196,58 +276,7 @@
   },
   "emberfallVR": {
     "physicalHeadsetVerified": false,
-    "releaseMode": "candidate"
-  },
-  "capturePlan": {
-    "schema": "swrlz-browser-capture-plan-v1",
-    "name": "emberfall-vr-smoke",
-    "fixture": "clean-topology-humanoid",
-    "steps": [
-      {
-        "name": "native-model-open",
-        "actions": [
-          {
-            "op": "visible",
-            "selector": "#seModelWheelLaunch"
-          }
-        ]
-      },
-      {
-        "name": "material-mode",
-        "actions": [
-          {
-            "op": "click",
-            "selector": "#se455ViewButton"
-          },
-          {
-            "op": "click",
-            "selector": "#se455ViewMenu [data-se455-mode=\"shaded\"]"
-          },
-          {
-            "op": "text",
-            "selector": "#se455ViewButton",
-            "value": "Material"
-          }
-        ]
-      },
-      {
-        "name": "solid-mode",
-        "actions": [
-          {
-            "op": "click",
-            "selector": "#se455ViewButton"
-          },
-          {
-            "op": "click",
-            "selector": "#se455ViewMenu [data-se455-mode=\"solid\"]"
-          },
-          {
-            "op": "text",
-            "selector": "#se455ViewButton",
-            "value": "Solid"
-          }
-        ]
-      }
-    ]
+    "releaseMode": "live-development-smoke-tested",
+    "publishedSource": "c64412d6e051ab330954980998f8e04a5dad05d9"
   }
 }
