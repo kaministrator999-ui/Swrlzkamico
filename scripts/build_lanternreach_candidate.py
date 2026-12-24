@@ -6,6 +6,7 @@ import shutil
 from integrate_lanternreach_project_loading import integrate_project_loading
 from integrate_emberfall_xr import integrate_emberfall_xr
 from ovh_model_studio_environment_viewport import patch as viewport_patch
+from ovh_texture_queue_candidate import patch as texture_patch, TEST as TEXTURE_TEST
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'.deploy/engine-runtime/payload/overlay'
@@ -71,13 +72,14 @@ def main():
     out=args.output.resolve()
     if out.exists() or BASE.resolve() in out.parents:
         raise ValueError('Use a new candidate directory outside the sealed overlay')
-    source=build(viewport_patch((BASE/JS).read_text('utf-8')))
+    source=texture_patch(build(viewport_patch((BASE/JS).read_text('utf-8'))))
     pages={name:html_candidate((BASE/name).read_text('utf-8')) for name in ('index.html','modeler.html')}
     shutil.copytree(BASE,out)
     (out/JS).write_text(source,'utf-8')
     for name,html in pages.items():
         (out/name).write_text(html,'utf-8')
     subprocess.run(['node','--check',str(out/JS)],check=True)
+    subprocess.run(['node','-e',TEXTURE_TEST,str(out/JS)],check=True)
     print('Lanternreach candidate built; functional validation still required.')
 
 if __name__=='__main__':
