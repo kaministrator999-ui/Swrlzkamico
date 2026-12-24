@@ -142,7 +142,7 @@ function efInstallLanternreachLifecycle(){
  restoreHistory=function(index){
   if(efLanternreach.busy||index<0||index>=history.length)return;
   const project=JSON.parse(history[index].snapshot);
-  if(!project.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema)||efLanternreach.prepared)return nativeRestoreHistory(index);
+  if(!project.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema))return nativeRestoreHistory(index);
   const entry=history[index],before=revision;
   return window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project,{preserveHistory:true,guard:()=>revision===before&&history[index]===entry}).then(()=>{
    historyIndex=index;revision++;markDirty();updateHistoryUI();editorLog('Restored: '+entry.label);
@@ -155,9 +155,9 @@ function efInstallLanternreachLifecycle(){
    if(playing||simulating||efLanternreach.busy)throw Error('Stop the active session before opening Lanternreach');
    efLanternreach.busy=true;
    let prepared,previous=efLanternreach.prepared;
-   const recovery=projectData();
-   let switched=false;
+   let recovery, recoveryState, switched=false;
    try{
+    recovery=projectData();recoveryState={history:structuredClone(history),historyIndex,revision,dirty};
     const before=revision, priorProject=currentProject;
     prepared=await efLanternreachPreload(project.scene.actors);
     if(playing||simulating||revision!==before||currentProject!==priorProject||options.guard&&!options.guard())throw Error('Workspace changed during asset loading');
@@ -166,7 +166,7 @@ function efInstallLanternreachLifecycle(){
     const result=loadProject(project,options);
     previous?.dispose();
     return result;
-   }catch(e){prepared?.dispose();efLanternreach.prepared=previous;if(switched){try{loadProject(recovery,{preserveHistory:true,workspaceLocal:true});}catch(rollback){throw Error(e.message+'; rollback failed: '+rollback.message);}}throw e;}
+   }catch(e){prepared?.dispose();efLanternreach.prepared=previous;if(switched){try{loadProject(recovery,{preserveHistory:true,workspaceLocal:true});history=recoveryState.history;historyIndex=recoveryState.historyIndex;revision=recoveryState.revision;updateHistoryUI();if(recoveryState.dirty)markDirty();else markSaved();}catch(rollback){throw Error(e.message+'; rollback failed: '+rollback.message);}}throw e;}
    finally{efLanternreach.busy=false;}
   }
  });
@@ -175,6 +175,7 @@ function efInstallLanternreachLifecycle(){
 // Await this adapter at native local/account import boundaries; ordinary projects remain synchronous.
 async function efLanternreachOpenProject(project,options={}){
  const refs=project?.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema);
- if(refs&&!efLanternreach.prepared)return window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project,options);
+ if(efLanternreach.busy)throw Error('Lanternreach project transition in progress');
+ if(refs)return window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project,options);
  return loadProject(project,options);
 }
