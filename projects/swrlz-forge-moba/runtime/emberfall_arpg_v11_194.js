@@ -102,6 +102,8 @@ function ef194Start(){
  const hero=ef194Actor('emberfall-player');
  const foes=actors.filter(a=>['emberfall-enemy','emberfall-boss'].includes(a.userData.role));
  if(!hero||(!currentProject?.arpg?.exploration&&foes.length<2)){ef194Status('Emberfall needs its Player and Enemy actors.');return false;}
+ const lanternreach=currentProject?.template==='emberfall-lanternreach'?efLanternreach.prepared:null;
+ if(lanternreach){setHeroBodyVisible(hero,true);const y=lanternreach.collision.floor(hero.position.x,hero.position.z);if(y!==null)hero.position.y=y;lanternreach.hero.animate('idle',0);}
  const group=new THREE.Group();group.name='Emberfall · transient Play visuals';scene.add(group);
  const pet=ef194CombatObject(0x75e4fa,.30);pet.name='Wayfarer Lantern · companion';
  group.add(pet);
@@ -111,7 +113,7 @@ function ef194Start(){
   attackAt:0,spawn:a.position.clone(),alive:true,aggro:false,
   speed:a.userData.role==='emberfall-boss'?2.1:2.5+i%3*.24}));
  ef194.session={
-  hero,monsters,group,pet,vfx:[],loot:[],inventory:[],hp:115,maxHp:115,
+  hero,lanternreach,monsters,group,pet,vfx:[],loot:[],inventory:[],hp:115,maxHp:115,
   mana:65,maxMana:65,potions:3,level:1,xp:0,xpNeeded:50,
   skillPoints:0,skills:{slash:1,bolt:1,nova:1},attackBonus:0,armor:0,
   gold:0,kills:0,quest:currentProject?.arpg?.exploration?'Explore the town':'Defeat the Cinder Warden',complete:false,dead:false,
@@ -121,7 +123,7 @@ function ef194Start(){
  ef194.down.clear();
  orbit.enabled=false;document.exitPointerLock?.();
  ef194ShowHud(true);ef194MoveCamera(true);ef194RefreshHud(true);
- ef194Status('Shattered Vale · Hunt the Cinder Warden · click to move.');
+ ef194Status(lanternreach?'Lanternreach · Explore the town':'Shattered Vale · Hunt the Cinder Warden · click to move.');
  return true;
 }
 function ef194Damage(enemy,amount,color=0xffa36c){
@@ -453,6 +455,7 @@ function ef194InstallInput(){
 function ef194Stop(){
  if(!ef194.session)return;
  const s=ef194.session;ef194.session=null;ef194.down.clear();
+ if(s.lanternreach){s.lanternreach.hero.animate('idle',0);setHeroBodyVisible(s.hero,true);}
  ef194ShowHud(false);
  for(const obj of [...s.group.children])ef194Dispose(obj);
  s.group.removeFromParent();
