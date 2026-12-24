@@ -13,7 +13,10 @@ def build(dest):
         if rel=='swrlz-engine-v11.552.js':
             raw=integrate_emberfall_play_entry(raw.decode()).encode()
         elif rel in ('index.html','modeler.html'):
-            raw=once(raw.decode(),'<style id="se513WeightStudio">','<style id="se513WeightStudioCSS">').encode()
+            html=once(raw.decode(),'<style id="se513WeightStudio">','<style id="se513WeightStudioCSS">')
+            # Keep the view menu above the environment dock (3902).
+            html=once(html,'position:absolute;top:92px;left:8px;z-index:2600;','position:absolute;top:92px;left:8px;z-index:3903;')
+            raw=html.encode()
         p=dest/'overlay'/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(raw)
         m['assets'][rel]=rec(raw)
     assert (dest/'overlay/index.html').read_bytes()==(dest/'overlay/modeler.html').read_bytes()
