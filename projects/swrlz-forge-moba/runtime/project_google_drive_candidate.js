@@ -153,6 +153,7 @@
  }
  async function refresh(check=()=>{}){
   progress('Loading Drive folders and models…');
+  try{const cached=await provider.cachedList();check();rows=cached.models;folders=cached.folders;render();}catch(e){check();}
   const fresh=await provider.list(true,({models,folders,pages})=>progress('Scanning Drive · '+folders+' folders · '+models+' JSON files · page '+pages));check();rows=fresh.models;folders=fresh.folders;render();status(rows.length?'Browse folders or open a model card.':'No compatible-size JSON files found.');
  }
  function script(src,ready){
@@ -339,7 +340,19 @@
   if(m.id!==id)throw Error('Drive returned a different file.');
   return m;
  }
+ async function cacheRequest(path,method='GET'){
+  const token=getToken();if(!token)throw Error('Drive authorization required');
+  const response=await fetcher('/api/drive-cache/'+path,{method,headers:{'X-Drive-Token':token},credentials:'same-origin',cache:'no-store',redirect:'error'});
+  if(!response.ok||token!==getToken())throw Error('Drive cache unavailable');
+  return response;
+ }
+ function cachedRows(state){
+  const files=Object.values(state.files||{});
+  return {models:files.filter(eligible),folders:files.filter(m=>m.mimeType==='application/vnd.google-apps.folder')};
+ }
+ async function cachedList(){return cachedRows(await (await cacheRequest('manifest')).json());}
  async function list(withFolders=false,onProgress=()=>{}){
+  try{const rows=cachedRows(await (await cacheRequest('sync','POST')).json());return withFolders?rows:rows.models;}catch(e){/* Original authorized Drive transport remains available. */}
   const items=[],folders=[];let pageToken='';let pages=0;
   do{
    const params={q:'trashed = false',fields:'nextPageToken,files('+FIELDS+')',pageSize:'100',orderBy:'modifiedTime desc'};
@@ -374,7 +387,7 @@
   const before=await meta(id);
   if(!eligible(before))throw Error('Only authorized native JSON files up to 32 MiB can be opened.');
   onProgress({phase:'download',loaded:0,total:Number(before.size)});
-  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
+  const response=await cacheRequest('asset/'+fileId(id)).catch(()=>request(query(ROOT+'/'+fileId(id),{alt:'media'})));
   if(!response.body?.getReader)throw Error('Streaming Drive downloads are unavailable in this browser.');
   const reader=response.body.getReader(),chunks=[];let total=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>LIMIT)throw Error('Drive file exceeds 32 MiB.');chunks.push(value);onProgress({phase:'download',loaded:total,total:Number(before.size)});}}
@@ -408,7 +421,7 @@
  async function readArchive(id,onProgress=()=>{}){
   const before=await meta(id),size=Number(before.size),limit=64*1024*1024;
   if(before.trashed||before.capabilities?.canDownload===false||!/\.zip$/i.test(before.name)||!Number.isSafeInteger(size)||size<=0||size>limit||!before.version||! /^[a-f0-9]{64}$/i.test(before.sha256Checksum||''))throw Error('Expected a downloadable checksum-verified ZIP up to 64 MiB.');
-  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
+  const response=await cacheRequest('asset/'+fileId(id)).catch(()=>request(query(ROOT+'/'+fileId(id),{alt:'media'})));
   if(!response.body?.getReader)throw Error('Streaming Drive downloads unavailable.');
   const reader=response.body.getReader(),bytes=new Uint8Array(size);let offset=0;
   try{for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.byteLength>size)throw Error('Archive exceeds declared size.');bytes.set(value,offset);offset+=value.byteLength;onProgress({phase:'download',loaded:offset,total:size});}}
@@ -419,5 +432,5 @@
   if(hash!==before.sha256Checksum.toLowerCase())throw Error('Archive checksum mismatch.');
   return {bytes,metadata:after};
  }
- return Object.freeze({list,meta,read,readArchive,saveCopy,parseModel,eligible,organize});
+ return Object.freeze({list,cachedList,meta,read,readArchive,saveCopy,parseModel,eligible,organize});
 });
