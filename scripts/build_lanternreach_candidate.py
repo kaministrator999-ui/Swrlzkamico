@@ -49,13 +49,16 @@ def integrate_emberfall_play_entry(source):
     # Preserve an already-running desktop session on failure or exit.
     source=once(source,
         'se181XR.session=requested;se191XRInstallLanding();',
-        '''se181XR.session=requested;if(currentProject?.kind==="emberfall-arpg"&&!ef194.session){beginPlay();if(!ef194.session){if(playing)stopSession();throw Error("Emberfall gameplay initialization failed")}}se191XRInstallLanding();''')
+        '''se181XR.session=requested;if(currentProject?.kind==="emberfall-arpg"&&!ef194.session){se181XR.emberfallEntryOwned=true;beginPlay();if(!ef194.session){if(playing)stopSession();throw Error("Emberfall gameplay initialization failed")}}se191XRInstallLanding();''')
     source=once(source,
         'function se192VRFrame(){if(!se181XR.session||!renderer.xr.isPresenting)return;',
         'function se192VRFrame(){if(!se181XR.session||!renderer.xr.isPresenting)return;if(ef194.session){se192PanelsVisible(false);for(const record of se181XR.controllers){if(record.ray)record.ray.visible=false;if(record.se192?.beam)record.se192.beam.visible=false;if(record.se192?.dot)record.se192.dot.visible=false}return;}')
     source=once(source,
         'function se192Select(record){',
         'function se192Select(record){if(ef194.session){const hit=se192Raycast(record);if(hit?.exit)void se181XRExit();return;}')
+    source=once(source,
+        'se181XR.session=null;se181XR.busy=false;se181XRLabel();',
+        'se181XR.session=null;se181XR.busy=false;if(se181XR.emberfallEntryOwned){se181XR.emberfallEntryOwned=false;if(playing||simulating)stopSession()}se181XRLabel();')
     return source
 
 def html_candidate(html):
