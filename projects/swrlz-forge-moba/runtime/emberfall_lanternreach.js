@@ -25,13 +25,19 @@ async function efPrepareLanternreach(THREE,{loadCollision,onProgress=()=>{}}){
  hero.root.position.set(0,y,150);hero.root.rotation.y=Math.PI;
  const root=new THREE.Group();root.name='Lanternreach B08';root.add(town.root,hero.root);
  function update(dx,dz,dt){
- const p=hero.root.position,old=p.clone(),next=collision.move(p,dx,dz);p.copy(next);
+ const p=hero.root.position,old=p.clone();
+ town.root.updateWorldMatrix(true,false);
+ const inverse=town.root.matrixWorld.clone().invert();
+ const local=p.clone().applyMatrix4(inverse);
+ const target=p.clone().add(new THREE.Vector3(dx,0,dz)).applyMatrix4(inverse);
+ const next=collision.move(local,target.x-local.x,target.z-local.z);
+ p.copy(next.applyMatrix4(town.root.matrixWorld));
  const distance=Math.hypot(p.x-old.x,p.z-old.z),speed=dt>0?distance/dt:0;
  if(distance>1e-5)hero.root.rotation.y=Math.atan2(p.x-old.x,p.z-old.z);
  const clip=speed<.05?'idle':speed<3.5?'walk':speed<6.3?'run':'run_sprint';
  hero.animate(clip,dt);return speed;
  }
- return {root,town,hero,collision,update,textureReport:{hero:heroTextures,town:townTextures},dispose(){hero.dispose();town.dispose();root.removeFromParent();}};
+ return {root,town,hero,collision,update,worldFloor(x,z,y=hero.root.position.y){town.root.updateWorldMatrix(true,false);const local=new THREE.Vector3(x,y,z).applyMatrix4(town.root.matrixWorld.clone().invert());const floor=collision.floor(local.x,local.z,local.y);return floor===null?null:new THREE.Vector3(local.x,floor,local.z).applyMatrix4(town.root.matrixWorld).y;},textureReport:{hero:heroTextures,town:townTextures},dispose(){hero.dispose();town.dispose();root.removeFromParent();}};
  }catch(e){hero?.dispose();town?.dispose();throw e;}
 }
 
@@ -111,7 +117,9 @@ function efInstallLanternreachLifecycle(){
  efInstallLanternreachSerialization();
  if(efLanternreach.lifecycleInstalled)return;
  efLanternreach.lifecycleInstalled=true;
- const nativeFromData=fromData,nativeLoadProject=loadProject,nativeGhost=applyGhostVisual;
+ const nativeFromData=fromData,nativeLoadProject=loadProject,nativeGhost=applyGhostVisual,nativeClearAll=clearAll;
+ let restoring=0;
+ clearAll=function(){const result=nativeClearAll();if(!restoring&&efLanternreach.prepared){efLanternreach.prepared.dispose();efLanternreach.prepared=null;}return result;};
  applyGhostVisual=function(actor){if(actor===efLanternreach.prepared?.town.root||actor===efLanternreach.prepared?.hero.root||actor.userData?.role==='lanternreach-town'||actor.userData?.role==='emberfall-player'&&actor.children.some(c=>c.isSkinnedMesh))return;return nativeGhost(actor);};
  fromData=function(data){
   if(data?.nativeAsset?.schema!==efLanternreachRefs.schema)return nativeFromData(data);
@@ -122,10 +130,10 @@ function efInstallLanternreachLifecycle(){
   const records=project?.scene?.actors||[];
   const refs=records.filter(d=>d.nativeAsset?.schema===efLanternreachRefs.schema);
   if(refs.length){
-   if(refs.length!==2||!refs.every(d=>efLanternreachValidateReference(d.nativeAsset)))throw Error('Invalid Lanternreach project references');
+   if(refs.length!==2||new Set(refs.map(d=>d.nativeAsset.asset)).size!==2||!refs.every(d=>efLanternreachValidateReference(d.nativeAsset)))throw Error('Invalid Lanternreach project references');
    if(!efLanternreach.prepared)throw Error('Use Lanternreach asynchronous project open before restoring this project');
   }
-  const result=nativeLoadProject(project,options);
+  let result;restoring++;try{result=nativeLoadProject(project,options);}finally{restoring--;}
   if(refs.length){applyEnvironmentSettings();clearGroup(waterGroup);}
   if(!refs.length&&efLanternreach.prepared){efLanternreach.prepared.dispose();efLanternreach.prepared=null;}
   return result;
