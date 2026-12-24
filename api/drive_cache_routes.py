@@ -20,7 +20,7 @@ def context(request):
         raise HTTPException(401,"Drive authorization required")
     try:
         info=requests.get("https://oauth2.googleapis.com/tokeninfo",params={"access_token":token},timeout=15).json()
-        if info.get("aud")!=google_client_id() or not info.get("sub") or info["sub"]!=session.get("identity",{}).get("providerSubject"):
+        if (info.get("aud") or info.get("audience"))!=google_client_id() or not info.get("sub") or info["sub"]!=session.get("identity",{}).get("providerSubject"):
             raise HTTPException(403,"Drive identity does not match account")
         scopes=set(info.get("scope","").split())
         scope="full" if "https://www.googleapis.com/auth/drive.readonly" in scopes else "limited"
@@ -60,6 +60,11 @@ def sync(request:Request):
         state=cache.manifest()
         cursor=state.get("cursor")
         files=state.get("files",{})
+        if cursor:
+            try:data(h,"/changes",{"pageToken":cursor,"pageSize":1,"fields":"nextPageToken,newStartPageToken"})
+            except HTTPException as exc:
+                if exc.status_code!=410:raise
+                cursor=None
         if not cursor:
             cursor=data(h,"/changes/startPageToken")["startPageToken"]
             files={}
