@@ -1,0 +1,27 @@
+name: Drive cache validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'api/drive_cache_*.py'
+      - 'tests/test_drive_cache_store.py'
+      - 'projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js'
+      - '.github/workflows/ovh-drive-cache-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          python -m py_compile api/drive_cache_store.py api/drive_cache_routes.py api/index.py
+          python -m unittest discover -s tests -p test_drive_cache_store.py -v
+          node --check projects/swrlz-forge-moba/runtime/project_google_drive_candidate.js
+          node projects/swrlz-forge-moba/tests/project_google_drive_candidate.cjs
