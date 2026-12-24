@@ -29,6 +29,7 @@ from api.chat_rmcca_passthrough import install as _install_chat_rmcca_passthroug
 from api.chat_transcript_store import STORE as _transcript_store
 from api.lalm_station import install as _install_lalm_station
 from api.chat_state import app as _chat_state_app
+from api.drive_cache_routes import router as _drive_cache_router
 import api.chat_extensions as _chat_extensions
 
 VERSION = "2.3.308"
@@ -55,6 +56,7 @@ _install_native_status(_server)
 _install_contextual_input(_server)
 _install_account_routes(_server)
 _server.app.include_router(_chat_state_app.router)
+_server.app.include_router(_drive_cache_router)
 _install_collector_host(_server)
 _install_live_source_guard(_server)
 _install_chat_resume_sessions(_chat_extensions)
