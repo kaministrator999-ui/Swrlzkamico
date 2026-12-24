@@ -155,16 +155,26 @@ function efInstallLanternreachLifecycle(){
    if(playing||simulating||efLanternreach.busy)throw Error('Stop the active session before opening Lanternreach');
    efLanternreach.busy=true;
    let prepared,previous=efLanternreach.prepared;
+   const recovery=projectData();
+   let switched=false;
    try{
     const before=revision, priorProject=currentProject;
     prepared=await efLanternreachPreload(project.scene.actors);
     if(playing||simulating||revision!==before||currentProject!==priorProject||options.guard&&!options.guard())throw Error('Workspace changed during asset loading');
     efLanternreach.prepared=prepared;
+    switched=true;
     const result=loadProject(project,options);
     previous?.dispose();
     return result;
-   }catch(e){prepared?.dispose();efLanternreach.prepared=previous;throw e;}
+   }catch(e){prepared?.dispose();efLanternreach.prepared=previous;if(switched){try{loadProject(recovery,{preserveHistory:true,workspaceLocal:true});}catch(rollback){throw Error(e.message+'; rollback failed: '+rollback.message);}}throw e;}
    finally{efLanternreach.busy=false;}
   }
  });
+}
+
+// Await this adapter at native local/account import boundaries; ordinary projects remain synchronous.
+async function efLanternreachOpenProject(project,options={}){
+ const refs=project?.scene?.actors?.some(d=>d.nativeAsset?.schema===efLanternreachRefs.schema);
+ if(refs&&!efLanternreach.prepared)return window.SWYRL_ENGINE_LANTERNREACH_PROJECT.open(project,options);
+ return loadProject(project,options);
 }
