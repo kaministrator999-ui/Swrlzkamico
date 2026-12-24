@@ -103,7 +103,7 @@ function ef194Start(){
  const foes=actors.filter(a=>['emberfall-enemy','emberfall-boss'].includes(a.userData.role));
  if(!hero||(!currentProject?.arpg?.exploration&&foes.length<2)){ef194Status('Emberfall needs its Player and Enemy actors.');return false;}
  const lanternreach=currentProject?.template==='emberfall-lanternreach'?efLanternreach.prepared:null;
- if(lanternreach){setHeroBodyVisible(hero,true);const y=lanternreach.collision.floor(hero.position.x,hero.position.z);if(y!==null)hero.position.y=y;lanternreach.hero.animate('idle',0);}
+ if(lanternreach){setHeroBodyVisible(hero,true);const y=lanternreach.worldFloor(hero.position.x,hero.position.z);if(y!==null)hero.position.y=y;lanternreach.hero.animate('idle',0);}
  const group=new THREE.Group();group.name='Emberfall · transient Play visuals';scene.add(group);
  const pet=ef194CombatObject(0x75e4fa,.30);pet.name='Wayfarer Lantern · companion';
  group.add(pet);
@@ -261,8 +261,8 @@ function ef194SelectPoint(p,button=0){
   s.attackTarget=target;s.target=target.actor.position.clone();
   if(button===2)ef194Cast('bolt',target);
  }else{s.attackTarget=null;s.target=new THREE.Vector3(
-  THREE.MathUtils.clamp(p.x,-21.5,21.5),0,
-  THREE.MathUtils.clamp(p.z,-20.5,20.5));}
+  s.lanternreach?p.x:THREE.MathUtils.clamp(p.x,-21.5,21.5),0,
+  s.lanternreach?p.z:THREE.MathUtils.clamp(p.z,-20.5,20.5));}
  return true;
 }
 function ef194StickInput(){
