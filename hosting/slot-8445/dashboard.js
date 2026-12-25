@@ -88,7 +88,19 @@ loadOwnerControl();
     let catalog = [], selections = {}, epoch = 0, busy = false;
     const apply = document.getElementById('tuningApply'), factory = document.getElementById('tuningFactory'), rollback = document.getElementById('tuningRollback');
     const benchmark=document.getElementById('tuningBenchmark');
-    function controls() { const off=busy || model.value!=='coder'; apply.disabled=off || !profiles.value; benchmark.disabled=off || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
+    const baseline=document.createElement("button");
+    baseline.type="button";baseline.textContent="Set comparison baseline";baseline.disabled=true;
+    benchmark.after(baseline);
+    baseline.addEventListener("click",async()=>{
+      if(busy||!profiles.value)return;
+      busy=true;controls();
+      try{
+        const r=await fetch("/api/tuning/"+model.value+"/baseline",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({config_id:profiles.value})});
+        if(!r.ok)throw Error("Baseline selection failed");
+        await refresh();message.textContent="Comparison baseline saved.";
+      }catch(e){message.textContent=e.message;}finally{busy=false;controls();}
+    });
+    function controls() { baseline.disabled=busy||!profiles.value; const off=busy || model.value!=='coder'; apply.disabled=off || !profiles.value; benchmark.disabled=off || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
     const fields = Array.from(form.querySelectorAll("input[name]"));
     function fill(settings) {
       for (const input of fields) input.value = settings[input.name] ?? "";
@@ -121,10 +133,10 @@ loadOwnerControl();
         for(const run of data.history) if(run.status==="completed" && !latest.has(run.config_id)) latest.set(run.config_id,run);
         const comparison=document.createElement("table");
         const headings=comparison.insertRow();
-        for(const name of ["Profile","Generation tok/s","Prompt tok/s","Peak host swap GiB"]) headings.insertCell().textContent=name;
+        for(const name of ["Profile","Generation tok/s","Prompt tok/s","Peak host swap GiB","Generation vs baseline"]) headings.insertCell().textContent=name;
         for(const run of latest.values()){
-          const row=comparison.insertRow(), m=run.metrics;
-          for(const value of [run.config_id.slice(0,12),m.generation_tokens_per_second?.toFixed(2),m.prompt_tokens_per_second?.toFixed(2),m.max_sampled_swap_used_bytes==null?null:(m.max_sampled_swap_used_bytes/1073741824).toFixed(2)]) row.insertCell().textContent=value??"—";
+          const row=comparison.insertRow(), m=run.metrics, b=latest.get(selections.baseline); const speed=b?.suite===run.suite?b.metrics.generation_tokens_per_second:null;
+          for(const value of [run.config_id.slice(0,12),m.generation_tokens_per_second?.toFixed(2),m.prompt_tokens_per_second?.toFixed(2),m.max_sampled_swap_used_bytes==null?null:(m.max_sampled_swap_used_bytes/1073741824).toFixed(2),speed>0&&m.generation_tokens_per_second!=null?((m.generation_tokens_per_second/speed-1)*100).toFixed(1)+"%":null]) row.insertCell().textContent=value??"—";
         }
         if(latest.size) history.prepend(comparison);
         controls();
