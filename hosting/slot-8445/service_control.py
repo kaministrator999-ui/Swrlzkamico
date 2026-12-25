@@ -36,7 +36,7 @@ def status():
         result["state"]["ActiveState"] = p.stdout.strip().partition("=")[2] or "unknown"
         code, body = exchange("status")
         if code == 200 and body.get("configured") is True:
-            result.update(configured=True,actions=["restart"] + (["apply_tuning"] if body.get("tuning") is True else []))
+            result.update(configured=True,actions=["restart"] + (["apply_tuning"] if body.get("tuning") is True else []) + (["benchmark"] if body.get("benchmark") is True else []) + (["authorize_vision"] if body.get("vision") is True else []))
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
     return result
