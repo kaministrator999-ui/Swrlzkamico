@@ -286,6 +286,9 @@ def resident_tuning(cmd):
         if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or st.st_mode&0o077 or st.st_size>4096:
             raise RuntimeError("VISION_TUNING_PERMISSIONS")
         settings=json.loads(f.read(4097))
+    return validate_resident_settings(cmd,settings)
+
+def validate_resident_settings(cmd,settings):
     limits={"threads":("--threads",1,min(32,os.cpu_count() or 1)),
             "threads_batch":("--threads-batch",1,min(32,os.cpu_count() or 1)),
             "context":("--ctx-size",1024,8192),
@@ -303,6 +306,25 @@ def resident_tuning(cmd):
     if int(result[result.index("--ubatch-size")+1])>int(result[result.index("--batch-size")+1]):
         raise RuntimeError("VISION_TUNING_BATCH")
     return result
+
+def write_resident_profile(settings):
+    """Scheduler-owned atomic profile writer; caller holds both inference leases."""
+    defaults=["--threads","8","--threads-batch","8","--ctx-size","8192",
+              "--batch-size","512","--ubatch-size","256","--parallel","1"]
+    validate_resident_settings(defaults,settings)
+    path=CACHE/".resident-tuning.json"
+    fd,name=tempfile.mkstemp(prefix=".resident-tuning-",dir=CACHE)
+    try:
+        with os.fdopen(fd,"w") as f:
+            os.fchmod(f.fileno(),0o600)
+            json.dump(settings,f,sort_keys=True)
+            f.flush();os.fsync(f.fileno())
+        os.replace(name,path)
+        directory=os.open(CACHE,os.O_RDONLY|os.O_DIRECTORY)
+        try:os.fsync(directory)
+        finally:os.close(directory)
+    finally:
+        Path(name).unlink(missing_ok=True)
 
 def _launch_vision(port,*,compact_review):
     cmd=[str(BIN),"-m",str(MODEL),"--mmproj",str(PROJECTOR),"--host","127.0.0.1","--port",str(port),"--ctx-size","8192","--parallel","1","--threads","8","--threads-batch","8","--batch-size","512","--ubatch-size","256","--n-gpu-layers","0","--no-mmproj-offload","--metrics","--slots","--alias",MODEL_ID]
