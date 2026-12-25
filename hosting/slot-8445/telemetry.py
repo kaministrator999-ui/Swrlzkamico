@@ -3,6 +3,7 @@
 import fcntl, json, math, os, platform, shutil, ssl, stat, sys, threading, time, urllib.request, urllib.error, sqlite3, re, secrets
 from urllib.parse import urlsplit
 import service_control
+import tempfile
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT=Path(__file__).resolve().parent
@@ -58,6 +59,19 @@ def processes():
     PROC_LAST=current;PROC_AT=now
     for k,v in cpu.items():groups[k]["cpu_cores"]=round(v,2)
     return list(groups.values())
+def queue_vision(settings):
+    # Publish only a complete private file, never replace an outstanding request.
+    limits={"threads":(1,min(32,os.cpu_count() or 1)),"threads_batch":(1,min(32,os.cpu_count() or 1)),"context":(1024,8192),"batch":(1,512),"ubatch":(1,256),"parallel":(1,1)}
+    if set(settings)-set(limits) or any(type(v) is not int or not limits[k][0]<=v<=limits[k][1] for k,v in settings.items()) or settings.get("ubatch",256)>settings.get("batch",512):
+        raise ValueError("Unsupported Vision settings")
+    fd,tmp=tempfile.mkstemp(prefix=".tuning-submit-",dir=MODEL_CACHE)
+    try:
+        with os.fdopen(fd,"w") as f:
+            json.dump(settings,f);f.flush();os.fsync(f.fileno())
+        os.link(tmp,MODEL_CACHE/".resident-tuning-pending.json")
+    finally:
+        os.unlink(tmp)
+
 def private_json(name):
     try:
         fd=os.open(MODEL_CACHE/name,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC)
@@ -272,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply','/api/tuning/coder/benchmark','/api/tuning/coder/baseline','/api/tuning/vision/baseline'):
+        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply','/api/tuning/coder/benchmark','/api/tuning/coder/baseline','/api/tuning/vision/baseline','/api/tuning/vision/apply'):
             self._control_response(404,{'ok':False,'error':'Unknown control route'});return
         # A POST must originate from this dashboard, not a foreign website.
         origin=self.headers.get('Origin','')
@@ -284,6 +298,25 @@ class Handler(BaseHTTPRequestHandler):
             self._control_response(403,{'ok':False,'error':'Same-origin request required'});return
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             self._control_response(415,{'ok':False,'error':'JSON content type required'});return
+        if self.path=='/api/tuning/vision/apply':
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if not 1<=length<=4096:raise ValueError("Invalid body")
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or set(body)!={"config_id"}:raise ValueError("Invalid profile")
+                profile=tuning_store().get("vision",body["config_id"])
+                code,result=service_control.authorize_vision(self.headers.get('X-SWRLZ-Control-Token',''))
+                if code!=200 or result.get("ok") is not True:
+                    self._control_response(code,result);return
+                queue_vision(profile["settings"])
+                self._control_response(202,{"ok":True,"status":"queued","config_id":profile["id"]})
+            except FileExistsError:
+                self._control_response(409,{"ok":False,"error":"Vision configuration already queued"})
+            except (ValueError,TypeError,KeyError):
+                self._control_response(400,{"ok":False,"error":"Invalid Vision configuration"})
+            except (OSError,sqlite3.Error):
+                self._control_response(503,{"ok":False,"error":"Vision queue unavailable"})
+            return
         if self.path in ('/api/tuning/coder/apply','/api/tuning/coder/benchmark'):
             try:
                 length=int(self.headers.get('Content-Length','0'))
