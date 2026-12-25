@@ -274,11 +274,42 @@ def new_native_review(port):
     if not ready() or available()<int(NATIVE_REVIEW_GIB*GIB):raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
     return _launch_vision(port,compact_review=True)
 
+def resident_tuning(cmd):
+    """Read an optional private applied profile; never alter native review."""
+    path=CACHE/".resident-tuning.json"
+    try:
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
+    except FileNotFoundError:
+        return cmd
+    with os.fdopen(fd,"r") as f:
+        st=os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or st.st_mode&0o077 or st.st_size>4096:
+            raise RuntimeError("VISION_TUNING_PERMISSIONS")
+        settings=json.loads(f.read(4097))
+    limits={"threads":("--threads",1,min(32,os.cpu_count() or 1)),
+            "threads_batch":("--threads-batch",1,min(32,os.cpu_count() or 1)),
+            "context":("--ctx-size",1024,8192),
+            "batch":("--batch-size",1,512),
+            "ubatch":("--ubatch-size",1,256),
+            "parallel":("--parallel",1,1)}
+    if not isinstance(settings,dict) or set(settings)-set(limits):
+        raise RuntimeError("VISION_TUNING_UNSUPPORTED")
+    result=list(cmd)
+    for key,value in settings.items():
+        flag,lo,hi=limits[key]
+        if type(value) is not int or not lo<=value<=hi:
+            raise RuntimeError("VISION_TUNING_RANGE")
+        result[result.index(flag)+1]=str(value)
+    if int(result[result.index("--ubatch-size")+1])>int(result[result.index("--batch-size")+1]):
+        raise RuntimeError("VISION_TUNING_BATCH")
+    return result
+
 def _launch_vision(port,*,compact_review):
     cmd=[str(BIN),"-m",str(MODEL),"--mmproj",str(PROJECTOR),"--host","127.0.0.1","--port",str(port),"--ctx-size","8192","--parallel","1","--threads","8","--threads-batch","8","--batch-size","512","--ubatch-size","256","--n-gpu-layers","0","--no-mmproj-offload","--metrics","--slots","--alias",MODEL_ID]
     if compact_review:
         for option,value in (("--ctx-size","3072"),("--batch-size","64"),("--ubatch-size","32")):
             cmd[cmd.index(option)+1]=value
+    if not compact_review and port==PORT:cmd=resident_tuning(cmd)
     api_key(create=True)
     helptext=subprocess.check_output([str(BIN),"--help"],stderr=subprocess.STDOUT,text=True,timeout=15)
     # Native review is single-use. Avoid an extra repacked copy of the
