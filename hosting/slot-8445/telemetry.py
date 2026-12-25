@@ -256,6 +256,10 @@ def actions_forever():
         refresh_actions()
         time.sleep(180)
 ASSETS={'/':('index.html','text/html; charset=utf-8'),'/index.html':('index.html','text/html; charset=utf-8'),'/style.css':('style.css','text/css; charset=utf-8'),'/dashboard.js':('dashboard.js','text/javascript; charset=utf-8')}
+def tuning_store():
+    from tuning_store import Store
+    return Store(DB.with_name("inference-tuning.sqlite3"))
+
 class Handler(BaseHTTPRequestHandler):
     def _control_response(self,code,payload):
         data=json.dumps(payload,separators=(",",":"),allow_nan=False).encode()
@@ -290,7 +294,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
-            if self.path=='/api/control/status': data=json.dumps(service_control.status(),allow_nan=False).encode(); mime='application/json'
+            if self.path in ('/api/tuning/coder','/api/tuning/vision'):
+                model=self.path.rsplit('/',1)[1]
+                store=tuning_store()
+                data=json.dumps({**store.configurations(model),"history":store.history(model)},allow_nan=False).encode(); mime='application/json'
+            elif self.path=='/api/control/status': data=json.dumps(service_control.status(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/deployments': data=json.dumps(actions_snapshot(),allow_nan=False).encode(); mime='application/json'
             elif self.path in ('/api/history?seconds=300','/api/history?seconds=86400','/api/history?seconds=604800'):
