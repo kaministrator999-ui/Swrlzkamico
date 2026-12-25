@@ -78,3 +78,63 @@ el('controlRestart').addEventListener('click',async()=>{
 document.querySelectorAll('[data-nav="workload"]').forEach(a=>a.addEventListener('click',loadOwnerControl));
 loadOwnerControl();
 
+
+;(() => {
+  const init = () => {
+    const model = document.getElementById("tuningModel");
+    if (!model) return;
+    const form = document.getElementById("tuningForm"), profiles = document.getElementById("tuningProfiles");
+    const message = document.getElementById("tuningMessage"), history = document.getElementById("tuningHistory");
+    let catalog = [], epoch = 0;
+    const fields = Array.from(form.querySelectorAll("input[name]"));
+    function fill(settings) {
+      for (const input of fields) input.value = settings[input.name] ?? "";
+    }
+    async function refresh() {
+      const current = ++epoch, selectedModel = model.value;
+      try {
+        const response = await fetch("/api/tuning/" + selectedModel, {cache:"no-store"});
+        if (!response.ok) throw Error("Catalog unavailable");
+        const data = await response.json();
+        if (current !== epoch) return;
+        catalog = data.configurations;
+        profiles.replaceChildren(new Option("New profile",""));
+        for (const item of catalog) {
+          const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind);
+          profiles.add(new Option(item.id.slice(0,12) + (labels.length ? " · " + labels.join(", ") : ""),item.id));
+        }
+        profiles.value = data.selections.staged || "";
+        fill(catalog.find(x => x.id === profiles.value)?.settings || {});
+        history.replaceChildren();
+        for (const run of data.history) {
+          const line = document.createElement("p");
+          const speed = run.metrics.generation_tokens_per_second;
+          const prefill = run.metrics.prompt_tokens_per_second;
+          line.textContent = new Date(run.created*1000).toLocaleString() + " · " + run.config_id.slice(0,12) + " · " + run.status + " · generation " + (speed == null ? "—" : speed.toFixed(2)) + " tok/s · prompt " + (prefill == null ? "—" : prefill.toFixed(2)) + " tok/s";
+          history.append(line);
+        }
+        if (!data.history.length) history.textContent = "No benchmark results yet.";
+      } catch (error) { if (current === epoch) message.textContent = error.message; }
+    }
+    model.addEventListener("change", () => { fill({}); refresh(); });
+    profiles.addEventListener("change", () => fill(catalog.find(x => x.id === profiles.value)?.settings || {}));
+    document.getElementById("tuningClear").addEventListener("click", () => { profiles.value=""; fill({}); });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const selectedModel=model.value, settings={};
+      for (const input of fields) if (input.value !== "") settings[input.name]=Number(input.value);
+      const submit=form.querySelector('button[type="submit"]');
+      submit.disabled=true;
+      try {
+        const response=await fetch("/api/tuning/"+selectedModel,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({settings})});
+        const result=await response.json();
+        if (!response.ok || !result.ok) throw Error(result.error || "Save failed");
+        message.textContent="Profile staged. Live inference unchanged.";
+        if (model.value===selectedModel) await refresh();
+      } catch(error) { message.textContent=error.message; }
+      finally { submit.disabled=false; }
+    });
+    refresh();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",init); else init();
+})();
