@@ -45,6 +45,7 @@ jobs:
           else
             echo "::warning::Gateway protection verified; backend route verification blocked by gateway authentication."
             echo SWRLZ_DRIVE_CACHE_GATEWAY_ONLY
+          fi
       - name: Report remaining authenticated checks
         run: |
           echo "::notice::Live storage permissions, Google OAuth, and authenticated cache hits require an authenticated server-side probe; isolated runner tests do not establish production storage readiness."
