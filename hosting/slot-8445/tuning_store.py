@@ -108,3 +108,19 @@ class Store:
         with closing(self.connect()) as db:
             rows = db.execute("SELECT b.*,c.model,c.settings FROM benchmarks b JOIN configurations c ON c.id=b.config_id WHERE c.model=? ORDER BY b.id DESC LIMIT ?", (model,limit)).fetchall()
         return [{**dict(r), **{k:json.loads(r[k]) for k in ("settings","environment","metrics")}} for r in rows]
+
+    def configurations(self, model):
+        if model not in MODELS:
+            raise ValueError("Invalid model")
+        with closing(self.connect()) as db:
+            rows = db.execute("SELECT * FROM configurations WHERE model=? ORDER BY created DESC", (model,)).fetchall()
+            selected = db.execute("SELECT kind,config_id FROM selections WHERE model=?", (model,)).fetchall()
+        return {"configurations":[{**dict(r),"settings":json.loads(r["settings"])} for r in rows],
+                "selections":{r["kind"]:r["config_id"] for r in selected}}
+
+    def get(self, model, ident):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT * FROM configurations WHERE model=? AND id=?", (model,ident)).fetchone()
+        if row is None:
+            raise ValueError("Unknown configuration")
+        return {**dict(row),"settings":json.loads(row["settings"])}
