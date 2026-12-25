@@ -31,7 +31,8 @@ def restart_service():
     subprocess.run(["/usr/bin/systemctl","restart",UNIT],check=True,timeout=90)
 
 def healthy():
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    from tuning_live import NoRedirect
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     deadline = time.monotonic()+60
     while time.monotonic()<deadline:
         try:
@@ -51,7 +52,7 @@ def apply_coder(settings):
         raise RuntimeError("Untrusted drop-in directory")
     try:
         content = render_coder_dropin(trusted_baseline(),settings)
-        apply_transaction(DROPIN,content,reload_service,restart_service,healthy)
+        apply_transaction(DROPIN,content,reload_service,restart_service,lambda: healthy() and verify_applied(settings)>0)
     except (ValueError,OSError,subprocess.SubprocessError) as exc:
         raise RuntimeError("Configuration application failed") from exc
 
