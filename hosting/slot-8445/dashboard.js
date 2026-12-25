@@ -86,6 +86,9 @@ loadOwnerControl();
     const form = document.getElementById("tuningForm"), profiles = document.getElementById("tuningProfiles");
     const message = document.getElementById("tuningMessage"), history = document.getElementById("tuningHistory");
     let catalog = [], selections = {}, epoch = 0, busy = false, actions = [];
+    const runtimeStatus=document.createElement("p"); message.after(runtimeStatus);
+    const refreshStatus=document.createElement("button"); refreshStatus.type="button"; refreshStatus.textContent="Refresh runtime status"; runtimeStatus.after(refreshStatus);
+    refreshStatus.addEventListener("click",()=>refresh(true));
     const apply = document.getElementById('tuningApply'), factory = document.getElementById('tuningFactory'), rollback = document.getElementById('tuningRollback');
     const benchmark=document.getElementById('tuningBenchmark');
     const baseline=document.createElement("button");
@@ -105,8 +108,8 @@ loadOwnerControl();
     function fill(settings) {
       for (const input of fields) input.value = settings[input.name] ?? "";
     }
-    async function refresh() {
-      const current = ++epoch, selectedModel = model.value;
+    async function refresh(preserve=false) {
+      const current = ++epoch, selectedModel = model.value, selectedId=profiles.value;
       try {
         const response = await fetch("/api/tuning/" + selectedModel, {cache:"no-store"});
         if (!response.ok) throw Error("Catalog unavailable");
@@ -120,8 +123,9 @@ loadOwnerControl();
           const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind);
           profiles.add(new Option(item.id.slice(0,12) + (labels.length ? " · " + labels.join(", ") : ""),item.id));
         }
-        profiles.value = data.selections.staged || "";
-        fill(catalog.find(x => x.id === profiles.value)?.settings || {});
+        profiles.value = preserve && catalog.some(x=>x.id===selectedId)?selectedId:data.selections.staged || "";
+        if(!preserve) fill(catalog.find(x => x.id === profiles.value)?.settings || {});
+        runtimeStatus.textContent=selectedModel==="vision"?"Vision runtime: "+(data.runtime?.status||"unknown")+(data.runtime?.config_id?" · "+data.runtime.config_id.slice(0,12):""):"";
         history.replaceChildren();
         for (const run of data.history) {
           const line = document.createElement("p");
@@ -144,7 +148,7 @@ loadOwnerControl();
         controls();
       } catch (error) { if (current === epoch) message.textContent = error.message; }
     }
-    model.addEventListener("change", () => { catalog=[]; selections={}; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
+    model.addEventListener("change", () => { catalog=[]; selections={}; actions=[]; runtimeStatus.textContent=""; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
     profiles.addEventListener("change", () => {fill(catalog.find(x => x.id === profiles.value)?.settings || {}); controls();});
     async function activate(id, test=false) {
       if (busy || !id || (test && model.value!=="coder")) return;
