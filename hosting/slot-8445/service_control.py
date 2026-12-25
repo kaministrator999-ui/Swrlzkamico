@@ -56,3 +56,11 @@ def apply_owner(token, settings):
         return exchange("apply_tuning",token,timeout=400,settings=settings)
     except (OSError,ValueError):
         return 503,{"ok":False,"error":"Application not verified; check service status before retrying."}
+
+def benchmark_owner(token, settings):
+    if not isinstance(token,str) or not 32 <= len(token) <= 512 or not token.isascii():
+        return 403,{"ok":False,"error":"Owner authorization rejected"}
+    try:
+        return exchange("benchmark",token,timeout=600,settings=settings)
+    except (OSError,ValueError):
+        return 503,{"ok":False,"error":"Benchmark not verified"}
