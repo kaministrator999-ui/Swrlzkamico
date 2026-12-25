@@ -393,7 +393,19 @@ class Handler(BaseHTTPRequestHandler):
                     code,capability=service_control.exchange("status") if service_control.status().get("configured") else (503,{})
                     if code==200 and capability.get("tuning") is True:
                         store.select(model,"factory",store.save(model,{}))
-                data=json.dumps({**store.configurations(model),"history":store.history(model)},allow_nan=False).encode(); mime='application/json'
+                runtime={}
+                if model=="vision":
+                    store.select(model,"factory",store.save(model,{}))
+                    receipt=private_json(".resident-tuning-result.json")
+                    runtime={"status":receipt.get("status","unknown"),"at":receipt.get("at")}
+                    if (MODEL_CACHE/".resident-tuning-pending.json").exists():
+                        runtime["status"]="queued"
+                    elif receipt.get("status") in ("applied","rolled_back") and isinstance(receipt.get("settings"),dict):
+                        if receipt["settings"]==private_json(".resident-tuning.json") and private_json(".resident-ready.json").get("prewarmed") is True:
+                            ident=store.save(model,receipt["settings"])
+                            store.mark_working(model,ident)
+                            runtime["config_id"]=ident
+                data=json.dumps({**store.configurations(model),"history":store.history(model),"runtime":runtime},allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/control/status': data=json.dumps(service_control.status(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/deployments': data=json.dumps(actions_snapshot(),allow_nan=False).encode(); mime='application/json'
