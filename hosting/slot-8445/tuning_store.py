@@ -9,7 +9,8 @@ from contextlib import closing
 
 MODELS = {"coder", "vision"}
 LIMITS = {"threads": (1, 256), "context": (128, 1048576),
-          "batch": (1, 65536), "parallel": (1, 64),
+          "batch": (1, 65536), "ubatch": (1, 65536),
+          "threads_batch": (1, 256), "parallel": (1, 64),
           "swap_mib": (0, 1048576)}
 BOOLS = {"mmap", "mlock"}
 
@@ -24,6 +25,10 @@ def validate(model, settings):
                 raise ValueError(key)
         elif type(value) is not int or not LIMITS[key][0] <= value <= LIMITS[key][1]:
             raise ValueError(key)
+    if "batch" in settings and "ubatch" in settings and settings["ubatch"] > settings["batch"]:
+        raise ValueError("Micro-batch exceeds batch")
+    if settings.get("mlock") and settings.get("swap_mib", 0):
+        raise ValueError("Memory locking conflicts with swap experiment")
     return dict(settings)
 
 def canonical(value):
