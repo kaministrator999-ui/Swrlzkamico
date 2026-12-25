@@ -39,6 +39,20 @@ class TuningTests(unittest.TestCase):
         self.assertEqual(len(set(ids)), 20)
         self.assertEqual(len(self.store.history("vision")), 20)
 
+    def test_working_history_is_idempotent(self):
+        a=self.store.save("vision", {})
+        b=self.store.save("vision", {"threads":4})
+        self.store.mark_working("vision",a)
+        self.store.mark_working("vision",b)
+        self.store.mark_working("vision",b)
+        selections=self.store.configurations("vision")["selections"]
+        self.assertEqual(selections["last_working"],b)
+        self.assertEqual(selections["previous"],a)
+        with self.assertRaises(ValueError):
+            self.store.mark_working("coder",b)
+        self.store.mark_working("vision",a)
+        self.assertEqual(self.store.configurations("vision")["selections"]["previous"],b)
+
     def test_invalid_metrics(self):
         ident = self.store.save("coder", {})
         for value in (float("nan"), float("inf"), -1, True):
