@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision'):
+        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply'):
             self._control_response(404,{'ok':False,'error':'Unknown control route'});return
         # A POST must originate from this dashboard, not a foreign website.
         origin=self.headers.get('Origin','')
@@ -284,6 +284,24 @@ class Handler(BaseHTTPRequestHandler):
             self._control_response(403,{'ok':False,'error':'Same-origin request required'});return
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             self._control_response(415,{'ok':False,'error':'JSON content type required'});return
+        if self.path=='/api/tuning/coder/apply':
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if not 1<=length<=4096:raise ValueError("Invalid body")
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or set(body)!={"config_id"} or not isinstance(body["config_id"],str) or not re.fullmatch(r"[0-9a-f]{64}",body["config_id"]):raise ValueError("Invalid configuration")
+                store=tuning_store()
+                profile=store.get("coder",body["config_id"])
+                code,result=service_control.apply_owner(self.headers.get('X-SWRLZ-Control-Token',''),profile["settings"])
+                if code==200 and result.get("ok") is True:
+                    store.select("coder","last_working",profile["id"])
+                    result={**result,"config_id":profile["id"]}
+                self._control_response(code,result)
+            except (ValueError,TypeError,KeyError):
+                self._control_response(400,{"ok":False,"error":"Invalid configuration"})
+            except (OSError,sqlite3.Error):
+                self._control_response(503,{"ok":False,"error":"Application state uncertain; verify service before retrying"})
+            return
         if self.path.startswith('/api/tuning/'):
             try:
                 length=int(self.headers.get('Content-Length','0'))
