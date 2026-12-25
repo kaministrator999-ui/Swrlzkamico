@@ -117,6 +117,16 @@ loadOwnerControl();
           const m=run.metrics; line.textContent += " · RAM "+(m.max_sampled_ram_used_bytes==null?"—":(m.max_sampled_ram_used_bytes/1073741824).toFixed(2)+" GiB")+" · swap "+(m.max_sampled_swap_used_bytes==null?"—":(m.max_sampled_swap_used_bytes/1073741824).toFixed(2)+" GiB"); history.append(line);
         }
         if (!data.history.length) history.textContent = "No benchmark results yet.";
+        const latest=new Map();
+        for(const run of data.history) if(run.status==="completed" && !latest.has(run.config_id)) latest.set(run.config_id,run);
+        const comparison=document.createElement("table");
+        const headings=comparison.insertRow();
+        for(const name of ["Profile","Generation tok/s","Prompt tok/s","Peak host swap GiB"]) headings.insertCell().textContent=name;
+        for(const run of latest.values()){
+          const row=comparison.insertRow(), m=run.metrics;
+          for(const value of [run.config_id.slice(0,12),m.generation_tokens_per_second?.toFixed(2),m.prompt_tokens_per_second?.toFixed(2),m.max_sampled_swap_used_bytes==null?null:(m.max_sampled_swap_used_bytes/1073741824).toFixed(2)]) row.insertCell().textContent=value??"—";
+        }
+        if(latest.size) history.prepend(comparison);
         controls();
       } catch (error) { if (current === epoch) message.textContent = error.message; }
     }
