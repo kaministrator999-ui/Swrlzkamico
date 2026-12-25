@@ -14,4 +14,4 @@ for path in ("/api/account/status","/api/drive-cache/manifest"):
             print("INTERNAL_ROUTE",path,r.status)
     except urllib.error.HTTPError as e:
         print("INTERNAL_ROUTE",path,e.code)
-print("SWRLZ_DRIVE_CACHE_INTERNAL_PROBE_OK")
+print("SWRLZ_DRIVE_CACHE_INTERNAL_PROBE_OK",flush=True)
