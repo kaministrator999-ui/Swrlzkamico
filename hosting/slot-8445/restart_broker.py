@@ -200,13 +200,14 @@ def failure(code, message):
 
 class Broker:
     def __init__(self, token, uid, lock=LOCK, activity=idle_metrics, get_state=state, run_restart=restart,
-                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None, apply_tuning=None, benchmark=None):
+                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None, apply_tuning=None, benchmark=None, vision_authorize=False):
         self.token,self.uid,self.lock = token,uid,lock
         self.activity,self.get_state,self.run_restart = activity,get_state,run_restart
         self.vision_lock,self.deploy_lock = vision_lock,deploy_lock
         self.deploy_uid,self.deploy_gid = deploy_uid,deploy_gid
         self.apply_tuning = apply_tuning
         self.benchmark = benchmark
+        self.vision_authorize = vision_authorize
         self.guard = threading.Lock()
         self.last_attempt = None
 
@@ -217,17 +218,22 @@ class Broker:
             return failure(400,"Invalid request")
         operation,token = request["operation"],request["token"]
         if operation == "status" and token == "" and set(request)=={"operation","token"}:
-            return 200,{"configured":True,"tuning":self.apply_tuning is not None,"benchmark":self.benchmark is not None}
+            return 200,{"configured":True,"tuning":self.apply_tuning is not None,"benchmark":self.benchmark is not None,"vision":self.vision_authorize}
         if operation == "apply_tuning":
             if self.apply_tuning is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
                 return failure(400,"Tuning unavailable or invalid request")
         elif operation == "benchmark":
             if self.benchmark is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
                 return failure(400,"Benchmark unavailable or invalid request")
+        elif operation == "authorize_vision":
+            if not self.vision_authorize or set(request)!={"operation","token"}:
+                return failure(400,"Vision tuning unavailable")
         elif operation != "restart" or set(request)!={"operation","token"}:
             return failure(400,"Unsupported operation")
         if not isinstance(token,str) or not token.isascii() or len(token)>512 or not hmac.compare_digest(token.encode(),self.token):
             return failure(403,"Owner authorization rejected")
+        if operation == "authorize_vision":
+            return 200,{"ok":True}
         if not self.guard.acquire(blocking=False):
             return failure(409,"Restart operation already in progress")
         try:
@@ -352,7 +358,7 @@ def main():
         benchmark_callback=benchmark_coder
         callback=apply_coder
     with Server(SOCKET,Handler) as server:
-        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid,apply_tuning=callback,benchmark=benchmark_callback)
+        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid,apply_tuning=callback,benchmark=benchmark_callback,vision_authorize=os.environ.get("SWRLZ_ENABLE_VISION_TUNING")=="1")
         os.chown(SOCKET,0,gid)
         os.chmod(SOCKET,0o660)
         signal.signal(signal.SIGTERM,lambda *_:threading.Thread(target=server.shutdown,daemon=True).start())
