@@ -398,33 +398,51 @@ def load_resident_checked():
     os.replace(tmp,READY_FILE)
     diagnostic("ready")
     
+def verify_resident(settings):
+    defaults=["--threads","8","--threads-batch","8","--ctx-size","8192",
+              "--batch-size","512","--ubatch-size","256","--parallel","1"]
+    expected=validate_resident_settings(defaults,settings)
+    if RESIDENT is None or RESIDENT.poll() is not None:
+        raise RuntimeError("VISION_TUNING_PROCESS")
+    actual=Path("/proc",str(RESIDENT.pid),"cmdline").read_bytes().decode().split("\0")
+    for flag,value in zip(expected[::2],expected[1::2]):
+        if flag not in actual or actual[actual.index(flag)+1]!=value:
+            raise RuntimeError("VISION_TUNING_VERIFY")
+
 def apply_pending_resident():
-    """Called only by monitor with both leases; never kill foreign processes."""
+    """Called only by monitor with both leases."""
     pending=CACHE/".resident-tuning-pending.json"
     if not pending.exists():return
+    if RESIDENT is None and (resident_pid() is not None or available()<int(7.125*GIB) or not ready()):return
     previous=read_resident_profile()
     desired=read_resident_profile(pending.name)
     defaults=["--threads","8","--threads-batch","8","--ctx-size","8192",
               "--batch-size","512","--ubatch-size","256","--parallel","1"]
-    validate_resident_settings(defaults,desired)
-    if RESIDENT is None and resident_pid() is not None:return
-    if RESIDENT is None and available()<int(7.125*GIB):return
+    try:
+        validate_resident_settings(defaults,desired)
+    except RuntimeError:
+        pending.unlink()
+        write_metric(".resident-tuning-result.json",{"status":"rejected","at":time.time()})
+        return
     pending.unlink()
     try:
         stop_resident()
         write_resident_profile(desired)
         load_resident_checked()
-        actual=Path("/proc",str(RESIDENT.pid),"cmdline").read_bytes().decode().split("\\0")
-        expected=validate_resident_settings(defaults,desired)
-        for flag,value in zip(expected[::2],expected[1::2]):
-            if flag not in actual or actual[actual.index(flag)+1]!=value:
-                raise RuntimeError("VISION_TUNING_VERIFY")
-        write_metric(".resident-tuning-result.json",{"status":"applied","settings":desired,"at":time.time()})
+        verify_resident(desired)
     except Exception:
         stop_resident()
         write_resident_profile(previous)
+        try:
+            load_resident_checked()
+            verify_resident(previous)
+        except Exception:
+            stop_resident()
+            write_metric(".resident-tuning-result.json",{"status":"recovery_failed","settings":previous,"at":time.time()})
+            raise
         write_metric(".resident-tuning-result.json",{"status":"rolled_back","settings":previous,"at":time.time()})
-        raise
+        return
+    write_metric(".resident-tuning-result.json",{"status":"applied","settings":desired,"at":time.time()})
 
 def monitor():
     global RESIDENT
