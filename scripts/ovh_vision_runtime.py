@@ -274,19 +274,21 @@ def new_native_review(port):
     if not ready() or available()<int(NATIVE_REVIEW_GIB*GIB):raise RuntimeError("VISION_CAPACITY_UNAVAILABLE")
     return _launch_vision(port,compact_review=True)
 
-def resident_tuning(cmd):
-    """Read an optional private applied profile; never alter native review."""
-    path=CACHE/".resident-tuning.json"
+def read_resident_profile(name=".resident-tuning.json"):
+    path=CACHE/name
     try:
         fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_CLOEXEC|os.O_NONBLOCK)
     except FileNotFoundError:
-        return cmd
+        return {}
     with os.fdopen(fd,"r") as f:
         st=os.fstat(f.fileno())
         if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.geteuid() or st.st_mode&0o077 or st.st_size>4096:
             raise RuntimeError("VISION_TUNING_PERMISSIONS")
         settings=json.loads(f.read(4097))
-    return validate_resident_settings(cmd,settings)
+    return settings
+
+def resident_tuning(cmd):
+    return validate_resident_settings(cmd,read_resident_profile())
 
 def validate_resident_settings(cmd,settings):
     limits={"threads":("--threads",1,min(32,os.cpu_count() or 1)),
@@ -380,6 +382,50 @@ def prewarm(port):
     answer=request(port,"/v1/chat/completions",timeout=60,body=body)["choices"][0]["message"]["content"]
     if "red" not in answer.lower():raise RuntimeError("VISION_PREWARM_ACCURACY")
     erase(port)
+def load_resident_checked():
+    global RESIDENT
+    diagnostic("binding")
+    with socket.socket() as s:s.bind(("127.0.0.1",PORT))
+    READY_FILE.unlink(missing_ok=True);BAD_FILE.unlink(missing_ok=True)
+    diagnostic("loading")
+    RESIDENT=new_model(PORT)
+    diagnostic("prewarming")
+    prewarm(PORT)
+    if available()<int(3.5*GIB):raise RuntimeError("VISION_MEMORY_PRESSURE")
+    tmp=CACHE/f".resident-ready-{os.getpid()}.tmp"
+    fd_out=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd_out,"w") as f:json.dump({"pid":RESIDENT.pid,"prewarmed":True,"at":time.time()},f)
+    os.replace(tmp,READY_FILE)
+    diagnostic("ready")
+    
+def apply_pending_resident():
+    """Called only by monitor with both leases; never kill foreign processes."""
+    pending=CACHE/".resident-tuning-pending.json"
+    if not pending.exists():return
+    previous=read_resident_profile()
+    desired=read_resident_profile(pending.name)
+    defaults=["--threads","8","--threads-batch","8","--ctx-size","8192",
+              "--batch-size","512","--ubatch-size","256","--parallel","1"]
+    validate_resident_settings(defaults,desired)
+    if RESIDENT is None and resident_pid() is not None:return
+    if RESIDENT is None and available()<int(7.125*GIB):return
+    pending.unlink()
+    try:
+        stop_resident()
+        write_resident_profile(desired)
+        load_resident_checked()
+        actual=Path("/proc",str(RESIDENT.pid),"cmdline").read_bytes().decode().split("\\0")
+        expected=validate_resident_settings(defaults,desired)
+        for flag,value in zip(expected[::2],expected[1::2]):
+            if flag not in actual or actual[actual.index(flag)+1]!=value:
+                raise RuntimeError("VISION_TUNING_VERIFY")
+        write_metric(".resident-tuning-result.json",{"status":"applied","settings":desired,"at":time.time()})
+    except Exception:
+        stop_resident()
+        write_resident_profile(previous)
+        write_metric(".resident-tuning-result.json",{"status":"rolled_back","settings":previous,"at":time.time()})
+        raise
+
 def monitor():
     global RESIDENT
     while not STOP.is_set():
@@ -389,6 +435,14 @@ def monitor():
             if RESIDENT is not None and available()<2*GIB:stop_resident()
             fd=lease()
             if fd is not None:
+                if (CACHE/".resident-tuning-pending.json").exists():
+                    cpu_fd=cpu_take("vision-tuning")
+                    if cpu_fd is None:
+                        release(fd);fd=None
+                        STOP.wait(2)
+                        continue
+                    apply_pending_resident()
+                    cpu_release(cpu_fd);cpu_fd=None
                 if RESIDENT is not None and (RESIDENT.poll() is not None or BAD_FILE.exists() or available()<int(3.5*GIB)):
                     stop_resident();BAD_FILE.unlink(missing_ok=True)
                 # Admit only with the 128 MiB safety margin above new_model's
@@ -400,19 +454,7 @@ def monitor():
                         release(fd);fd=None
                         STOP.wait(2)
                         continue
-                    diagnostic("binding")
-                    with socket.socket() as s:s.bind(("127.0.0.1",PORT))
-                    READY_FILE.unlink(missing_ok=True);BAD_FILE.unlink(missing_ok=True)
-                    diagnostic("loading")
-                    RESIDENT=new_model(PORT)
-                    diagnostic("prewarming")
-                    prewarm(PORT)
-                    if available()<int(3.5*GIB):raise RuntimeError("VISION_MEMORY_PRESSURE")
-                    tmp=CACHE/f".resident-ready-{os.getpid()}.tmp"
-                    fd_out=os.open(tmp,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
-                    with os.fdopen(fd_out,"w") as f:json.dump({"pid":RESIDENT.pid,"prewarmed":True,"at":time.time()},f)
-                    os.replace(tmp,READY_FILE)
-                    diagnostic("ready")
+                    load_resident_checked()
                 elif RESIDENT is None and resident_pid() is None:
                     diagnostic("waiting_for_capacity")
         except Exception as exc:
