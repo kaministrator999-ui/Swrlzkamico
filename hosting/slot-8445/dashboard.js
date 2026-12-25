@@ -85,7 +85,7 @@ loadOwnerControl();
     if (!model) return;
     const form = document.getElementById("tuningForm"), profiles = document.getElementById("tuningProfiles");
     const message = document.getElementById("tuningMessage"), history = document.getElementById("tuningHistory");
-    let catalog = [], selections = {}, epoch = 0, busy = false;
+    let catalog = [], selections = {}, epoch = 0, busy = false, actions = [];
     const apply = document.getElementById('tuningApply'), factory = document.getElementById('tuningFactory'), rollback = document.getElementById('tuningRollback');
     const benchmark=document.getElementById('tuningBenchmark');
     const baseline=document.createElement("button");
@@ -100,7 +100,7 @@ loadOwnerControl();
         await refresh();message.textContent="Comparison baseline saved.";
       }catch(e){message.textContent=e.message;}finally{busy=false;controls();}
     });
-    function controls() { baseline.disabled=busy||!profiles.value; const off=busy || model.value!=='coder'; apply.disabled=off || !profiles.value; benchmark.disabled=off || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
+    function controls() { baseline.disabled=busy||!profiles.value; const off=busy || !actions.includes(model.value==='coder'?'apply_tuning':'authorize_vision'); apply.disabled=off || !profiles.value; benchmark.disabled=busy || model.value!=='coder' || !actions.includes('benchmark') || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
     const fields = Array.from(form.querySelectorAll("input[name]"));
     function fill(settings) {
       for (const input of fields) input.value = settings[input.name] ?? "";
@@ -111,8 +111,10 @@ loadOwnerControl();
         const response = await fetch("/api/tuning/" + selectedModel, {cache:"no-store"});
         if (!response.ok) throw Error("Catalog unavailable");
         const data = await response.json();
+        const status=await fetch("/api/control/status",{cache:"no-store"});
+        const capabilities=status.ok?await status.json():{};
         if (current !== epoch) return;
-        catalog = data.configurations; selections = data.selections;
+        catalog = data.configurations; selections = data.selections; actions=capabilities.actions||[];
         profiles.replaceChildren(new Option("New profile",""));
         for (const item of catalog) {
           const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind);
@@ -145,19 +147,20 @@ loadOwnerControl();
     model.addEventListener("change", () => { catalog=[]; selections={}; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
     profiles.addEventListener("change", () => {fill(catalog.find(x => x.id === profiles.value)?.settings || {}); controls();});
     async function activate(id, test=false) {
-      if (busy || model.value!=="coder" || !id) return;
+      if (busy || !id || (test && model.value!=="coder")) return;
+      const selectedModel=model.value;
       const token=document.getElementById("controlToken").value;
       if (!token) {message.textContent="Enter the owner control token above.";return;}
       if (!window.confirm((test?"Benchmark running configuration ":"Apply and restart configuration ")+id.slice(0,12)+"?")) return;
       busy=true; controls(); message.textContent=test?"Running protected benchmark…":"Requesting protected restart…";
       try {
-        const response=await fetch("/api/tuning/coder/"+(test?"benchmark":"apply"),{method:"POST",headers:{"Content-Type":"application/json","X-SWRLZ-Control-Token":token},body:JSON.stringify({config_id:id})});
+        const response=await fetch("/api/tuning/"+selectedModel+"/"+(test?"benchmark":"apply"),{method:"POST",headers:{"Content-Type":"application/json","X-SWRLZ-Control-Token":token},body:JSON.stringify({config_id:id})});
         const result=await response.json();
         if (!response.ok || !result.ok) throw Error(result.error || "Application failed");
-        message.textContent=test?"Benchmark recorded.":"Broker confirmed application.";
+        message.textContent=test?"Benchmark recorded.":result.status==="queued"?"Vision configuration queued; scheduler will apply when idle.":"Broker confirmed application.";
         await refresh();
       } catch(error) {message.textContent=error.message;}
-      finally {busy=false;controls();}
+      finally {busy=false;document.getElementById("controlToken").value="";controls();}
     }
     apply.addEventListener("click",()=>activate(profiles.value));
     benchmark.addEventListener("click",()=>activate(profiles.value,true));
