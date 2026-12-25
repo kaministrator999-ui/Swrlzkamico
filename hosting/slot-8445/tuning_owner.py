@@ -51,8 +51,8 @@ def apply_coder(settings):
     if parent.st_uid!=0 or parent.st_mode & 0o022 or DROPIN.parent.is_symlink():
         raise RuntimeError("Untrusted drop-in directory")
     try:
-        content = render_coder_dropin(trusted_baseline(),settings)
-        apply_transaction(DROPIN,content,reload_service,restart_service,lambda: healthy() and verify_applied(settings)>0)
+        content = render_coder_dropin(trusted_baseline(),settings) if settings else None
+        apply_transaction(DROPIN,content,reload_service,restart_service,lambda: healthy() and verify_applied(settings)>0,rollback_healthy=healthy)
     except (ValueError,OSError,subprocess.SubprocessError) as exc:
         raise RuntimeError("Configuration application failed") from exc
 
