@@ -124,3 +124,16 @@ class Store:
         if row is None:
             raise ValueError("Unknown configuration")
         return {**dict(row),"settings":json.loads(row["settings"])}
+
+    def mark_working(self, model, ident):
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("SELECT model FROM configurations WHERE id=?", (ident,)).fetchone()
+            if row is None or row[0]!=model:
+                raise ValueError("Configuration/model mismatch")
+            old=db.execute("SELECT config_id FROM selections WHERE model=? AND kind='last_working'", (model,)).fetchone()
+            if old and old[0]==ident:
+                return
+            if old:
+                db.execute("INSERT INTO selections VALUES (?,'previous',?) ON CONFLICT(model,kind) DO UPDATE SET config_id=excluded.config_id",(model,old[0]))
+            db.execute("INSERT INTO selections VALUES (?,'last_working',?) ON CONFLICT(model,kind) DO UPDATE SET config_id=excluded.config_id",(model,ident))
