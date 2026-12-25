@@ -85,7 +85,9 @@ loadOwnerControl();
     if (!model) return;
     const form = document.getElementById("tuningForm"), profiles = document.getElementById("tuningProfiles");
     const message = document.getElementById("tuningMessage"), history = document.getElementById("tuningHistory");
-    let catalog = [], epoch = 0;
+    let catalog = [], selections = {}, epoch = 0, busy = false;
+    const apply = document.getElementById('tuningApply'), factory = document.getElementById('tuningFactory'), rollback = document.getElementById('tuningRollback');
+    function controls() { const off=busy || model.value!=='coder'; apply.disabled=off || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.last_working; }
     const fields = Array.from(form.querySelectorAll("input[name]"));
     function fill(settings) {
       for (const input of fields) input.value = settings[input.name] ?? "";
@@ -97,7 +99,7 @@ loadOwnerControl();
         if (!response.ok) throw Error("Catalog unavailable");
         const data = await response.json();
         if (current !== epoch) return;
-        catalog = data.configurations;
+        catalog = data.configurations; selections = data.selections;
         profiles.replaceChildren(new Option("New profile",""));
         for (const item of catalog) {
           const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind);
@@ -114,11 +116,30 @@ loadOwnerControl();
           history.append(line);
         }
         if (!data.history.length) history.textContent = "No benchmark results yet.";
+        controls();
       } catch (error) { if (current === epoch) message.textContent = error.message; }
     }
-    model.addEventListener("change", () => { fill({}); refresh(); });
-    profiles.addEventListener("change", () => fill(catalog.find(x => x.id === profiles.value)?.settings || {}));
-    document.getElementById("tuningClear").addEventListener("click", () => { profiles.value=""; fill({}); });
+    model.addEventListener("change", () => { catalog=[]; selections={}; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
+    profiles.addEventListener("change", () => {fill(catalog.find(x => x.id === profiles.value)?.settings || {}); controls();});
+    async function activate(id) {
+      if (busy || model.value!=="coder" || !id) return;
+      const token=document.getElementById("controlToken").value;
+      if (!token) {message.textContent="Enter the owner control token above.";return;}
+      if (!window.confirm("Apply saved configuration "+id.slice(0,12)+" and restart idle inference?")) return;
+      busy=true; controls(); message.textContent="Requesting protected restart…";
+      try {
+        const response=await fetch("/api/tuning/coder/apply",{method:"POST",headers:{"Content-Type":"application/json","X-SWRLZ-Control-Token":token},body:JSON.stringify({config_id:id})});
+        const result=await response.json();
+        if (!response.ok || !result.ok) throw Error(result.error || "Application failed");
+        message.textContent="Broker confirmed application.";
+        await refresh();
+      } catch(error) {message.textContent=error.message;}
+      finally {busy=false;controls();}
+    }
+    apply.addEventListener("click",()=>activate(profiles.value));
+    factory.addEventListener("click",()=>activate(selections.factory));
+    rollback.addEventListener("click",()=>activate(selections.last_working));
+    document.getElementById("tuningClear").addEventListener("click", () => { profiles.value=""; fill({}); controls(); });
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const selectedModel=model.value, settings={};
