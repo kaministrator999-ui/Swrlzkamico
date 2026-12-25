@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply'):
+        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply','/api/tuning/coder/benchmark'):
             self._control_response(404,{'ok':False,'error':'Unknown control route'});return
         # A POST must originate from this dashboard, not a foreign website.
         origin=self.headers.get('Origin','')
@@ -284,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
             self._control_response(403,{'ok':False,'error':'Same-origin request required'});return
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             self._control_response(415,{'ok':False,'error':'JSON content type required'});return
-        if self.path=='/api/tuning/coder/apply':
+        if self.path in ('/api/tuning/coder/apply','/api/tuning/coder/benchmark'):
             try:
                 length=int(self.headers.get('Content-Length','0'))
                 if not 1<=length<=4096:raise ValueError("Invalid body")
@@ -292,6 +292,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(body,dict) or set(body)!={"config_id"} or not isinstance(body["config_id"],str) or not re.fullmatch(r"[0-9a-f]{64}",body["config_id"]):raise ValueError("Invalid configuration")
                 store=tuning_store()
                 profile=store.get("coder",body["config_id"])
+                if self.path.endswith('/benchmark'):
+                    code,result=service_control.benchmark_owner(self.headers.get('X-SWRLZ-Control-Token',''),profile["settings"])
+                    if code==200 and result.get("ok") is True:
+                        run=result["benchmark"]
+                        if run["config_id"]!=profile["id"]:raise ValueError("Benchmark identity mismatch")
+                        store.record(profile["id"],run["suite"],run["environment"],run["metrics"],run["status"])
+                    self._control_response(code,result)
+                    return
                 code,result=service_control.apply_owner(self.headers.get('X-SWRLZ-Control-Token',''),profile["settings"])
                 if code==200 and result.get("ok") is True:
                     store.select("coder","last_working",profile["id"])
