@@ -1,0 +1,56 @@
+"""Root-owned installation only. Invoked under existing broker leases."""
+import json
+import os
+import stat
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+from tuning_systemd import render_coder_dropin
+from tuning_transaction import apply_transaction
+
+UNIT = "swrlz-inference.service"
+BASELINE = Path("/etc/swrlz-owner-control/coder-factory-argv.json")
+DROPIN = Path("/etc/systemd/system/swrlz-inference.service.d/90-owner-tuning.conf")
+
+def trusted_baseline():
+    fd = os.open(BASELINE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077 or info.st_size > 16384:
+            raise RuntimeError("Untrusted factory configuration")
+        argv = json.load(stream)
+    if not isinstance(argv, list) or not argv or not all(isinstance(x,str) for x in argv):
+        raise RuntimeError("Invalid factory configuration")
+    return argv
+
+def reload_service():
+    subprocess.run(["/usr/bin/systemctl","daemon-reload"],check=True,timeout=15)
+
+def restart_service():
+    subprocess.run(["/usr/bin/systemctl","restart",UNIT],check=True,timeout=90)
+
+def healthy():
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.monotonic()+60
+    while time.monotonic()<deadline:
+        try:
+            with opener.open("http://127.0.0.1:16947/health",timeout=2) as response:
+                if response.status==200 and json.loads(response.read(4096)).get("status")=="ok":
+                    return True
+        except (OSError,ValueError):
+            pass
+        time.sleep(1)
+    return False
+
+def apply_coder(settings):
+    if os.geteuid()!=0:
+        raise RuntimeError("Root-owned broker required")
+    parent = DROPIN.parent.stat()
+    if parent.st_uid!=0 or parent.st_mode & 0o022 or DROPIN.parent.is_symlink():
+        raise RuntimeError("Untrusted drop-in directory")
+    try:
+        content = render_coder_dropin(trusted_baseline(),settings)
+        apply_transaction(DROPIN,content,reload_service,restart_service,healthy)
+    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+        raise RuntimeError("Configuration application failed") from exc
