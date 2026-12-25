@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply','/api/tuning/coder/benchmark'):
+        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision','/api/tuning/coder/apply','/api/tuning/coder/benchmark','/api/tuning/coder/baseline','/api/tuning/vision/baseline'):
             self._control_response(404,{'ok':False,'error':'Unknown control route'});return
         # A POST must originate from this dashboard, not a foreign website.
         origin=self.headers.get('Origin','')
@@ -311,6 +311,21 @@ class Handler(BaseHTTPRequestHandler):
                 self._control_response(400,{"ok":False,"error":"Invalid configuration"})
             except (OSError,sqlite3.Error):
                 self._control_response(503,{"ok":False,"error":"Application state uncertain; verify service before retrying"})
+            return
+        if self.path.endswith('/baseline'):
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if not 1<=length<=4096:raise ValueError("Invalid body")
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or set(body)!={"config_id"} or not isinstance(body["config_id"],str):raise ValueError("Invalid profile")
+                model=self.path.split('/')[3]
+                store=tuning_store()
+                store.select(model,"baseline",body["config_id"])
+                self._control_response(200,{"ok":True})
+            except (ValueError,TypeError,KeyError):
+                self._control_response(400,{"ok":False,"error":"Invalid baseline"})
+            except (OSError,sqlite3.Error):
+                self._control_response(503,{"ok":False,"error":"Tuning storage unavailable"})
             return
         if self.path.startswith('/api/tuning/'):
             try:
