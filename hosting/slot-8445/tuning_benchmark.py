@@ -35,7 +35,6 @@ def run_coder(store, config_id, environment, complete, applied_id, resources=Non
             if applied_id() != config_id:
                 raise RuntimeError("Configuration changed during benchmark")
             result = complete({"prompt":prompt,"n_predict":128,"temperature":0,"seed":42,"cache_prompt":False})
-            if resources: observations.append(resources())
             timings = result["timings"]
             samples.append((float(timings["prompt_per_second"]),float(timings["predicted_per_second"])))
         if applied_id() != config_id:
