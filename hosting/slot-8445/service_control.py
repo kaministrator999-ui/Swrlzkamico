@@ -64,3 +64,12 @@ def benchmark_owner(token, settings):
         return exchange("benchmark",token,timeout=600,settings=settings)
     except (OSError,ValueError):
         return 503,{"ok":False,"error":"Benchmark not verified"}
+
+
+def authorize_vision(token):
+    if not isinstance(token,str) or not 32<=len(token)<=512 or not token.isascii():
+        return 403,{"ok":False,"error":"Owner authorization rejected"}
+    try:
+        return exchange("authorize_vision",token)
+    except (OSError,ValueError):
+        return 503,{"ok":False,"error":"Vision authorization unavailable"}
