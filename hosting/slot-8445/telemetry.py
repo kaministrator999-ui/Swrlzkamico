@@ -302,6 +302,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 code,result=service_control.apply_owner(self.headers.get('X-SWRLZ-Control-Token',''),profile["settings"])
                 if code==200 and result.get("ok") is True:
+                    previous=store.configurations("coder")["selections"].get("last_working")
+                    if previous and previous!=profile["id"]:store.select("coder","previous",previous)
                     store.select("coder","last_working",profile["id"])
                     result={**result,"config_id":profile["id"]}
                 self._control_response(code,result)
