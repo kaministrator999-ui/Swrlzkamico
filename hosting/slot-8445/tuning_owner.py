@@ -54,3 +54,19 @@ def apply_coder(settings):
         apply_transaction(DROPIN,content,reload_service,restart_service,healthy)
     except (ValueError,OSError,subprocess.SubprocessError) as exc:
         raise RuntimeError("Configuration application failed") from exc
+
+def verify_applied(settings):
+    """Verify actual argv and effective swap limit, not dashboard state."""
+    from tuning_runtime import coder_arguments
+    expected = coder_arguments(trusted_baseline(),settings)
+    pid = int(subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p","MainPID","--value"],timeout=5))
+    if pid <= 0:
+        raise RuntimeError("Inference process unavailable")
+    actual = Path("/proc",str(pid),"cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+    if actual != [os.fsencode(x) for x in expected]:
+        raise RuntimeError("Running arguments do not match configuration")
+    if "swap_mib" in settings:
+        effective = subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p","MemorySwapMax","--value"],timeout=5,text=True).strip()
+        if effective != str(settings["swap_mib"]*1048576):
+            raise RuntimeError("Effective swap limit does not match")
+    return pid
