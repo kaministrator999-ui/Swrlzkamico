@@ -88,7 +88,7 @@ loadOwnerControl();
     let catalog = [], selections = {}, epoch = 0, busy = false;
     const apply = document.getElementById('tuningApply'), factory = document.getElementById('tuningFactory'), rollback = document.getElementById('tuningRollback');
     const benchmark=document.getElementById('tuningBenchmark');
-    function controls() { const off=busy || model.value!=='coder'; apply.disabled=off || !profiles.value; benchmark.disabled=off || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.last_working; }
+    function controls() { const off=busy || model.value!=='coder'; apply.disabled=off || !profiles.value; benchmark.disabled=off || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
     const fields = Array.from(form.querySelectorAll("input[name]"));
     function fill(settings) {
       for (const input of fields) input.value = settings[input.name] ?? "";
@@ -140,7 +140,7 @@ loadOwnerControl();
     apply.addEventListener("click",()=>activate(profiles.value));
     benchmark.addEventListener("click",()=>activate(profiles.value,true));
     factory.addEventListener("click",()=>activate(selections.factory));
-    rollback.addEventListener("click",()=>activate(selections.last_working));
+    rollback.addEventListener("click",()=>activate(selections.previous));
     document.getElementById("tuningClear").addEventListener("click", () => { profiles.value=""; fill({}); controls(); });
     form.addEventListener("submit", async event => {
       event.preventDefault();
