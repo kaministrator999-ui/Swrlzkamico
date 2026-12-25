@@ -81,8 +81,16 @@ def benchmark_coder(settings):
     ident=hashlib.sha256(canonical(["coder",settings]).encode()).hexdigest()
     pid=verify_applied(settings)
     class Result:
+        receipt = None
         def record(self, config_id, suite, environment, metrics, status):
-            return dict(config_id=config_id,suite=suite,environment=environment,metrics=metrics,status=status)
+            self.receipt = dict(config_id=config_id,suite=suite,environment=environment,metrics=metrics,status=status)
+            return self.receipt
     def active():
         return ident if verify_applied(settings)==pid else None
-    return run_coder(Result(),ident,{"pid":pid,"cpu_count":os.cpu_count()},complete,active,resources)
+    result = Result()
+    try:
+        return run_coder(result,ident,{"pid":pid,"cpu_count":os.cpu_count()},complete,active,resources)
+    except Exception:
+        if result.receipt is not None and result.receipt["status"] == "failed":
+            return result.receipt
+        raise
