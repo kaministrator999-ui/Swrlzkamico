@@ -1,0 +1,18 @@
+name: OVH inference tuning tests
+on:
+  push:
+    branches: [feature/ovh-inference-tuning-lab]
+  pull_request:
+    paths:
+      - 'hosting/slot-8445/*tuning*.py'
+      - '.github/workflows/ovh-inference-tuning-tests.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated tuning tests
+        run: python3 -m unittest discover -s hosting/slot-8445 -p 'test_tuning*.py' -v
