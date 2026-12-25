@@ -15,7 +15,7 @@ LIMITS = {"threads": (1, 256), "context": (128, 1048576),
 BOOLS = {"mmap", "mlock"}
 
 def validate(model, settings):
-    if model not in MODELS or not isinstance(settings, dict):
+    if not isinstance(model,str) or model not in MODELS or not isinstance(settings, dict):
         raise ValueError("Invalid model or settings")
     if set(settings) - (set(LIMITS) | BOOLS):
         raise ValueError("Unsupported setting")
@@ -68,7 +68,7 @@ class Store:
         return ident
 
     def select(self, model, kind, ident):
-        if kind not in {"factory", "default", "staged", "last_working", "baseline"}:
+        if kind not in {"factory", "default", "staged", "last_working", "baseline", "previous"}:
             raise ValueError("Invalid selection")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
