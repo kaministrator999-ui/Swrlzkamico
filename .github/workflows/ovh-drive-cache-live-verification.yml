@@ -1,0 +1,35 @@
+name: OVH Drive cache live verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify storage behavior in isolated runner
+        run: python -m unittest discover -s tests -p test_drive_cache_store.py
+      - name: Verify live API routing and unauthenticated rejection
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          for route in manifest sync asset/verification-probe; do
+            method=GET
+            if [ "$route" = sync ]; then method=POST; fi
+            status=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 30 -X "$method" -o "$d/body" -w '%{http_code}' "https://$HOST/api/drive-cache/$route")
+            echo "$method $route: HTTP $status"
+            test "$status" = 401
+            python -c 'import json,sys; assert json.load(open(sys.argv[1])).get("detail") == "Account session required", "Response did not originate from Drive cache account guard"' "$d/body"
+          done
+          echo SWRLZ_DRIVE_CACHE_LIVE_AUTH_GUARD_OK
+      - name: Report remaining authenticated checks
+        run: |
+          echo "::notice::Live storage permissions, Google OAuth, and authenticated cache hits require an authenticated server-side probe; isolated runner tests do not establish production storage readiness."
