@@ -272,7 +272,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if self.path!='/api/control/restart':
+        if self.path not in ('/api/control/restart','/api/tuning/coder','/api/tuning/vision'):
             self._control_response(404,{'ok':False,'error':'Unknown control route'});return
         # A POST must originate from this dashboard, not a foreign website.
         origin=self.headers.get('Origin','')
@@ -284,6 +284,22 @@ class Handler(BaseHTTPRequestHandler):
             self._control_response(403,{'ok':False,'error':'Same-origin request required'});return
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             self._control_response(415,{'ok':False,'error':'JSON content type required'});return
+        if self.path.startswith('/api/tuning/'):
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if not 1<=length<=4096:raise ValueError("Invalid body size")
+                body=json.loads(self.rfile.read(length))
+                if not isinstance(body,dict) or set(body)!={"settings"}:raise ValueError("Invalid profile")
+                model=self.path.rsplit('/',1)[1]
+                store=tuning_store()
+                ident=store.save(model,body["settings"])
+                store.select(model,"staged",ident)
+                self._control_response(200,{"ok":True,"config_id":ident,"applied":False})
+            except (ValueError,TypeError,KeyError):
+                self._control_response(400,{"ok":False,"error":"Invalid tuning profile"})
+            except (OSError,sqlite3.Error):
+                self._control_response(503,{"ok":False,"error":"Tuning storage unavailable"})
+            return
         if self.headers.get('Content-Length')!='2' or self.rfile.read(2)!=b'{}':
             self._control_response(400,{'ok':False,'error':'Expected empty JSON object'});return
         token=self.headers.get('X-SWRLZ-Control-Token','')
