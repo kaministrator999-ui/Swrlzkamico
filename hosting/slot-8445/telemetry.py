@@ -356,6 +356,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/api/tuning/coder','/api/tuning/vision'):
                 model=self.path.rsplit('/',1)[1]
                 store=tuning_store()
+                if model=="coder":
+                    code,capability=service_control.exchange("status") if service_control.status().get("configured") else (503,{})
+                    if code==200 and capability.get("tuning") is True:
+                        store.select(model,"factory",store.save(model,{}))
                 data=json.dumps({**store.configurations(model),"history":store.history(model)},allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/control/status': data=json.dumps(service_control.status(),allow_nan=False).encode(); mime='application/json'
             elif self.path=='/api/metrics': data=json.dumps(sample(),allow_nan=False).encode(); mime='application/json'
