@@ -231,7 +231,7 @@ class Broker:
         if not self.guard.acquire(blocking=False):
             return failure(409,"Restart operation already in progress")
         try:
-            if self.last_attempt is not None and time.monotonic()-self.last_attempt < MIN_INTERVAL:
+            if operation != "benchmark" and self.last_attempt is not None and time.monotonic()-self.last_attempt < MIN_INTERVAL:
                 return failure(429,"Restart cooldown active")
             with ExitStack() as stack:
                 leases = []
@@ -338,6 +338,16 @@ def main():
     callback=None
     benchmark_callback=None
     if os.environ.get("SWRLZ_ENABLE_CODER_TUNING")=="1":
+        import sys
+        module_dir=Path("/usr/local/libexec/swrlz-tuning")
+        info=module_dir.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError("Untrusted tuning module directory")
+        for name in ("tuning_owner","tuning_systemd","tuning_transaction","tuning_runtime","tuning_store","tuning_benchmark","tuning_live","tuning_resources"):
+            info=(module_dir/(name+".py")).lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+                raise RuntimeError("Untrusted tuning module")
+        sys.path.insert(0,str(module_dir))
         from tuning_owner import apply_coder, benchmark_coder
         benchmark_callback=benchmark_coder
         callback=apply_coder
