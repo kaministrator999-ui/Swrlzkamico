@@ -1804,9 +1804,8 @@ def main():
     changed_paths = subprocess.check_output(
         ["git", "-C", str(SOURCE), "diff-tree", "--no-commit-id", "--name-only", "-r", rev],
         text=True).splitlines()
-    if "scripts/ovh_drive_cache_probe.py" in changed_paths or (SOURCE/"scripts/ovh_drive_cache_probe.py").exists() and set(changed_paths)=={"scripts/ovh_chat_preview_deploy.py"}:
+    if "scripts/ovh_drive_cache_probe.py" in changed_paths:
         subprocess.run([PYTHON, str(SOURCE/"scripts/ovh_drive_cache_probe.py")], check=True, timeout=60)
-        print("SWRLZ_CHAT_PREVIEW_DEPLOY_OK",flush=True)
         print(rev)
         return
     if "scripts/ovh_chat_activity_ui.py" in changed_paths and set(changed_paths)<={
