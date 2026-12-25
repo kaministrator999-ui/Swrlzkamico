@@ -336,11 +336,13 @@ def main():
     os.umask(0o077)
     Path(SOCKET).unlink(missing_ok=True)
     callback=None
+    benchmark_callback=None
     if os.environ.get("SWRLZ_ENABLE_CODER_TUNING")=="1":
-        from tuning_owner import apply_coder
+        from tuning_owner import apply_coder, benchmark_coder
+        benchmark_callback=benchmark_coder
         callback=apply_coder
     with Server(SOCKET,Handler) as server:
-        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid,apply_tuning=callback)
+        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid,apply_tuning=callback,benchmark=benchmark_callback)
         os.chown(SOCKET,0,gid)
         os.chmod(SOCKET,0o660)
         signal.signal(signal.SIGTERM,lambda *_:threading.Thread(target=server.shutdown,daemon=True).start())
