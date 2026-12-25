@@ -216,7 +216,7 @@ class Broker:
             return failure(400,"Invalid request")
         operation,token = request["operation"],request["token"]
         if operation == "status" and token == "" and set(request)=={"operation","token"}:
-            return 200,{"configured":True}
+            return 200,{"configured":True,"tuning":self.apply_tuning is not None}
         if operation == "apply_tuning":
             if self.apply_tuning is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
                 return failure(400,"Tuning unavailable or invalid request")
@@ -325,8 +325,12 @@ def main():
         raise ValueError("Unsafe socket directory")
     os.umask(0o077)
     Path(SOCKET).unlink(missing_ok=True)
+    callback=None
+    if os.environ.get("SWRLZ_ENABLE_CODER_TUNING")=="1":
+        from tuning_owner import apply_coder
+        callback=apply_coder
     with Server(SOCKET,Handler) as server:
-        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid)
+        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid,apply_tuning=callback)
         os.chown(SOCKET,0,gid)
         os.chmod(SOCKET,0o660)
         signal.signal(signal.SIGTERM,lambda *_:threading.Thread(target=server.shutdown,daemon=True).start())
