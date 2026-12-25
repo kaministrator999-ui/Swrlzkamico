@@ -330,6 +330,11 @@ jobs:
             cat "$d/build-result"
             exit 0
           fi
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Fxq scripts/ovh_drive_cache_probe.py; then
+            grep -Fxq SWRLZ_DRIVE_CACHE_INTERNAL_PROBE_OK "$d/build-result"
+            cat "$d/build-result"
+            exit 0
+          fi
           grep -Fxq SWRLZ_CHAT_PREVIEW_DEPLOY_OK "$d/build-result"
           echo SWRLZ_CHAT_PREVIEW_DEPLOY_OK
           printf 'Verified chat deployment revision: %s\n' "$GITHUB_SHA"
