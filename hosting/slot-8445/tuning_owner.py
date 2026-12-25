@@ -70,3 +70,18 @@ def verify_applied(settings):
         if effective != str(settings["swap_mib"]*1048576):
             raise RuntimeError("Effective swap limit does not match")
     return pid
+
+def benchmark_coder(settings):
+    from tuning_benchmark import run_coder
+    from tuning_live import complete
+    from tuning_resources import resources
+    from tuning_store import canonical
+    import hashlib
+    ident=hashlib.sha256(canonical(["coder",settings]).encode()).hexdigest()
+    pid=verify_applied(settings)
+    class Result:
+        def record(self, config_id, suite, environment, metrics, status):
+            return dict(config_id=config_id,suite=suite,environment=environment,metrics=metrics,status=status)
+    def active():
+        return ident if verify_applied(settings)==pid else None
+    return run_coder(Result(),ident,{"pid":pid,"cpu_count":os.cpu_count()},complete,active,resources)
