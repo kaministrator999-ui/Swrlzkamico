@@ -17,14 +17,17 @@ def atomic_write(path, content):
         if os.path.exists(tmp):
             os.unlink(tmp)
 
-def apply_transaction(path, content, reload_service, restart_service, healthy):
+def apply_transaction(path, content, reload_service, restart_service, healthy, rollback_healthy=None):
     """Callbacks are fixed trusted functions, never supplied by a request."""
     path = Path(path)
     if path.is_symlink():
         raise ValueError("Unsafe override path")
     previous = path.read_bytes() if path.exists() else None
     try:
-        atomic_write(path, content)
+        if content is None:
+            path.unlink(missing_ok=True)
+        else:
+            atomic_write(path, content)
         reload_service()
         restart_service()
         if not healthy():
@@ -37,7 +40,7 @@ def apply_transaction(path, content, reload_service, restart_service, healthy):
                 atomic_write(path, previous)
             reload_service()
             restart_service()
-            if not healthy():
+            if not (rollback_healthy or healthy)():
                 raise RuntimeError("Previous configuration unhealthy")
         except Exception as rollback:
             raise RuntimeError("Tuning failed; rollback failed") from rollback
