@@ -200,12 +200,13 @@ def failure(code, message):
 
 class Broker:
     def __init__(self, token, uid, lock=LOCK, activity=idle_metrics, get_state=state, run_restart=restart,
-                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None, apply_tuning=None):
+                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None, apply_tuning=None, benchmark=None):
         self.token,self.uid,self.lock = token,uid,lock
         self.activity,self.get_state,self.run_restart = activity,get_state,run_restart
         self.vision_lock,self.deploy_lock = vision_lock,deploy_lock
         self.deploy_uid,self.deploy_gid = deploy_uid,deploy_gid
         self.apply_tuning = apply_tuning
+        self.benchmark = benchmark
         self.guard = threading.Lock()
         self.last_attempt = None
 
@@ -216,10 +217,13 @@ class Broker:
             return failure(400,"Invalid request")
         operation,token = request["operation"],request["token"]
         if operation == "status" and token == "" and set(request)=={"operation","token"}:
-            return 200,{"configured":True,"tuning":self.apply_tuning is not None}
+            return 200,{"configured":True,"tuning":self.apply_tuning is not None,"benchmark":self.benchmark is not None}
         if operation == "apply_tuning":
             if self.apply_tuning is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
                 return failure(400,"Tuning unavailable or invalid request")
+        elif operation == "benchmark":
+            if self.benchmark is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
+                return failure(400,"Benchmark unavailable or invalid request")
         elif operation != "restart" or set(request)!={"operation","token"}:
             return failure(400,"Unsupported operation")
         if not isinstance(token,str) or not token.isascii() or len(token)>512 or not hmac.compare_digest(token.encode(),self.token):
@@ -254,6 +258,12 @@ class Broker:
                     a,b=os.fstat(fd),os.stat(path,follow_symlinks=False)
                     if (a.st_dev,a.st_ino)!=(b.st_dev,b.st_ino):
                         return failure(409,"Inference lease changed")
+                if operation == "benchmark":
+                    try:
+                        result=self.benchmark(request["settings"])
+                        return 200,{"ok":True,"benchmark":result}
+                    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                        return failure(502,"Benchmark failed")
                 self.last_attempt=time.monotonic()
                 print("owner restart requested; idle guards passed",flush=True)
                 try:
