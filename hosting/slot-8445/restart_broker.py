@@ -200,23 +200,27 @@ def failure(code, message):
 
 class Broker:
     def __init__(self, token, uid, lock=LOCK, activity=idle_metrics, get_state=state, run_restart=restart,
-                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None):
+                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None, apply_tuning=None):
         self.token,self.uid,self.lock = token,uid,lock
         self.activity,self.get_state,self.run_restart = activity,get_state,run_restart
         self.vision_lock,self.deploy_lock = vision_lock,deploy_lock
         self.deploy_uid,self.deploy_gid = deploy_uid,deploy_gid
+        self.apply_tuning = apply_tuning
         self.guard = threading.Lock()
         self.last_attempt = None
 
     def handle(self, peer_uid, request):
         if peer_uid != self.uid:
             return failure(403,"Peer authorization rejected")
-        if not isinstance(request,dict) or set(request)!={"operation","token"}:
+        if not isinstance(request,dict) or set(request) not in ({"operation","token"},{"operation","token","settings"}):
             return failure(400,"Invalid request")
         operation,token = request["operation"],request["token"]
-        if operation == "status" and token == "":
+        if operation == "status" and token == "" and set(request)=={"operation","token"}:
             return 200,{"configured":True}
-        if operation != "restart":
+        if operation == "apply_tuning":
+            if self.apply_tuning is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
+                return failure(400,"Tuning unavailable or invalid request")
+        elif operation != "restart" or set(request)!={"operation","token"}:
             return failure(400,"Unsupported operation")
         if not isinstance(token,str) or not token.isascii() or len(token)>512 or not hmac.compare_digest(token.encode(),self.token):
             return failure(403,"Owner authorization rejected")
@@ -253,10 +257,13 @@ class Broker:
                 self.last_attempt=time.monotonic()
                 print("owner restart requested; idle guards passed",flush=True)
                 try:
-                    self.run_restart()
+                    if operation == "apply_tuning":
+                        self.apply_tuning(request["settings"])
+                    else:
+                        self.run_restart()
                     if self.get_state().get("ActiveState")!="active":
                         return failure(502,"Restart completed but service is not active")
-                except (OSError,subprocess.SubprocessError,ValueError):
+                except (OSError,subprocess.SubprocessError,ValueError,RuntimeError):
                     print("owner restart failed",flush=True)
                     return failure(502,"Restart failed; verify service state")
                 finally:
