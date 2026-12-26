@@ -1,7 +1,7 @@
 """Regression checks for a slow 30B model startup and rollback."""
 import inspect
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 import service_control
 import tuning_owner
 
@@ -12,6 +12,18 @@ class StartupTimeoutTests(unittest.TestCase):
             with patch("tuning_owner.urllib.request.build_opener") as opener:
                 self.assertFalse(tuning_owner.healthy())
                 opener.return_value.open.assert_not_called()
+
+    def test_health_survives_247_second_model_load(self):
+        response=MagicMock()
+        response.status=200
+        response.read.return_value=b'{"status":"ok"}'
+        opener=MagicMock()
+        opener.open.side_effect=[OSError("loading"),OSError("loading"),response]
+        with patch("tuning_owner.time.monotonic",side_effect=[0,0,120,247]):
+            with patch("tuning_owner.urllib.request.build_opener",return_value=opener):
+                with patch("tuning_owner.time.sleep"):
+                    self.assertTrue(tuning_owner.healthy())
+        self.assertEqual(opener.open.call_count,3)
 
     def test_restart_client_waits_long_enough(self):
         with patch("service_control.exchange",return_value=(200,{"ok":True})) as exchange:
