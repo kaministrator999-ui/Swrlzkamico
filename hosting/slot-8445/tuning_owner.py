@@ -11,7 +11,7 @@ from tuning_transaction import apply_transaction
 
 UNIT = "swrlz-inference.service"
 BASELINE = Path("/etc/swrlz-owner-control/coder-factory-argv.json")
-DROPIN = Path("/etc/systemd/system/swrlz-inference.service.d/90-owner-tuning.conf")
+DROPIN = Path("/etc/systemd/system/swrlz-inference.service.d/99-owner-tuning.conf")
 
 def trusted_baseline():
     fd = os.open(BASELINE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
