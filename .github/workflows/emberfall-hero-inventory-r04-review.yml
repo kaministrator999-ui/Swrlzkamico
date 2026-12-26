@@ -1,0 +1,63 @@
+name: Emberfall full-screen character inventory R04 review only
+on:
+  pull_request:
+    paths:
+      - 'scripts/lanternreach_hero_inventory_r04.css'
+      - 'scripts/patch_lanternreach_hero_inventory_r04.py'
+      - 'scripts/build_emberfall_hero_inventory_r04_review.py'
+      - 'scripts/test_emberfall_hero_inventory_r04_browser.cjs'
+      - 'scripts/hero-inventory-r04-private-qa.json'
+      - '.github/workflows/emberfall-hero-inventory-r04-review.yml'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact review candidate and preserve prior B14/role/frame contracts
+        run: |
+          set -euo pipefail
+          python scripts/build_emberfall_hero_inventory_r04_review.py --output "$RUNNER_TEMP/hero-inventory-r04-review"
+          node --check "$RUNNER_TEMP/hero-inventory-r04-review/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_equipment_role_split_b14.cjs "$RUNNER_TEMP/hero-inventory-r04-review/overlay"
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_landscape_hud.cjs
+      - name: Exact private screenshot and rotation receipt
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          m=json.loads((Path(os.environ['RUNNER_TEMP'])/'hero-inventory-r04-review/manifest.json').read_text())
+          p=json.loads(Path('scripts/hero-inventory-r04-private-qa.json').read_text())
+          assert m['qaOnly'] and m['heroInventoryR04']['reviewOnly']
+          assert p['passed'] and p['sourceHashes']=={k:m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js')}
+          assert p['variant']=='nyx-b14-starter' and p['equipmentLoadout']=='level-one-starter' and p['textureGroups']==103 and p['textureFailures']==0 and p['collisionParts']==119
+          assert p['viewport']==[915,412] and p['slotCount']==10 and p['previewCells']==60 and p['cameraRestored']
+          assert p['front']['active'] and p['front']['angle']==0 and p['front']['frames']>0 and p['front']['borrowedNativeHero'] and not p['front']['error']
+          assert p['rotated']['active'] and abs(p['rotated']['angle'])>.5 and p['rotated']['frames']>p['front']['frames'] and p['rotated']['borrowedNativeHero'] and not p['rotated']['error']
+          assert p['labels']==[{'label':'Weapon','fullyVisible':True},{'label':'Offhand','fullyVisible':True}]
+          assert abs(p['layout']['cell'][2]-p['layout']['cell'][3])<1 and p['layout']['center'][0]<p['layout']['left'][0] and p['layout']['left'][1]+p['layout']['left'][3]<=p['layout']['right'][1]+1 and p['layout']['grid'][1]+p['layout']['grid'][3]<=404
+          assert not p['pageErrors'] and not p['shaderErrors']
+          PY
+      - name: Install Chromium for isolated DOM layout QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Original slot icon, square grid and responsive layout checks
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_hero_inventory_r04_browser.cjs "$RUNNER_TEMP/hero-inventory-r04-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hero-inventory-r04-review-only
+          path: ${{ runner.temp }}/hero-inventory-r04-review/
