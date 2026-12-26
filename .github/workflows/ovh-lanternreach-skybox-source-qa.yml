@@ -1,0 +1,38 @@
+name: Lanternreach procedural skybox source QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/lanternreach_skybox.js'
+      - 'scripts/patch_lanternreach_skybox.py'
+      - 'scripts/test_lanternreach_skybox.cjs'
+      - '.github/workflows/ovh-lanternreach-skybox-source-qa.yml'
+permissions:
+  contents: read
+jobs:
+  source-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Panorama-determinism and resource-disposal checks
+        run: node scripts/test_lanternreach_skybox.cjs
+      - name: Candidate patch against staged baseline
+        run: |
+          python scripts/patch_lanternreach_skybox.py .deploy/engine-runtime/payload/overlay "$RUNNER_TEMP/lanternreach-skybox"
+          node --check "$RUNNER_TEMP/lanternreach-skybox/swrlz-engine-v11.552.js"
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          baseline=Path('.deploy/engine-runtime/payload/overlay')
+          candidate=Path(os.environ['RUNNER_TEMP'])/'lanternreach-skybox'
+          names={p.relative_to(baseline) for p in baseline.rglob('*') if p.is_file()}
+          assert names=={p.relative_to(candidate) for p in candidate.rglob('*') if p.is_file()}
+          changed={n.as_posix() for n in names if (baseline/n).read_bytes()!=(candidate/n).read_bytes()}
+          assert changed=={'swrlz-engine-v11.552.js'}, changed
+          PY
