@@ -1,0 +1,59 @@
+name: §E independent B14 R03 source and public QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/patch_lanternreach_b14.py'
+      - 'scripts/build_lanternreach_b14_candidate.py'
+      - 'scripts/test_lanternreach_b14_*.cjs'
+      - 'scripts/b14-private-*.json'
+      - '.github/workflows/b14-r03-review.yml'
+permissions: {}
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact sealed SE635 and pinned independent B14 source
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_b14_candidate.py --expected-js 6bb66bb2ef87638ca3c62b7484fd0a728e9999429a61176db5462e78d2581e18 --expected-html e0eaac4fcb5cde2fb926ee615d0e255525558ad8aa19eb88f657f72c3955675b --output "$RUNNER_TEMP/b14-candidate"
+          node --check "$RUNNER_TEMP/b14-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_stage_cohesion_se635.cjs "$RUNNER_TEMP/b14-candidate"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/b14-candidate"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/b14-candidate"
+      - name: Install pinned public disconnected browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Public visual, B14 fallback, modeling and chat regressions
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-visual-qa"
+          node scripts/test_lanternreach_b14_menu_browser.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-menu-qa"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-chat-qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b14-r03-public-review
+          path: |
+            ${{ runner.temp }}/b14-candidate/
+            ${{ runner.temp }}/b14-visual-qa/
+            ${{ runner.temp }}/b14-menu-qa/
+            ${{ runner.temp }}/b14-browser-qa/
+            ${{ runner.temp }}/b14-chat-qa/
+          if-no-files-found: warn
+# Source review only: no stage, deploy, private owner media, credentials or write permission.
