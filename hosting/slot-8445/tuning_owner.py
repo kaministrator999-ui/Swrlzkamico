@@ -102,3 +102,21 @@ def benchmark_coder(settings):
         if result.receipt is not None and result.receipt["status"] == "failed":
             return result.receipt
         raise
+
+def factory_values():
+    from tuning_runtime import FLAGS, ALIASES
+    argv = trusted_baseline()
+    values = {}
+    reverse = {v:k for k,v in FLAGS.items()}
+    for i,arg in enumerate(argv):
+        flag,eq,value = arg.partition("=")
+        key = reverse.get(ALIASES.get(flag,flag))
+        if key:
+            values[key] = int(value if eq else argv[i+1])
+    # Read limits only while the factory configuration is in effect.
+    if not DROPIN.exists():
+        for key,prop in (("ram_mib","MemoryMax"),("swap_mib","MemorySwapMax")):
+            raw = subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p",prop,"--value"],timeout=5,text=True).strip()
+            if raw.isdecimal() and int(raw)%1048576==0:
+                values[key]=int(raw)//1048576
+    return values
