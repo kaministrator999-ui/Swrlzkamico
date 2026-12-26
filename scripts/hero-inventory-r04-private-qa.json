@@ -1,0 +1,92 @@
+{
+  "passed": true,
+  "sourceHashes": {
+    "modeler.html": "1de7ec6804d09828a21d33e94ca67e8776bde72e934a2564648acb66137ee636",
+    "swrlz-engine-v11.552.js": "2ede81dbeb0844d1e6c1ba12cf86cb4a509ab0da11511053dc69157dcabeab04"
+  },
+  "variant": "nyx-b14-starter",
+  "equipmentLoadout": "level-one-starter",
+  "textureGroups": 103,
+  "textureFailures": 0,
+  "collisionParts": 119,
+  "viewport": [
+    915,
+    412
+  ],
+  "layout": {
+    "screen": [
+      0,
+      0,
+      915,
+      412
+    ],
+    "left": [
+      513.25,
+      73,
+      380.75,
+      101.296875
+    ],
+    "center": [
+      11,
+      66,
+      485.25,
+      289
+    ],
+    "right": [
+      513.25,
+      183.296875,
+      380.75,
+      223.390625
+    ],
+    "grid": [
+      547.578125,
+      202.59375,
+      312.078125,
+      186.09375
+    ],
+    "cell": [
+      547.578125,
+      202.59375,
+      28.5,
+      28.5
+    ]
+  },
+  "front": {
+    "active": true,
+    "angle": 0,
+    "frames": 2,
+    "viewport": [
+      485.25,
+      289
+    ],
+    "error": null,
+    "borrowedNativeHero": true
+  },
+  "rotated": {
+    "active": true,
+    "angle": -0.9,
+    "frames": 36,
+    "viewport": [
+      485.25,
+      289
+    ],
+    "error": null,
+    "borrowedNativeHero": true
+  },
+  "labels": [
+    {
+      "label": "Weapon",
+      "fullyVisible": true
+    },
+    {
+      "label": "Offhand",
+      "fullyVisible": true
+    }
+  ],
+  "cameraRestored": true,
+  "slotCount": 10,
+  "previewCells": 60,
+  "pageErrors": [],
+  "shaderErrors": [],
+  "scope": "Actual private local Chromium with exact B14 starter and collision, optional menu previews absent. Real native character front, touch drag, reset, close. All 60 cells visible at 915x412; small explanatory footer is scrollable. No live production, physical device, XR, or item mechanics."
+}
