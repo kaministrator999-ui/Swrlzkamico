@@ -107,7 +107,7 @@ loadOwnerControl();
     const fields = Array.from(form.querySelectorAll("input[name]"));
     function fill(settings) {
       for (const input of fields) {
-        input.disabled=model.value==="vision" && input.name==="ram_mib";
+        input.disabled=model.value==="vision" && ["ram_mib","swap_mib"].includes(input.name);
         input.value = settings[input.name] ?? "";
         input.placeholder = factoryValues[input.name] == null ? "Inherited / unknown" : String(factoryValues[input.name]);
       }
@@ -129,7 +129,8 @@ loadOwnerControl();
         }
         profiles.value = preserve && catalog.some(x=>x.id===selectedId)?selectedId:data.selections.staged || data.selections.factory || "";
         if(!preserve) fill(catalog.find(x => x.id === profiles.value)?.settings || {});
-        runtimeStatus.textContent=selectedModel==="vision"?"Vision runtime: "+(data.runtime?.status||"unknown")+(data.runtime?.config_id?" · "+data.runtime.config_id.slice(0,12):""):(data.runtime?.memory_target_mib ? "RAM experiment: "+data.runtime.memory_target_mib+" MiB (requested "+data.runtime.memory_requested_mib+" MiB)" : "3× profile requires a verified finite factory RAM limit.");
+        else for(const input of fields) input.placeholder=String(factoryValues[input.name] ?? "Inherited / unknown");
+        runtimeStatus.textContent=selectedModel==="vision"?"Vision runtime: "+(data.runtime?.status||"unknown")+(data.runtime?.config_id?" · "+data.runtime.config_id.slice(0,12):""):(data.runtime?.memory_target_mib ? "RAM experiment: "+data.runtime.memory_target_mib+" MiB (requested "+data.runtime.memory_requested_mib+" MiB)"+(data.runtime?.memory_basis?" · "+data.runtime.memory_basis:"") : "3× profile requires verified factory RAM usage or limit and available host capacity.");
         history.replaceChildren();
         for (const run of data.history) {
           const line = document.createElement("p");
