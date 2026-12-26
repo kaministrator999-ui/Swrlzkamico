@@ -1,0 +1,212 @@
+name: §E SE628 Emberfall menu and sky QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/patch_emberfall_main_menu.py'
+      - 'scripts/build_emberfall_main_menu_candidate.py'
+      - 'scripts/test_emberfall_main_menu_browser.cjs'
+      - 'scripts/se628-private-native-receipt.json'
+      - 'scripts/patch_lanternreach_skybox.py'
+      - 'scripts/lanternreach_skybox.js'
+      - '.github/workflows/ovh-se628-emberfall-main-menu-qa.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage exact tested SE628 on main for separate manual OVH promotion; do not deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se628-emberfall-menu-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deterministic candidate; old native saved reference compatibility
+        run: |
+          set -euo pipefail
+          flags=()
+          if [[ -f scripts/patch_lanternreach_skybox.py && -f scripts/lanternreach_skybox.js ]]; then
+            flags+=(--with-sky)
+            node scripts/test_lanternreach_skybox.cjs
+          fi
+          python scripts/build_emberfall_main_menu_candidate.py --output "$RUNNER_TEMP/se628-candidate" "${flags[@]}"
+          node --check "$RUNNER_TEMP/se628-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/se628-candidate"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/se628-candidate"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/se628-candidate"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se628-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se628-candidate"
+      - name: Install pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real desktop and mobile game menu, roster persistence and safe disconnected failure
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_main_menu_browser.cjs "$RUNNER_TEMP/se628-candidate" "$RUNNER_TEMP/se628-menu-qa"
+      - name: Regression proof for original starter and §wyvel Chat
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se628-candidate" "$RUNNER_TEMP/se628-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/se628-candidate" "$RUNNER_TEMP/se628-chat-qa"
+      - name: Require exact public browser receipt
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'se628-candidate/manifest.json').read_text())
+          r=json.loads((d/'se628-menu-qa/receipt.json').read_text())
+          assert m['qaOnly'] and m['emberfallMainMenu']['revision']=='SE628'
+          assert len(r)==2 and sorted(x['mobile'] for x in r)==[False,True]
+          assert all(not x['errors'] and x['mainSinglePlayer'] and x['createdTwo'] and x['duplicateRejected'] and x['invalidNameRejected'] and x['reloadSelection'] and x['disconnectedSafeFailure'] and x['priorEditorIntact'] and x['oldCards']==4 and x['corruptStoragePreserved'] for x in r)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in r)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se628-menu-qa
+          path: ${{ runner.temp }}/se628-menu-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se628-review-candidate
+          path: ${{ runner.temp }}/se628-candidate/
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se628-browser-qa
+          path: ${{ runner.temp }}/se628-browser-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se628-chat-qa
+          path: ${{ runner.temp }}/se628-chat-qa/
+          if-no-files-found: warn
+      - name: Require independently verified exact owner-byte combined candidate before staging
+        if: github.event_name == 'workflow_dispatch' && inputs.prepare
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'se628-candidate/manifest.json').read_text())
+          p=json.loads(Path('scripts/se628-private-native-receipt.json').read_text())
+          assert m.get('lanternreachSkybox',{}).get('revision')=='SE628'
+          assert p['passed'] and p['assets']==m['assets'] and not p['pageErrors'] and not p['shaderErrors']
+          assert set(p['heroes'])=={'nyx','aeloria'}
+          for x in p['heroes'].values():
+              assert x['profileCreated'] and x['profileIdentityRetained'] and x['gameStartedDirectly'] and x['heroDisplay'] and x['cleanGamePresentation'] and x['returnToCharacterSelect'] and x['editorRestored'] and x['ordinaryEditorPlayUnchanged']
+              assert x['actorCount']==2 and x['guardian'] is None and x['positionMoved'] and x['reopened']
+              assert x['collisionParts']==119 and x['collisionCells']==860 and x['textureFailures']==0 and x['townTextureGroups']==102
+              assert x['sky']['active'] and x['sky']['count']==1 and x['sky']['triangles']==960 and x['sky']['width']*x['sky']['height']*4==2097152
+              assert not x['skyStopped']['active'] and x['skyStopped']['count']==0 and x['skyStopped']['disposed']>0
+          assert p['heroes']['nyx']['schema']=='swyrl-lanternreach-assets-v6' and p['heroes']['aeloria']['schema']=='swyrl-lanternreach-assets-v7'
+          PY
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se628-menu-qa
+          path: se628-menu-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se628-browser-qa
+          path: se628-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se628-chat-qa
+          path: se628-chat-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se628-review-candidate
+          path: se628-candidate
+      - name: Stage exact tested SE628 menu and sky without production action
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/patch_emberfall_main_menu.py scripts/build_emberfall_main_menu_candidate.py scripts/test_emberfall_main_menu_browser.cjs scripts/se628-private-native-receipt.json scripts/patch_lanternreach_skybox.py scripts/lanternreach_skybox.js scripts/test_lanternreach_skybox.cjs .github/workflows/ovh-se628-emberfall-main-menu-qa.yml scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se628-candidate')
+          dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text())
+          b=json.loads((dest/'manifest.json').read_text())
+          menu=json.loads(Path('se628-menu-qa/receipt.json').read_text())
+          r=json.loads(Path('se628-browser-qa/receipt.json').read_text())
+          chat=json.loads(Path('se628-chat-qa/receipt.json').read_text())
+          p=json.loads(Path('scripts/se628-private-native-receipt.json').read_text())
+          assert b['lanternreachRoofs']['revision']=='SE626' and not b.get('qaOnly') and 'emberfallMainMenu' not in b
+          assert b['browserReceipt']['realStarterCard'] and not b['browserReceipt']['errors']
+          assert m['qaOnly'] and m['emberfallMainMenu']['revision']=='SE628' and m['lanternreachSkybox']['revision']=='SE628'
+          assert b['assets']==m['emberfallMainMenu']['baseline']
+          assert m.get('lanternreachCivic')==b.get('lanternreachCivic')
+          assert m['requiredStarterAssets']==b['requiredStarterAssets']
+          assert r['realStarterCard'] and r['errors']==[] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert len(chat)==2 and all(not x['errors'] and not x['failures'] for x in chat)
+          assert all(x['sourceHashes']=={'html':m['assets']['modeler.html']['sha256'],'js':m['assets']['swrlz-engine-v11.552.js']['sha256']} for x in chat)
+          assert len(menu)==2 and sorted(x['mobile'] for x in menu)==[False,True]
+          assert all(not x['errors'] and x['createdTwo'] and x['reloadSelection'] and x['disconnectedSafeFailure'] and x['priorEditorIntact'] and x['oldCards']==4 and x['corruptStoragePreserved'] for x in menu)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in menu)
+          assert p['passed'] and p['assets']==m['assets'] and not p['pageErrors'] and not p['shaderErrors'] and set(p['heroes'])=={'nyx','aeloria'}
+          assert all(x['gameStartedDirectly'] and x['profileIdentityRetained'] and x['cleanGamePresentation'] and x['returnToCharacterSelect'] and x['ordinaryEditorPlayUnchanged'] and x['sky']['count']==1 and x['skyStopped']['count']==0 and x['skyStopped']['disposed']>0 for x in p['heroes'].values())
+          fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
+          assert set(m['assets'])==fixed and set(pth.relative_to(source/'overlay').as_posix() for pth in (source/'overlay').rglob('*') if pth.is_file())==fixed
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          for name,key in [('scripts/patch_lanternreach_skybox.py','patch'),('scripts/lanternreach_skybox.js','source')]:
+              data=Path(name).read_bytes()
+              assert m['lanternreachSkybox'][key]=={'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+          assert m['lanternreachSkybox']['candidateRuntime']==m['assets']['swrlz-engine-v11.552.js']
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          m['emberfallMainMenu'].update(releaseMode='browser-tested-stage-only',privateNativeQA=p,publicMenuQA=menu,userVisualApproval=False)
+          m['lanternreachSkybox'].update(releaseMode='browser-tested-stage-only',visualApproval=False)
+          m.pop('capturePlan',None)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE628 Emberfall menu and sky for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE628_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed.'

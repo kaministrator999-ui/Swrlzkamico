@@ -1,0 +1,94 @@
+{
+  "passed": true,
+  "assets": {
+    "swrlz-engine-v11.552.js": {
+      "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
+      "bytes": 10753249
+    },
+    "modeler.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "index.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "profileCreated": true,
+      "profileIdentityRetained": true,
+      "gameStartedDirectly": true,
+      "heroDisplay": true,
+      "cleanGamePresentation": true,
+      "returnToCharacterSelect": true,
+      "editorRestored": true,
+      "ordinaryEditorPlayUnchanged": true,
+      "actorCount": 2,
+      "guardian": null,
+      "positionMoved": true,
+      "reopened": true,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "schema": "swyrl-lanternreach-assets-v6",
+      "desktop": false,
+      "sky": {
+        "active": true,
+        "count": 1,
+        "triangles": 960,
+        "width": 1024,
+        "height": 512
+      },
+      "skyStopped": {
+        "active": false,
+        "count": 0,
+        "disposed": 1
+      }
+    },
+    "aeloria": {
+      "profileCreated": true,
+      "profileIdentityRetained": true,
+      "gameStartedDirectly": true,
+      "heroDisplay": true,
+      "cleanGamePresentation": true,
+      "returnToCharacterSelect": true,
+      "editorRestored": true,
+      "ordinaryEditorPlayUnchanged": true,
+      "actorCount": 2,
+      "guardian": null,
+      "positionMoved": true,
+      "reopened": true,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "schema": "swyrl-lanternreach-assets-v7",
+      "desktop": true,
+      "sky": {
+        "active": true,
+        "count": 1,
+        "triangles": 960,
+        "width": 1024,
+        "height": 512
+      },
+      "skyStopped": {
+        "active": false,
+        "count": 0,
+        "disposed": 1
+      }
+    }
+  },
+  "method": "Actual Chromium local exact owner-byte fixture with isolated OAuth/Drive transport; no signed-in live, physical Android, VR or production deployment claim."
+}
