@@ -1,0 +1,109 @@
+name: §E SE636 B14 R03 verification and stage only
+on:
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage exact verified B14 SE636 on main for separate manual OVH promotion; do not deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se636-b14-stage-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact sealed SE635 and independent B14 source
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_b14_candidate.py --expected-js 6bb66bb2ef87638ca3c62b7484fd0a728e9999429a61176db5462e78d2581e18 --expected-html e0eaac4fcb5cde2fb926ee615d0e255525558ad8aa19eb88f657f72c3955675b --output "$RUNNER_TEMP/b14-candidate"
+          node --check "$RUNNER_TEMP/b14-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_stage_cohesion_se635.cjs "$RUNNER_TEMP/b14-candidate"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/b14-candidate"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/b14-candidate"
+      - name: Install pinned Chromium for actual public browser regressions
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Public visual, B14 menu fallback, real starter and chat
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-visual-qa"
+          node scripts/test_lanternreach_b14_menu_browser.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-menu-qa"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-chat-qa"
+      - name: Require public actual browser receipts and truthful private native receipts
+        run: |
+          set -euo pipefail
+          python scripts/verify_and_stage_b14.py --candidate "$RUNNER_TEMP/b14-candidate" --baseline .deploy/engine-runtime/payload --qa-dir "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se636-b14-stage-evidence
+          path: |
+            ${{ runner.temp }}/b14-candidate/
+            ${{ runner.temp }}/b14-visual-qa/
+            ${{ runner.temp }}/b14-menu-qa/
+            ${{ runner.temp }}/b14-browser-qa/
+            ${{ runner.temp }}/b14-chat-qa/
+          if-no-files-found: error
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se636-b14-stage-evidence
+          path: se636-b14-stage-evidence
+      - name: Stage exact verified SE636 B14 without production action
+        env:
+          B14_STAGE_CONFIRMATION: ${{ inputs.prepare }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor a863bd830b722f76edf9ada0d652211272888255 origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/patch_lanternreach_b14.py scripts/build_lanternreach_b14_candidate.py scripts/test_lanternreach_b14_refs.cjs scripts/test_lanternreach_b14_menu_preservation.cjs scripts/test_lanternreach_b14_menu_browser.cjs scripts/verify_and_stage_b14.py scripts/b14-private-nyx-receipt.json scripts/b14-private-aeloria-reopen-receipt.json scripts/b14-private-aeloria-partial-receipt.json .github/workflows/ovh-se636-b14-stage-only.yml scripts/test_emberfall_stage_cohesion_se635.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/test_emberfall_menu_visual_browser_se632.cjs scripts/test_lanternreach_landscape_hud.cjs scripts/lanternreach_landscape_hud.js scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git checkout --detach origin/main
+          python scripts/verify_and_stage_b14.py --candidate se636-b14-stage-evidence/b14-candidate --baseline .deploy/engine-runtime/payload --qa-dir se636-b14-stage-evidence --seal
+          git diff --quiet -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/assets
+          git add -f .deploy/engine-runtime/payload
+          git diff --cached --name-only | sort > /tmp/b14-staged-paths
+          cat > /tmp/b14-expected-paths <<'EOF'
+          .deploy/engine-runtime/payload/manifest.json
+          .deploy/engine-runtime/payload/overlay/index.html
+          .deploy/engine-runtime/payload/overlay/modeler.html
+          .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          EOF
+          diff -u /tmp/b14-expected-paths /tmp/b14-staged-paths
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage verified SE636 B14 R03 terrain for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE636_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed; use separate existing manual pinned OVH promotion.'
