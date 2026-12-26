@@ -32,13 +32,20 @@ loader=r'''loadTownMenuStage:async({signal}={})=>{
   if(generation!==epoch||!menuCacheValid()||Number(r.metadata.size)!==pin.size||r.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Town stage revision or authorization changed.');
   return r.model;
  },loadMenuHeroIntro:async(hero,{signal}={})=>{
-  const pins={nyx:{name:'Nyxen-R11-Shadowstep-Menu-Intro-R01.json',size:168532,sha256:'5ae4d9cdcc93bd3d7a80a9e15ca7b9637f65dfc2731e33a2b1769834ee64bc01',base:'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e',clip:'menu_nyx_shadowstep'},aeloria:{name:'Aeloria-R34-Menu-Dragon-Regal-Intro-R01.json',size:62416,sha256:'776b50b93fccf09b5781758910de28028a6af0701d4c2b711b378d6d49f1d9e5',base:'33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026',clip:'menu_dragon_regal_intro_r01'}};
+  const pins={nyx:{name:'Nyxen-R11-Shadowstep-Menu-Intro-R02.json',size:168543,sha256:'d9aa907753006b4bd47ca8b861b63e4c8ac7fd74893f0ad413fe57aa6949d54e',base:'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e',clip:'menu_nyx_shadowstep'},aeloria:{name:'Aeloria-R34-Menu-Dragon-Regal-Intro-R02.json',size:60707,sha256:'067d36471f04d0be7ebc5d7a45a9b2c6c4e8dfe9fc5b39a668689841f6083fcf',base:'33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026',clip:'menu_dragon_regal_intro_r02'}};
   const pin=Object.hasOwn(pins,hero)?pins[hero]:null;if(!pin)throw Error('Unknown menu intro role.');
   const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
   const valid=d=>d.hero===hero&&d.baseSha256===pin.base&&d.clipId===pin.clip&&d.clip?.loop===false&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=5&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
   const d=await provider.readPinnedMenuIntro(pin,valid,{signal});signal?.throwIfAborted();
   if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');
   return d;
+ },loadMenuHeroIdle:async(hero,{signal}={})=>{
+  if(hero!=='nyx')throw Error('Unknown menu idle role.');
+  const pin={name:'Nyxen-R11-Shadowstep-Menu-Idle-R02.json',size:55203,sha256:'6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c'};
+  const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
+  const valid=d=>d.hero==='nyx'&&d.baseSha256==='8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'&&d.clipId==='menu_nyx_shadow_idle'&&d.clip?.loop===true&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=6&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
+  const d=await provider.readPinnedMenuIntro(pin,valid,{signal});signal?.throwIfAborted();
+  if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');return d;
  },'''
 for f in ('index.html','modeler.html'):
     p=OUT/f;s=p.read_text()
@@ -54,7 +61,7 @@ for f in ('index.html','modeler.html'):
 p=OUT/'swrlz-engine-v11.552.js';s=p.read_text()
 s=once(s," let stageVisual=null,stagePending=null,stageController=null,stageAttempted=false,stageReport=null,stageRequests=0,stageCreated=0,stageDisposed=0,stageCancelled=0,stageMode='fallback';",r''' const stageSlots={gate:{visual:null,pending:null,controller:null,attempted:false,report:null,requests:0,created:0,disposed:0,cancelled:0},town:{visual:null,pending:null,controller:null,attempted:false,report:null,requests:0,created:0,disposed:0,cancelled:0}};
  let stageMode='fallback',stageKind=null;
- const introCache=new Map();let introController=null,introQueued=false,introConsumed=false,introPlaying=null,introRig=null,introPhase='idle',introStarted=0,introCompleted=0,introCancelled=0,introInterrupted=0,introRequests=0;''')
+ const introCache=new Map(),idleCache=new Map(),invalidIdlePairs=new Set();let menuIdleId=null,idleRequests=0,introController=null,introQueued=false,introConsumed=false,introPlaying=null,introRig=null,introPhase='idle',introStarted=0,introCompleted=0,introCancelled=0,introInterrupted=0,introRequests=0;''')
 # Two small retained visuals scoped to the current open menu; only current mode
 # attaches. Gate can fall back for select if town is missing. Both disposed on exit.
 a=s.index(' function setStageMode(native){');b=s.index(' function disposeScene(){',a)
@@ -102,13 +109,13 @@ s=s[:a]+r''' function setStageMode(kind){
  }
 ''' +s[b:]
 s=once(s,'stageVisual?.root.removeFromParent();','detachStages();')
-s=once(s,'stopDrawing();cancelLoad();disposeStage();disposeScene();observer?.disconnect();','stopDrawing();cancelLoad();introCache.clear();disposeStage();disposeScene();observer?.disconnect();')
+s=once(s,'stopDrawing();cancelLoad();disposeStage();disposeScene();observer?.disconnect();','stopDrawing();cancelLoad();introCache.clear();idleCache.clear();invalidIdlePairs.clear();disposeStage();disposeScene();observer?.disconnect();')
 s=once(s,"resize();setStageMode(false);if(stageVisual)attachStage();sceneObjects.animate(0,reduce.matches);return true;","resize();setStageMode(null);attachStage();sceneObjects.animate(0,reduce.matches);return true;")
 s=once(s,"if((stageVisual||stagePending||stageController)&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true)disposeStage();","if(Object.values(stageSlots).some(v=>v.visual||v.pending||v.controller)&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true)disposeStage();")
-s=once(s,"window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{disposeStage();if(active&&mode==='select')", "window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{introCache.clear();disposeStage();if(active&&mode==='select')")
+s=once(s,"window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{disposeStage();if(active&&mode==='select')", "window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{introCache.clear();idleCache.clear();invalidIdlePairs.clear();disposeStage();if(active&&mode==='select')")
 s=once(s,"function open(){active=true;cacheStart();stageAttempted=false;", "function open(){active=true;cacheStart();resetStageAttempts();")
 s=once(s,"function resume(which,key,description){active=true;cacheStart();stageAttempted=false;", "function resume(which,key,description){active=true;cacheStart();resetStageAttempts();")
-s=once(s,"stageAsset:{mode:stageMode,ready:!!stageVisual,loading:!!stageController,requests:stageRequests,created:stageCreated,disposed:stageDisposed,cancelled:stageCancelled,parts:stageVisual?51:0,triangles:stageVisual?33018:0,textureReport:stageReport}","stageAsset:stageDiagnostics(),intro:{phase:introPhase,active:introPlaying?.id||null,started:introStarted,completed:introCompleted,cancelled:introCancelled,interrupted:introInterrupted,requests:introRequests,cacheCount:introCache.size,loading:!!introController,queued:introQueued}")
+s=once(s,"stageAsset:{mode:stageMode,ready:!!stageVisual,loading:!!stageController,requests:stageRequests,created:stageCreated,disposed:stageDisposed,cancelled:stageCancelled,parts:stageVisual?51:0,triangles:stageVisual?33018:0,textureReport:stageReport}","stageAsset:stageDiagnostics(),intro:{phase:introPhase,active:introPlaying?.id||null,started:introStarted,completed:introCompleted,cancelled:introCancelled,interrupted:introInterrupted,requests:introRequests,cacheCount:introCache.size,idleCacheCount:idleCache.size,idleRequests,menuIdle:menuIdleId,loading:!!introController,queued:introQueued}")
 # Portrait square framing: static authored town behind rotating hero, not
 # rotating camera into missing distant geometry. Lights warm the actual plaza.
 s=once(s,'s.add(new THREE.HemisphereLight(0xd1dafa,0x7b6472,2.25));light(s,0xffe1bf,3.15,[-3,5,4]);light(s,0xa6b7ff,2.2,[3,3,-5]);light(s,0xf8a3b3,.75,[-3,2,-2]);',r'''const hemisphere=new THREE.HemisphereLight(0xd1dafa,0x7b6472,2.25);s.add(hemisphere);const keyLight=light(s,0xffe1bf,3.15,[-3,5,4]),rimLight=light(s,0xa6b7ff,2.2,[3,3,-5]),fillLight=light(s,0xf8a3b3,.75,[-3,2,-2]);
@@ -125,18 +132,32 @@ s=once(s,"const native=!world.visible,portrait=host?.clientHeight>host?.clientWi
     const a=(native?0:.16)+turn+(still?0:Math.sin(seconds*.20)*(native?.045:.09));''')
 # One-shot clip lifecycle and rig-semantic validation. Cached only in the
 # current open authorized menu, never in raw cached hero bytes or gameplay.
-intro=r''' function idleName(key){return key==='nyx'?'idle_armed_main_r02':'idle_regal_main';}
+intro=r''' function baseIdleName(key){return key==='nyx'?'idle_armed_main_r02':'idle_regal_main';}
+ function idleName(key){return key==='nyx'&&menuIdleId?menuIdleId:baseIdleName(key);}
  function rememberIntroRig(d,key){
-  const ids=d.rigging?.bones?.map(b=>b.id)||[],start=d.rigging?.clips?.[idleName(key)]?.timeline?.[0]?.pose||{};
-  introRig={ids,first:Object.fromEntries(ids.map(id=>[id,(start[id]||[0,0,0]).slice()]))};
+  const ids=d.rigging?.bones?.map(b=>b.id)||[],start=d.rigging?.clips?.[baseIdleName(key)]?.timeline?.[0]?.pose||{},first=Object.fromEntries(ids.map(id=>[id,(start[id]||[0,0,0]).slice()]));
+  introRig={ids,first,originalFirst:first};
  }
- function validateIntro(d,key){
-  const r=introRig,c=d?.clip;if(!r||d?.hero!==key||d.schema!=='swyrl-menu-hero-clip-v1'||!['menu_nyx_shadowstep','menu_dragon_regal_intro_r01'].includes(d.clipId)||typeof c?.label!=='string'||c.label.length>120||c.loop!==false||!Number.isFinite(c.duration)||c.duration<=0||c.duration>5||!Array.isArray(c.timeline)||c.timeline.length<2||c.timeline.length>128)return false;
+ function validateIntro(d,key,idle=false){
+  const r=introRig,c=d?.clip,expected=idle?'menu_nyx_shadow_idle':key==='nyx'?'menu_nyx_shadowstep':'menu_dragon_regal_intro_r02';if(!r||d?.hero!==key||d.schema!=='swyrl-menu-hero-clip-v1'||d.clipId!==expected||typeof c?.label!=='string'||c.label.length>120||c.loop!==idle||!Number.isFinite(c.duration)||c.duration<=0||c.duration>(idle?6:5)||!Array.isArray(c.timeline)||c.timeline.length<2||c.timeline.length>128)return false;
   let previous=-1;const known=new Set(r.ids);
   const good=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=Math.PI*2);
   for(const k of c.timeline){if(!Number.isFinite(k.time)||k.time<=previous||k.time>c.duration||!k.pose||Object.keys(k.pose).length!==known.size||!Object.keys(k.pose).every(id=>known.has(id)&&good(k.pose[id])))return false;previous=k.time;}
   if(c.timeline[0].time!==0||Math.abs(previous-c.duration)>1e-8)return false;
-  return [c.timeline[0],c.timeline[c.timeline.length-1]].every(k=>r.ids.every(id=>k.pose[id].every((x,i)=>Math.abs(x-r.first[id][i])<1e-7)));
+  const endpoint=idle?c.timeline[0].pose:r.first;return [c.timeline[0],c.timeline[c.timeline.length-1]].every(k=>r.ids.every(id=>k.pose[id].every((x,i)=>Math.abs(x-endpoint[id][i])<1e-7)));
+ }
+ async function applyMenuIdle(d,key,id,signal){
+  if(key!=='nyx'||invalidIdlePairs.has(key))return;
+  try{
+   let auxiliary=idleCache.get(key);if(!auxiliary){idleRequests++;auxiliary=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuHeroIdle(key,{signal});}
+   if(signal.aborted||id!==serial||!active||mode!=='select')return;
+   if(!validateIntro(auxiliary,key,true))throw Error('Invalid corrected menu idle.');
+   idleCache.set(key,auxiliary);menuIdleId=auxiliary.clipId;d.rigging.clips[menuIdleId]=auxiliary.clip;
+   introRig.first=Object.fromEntries(introRig.ids.map(id=>[id,auxiliary.clip.timeline[0].pose[id].slice()]));
+  }catch(e){if(!signal.aborted&&id===serial)invalidIdlePairs.add(key);}
+ }
+ function revertMenuIdle(key){
+  if(key!=='nyx'||!menuIdleId)return;invalidIdlePairs.add(key);idleCache.delete(key);introCache.delete(key);delete heroVisual.clips[menuIdleId];menuIdleId=null;if(introRig)introRig.first=introRig.originalFirst;heroVisual.resetAnimation(baseIdleName(key),reduce.matches);
  }
  function cancelIntro({playIdle=false}={}){
   if(introController){introController.abort();introController=null;introCancelled++;}
@@ -147,6 +168,7 @@ intro=r''' function idleName(key){return key==='nyx'?'idle_armed_main_r02':'idle
   if(!introQueued||introConsumed||!active||!ready||!heroVisual||mode!=='select')return;
   introQueued=false;introConsumed=true;
   if(reduce.matches){introPhase='reduced-motion';return;}
+  if(heroKey==='nyx'&&!menuIdleId){introPhase='fallback';return;}
   const id=serial,key=heroKey,visual=heroVisual;let c=null;introPhase='loading';
   try{
    let d=introCache.get(key);
@@ -156,11 +178,11 @@ intro=r''' function idleName(key){return key==='nyx'?'idle_armed_main_r02':'idle
    introCache.set(key,d);visual.clips[d.clipId]=d.clip;
    if(!visual.resetAnimation(d.clipId))throw Error('Menu intro unavailable.');
    introPlaying={id:d.clipId,duration:d.clip.duration};introPhase='playing';introStarted++;status('Live native model · class intro');draw(true);
-  }catch(e){if(active&&id===serial&&visual===heroVisual&&!c?.signal.aborted){introPhase='fallback';status('Live native model · authored idle');}}
+  }catch(e){if(active&&id===serial&&visual===heroVisual&&!c?.signal.aborted){revertMenuIdle(key);introPhase='fallback';status('Live native model · authored idle');}}
   finally{if(introController===c)introController=null;}
  }
 '''
-s=once(s,' function closeHero(){\n  if(heroVisual)',intro+' function closeHero(){\n  cancelIntro();introRig=null;introConsumed=false;\n  if(heroVisual)')
+s=once(s,' function closeHero(){\n  if(heroVisual)',intro+' function closeHero(){\n  cancelIntro();introRig=null;menuIdleId=null;introConsumed=false;\n  if(heroVisual)')
 s=once(s,"if(ready&&heroVisual&&!reduce.matches)heroVisual.animate(heroKey==='nyx'?'idle_armed_main_r02':'idle_regal_main',dt);",r'''if(ready&&heroVisual&&!reduce.matches){
    if(introPlaying){heroVisual.animate(introPlaying.id,dt);if((heroVisual.inspectAnimation()?.elapsed||0)>=introPlaying.duration){introPlaying=null;introPhase='idle';introCompleted++;heroVisual.resetAnimation(idleName(heroKey));status('Live native model · authored idle');}}
    else heroVisual.animate(idleName(heroKey),dt);
@@ -169,12 +191,12 @@ s=once(s,"const paused=()=>{if(!active)return;if(document.hidden)stopDrawing();e
 s=once(s,'function select(key,description){','function select(key,description,explicit=false){')
 s=once(s,"wantedLabel=description||'';if(wanted===key&&(ready||controller||debounce))return;\n  wanted=key;cancelLoad();",r'''wantedLabel=description||'';if(wanted===key&&(ready||controller||debounce)){if(explicit&&!introConsumed){introQueued=true;if(ready)void activateIntro();}return;}
   wanted=key;cancelLoad();introQueued=explicit;''')
-s=once(s,"visual=efNativeActorVisual(THREE,d,{nativeAvatarMaterial:true,aeloriaMotion:key==='aeloria'});d=null;heroCreated++;","rememberIntroRig(d,key);visual=efNativeActorVisual(THREE,d,{nativeAvatarMaterial:true,aeloriaMotion:key==='aeloria',menuMotion:true});d=null;heroCreated++;")
+s=once(s,"visual=efNativeActorVisual(THREE,d,{nativeAvatarMaterial:true,aeloriaMotion:key==='aeloria'});d=null;heroCreated++;","rememberIntroRig(d,key);await applyMenuIdle(d,key,id,c.signal);if(id!==serial||c.signal.aborted||!active||mode!=='select')return;visual=efNativeActorVisual(THREE,d,{nativeAvatarMaterial:true,aeloriaMotion:key==='aeloria',menuMotion:true});d=null;heroCreated++;")
 s=once(s,"status('Live native model · authored idle');draw(true);\n   }catch(e){","status('Live native model · authored idle');draw(true);void activateIntro();\n   }catch(e){")
 # Menu-only smooth blend (does not affect gameplay, where flag is absent).
 s=once(s,"if(options.aeloriaMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));", "if(options.aeloriaMotion||options.menuMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));")
 s=once(s,"resetAnimation(name){if(options.aeloriaMotion)activeFrames=null;else active='';elapsed=0;return animate(name,0);}", "resetAnimation(name,immediate=false){if(options.aeloriaMotion||options.menuMotion)activeFrames=null;else active='';elapsed=0;return animate(name,0,immediate?.18:0);}")
-s=once(s,"if(!visual.resetAnimation(clip))throw Error('Preview idle clip unavailable');","if(!visual.resetAnimation(clip,reduce.matches))throw Error('Preview idle clip unavailable');")
+s=once(s,"const clip=key==='nyx'?'idle_armed_main_r02':'idle_regal_main';\n    if(!visual.resetAnimation(clip))throw Error('Preview idle clip unavailable');","const clip=idleName(key);\n    if(!visual.resetAnimation(clip,reduce.matches))throw Error('Preview idle clip unavailable');")
 # Explicit only: radio click even if already selected, keyboard change, and
 # saved-profile click. Normal render, open, return, naming stay idle/no replay.
 s=once(s,'function updatePreview(){\n  const profile=profiles.find','function updatePreview(explicit=false){\n  const profile=profiles.find')
