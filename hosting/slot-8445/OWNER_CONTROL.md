@@ -85,3 +85,6 @@ Before enabling SWRLZ_ENABLE_CODER_TUNING=1 in peer.env, install the reviewed tu
 ### Coder-first dashboard release checkpoint
 
 Publish this revision through the dashboard-only port 8445 route. PR #574 introduced the tuning panel; Vision authorization remains disabled. Root-owned Coder tuning provisioning is separate from dashboard publication. Verify the dashboard-only, telemetry and desktop/mobile browser receipts before enabling tuning.
+
+### RAM tuning extension
+Reinstall the reviewed root-owned broker and tuning modules before enabling RAM tuning. The new ram_mib setting is a MemoryMax ceiling, not a reservation. It is verified after restart and capped at host RAM minus the greater of 2 GiB or 20%. Factory argument values are exposed through the peer-authorized status response; finite factory limits are read only without the tuning drop-in. Unlimited or unavailable limits must not be represented as numeric factory limits. Vision RAM tuning remains disabled.
