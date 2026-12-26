@@ -3,7 +3,6 @@
 import argparse,json,re,shutil
 from pathlib import Path
 
-NYX_START={'name':'Nyxen-Level-One-Starter-R03.swyrl.json','size':22518725,'sha256':'c7bbbdb6f85c772a486679c883c50f49e1f4e7df8f9e3b4676fec4191a53d2e6','bones':48,'triangles':119448,'clips':24}
 AEL_SHOW={'name':'Aeloria-Emberdrake-R35-Sovereign-Staff.swyrl.json','size':30989052,'sha256':'d9bb3ec6734e45b326ce026966238a8c698f6226684e1a548b982c04a977c4d2','bones':37,'triangles':374664,'clips':6}
 AEL_IDLE={'name':'Aeloria-R35-Grounded-Staff-Menu-Idle-R01.json','size':33829,'sha256':'7415a6d6bd911102f0510380ff1a0a16a02c379af5e1b3cea485e0cc88b20cf8','base':AEL_SHOW['sha256'],'clip':'menu_dragon_ground_idle_r01'}
 AEL_INTRO={'name':'Aeloria-R35-Grounded-Staff-Menu-Intro-R03.json','size':72413,'sha256':'c259b2528b40fa8c77e5b1d862dda91fe95e2235b808c605dd9d928fe1e23a9f','base':AEL_SHOW['sha256'],'clip':'menu_dragon_ground_intro_r03'}
@@ -20,16 +19,21 @@ def validated_aeloria_pin(p):
  if p['bones']!=37 or p['clips']!=6 or not 0<p['triangles']<AEL_SHOW['triangles'] or not 0<p['size']<=200*1024*1024:
   raise ValueError('Aeloria starter must preserve the approved rig/clip contract and distinct reduced geometry.')
  return p
-def apply(src,dst,ael):
- ael=validated_aeloria_pin(ael);shutil.copytree(src,dst,dirs_exist_ok=True)
- aelPin={k:v for k,v in ael.items() if k!='revision'}
+def validated_nyx_pin(p):
+ if not isinstance(p,dict) or set(p)!={'name','size','sha256','bones','triangles','clips','revision'}:raise ValueError('Exact reviewed Nyx level-one pin required.')
+ if not re.fullmatch(r'Nyxen-[A-Za-z0-9_.-]+\.swyrl\.json',p['name']) or 'Starter' not in p['name'] or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or not re.fullmatch(r'nyx-starter-r[0-9]+',p['revision']):raise ValueError('Invalid verified Nyx starter identity.')
+ if p['bones']!=48 or p['clips']!=24 or not 0<p['triangles']<176275 or not 0<p['size']<=200*1024*1024:raise ValueError('Nyx starter must preserve the approved rig/clip contract and distinct reduced geometry.')
+ return p
+def apply(src,dst,ael,nyx):
+ ael=validated_aeloria_pin(ael);nyx=validated_nyx_pin(nyx);shutil.copytree(src,dst,dirs_exist_ok=True)
+ aelPin={k:v for k,v in ael.items() if k!='revision'};nyxPin={k:v for k,v in nyx.items() if k!='revision'}
  for name in ('modeler.html','index.html'):
   p=dst/name;s=p.read_text()
   # Preserve v1–v7 pinned legacy assets exactly. Dedicated roles prohibit
   # using a showcase request for gameplay (or vice versa).
   mark=re.search(r'const efGuardianPins=Object\.freeze\((\{[^\n]+\})\);',s)
   assert mark;old=json.loads(mark.group(1));assert set(old)=={'character','guardian','aeloria'}
-  pins={**old,'showcase-nyx':old['character'],'showcase-aeloria':AEL_SHOW,'starter-nyx':NYX_START,'starter-aeloria':aelPin}
+  pins={**old,'showcase-nyx':old['character'],'showcase-aeloria':AEL_SHOW,'starter-nyx':nyxPin,'starter-aeloria':aelPin}
   s=one(s,mark.group(0),'const efGuardianPins=Object.freeze('+j(pins)+');')
   a=s.index('},loadMenuHeroIntro:');b=s.index('},beginMenuPreview',a);v=s[a:b]
   m=re.search(r'const pins=\{nyx:(\{[^\n]+?\}),aeloria:(\{[^\n]+?\})\};',v);assert m
@@ -50,12 +54,11 @@ def apply(src,dst,ael):
  # Four new immutable save versions, preserving v1–v15. Future B14 starter
  # refs v20/v21 are explicitly reserved, not claimed supported here.
  anchor='function efLanternreachOwnReference(r)'
- nyx=NYX_START
  table="""/* SE equipment role split: saved refs v16–19 are new; v20–21 reserved for B14 starter. */
 const efStarterSpecs=Object.freeze(Object.fromEntries([
- ['nyx-b09-starter','nyx-b09','nyx','b09','starter-nyx',16,efLanternreachNyxRefs,%s,'nyx-starter-r03'],
+ ['nyx-b09-starter','nyx-b09','nyx','b09','starter-nyx',16,efLanternreachNyxRefs,%s,%s],
  ['aeloria-b09-starter','aeloria-b09','aeloria','b09','starter-aeloria',17,efLanternreachAeloriaRefs,%s,%s],
- ['nyx-b11-starter','nyx-b11','nyx','b11','starter-nyx',18,efLanternreachNyxB11Refs,%s,'nyx-starter-r03'],
+ ['nyx-b11-starter','nyx-b11','nyx','b11','starter-nyx',18,efLanternreachNyxB11Refs,%s,%s],
  ['aeloria-b11-starter','aeloria-b11','aeloria','b11','starter-aeloria',19,efLanternreachAeloriaB11Refs,%s,%s]
 ].map(([variant,base,hero,map,role,version,prior,pin,revision])=>{
  const refs=Object.freeze({...prior,schema:'swyrl-lanternreach-assets-v'+version,character:pin.name,characterHash:pin.sha256,characterSize:pin.size,equipmentLoadout:'level-one-starter'});
@@ -64,7 +67,7 @@ const efStarterSpecs=Object.freeze(Object.fromEntries([
 const efStarterSpec=variant=>Object.hasOwn(efStarterSpecs,variant)?efStarterSpecs[variant]:null;
 const efStarterBySchema=schema=>Object.values(efStarterSpecs).find(x=>x.refs.schema===schema)||null;
 const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.template===template)||null;
-"""%(j(nyx),j(aelPin),j(ael['revision']),j(nyx),j(aelPin),j(ael['revision']))
+"""%(j(nyxPin),j(nyx['revision']),j(aelPin),j(ael['revision']),j(nyxPin),j(nyx['revision']),j(aelPin),j(ael['revision']))
  s=one(s,anchor,table+anchor)
  s=one(s,"function efLanternreachOwnReference(r){return !!r&&[efLanternreachRefs.schema","function efLanternreachOwnReference(r){return !!r&&(!!efStarterBySchema(r.schema)||[efLanternreachRefs.schema")
  s=one(s,"efLanternreachAeloriaB11Refs.schema].includes(r.schema);}","efLanternreachAeloriaB11Refs.schema].includes(r.schema));}")
@@ -75,7 +78,7 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  # Keep all existing base map flags and movement handling; only the new
  # starter role selects the different verified gameplay character bytes.
  a=s.index('async function efPrepareLanternreach');b=s.index('const efLanternreach={',a);v=s[a:b]
- v=one(v,"const roofPass=variant==='nyx-b11'||variant==='aeloria-b11',aeloriaTest=variant==='aeloria-b09'||variant==='aeloria-b11',nyxSolo=variant==='nyx-b09'||variant==='nyx-b11',materialPass=variant==='guardian-b09'||aeloriaTest||nyxSolo,hasGuardian=variant==='guardian'||variant==='guardian-b09',upgraded=hasGuardian||nyxSolo;","const starter=efStarterSpec(variant),baseVariant=starter?.base||variant;\n const roofPass=baseVariant==='nyx-b11'||baseVariant==='aeloria-b11',aeloriaTest=baseVariant==='aeloria-b09'||baseVariant==='aeloria-b11',nyxSolo=baseVariant==='nyx-b09'||baseVariant==='nyx-b11',materialPass=baseVariant==='guardian-b09'||aeloriaTest||nyxSolo,hasGuardian=baseVariant==='guardian'||baseVariant==='guardian-b09',upgraded=hasGuardian||nyxSolo;")
+ v=one(v,"const roofPass=variant==='nyx-b11'||variant==='aeloria-b11',aeloriaTest=variant==='aeloria-b09'||variant==='aeloria-b11',nyxSolo=variant==='nyx-b09'||variant==='nyx-b11',materialPass=variant==='guardian-b09'||aeloriaTest||nyxSolo,hasGuardian=variant==='guardian'||variant==='guardian-b09',upgraded=hasGuardian||nyxSolo;","const starter=efStarterSpec(variant),baseVariant=starter?.base||variant;\n const roofPass=baseVariant==='nyx-b11'||baseVariant==='aeloria-b11',aeloriaTest=baseVariant==='aeloria-b09'||baseVariant==='aeloria-b11',nyxSolo=baseVariant==='nyx-b09'||baseVariant==='nyx-b11',materialPass=baseVariant==='guardian-b09'||aeloriaTest||nyxSolo,hasGuardian=variant==='guardian'||variant==='guardian-b09',upgraded=hasGuardian||nyxSolo;")
  v=one(v,"'nyx-b11','aeloria-b11'].includes(variant))","'nyx-b11','aeloria-b11'].includes(baseVariant))")
  v=one(v,"onProgress(aeloriaTest?'Preparing Aeloria R34 movement test':upgraded?'Preparing Nyxen R11':'Preparing Nyxen');","onProgress(starter?'Preparing '+starter.hero+' level-one equipment':aeloriaTest?'Preparing Aeloria R34 movement test':upgraded?'Preparing Nyxen R11':'Preparing Nyxen');")
  v=one(v,"provider.loadGuardianCharacter(aeloriaTest?'aeloria':'character',onProgress)","provider.loadGuardianCharacter(starter?.role||(aeloriaTest?'aeloria':'character'),onProgress)")
@@ -104,6 +107,9 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  v=one(v,"if(heroKey==='nyx'&&!menuIdleId){introPhase='fallback';return;}","if(!menuIdleId||invalidIntroPairs.has(heroKey)){introPhase='fallback';return;}")
  v=one(v,"revertMenuIdle(key);introPhase='fallback';status('Live native model · authored idle');","if(key==='nyx')revertMenuIdle(key);else{invalidIntroPairs.add(key);introCache.delete(key);heroVisual.resetAnimation(idleName(key),reduce.matches);}introPhase='fallback';status('Legendary showcase · authored idle');")
  v=one(v,"const role=key==='nyx'?'character':'aeloria';","const role=key==='nyx'?'showcase-nyx':'showcase-aeloria';")
+ v=one(v,"visual.resetAnimation(clip,reduce.matches)","visual.resetAnimation(clip,key==='aeloria'||reduce.matches)")
+ v=one(v,"status(unavailable?'Connect your authorized Drive in Projects to preview this hero.':'Live model could not load. Try selecting the hero again.',unavailable);","status(String(e?.message||e).startsWith('Grounded staff showcase idle unavailable.')?'Grounded staff showcase animation unavailable. Restore its exact Drive asset and retry.':unavailable?'Connect your authorized Drive in Projects to preview this hero.':'Live model could not load. Try selecting the hero again.',unavailable);")
+
  # All successful idle/intro labels describe showcase rather than owned gear.
  v=v.replace('Live native model · class intro','Legendary showcase · class intro').replace('Live native model · authored idle','Legendary showcase · authored idle')
  v=v.replace('invalidIdlePairs.clear();','invalidIdlePairs.clear();invalidIntroPairs.clear();')
@@ -117,6 +123,6 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  s=one(s,"efLanternreach.prepared?.variant!==selectedProfile.hero+'-'+map","efLanternreach.prepared?.variant!==starter.variant")
  p.write_text(s)
 def main():
- q=argparse.ArgumentParser();q.add_argument('source',type=Path);q.add_argument('output',type=Path);q.add_argument('--aeloria-pin',type=Path,required=True,help='Exact independently validated final starter descriptor; no provisional model accepted.');a=q.parse_args()
- apply(a.source,a.output,json.loads(a.aeloria_pin.read_text()))
+ q=argparse.ArgumentParser();q.add_argument('source',type=Path);q.add_argument('output',type=Path);q.add_argument('--aeloria-pin',type=Path,required=True,help='Exact independently validated final starter descriptor; no provisional model accepted.');q.add_argument('--nyx-pin',type=Path,required=True,help='Exact reviewed starter descriptor; review build only until approved.');a=q.parse_args()
+ apply(a.source,a.output,json.loads(a.aeloria_pin.read_text()),json.loads(a.nyx_pin.read_text()))
 if __name__=='__main__':main()
