@@ -1,0 +1,222 @@
+{
+  "passed": true,
+  "assets": {
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "index.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e",
+      "bytes": 10755503
+    },
+    "modeler.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "profileCreated": true,
+      "profileIdentityRetained": true,
+      "gameStartedDirectly": true,
+      "heroDisplay": true,
+      "cleanGamePresentation": true,
+      "returnToCharacterSelect": true,
+      "editorRestored": true,
+      "ordinaryEditorPlayUnchanged": true,
+      "actorCount": 2,
+      "schema": "swyrl-lanternreach-assets-v6",
+      "desktop": false,
+      "input": "mobile-joystick",
+      "editorCameraInactive": true,
+      "zoomVerified": true,
+      "guardian": null,
+      "positionMoved": true,
+      "reopened": true,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "sky": {
+        "active": true,
+        "count": 1,
+        "triangles": 960,
+        "width": 1024,
+        "height": 512
+      },
+      "skyStopped": {
+        "active": false,
+        "count": 0,
+        "disposed": 1
+      },
+      "camera": {
+        "initial": {
+          "active": true,
+          "aspect": 0.45027322404371584,
+          "fov": 42,
+          "distance": 20.309931605291528,
+          "zoom": 1,
+          "referenceBodySpan": 0.07539491222013955,
+          "centerError": 1.8227802504701567e-15
+        },
+        "zoom": {
+          "active": true,
+          "aspect": 0.45027322404371584,
+          "fov": 42,
+          "distance": 18.68513707686821,
+          "zoom": 0.92,
+          "referenceBodySpan": 0.08196778885024295,
+          "centerError": 4.400179213751037e-15
+        },
+        "restoredZoom": {
+          "active": true,
+          "aspect": 0.45027322404371584,
+          "fov": 42,
+          "distance": 20.36679941378635,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.07518392246301372,
+          "centerError": 4.0368616639917786e-15
+        },
+        "walk": {
+          "active": true,
+          "aspect": 0.45027322404371584,
+          "fov": 42,
+          "distance": 20.36679941378635,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.0751839224630138,
+          "centerError": 4.0368616639917786e-15
+        },
+        "run": {
+          "active": true,
+          "aspect": 0.45027322404371584,
+          "fov": 42,
+          "distance": 20.36679941378635,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.07518392246301372,
+          "centerError": 4.036861663991781e-15
+        },
+        "stopped": {
+          "active": true,
+          "aspect": 0.45027322404371584,
+          "fov": 42,
+          "distance": 20.36679941378635,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.07518392246301372,
+          "centerError": 4.036861663991781e-15
+        },
+        "editorPlay": {
+          "active": true,
+          "aspect": 0.5099009900990099,
+          "fov": 42,
+          "distance": 17.934890423033405,
+          "zoom": 1,
+          "referenceBodySpan": 0.08540637383676036,
+          "centerError": 0
+        }
+      }
+    },
+    "aeloria": {
+      "profileCreated": true,
+      "profileIdentityRetained": true,
+      "gameStartedDirectly": true,
+      "heroDisplay": true,
+      "cleanGamePresentation": true,
+      "returnToCharacterSelect": true,
+      "editorRestored": true,
+      "ordinaryEditorPlayUnchanged": true,
+      "actorCount": 2,
+      "schema": "swyrl-lanternreach-assets-v7",
+      "desktop": true,
+      "input": "desktop-keyboard",
+      "editorCameraInactive": true,
+      "zoomVerified": true,
+      "guardian": null,
+      "positionMoved": true,
+      "reopened": true,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "sky": {
+        "active": true,
+        "count": 1,
+        "triangles": 960,
+        "width": 1024,
+        "height": 512
+      },
+      "skyStopped": {
+        "active": false,
+        "count": 0,
+        "disposed": 1
+      },
+      "camera": {
+        "initial": {
+          "active": true,
+          "aspect": 1.3157894736842106,
+          "fov": 42,
+          "distance": 15.76727307589997,
+          "zoom": 1,
+          "referenceBodySpan": 0.09718904706607809,
+          "centerError": 0
+        },
+        "zoom": {
+          "active": true,
+          "aspect": 1.3157894736842106,
+          "fov": 42,
+          "distance": 14.505891229827963,
+          "zoom": 0.92,
+          "referenceBodySpan": 0.10567622699359175,
+          "centerError": 2.552103943975605e-15
+        },
+        "restoredZoom": {
+          "active": true,
+          "aspect": 1.3157894736842106,
+          "fov": 42,
+          "distance": 14.505891229827963,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.10567622699359175,
+          "centerError": 2.552103943975605e-15
+        },
+        "walk": null,
+        "run": {
+          "active": true,
+          "aspect": 1.3157894736842106,
+          "fov": 42,
+          "distance": 15.811421440512488,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.09691666418627934,
+          "centerError": 0
+        },
+        "stopped": {
+          "active": true,
+          "aspect": 1.3157894736842106,
+          "fov": 42,
+          "distance": 15.811421440512488,
+          "zoom": 1.0028000000000001,
+          "referenceBodySpan": 0.09691666418627934,
+          "centerError": 0
+        },
+        "editorPlay": {
+          "active": true,
+          "aspect": 1.5313935681470139,
+          "fov": 42,
+          "distance": 15.76727307589997,
+          "zoom": 1,
+          "referenceBodySpan": 0.09718904706607809,
+          "centerError": 0
+        }
+      }
+    }
+  },
+  "method": "Actual Chromium local exact combined candidate with isolated owner-byte fixture transport; no QA render hooks, signed-in live engine, physical Android, XR or production deployment claim."
+}
