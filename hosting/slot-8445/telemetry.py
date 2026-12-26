@@ -389,11 +389,24 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ('/api/tuning/coder','/api/tuning/vision'):
                 model=self.path.rsplit('/',1)[1]
                 store=tuning_store()
+                runtime={}
                 if model=="coder":
-                    code,capability=service_control.exchange("status") if service_control.status().get("configured") else (503,{})
+                    try:
+                        code,capability=service_control.exchange("status")
+                    except (OSError,ValueError):
+                        code,capability=503,{}
                     if code==200 and capability.get("tuning") is True:
                         store.select(model,"factory",store.save(model,{}))
-                runtime={}
+                        values=capability.get("factory_values",{})
+                        runtime["factory_values"]=values
+                        base=values.get("ram_mib")
+                        if type(base) is int and base>0:
+                            total=int(next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemTotal:")))//1024
+                            target=min(base*3,total-max(2048,total//5))
+                            if target>base:
+                                store.select(model,"high_memory",store.save(model,{"ram_mib":target}))
+                                runtime["memory_target_mib"]=target
+                                runtime["memory_requested_mib"]=base*3
                 if model=="vision":
                     store.select(model,"factory",store.save(model,{}))
                     receipt=private_json(".resident-tuning-result.json")
