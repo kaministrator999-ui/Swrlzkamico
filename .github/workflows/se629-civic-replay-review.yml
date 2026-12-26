@@ -1,0 +1,95 @@
+name: §E SE629 civic replay public review
+on:
+  pull_request:
+    paths:
+      - 'scripts/patch_lanternreach_civic_replay.py'
+      - 'scripts/build_lanternreach_civic_replay_candidate.py'
+      - 'scripts/test_lanternreach_civic_replay.cjs'
+      - 'scripts/test_lanternreach_civic_menu_browser.cjs'
+      - 'scripts/test_lanternreach_civic_editor_browser.cjs'
+      - 'scripts/se629-civic-private-receipt.json'
+      - '.github/workflows/se629-civic-replay-review.yml'
+permissions: {}
+concurrency:
+  group: se629-civic-replay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-review:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact SE629 prerequisites, strict v1-v11 native refs and old engine features
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_civic_replay_candidate.py --output "$RUNNER_TEMP/civic-review"
+          node scripts/test_lanternreach_civic_replay.cjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_lanternreach_roster_refs.cjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/civic-review"
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs "$RUNNER_TEMP/civic-review"
+      - name: Install pinned Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Native menu and editor starter safety, disconnected owner media
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_lanternreach_civic_menu_browser.cjs "$RUNNER_TEMP/civic-review" "$RUNNER_TEMP/civic-menu-qa"
+          node scripts/test_lanternreach_civic_editor_browser.cjs "$RUNNER_TEMP/civic-review" "$RUNNER_TEMP/civic-editor-qa"
+          node scripts/test_emberfall_main_menu_browser.cjs "$RUNNER_TEMP/civic-review" "$RUNNER_TEMP/civic-solo-menu-qa"
+      - name: Original starter capacity and §wyvel Chat regression
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/civic-review" "$RUNNER_TEMP/civic-capacity-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/civic-review" "$RUNNER_TEMP/civic-chat-qa"
+      - name: Public exact-byte review receipts
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'civic-review/manifest.json').read_text())
+          menu=json.loads((d/'civic-menu-qa/receipt.json').read_text())
+          editor=json.loads((d/'civic-editor-qa/receipt.json').read_text())
+          solo=json.loads((d/'civic-solo-menu-qa/receipt.json').read_text())
+          assert m['qaOnly'] and m['lanternreachCivic']['revision']=='SE629-civic-review'
+          assert all(len(p)==2 and all(x['disconnectedSafeFailure'] and not x['errors'] and x['oldCards']==4 for x in p) for p in [menu,editor,solo])
+          assert all(x['civicOptIn'] and x['civicStorageUntouched'] and x['editorCivicIndependent'] for x in menu)
+          assert all(x['civicOptIn'] for x in editor)
+          for p in [menu,editor,solo]:
+              assert all(all(m['assets'][k]['sha256']==v for k,v in x['hashes'].items()) for x in p)
+          private=Path('scripts/se629-civic-private-receipt.json')
+          if private.exists():
+              receipt=json.loads(private.read_text())
+              assert receipt['assets']==m['assets'] and receipt['pin']==m['lanternreachCivic']['pin']
+              assert receipt['passed'] and not receipt['pageErrors'] and not receipt['shaderErrors']
+              print('Separate private receipt matches exact public candidate.')
+          else:
+              print('Review only: owner-asset private browser receipt pending. No deployment or staging job exists.')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: civic-replay-public-review
+          path: |
+            ${{ runner.temp }}/civic-menu-qa/
+            ${{ runner.temp }}/civic-editor-qa/
+            ${{ runner.temp }}/civic-solo-menu-qa/
+            ${{ runner.temp }}/civic-capacity-qa/
+            ${{ runner.temp }}/civic-chat-qa/
+          if-no-files-found: warn
