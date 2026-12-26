@@ -1,0 +1,74 @@
+{
+  "candidateAssets": {
+    "modeler.html": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139",
+    "swrlz-engine-v11.552.js": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349"
+  },
+  "freshServed": {
+    "index.html": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139",
+    "swrlz-engine-v11.552.js": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349"
+  },
+  "hero": "nyx",
+  "variant": "nyx-b14",
+  "referenceSchema": "swyrl-lanternreach-assets-v14",
+  "nativeActorCount": 2,
+  "originalPositions": [
+    {
+      "role": "lanternreach-town",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "role": "emberfall-player",
+      "position": [
+        0,
+        0,
+        150
+      ]
+    }
+  ],
+  "restoredPositions": [
+    {
+      "role": "lanternreach-town",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "role": "emberfall-player",
+      "position": [
+        0,
+        0,
+        150
+      ]
+    }
+  ],
+  "optionalPreviewMediaWithheld": true,
+  "nativeLaunchPassed": true,
+  "moved": true,
+  "returnToSelectPassed": true,
+  "freshReopenPassed": true,
+  "actualMediaRoles": [
+    "B14 archive",
+    "Nyx R11 hero",
+    "collision"
+  ],
+  "launchReadCount": 3,
+  "reopenReadCount": 3,
+  "townTextureGroups": 103,
+  "townTextureFailures": 0,
+  "collisionParts": 119,
+  "viewport": [
+    915,
+    412
+  ],
+  "cameraFov": 42,
+  "pageErrors": [],
+  "shaderErrors": [],
+  "production": false,
+  "fixtureOAuth": true
+}
