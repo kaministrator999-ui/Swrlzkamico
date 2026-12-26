@@ -7,6 +7,8 @@ on:
       - 'scripts/test_lanternreach_b14_*.cjs'
       - 'scripts/b14-private-*.json'
       - '.github/workflows/b14-r03-review.yml'
+      - 'scripts/verify_and_stage_b14.py'
+      - '.github/workflows/ovh-se636-b14-stage-only.yml'
 permissions: {}
 jobs:
   review:
@@ -45,6 +47,8 @@ jobs:
           node scripts/test_lanternreach_b14_menu_browser.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-menu-qa"
           node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-browser-qa" .deploy/engine-uv/payload/overlay
           node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/b14-candidate" "$RUNNER_TEMP/b14-chat-qa"
+      - name: Verify exact B14 private and actual public receipt gates (read-only)
+        run: python scripts/verify_and_stage_b14.py --candidate "$RUNNER_TEMP/b14-candidate" --baseline .deploy/engine-runtime/payload --qa-dir "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
