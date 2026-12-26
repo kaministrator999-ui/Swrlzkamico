@@ -85,10 +85,10 @@ s=s[:a]+r''' function setStageMode(kind){
    if(!active||slot.controller!==c||c.signal.aborted)return;
    visual=efNativeActorVisual(THREE,d);d=null;slot.pending=visual;slot.created++;
    // Exact pinned source image dimensions bound actual decoded bytes; cap
-   // retains the native 768px maps. Combined retained actual <=32 MiB.
-   const r=await visual.loadTextures((kind==='town'?160:64)*1024*1024);
+   // retains the native 768px maps. Combined conservative texture estimate is <=36 MiB portrait and <=48 MiB desktop.
+   const r=await visual.loadTextures((kind==='town'&&!mobile.matches?160:64)*1024*1024);
    if(!active||slot.controller!==c||c.signal.aborted)return;
-   if(r.loaded!==(kind==='town'?15:6)||r.failed||r.estimatedBytes>(kind==='town'?20:12)*1024*1024)throw Error('Owner stage texture validation failed');
+   if(r.loaded!==(kind==='town'?15:6)||r.failed||r.estimatedBytes>(kind==='town'?(mobile.matches?24:36):12)*1024*1024)throw Error('Owner stage texture validation failed');
    slot.pending=null;slot.visual=visual;slot.report=r;attachStage();draw(true);
   }catch(e){
    if(slot.pending===visual&&visual){visual.root.removeFromParent();visual.dispose();slot.pending=null;slot.disposed++;}
