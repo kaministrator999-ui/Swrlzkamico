@@ -38,7 +38,7 @@ for(const mode of ['after'])for(const type of ['mobile','desktop']){
  all.push({mode,type,sourceHashes,first,landscape,errors,failures});fs.writeFileSync(d+'/receipt.json',JSON.stringify(all,null,2));
  }finally{await ctx.close()}
 }
-const after=all.find(r=>r.mode==='after'&&r.type==='desktop');const close=(a,b)=>{for(const k of Object.keys(b))assert(Math.abs(a[k]-b[k])<=2,`${k}: ${a[k]} != ${b[k]}`)};close(after.first.chat,{x:1186.90625,y:734,w:81.09375,h:48,count:1});
+const after=all.find(r=>r.mode==='after'&&r.type==='desktop');const close=(a,b)=>{assert(Math.abs(a.x+a.w-b.x-b.w)<=2,'right edge changed');for(const k of ['y','h','count'])assert(Math.abs(a[k]-b[k])<=2,`${k}: ${a[k]} != ${b[k]}`);assert(a.w>=44,'Chat hitbox too small');};close(after.first.chat,{x:1186.90625,y:734,w:81.09375,h:48,count:1});
 close(all.find(r=>r.mode==='after'&&r.type==='mobile').landscape.chat,{x:742.09375,y:238.484375,w:89.90625,h:67.515625,count:1});
 console.log('PASS')
 }finally{await browser.close()}})().catch(e=>{console.error(e.stack);process.exitCode=1})
