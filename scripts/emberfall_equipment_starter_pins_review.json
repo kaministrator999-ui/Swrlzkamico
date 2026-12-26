@@ -1,0 +1,25 @@
+{
+  "reviewOnly": true,
+  "nyx": {
+    "name": "Nyxen-Level-One-Starter-R03.swyrl.json",
+    "size": 22518725,
+    "sha256": "c7bbbdb6f85c772a486679c883c50f49e1f4e7df8f9e3b4676fec4191a53d2e6",
+    "bones": 48,
+    "triangles": 119448,
+    "clips": 24,
+    "revision": "nyx-starter-r03"
+  },
+  "aeloria": {
+    "name": "Aeloria-Ashwayfarer-Starter-R01.swyrl.json",
+    "size": 15063660,
+    "sha256": "b4f02df58f093cbd14e674d6dd54c2342d0b71ec0f15b99f815015a5e8ea7a9d",
+    "bones": 37,
+    "triangles": 117897,
+    "clips": 6,
+    "revision": "aeloria-starter-r01"
+  },
+  "expectedRuntime": {
+    "js": "66c043d6aa49e675a92d13b9bab943d20dc2f35c8db3bbb69ae3d27c395ff02c",
+    "html": "d87fc9fd591a254f9272c0bd47d38cc98e9d0767b51ecbb65866fea81b3d2c8f"
+  }
+}
