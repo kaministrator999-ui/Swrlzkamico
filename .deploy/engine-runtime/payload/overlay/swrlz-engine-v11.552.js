@@ -1429,7 +1429,7 @@ function ef194InstallStick(hud){
  pad.style.cssText='position:absolute;bottom:64px;left:18px;width:112px;height:112px;border-radius:50%;background:#17212c99;border:2px solid #b5c5d8aa;touch-action:none;pointer-events:auto;z-index:5';
  const knob=document.createElement('div');knob.style.cssText='position:absolute;left:36px;top:36px;width:36px;height:36px;border-radius:50%;background:#c8d4dfbb;pointer-events:none';pad.appendChild(knob);hud.appendChild(pad);
  let pointer=null;const reset=()=>{pointer=null;ef194.stick=null;knob.style.transform='';};
- const move=e=>{if(e.pointerId!==pointer)return;const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width*.35),y=(e.clientY-r.top-r.height/2)/(r.height*.35);const m=Math.max(1,Math.hypot(x,y));x/=m;y/=m;ef194.stick={x,y};knob.style.transform='translate('+x*36+'px,'+y*36+'px)';e.preventDefault();e.stopPropagation();};
+ const move=e=>{if(e.pointerId!==pointer)return;const r=pad.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width*.35),y=(e.clientY-r.top-r.height/2)/(r.height*.35);const m=Math.max(1,Math.hypot(x,y));x/=m;y/=m;ef194.stick={x,y};const travel=hud.dataset.ef634Standalone==='true'?r.width*(36/112):36;knob.style.transform='translate('+x*travel+'px,'+y*travel+'px)';e.preventDefault();e.stopPropagation();};
  pad.addEventListener('pointerdown',e=>{if(pointer!==null)return;pointer=e.pointerId;pad.setPointerCapture(pointer);move(e);});pad.addEventListener('pointermove',move);
  for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{if(e.pointerId===pointer)reset();});
  window.addEventListener('blur',reset);document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();});
@@ -1506,12 +1506,63 @@ function ef194Update(dt){
  ef194Pickup();ef194MoveCamera();
  if(s.time-ef194.lastHud>0.15){ef194.lastHud=s.time;ef194RefreshHud();}
 }
+// Standalone exploration presentation only. No new combat/health state or save fields.
+function ef634HandheldPlayActive(s){
+ return !!(window.matchMedia('(pointer: coarse)').matches&&Math.min(window.innerWidth,window.innerHeight)<=600&&s?.lanternreach&&currentProject?.arpg?.exploration&&document.body.classList.contains('ef628-game-session')&&!renderer.xr?.isPresenting);
+}
+function ef634PlaceholderCompanion(s,hide){
+ // This exact transient generic combat-demo sphere is not an authored NPC/item.
+ // Keep its underlying session behavior and prior visibility; only suppress its
+ // visual while the named hero is in standalone exploration presentation.
+ const pet=s?.pet;if(!pet||pet.name!=='Wayfarer Lantern · companion'||!pet.userData?.ef194Runtime)return;
+ if(hide){if(!Object.prototype.hasOwnProperty.call(s,'ef634PetPriorVisible'))s.ef634PetPriorVisible=pet.visible;pet.visible=false;}
+ else if(Object.prototype.hasOwnProperty.call(s,'ef634PetPriorVisible')){pet.visible=s.ef634PetPriorVisible;delete s.ef634PetPriorVisible;}
+}
+function ef634ClearHandheldHud(){
+ ef634PlaceholderCompanion(ef194.session,false);
+ const h=ef194.hud;if(!h)return;
+ if(h.dataset.ef634Standalone){delete h.dataset.ef634Standalone;h.querySelector('.ef194-heading span')?.removeAttribute('title');}
+ const brand=h.querySelector('.ef194-heading strong');if(brand&&brand.textContent!=='EMBERFALL')brand.textContent='EMBERFALL';
+}
+function ef634HandheldZoom(factor){
+ const s=ef194.session;if(!ef634HandheldPlayActive(s))return false;
+ s.cameraDistance=THREE.MathUtils.clamp(s.cameraDistance*factor,.73,1.55);
+ ef194MoveCamera(true);ef194RefreshHud(true);return true;
+}
+function ef634RefreshHandheldHud(s,profile,named,active){
+ const h=ef194.hud;if(!h)return;
+ if(!active){ef634ClearHandheldHud();return;}
+ if(h.dataset.ef634Standalone!=='true')h.dataset.ef634Standalone='true';
+ ef634PlaceholderCompanion(s,true);
+ const heading=h.querySelector('.ef194-heading'),brand=heading?.querySelector('strong'),name=heading?.querySelector('span');
+ if(brand&&brand.textContent!=='LANTERNREACH')brand.textContent='LANTERNREACH';
+ let role=heading?.querySelector('.ef634-hero-role');
+ if(!role&&heading){role=document.createElement('small');role.className='ef634-hero-role';heading.append(role);}
+ const hero=named?profile.hero:currentProject?.arpg?.playableHero;
+ const heroRole=hero==='aeloria'?'Emberdrake':hero==='nyx'?'Void Duelist':'Exploration';
+ if(role&&role.textContent!==heroRole)role.textContent=heroRole;
+ if(name){const full=named?profile.name:hero==='aeloria'?'Aeloria':hero==='nyx'?'Nyx':'Wayfarer';if(name.title!==full)name.title=full;}
+ let controls=h.querySelector('#ef634ViewControls');
+ if(!controls){
+  controls=document.createElement('div');controls.id='ef634ViewControls';controls.setAttribute('role','group');controls.setAttribute('aria-label','Adjust game view');
+  const make=(id,glyph,label,factor)=>{
+   const b=document.createElement('button');b.id=id;b.type='button';b.textContent=glyph;b.setAttribute('aria-label',label);b.title=label;b.onclick=()=>ef634HandheldZoom(factor);controls.append(b);return b;
+  };
+  make('ef634ZoomOut','−','Zoom farther',1.09);make('ef634ZoomIn','+','Zoom closer',.92);
+  h.append(controls);
+ }
+ const farther=controls.querySelector('#ef634ZoomOut'),closer=controls.querySelector('#ef634ZoomIn');
+ if(farther)farther.disabled=s.cameraDistance>=1.55-1e-6;if(closer)closer.disabled=s.cameraDistance<=.73+1e-6;
+}
+
 function ef194RefreshHud(force=false){
  const s=ef194.session;if(!s||!ef194.hud)return;
  const profile=currentProject?.template==='emberfall-lanternreach'?currentProject?.arpg?.characterProfile:null;
  const named=!!profile&&typeof profile.name==='string'&&profile.name.length<=24&&['nyx','aeloria'].includes(profile.hero)&&profile.hero===currentProject?.arpg?.playableHero;
  const heading=ef194.hud.querySelector('.ef194-heading span');
- if(heading){heading.id=named?'ef628HeroDisplay':'';const headingText=named?profile.name+' · Lanternreach':'SHATTERED VALE';if(heading.textContent!==headingText)heading.textContent=headingText;}
+ const portraitGame=ef634HandheldPlayActive(s);
+ if(heading){heading.id=named?'ef628HeroDisplay':'';const headingText=portraitGame?(named?profile.name:currentProject?.arpg?.playableHero==='aeloria'?'Aeloria':'Nyx'):(named?profile.name+' · Lanternreach':'SHATTERED VALE');if(heading.textContent!==headingText)heading.textContent=headingText;}
+ ef634RefreshHandheldHud(s,profile,named,portraitGame);
  const by=id=>ef194.hud.querySelector('#'+id);
  const txt=(id,v)=>{const n=by(id);if(n&&n.textContent!==String(v))n.textContent=String(v);};
  const hp=by('ef194HpBar'),mp=by('ef194ManaBar'),xp=by('ef194XpBar');
@@ -2087,7 +2138,7 @@ function ef630CreateMenuVisual(dialog){
  }
  function clearPresentation(){
   if(!document.body.classList.contains('ef628-game-session'))return;
-  document.body.classList.remove('ef628-game-session');window.dispatchEvent(new Event('resize'));
+  document.body.classList.remove('ef628-game-session');ef634ClearHandheldHud();window.dispatchEvent(new Event('resize'));
  }
  function showPresentation(){
   const hud=q('ef194Hud');if(!hud)return;
@@ -2096,7 +2147,7 @@ function ef630CreateMenuVisual(dialog){
    back=document.createElement('button');back.id='ef628ReturnMenu';back.type='button';back.textContent='Menu';back.setAttribute('aria-label','Return to character select');hud.append(back);
    back.onclick=()=>{if(!document.body.classList.contains('ef628-game-session'))return;stopSession();clearPresentation();open();show('select')};
   }
-  document.body.classList.add('ef628-game-session');window.dispatchEvent(new Event('resize'));
+  document.body.classList.add('ef628-game-session');window.dispatchEvent(new Event('resize'));ef194RefreshHud(true);
  }
  // Clear the game-only presentation if the user stops via an existing
  // editor shortcut or another legitimate native stop entry point.

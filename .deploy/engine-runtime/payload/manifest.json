@@ -3,25 +3,25 @@
   "target": "/var/www/swrlz-engine",
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
-    "index.html": {
-      "sha256": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
-      "bytes": 914441
-    },
     "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
       "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
       "bytes": 10091
-    },
-    "modeler.html": {
-      "sha256": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
-      "bytes": 914441
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "baea5512060c539857cae05ee526912551c9f1d6be2526c753815c7eeb3bf695",
-      "bytes": 10790562
+      "sha256": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811",
+      "bytes": 10794337
+    },
+    "index.html": {
+      "sha256": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+      "bytes": 921299
+    },
+    "modeler.html": {
+      "sha256": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+      "bytes": 921299
     }
   },
   "requiredStarterAssets": {
@@ -55,11 +55,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8533 s / 2.00 s",
+        "playbackTime": "0.8476 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
-          "swrlz-engine-v11.552.js": "baea5512060c539857cae05ee526912551c9f1d6be2526c753815c7eeb3bf695"
+          "modeler.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "swrlz-engine-v11.552.js": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -67,8 +67,8 @@
       }
     }
   },
-  "sourceCommit": "5f48c6b7191c2f564d825813751e911fa946c82d",
-  "browserRun": 51995210684,
+  "sourceCommit": "cf6ba6ddd6c013a029171b167a3aeceaca3702a2",
+  "browserRun": 51998292405,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -84,11 +84,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8492 s / 2.00 s",
+        "playbackTime": "0.8533 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "0038a6bed757020efb7d7594131318263189bf2e2ca62d616444fcd474f9a2ef",
-          "swrlz-engine-v11.552.js": "cb14e92b2e3ab989f47b31bb3b24b43f9bc5de8d4b655497bae1179dacdf4f1a"
+          "modeler.html": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
+          "swrlz-engine-v11.552.js": "baea5512060c539857cae05ee526912551c9f1d6be2526c753815c7eeb3bf695"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -3228,6 +3228,761 @@
           "index.html": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
           "modeler.html": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
           "swrlz-engine-v11.552.js": "baea5512060c539857cae05ee526912551c9f1d6be2526c753815c7eeb3bf695"
+        },
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "errors": []
+      }
+    ]
+  },
+  "lanternreachLandscapePlay": {
+    "revision": "SE633",
+    "requires": "Exact sealed SE632",
+    "baseline": {
+      "index.html": {
+        "sha256": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
+        "bytes": 914441
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "modeler.html": {
+        "sha256": "58fc3a526b3495a7bbbbe19b86e2a59a3a85d5f89efd14d40f6dbf509b1bfb24",
+        "bytes": 914441
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "baea5512060c539857cae05ee526912551c9f1d6be2526c753815c7eeb3bf695",
+        "bytes": 10790562
+      }
+    },
+    "candidate": {
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811",
+        "bytes": 10794337
+      },
+      "index.html": {
+        "sha256": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+        "bytes": 921299
+      },
+      "modeler.html": {
+        "sha256": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+        "bytes": 921299
+      }
+    },
+    "patch": {
+      "sha256": "1e89d25baeecf0a0e6ad90afefff3b8abfbae80e1a5155e4423a189107319757",
+      "bytes": 2918
+    },
+    "module": {
+      "sha256": "7d07364b47a7aa960745f39f79f1e695d4fbf52be8cbdc4312add5b70bba3dc1",
+      "bytes": 3447
+    },
+    "style": {
+      "sha256": "97226abf70a7b3c249c9ceabcda9c5f154b7b31ed61bf0d4e420524745dd8ead",
+      "bytes": 6813
+    },
+    "scope": "Landscape-first handheld-only standalone menu-launched Lanternreach exploration presentation; portrait fallback and unchanged desktop/editor/XR. Truthful compact hero identity, genuine clamped camera zoom, thumb controls and safe areas. Existing camera, XR, normalized movement and native menu preview factory byte-identical; remove generic transient companion visual only while standalone exploration active. No B13/civic or progression changes.",
+    "userVisualApproval": false,
+    "releaseMode": "browser-tested-stage-only",
+    "privateNativeQA": {
+      "passed": true,
+      "assets": {
+        "modeler.html": {
+          "sha256": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "bytes": 921299
+        },
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        },
+        "index.html": {
+          "sha256": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "bytes": 921299
+        },
+        "swrlz-engine-v11.552.js": {
+          "sha256": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811",
+          "bytes": 10794337
+        },
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        }
+      },
+      "pageErrors": [],
+      "shaderErrors": [],
+      "variant": "nyx-b11",
+      "nativeMenuLaunch": true,
+      "exactHeroDownloadedOnStart": true,
+      "optionalMenuMediaFallback": true,
+      "textureGroups": 102,
+      "textureFailures": 0,
+      "collisionParts": 119,
+      "actorCount": 2,
+      "landscapeViewport": [
+        915,
+        412
+      ],
+      "portraitFallbackViewport": [
+        412,
+        915
+      ],
+      "landscapeRestored": true,
+      "portraitStickSize": 123.59375,
+      "centerMaxAbsNdc": 4.0368616639917754e-15,
+      "topHudArea": 8102.595458984375,
+      "joystickSize": 111.234375,
+      "zoomButtonSize": 48,
+      "noOverlaps": true,
+      "genericHudHidden": true,
+      "drawerHidden": true,
+      "startDistance": 15.76727307589997,
+      "zoomCloserDistance": 14.505891229827963,
+      "zoomFartherDistance": 15.811421440512488,
+      "touchMoved": true,
+      "nativeWalkObserved": true,
+      "nativeIdleObserved": true,
+      "nativeRunObserved": true,
+      "nativeReopen": true,
+      "nativeRefsPreserved": true,
+      "ordinaryEditorHudUnchanged": true,
+      "returnToSelect": true,
+      "scope": "Actual owner-native assets via isolated local Chromium fixture OAuth, menu optional preview fallback intentionally omitted. Separate fresh desktop native snapshot restore. No authenticated live production, physical phone, hardware VR or new combat features."
+    },
+    "publicVisualQA": [
+      {
+        "mobile": true,
+        "reduced": false,
+        "hashes": {
+          "index.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "modeler.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "swrlz-engine-v11.552.js": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811"
+        },
+        "animated": true,
+        "reducedMotionHonored": false,
+        "main": {
+          "active": true,
+          "mode": "main",
+          "context": true,
+          "loop": true,
+          "ready": false,
+          "hero": null,
+          "wanted": null,
+          "clip": null,
+          "frames": 3,
+          "sessionFrames": 3,
+          "lastFrameMs": 14.60000000000582,
+          "render": {
+            "triangles": 8395,
+            "calls": 149,
+            "geometries": 149,
+            "textures": 0
+          },
+          "created": 1,
+          "disposed": 0,
+          "heroCreated": 0,
+          "heroDisposed": 0,
+          "requests": 0,
+          "cancelled": 0,
+          "loading": false,
+          "textureReport": null,
+          "stageAsset": {
+            "mode": "fallback",
+            "kind": null,
+            "ready": false,
+            "loading": false,
+            "requests": 0,
+            "created": 0,
+            "disposed": 0,
+            "cancelled": 0,
+            "parts": 0,
+            "triangles": 0,
+            "textureReport": null,
+            "slots": {
+              "gate": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              },
+              "town": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              }
+            },
+            "estimatedTextureBytes": 0
+          },
+          "intro": {
+            "phase": "idle",
+            "active": null,
+            "started": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "interrupted": 0,
+            "requests": 0,
+            "cacheCount": 0,
+            "idleCacheCount": 0,
+            "idleRequests": 0,
+            "menuIdle": null,
+            "loading": false,
+            "queued": false
+          },
+          "cache": {
+            "active": false,
+            "count": 0,
+            "bytes": 0
+          }
+        },
+        "selection": {
+          "active": true,
+          "mode": "select",
+          "context": true,
+          "loop": true,
+          "ready": false,
+          "hero": null,
+          "wanted": "nyx",
+          "clip": null,
+          "frames": 14,
+          "sessionFrames": 14,
+          "lastFrameMs": 1.7000000000116415,
+          "render": {
+            "triangles": 3616,
+            "calls": 46,
+            "geometries": 46,
+            "textures": 0
+          },
+          "created": 1,
+          "disposed": 0,
+          "heroCreated": 0,
+          "heroDisposed": 0,
+          "requests": 1,
+          "cancelled": 0,
+          "loading": false,
+          "textureReport": null,
+          "stageAsset": {
+            "mode": "fallback",
+            "kind": null,
+            "ready": false,
+            "loading": false,
+            "requests": 0,
+            "created": 0,
+            "disposed": 0,
+            "cancelled": 0,
+            "parts": 0,
+            "triangles": 0,
+            "textureReport": null,
+            "slots": {
+              "gate": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              },
+              "town": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              }
+            },
+            "estimatedTextureBytes": 0
+          },
+          "intro": {
+            "phase": "idle",
+            "active": null,
+            "started": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "interrupted": 0,
+            "requests": 0,
+            "cacheCount": 0,
+            "idleCacheCount": 0,
+            "idleRequests": 0,
+            "menuIdle": null,
+            "loading": false,
+            "queued": false
+          },
+          "cache": {
+            "active": false,
+            "count": 0,
+            "bytes": 0
+          }
+        },
+        "layout": {
+          "direct": true,
+          "canvas": {
+            "x": 0,
+            "y": 0,
+            "width": 412,
+            "height": 915
+          },
+          "host": {
+            "x": 0,
+            "y": 0,
+            "width": 412,
+            "height": 915
+          },
+          "rail": {
+            "x": 0,
+            "y": 54,
+            "width": 156.546875,
+            "height": 719.625
+          },
+          "start": {
+            "x": 7,
+            "y": 858,
+            "width": 142.546875,
+            "height": 48
+          },
+          "overlayBorder": "0px",
+          "frameBorder": "0px",
+          "position": "fixed",
+          "viewport": {
+            "width": 412,
+            "height": 915
+          }
+        },
+        "fullWorldCanvas": true,
+        "closed": {
+          "active": false,
+          "mode": "",
+          "context": false,
+          "loop": false,
+          "ready": false,
+          "hero": null,
+          "wanted": null,
+          "clip": null,
+          "frames": 21,
+          "sessionFrames": 21,
+          "lastFrameMs": 0.7000000000116415,
+          "render": {
+            "triangles": 3616,
+            "calls": 46,
+            "geometries": 46,
+            "textures": 0
+          },
+          "created": 1,
+          "disposed": 1,
+          "heroCreated": 0,
+          "heroDisposed": 0,
+          "requests": 1,
+          "cancelled": 0,
+          "loading": false,
+          "textureReport": null,
+          "stageAsset": {
+            "mode": "fallback",
+            "kind": null,
+            "ready": false,
+            "loading": false,
+            "requests": 0,
+            "created": 0,
+            "disposed": 0,
+            "cancelled": 0,
+            "parts": 0,
+            "triangles": 0,
+            "textureReport": null,
+            "slots": {
+              "gate": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              },
+              "town": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              }
+            },
+            "estimatedTextureBytes": 0
+          },
+          "intro": {
+            "phase": "idle",
+            "active": null,
+            "started": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "interrupted": 0,
+            "requests": 0,
+            "cacheCount": 0,
+            "idleCacheCount": 0,
+            "idleRequests": 0,
+            "menuIdle": null,
+            "loading": false,
+            "queued": false
+          },
+          "cache": {
+            "active": false,
+            "count": 0,
+            "bytes": 0
+          }
+        },
+        "noOrphanFrames": true,
+        "disconnectedFallback": true,
+        "profileCreationRetained": true,
+        "errors": [],
+        "shaderErrors": []
+      },
+      {
+        "mobile": false,
+        "reduced": true,
+        "hashes": {
+          "index.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "modeler.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "swrlz-engine-v11.552.js": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811"
+        },
+        "animated": false,
+        "reducedMotionHonored": true,
+        "main": {
+          "active": true,
+          "mode": "main",
+          "context": true,
+          "loop": false,
+          "ready": false,
+          "hero": null,
+          "wanted": null,
+          "clip": null,
+          "frames": 2,
+          "sessionFrames": 2,
+          "lastFrameMs": 1.6999999999825377,
+          "render": {
+            "triangles": 10133,
+            "calls": 236,
+            "geometries": 236,
+            "textures": 0
+          },
+          "created": 1,
+          "disposed": 0,
+          "heroCreated": 0,
+          "heroDisposed": 0,
+          "requests": 0,
+          "cancelled": 0,
+          "loading": false,
+          "textureReport": null,
+          "stageAsset": {
+            "mode": "fallback",
+            "kind": null,
+            "ready": false,
+            "loading": false,
+            "requests": 0,
+            "created": 0,
+            "disposed": 0,
+            "cancelled": 0,
+            "parts": 0,
+            "triangles": 0,
+            "textureReport": null,
+            "slots": {
+              "gate": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              },
+              "town": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              }
+            },
+            "estimatedTextureBytes": 0
+          },
+          "intro": {
+            "phase": "idle",
+            "active": null,
+            "started": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "interrupted": 0,
+            "requests": 0,
+            "cacheCount": 0,
+            "idleCacheCount": 0,
+            "idleRequests": 0,
+            "menuIdle": null,
+            "loading": false,
+            "queued": false
+          },
+          "cache": {
+            "active": false,
+            "count": 0,
+            "bytes": 0
+          }
+        },
+        "selection": {
+          "active": true,
+          "mode": "select",
+          "context": true,
+          "loop": false,
+          "ready": false,
+          "hero": null,
+          "wanted": "nyx",
+          "clip": null,
+          "frames": 5,
+          "sessionFrames": 5,
+          "lastFrameMs": 0.8999999999941792,
+          "render": {
+            "triangles": 3920,
+            "calls": 69,
+            "geometries": 69,
+            "textures": 0
+          },
+          "created": 1,
+          "disposed": 0,
+          "heroCreated": 0,
+          "heroDisposed": 0,
+          "requests": 1,
+          "cancelled": 0,
+          "loading": false,
+          "textureReport": null,
+          "stageAsset": {
+            "mode": "fallback",
+            "kind": null,
+            "ready": false,
+            "loading": false,
+            "requests": 0,
+            "created": 0,
+            "disposed": 0,
+            "cancelled": 0,
+            "parts": 0,
+            "triangles": 0,
+            "textureReport": null,
+            "slots": {
+              "gate": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              },
+              "town": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              }
+            },
+            "estimatedTextureBytes": 0
+          },
+          "intro": {
+            "phase": "idle",
+            "active": null,
+            "started": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "interrupted": 0,
+            "requests": 0,
+            "cacheCount": 0,
+            "idleCacheCount": 0,
+            "idleRequests": 0,
+            "menuIdle": null,
+            "loading": false,
+            "queued": false
+          },
+          "cache": {
+            "active": false,
+            "count": 0,
+            "bytes": 0
+          }
+        },
+        "layout": {
+          "direct": true,
+          "canvas": {
+            "x": 0,
+            "y": 0,
+            "width": 1200,
+            "height": 900
+          },
+          "host": {
+            "x": 0,
+            "y": 0,
+            "width": 1200,
+            "height": 900
+          },
+          "rail": {
+            "x": 0,
+            "y": 62,
+            "width": 324,
+            "height": 695.8125
+          },
+          "start": {
+            "x": 12,
+            "y": 838,
+            "width": 300,
+            "height": 48
+          },
+          "overlayBorder": "0px",
+          "frameBorder": "0px",
+          "position": "fixed",
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          }
+        },
+        "fullWorldCanvas": true,
+        "closed": {
+          "active": false,
+          "mode": "",
+          "context": false,
+          "loop": false,
+          "ready": false,
+          "hero": null,
+          "wanted": null,
+          "clip": null,
+          "frames": 6,
+          "sessionFrames": 6,
+          "lastFrameMs": 5.2000000000116415,
+          "render": {
+            "triangles": 3920,
+            "calls": 69,
+            "geometries": 69,
+            "textures": 0
+          },
+          "created": 1,
+          "disposed": 1,
+          "heroCreated": 0,
+          "heroDisposed": 0,
+          "requests": 1,
+          "cancelled": 0,
+          "loading": false,
+          "textureReport": null,
+          "stageAsset": {
+            "mode": "fallback",
+            "kind": null,
+            "ready": false,
+            "loading": false,
+            "requests": 0,
+            "created": 0,
+            "disposed": 0,
+            "cancelled": 0,
+            "parts": 0,
+            "triangles": 0,
+            "textureReport": null,
+            "slots": {
+              "gate": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              },
+              "town": {
+                "ready": false,
+                "loading": false,
+                "requests": 0,
+                "created": 0,
+                "disposed": 0,
+                "cancelled": 0,
+                "textureReport": null
+              }
+            },
+            "estimatedTextureBytes": 0
+          },
+          "intro": {
+            "phase": "idle",
+            "active": null,
+            "started": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "interrupted": 0,
+            "requests": 0,
+            "cacheCount": 0,
+            "idleCacheCount": 0,
+            "idleRequests": 0,
+            "menuIdle": null,
+            "loading": false,
+            "queued": false
+          },
+          "cache": {
+            "active": false,
+            "count": 0,
+            "bytes": 0
+          }
+        },
+        "noOrphanFrames": true,
+        "disconnectedFallback": true,
+        "profileCreationRetained": true,
+        "errors": [],
+        "shaderErrors": []
+      }
+    ],
+    "publicMenuQA": [
+      {
+        "mobile": true,
+        "hashes": {
+          "index.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "modeler.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "swrlz-engine-v11.552.js": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811"
+        },
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "errors": []
+      },
+      {
+        "mobile": false,
+        "hashes": {
+          "index.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "modeler.html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90",
+          "swrlz-engine-v11.552.js": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811"
         },
         "mainSinglePlayer": true,
         "createdTwo": true,
