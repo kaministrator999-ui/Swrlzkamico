@@ -1,0 +1,120 @@
+{
+  "passed": true,
+  "scope": "Local private actual Chromium scenario outcomes verified across two independent runs; not an authenticated production test. Nyx full sequence green; Aeloria functional outcomes observed across split evidence despite over-specific movement endpoint and screenshot timeouts. No full street traversal or VR claim.",
+  "assets": {
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "index.html": {
+      "sha256": "6503a346d9f668a4c53283ae8378a2606ee3c2e38ae39d5c3aafc1854d2989dc",
+      "bytes": 878648
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "cd3dc37736f54299ad1bb0b7684e1ecfe88d945db68edba69b0ddc9518a8e5c9",
+      "bytes": 10744158
+    },
+    "modeler.html": {
+      "sha256": "6503a346d9f668a4c53283ae8378a2606ee3c2e38ae39d5c3aafc1854d2989dc",
+      "bytes": 878648
+    }
+  },
+  "pin": {
+    "name": "Rellan-Pike-R06-Civic-Idle.swyrl.json",
+    "size": 19797187,
+    "sha256": "9e4d2fbb5e3866482ec628bdb2bed1f53daf402d74df63487b80e80e109ab5da",
+    "bones": 19,
+    "triangles": 67597,
+    "clips": 3
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "variant": "nyx-b11-civic",
+      "schema": "swyrl-lanternreach-assets-v10",
+      "actorCount": 3,
+      "resident": true,
+      "reopened": true,
+      "near": true,
+      "dialogue": true,
+      "dismissed": true,
+      "walkedAway": true,
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "detailMaps": 2,
+      "originalSpawnPreserved": true,
+      "gameWorkspace": true,
+      "keyboardAndTouch": true,
+      "touch": true,
+      "floatClearance": true,
+      "qaEditorRelocation": [
+        3.7,
+        0,
+        90
+      ],
+      "reopenMethod": "same-session asynchronous native project open",
+      "approachX": 5.033190172547802,
+      "walkAwayX": 2.3674764225390934,
+      "note": "Full sequence passed"
+    },
+    "aeloria": {
+      "variant": "aeloria-b09-civic",
+      "schema": "swyrl-lanternreach-assets-v9",
+      "actorCount": 3,
+      "resident": true,
+      "reopened": true,
+      "near": true,
+      "dialogue": true,
+      "dismissed": true,
+      "walkedAway": true,
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "textureFailures": 0,
+      "townTextureGroups": 101,
+      "detailMaps": 2,
+      "originalSpawnPreserved": true,
+      "gameWorkspace": true,
+      "keyboardAndTouch": false,
+      "touch": true,
+      "floatClearance": true,
+      "qaEditorRelocation": [
+        3.7,
+        0,
+        90
+      ],
+      "reopenMethod": "independent fresh Chromium asynchronous native project open",
+      "approachX": 4.88314652596859,
+      "walkAwayX": 2.5027643927657195,
+      "note": "Approach, touch Talk/Farewell/reopen and walk-away auto-close observed. Software movement timed out at x2.5028 vs extra <=2.500 threshold, after near=false and open=false were already observed; independent fresh saved reopen passed. Screenshot timed out."
+    }
+  },
+  "qaTransport": "Local exact owner-model/map/collision bytes, synthetic authorized Drive metadata/OAuth transport; no private links or raw assets",
+  "verifiedViewport": [
+    412,
+    915
+  ],
+  "notVerified": [
+    "physical mobile device",
+    "VR conversation",
+    "full arrival-to-dispatch-board traverse",
+    "Aeloria screenshot due software rendering timeout"
+  ],
+  "arrivalToDispatchPath": "Collision geometry study found route but it was not traversed end-to-end in browser"
+}
