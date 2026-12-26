@@ -1,0 +1,20 @@
+/* R04 stacked gear and 60-square storage, next to the native character. */
+#ef638InventoryScreen .ef638-main{grid-template-columns:minmax(0,1fr) minmax(290px,45%);grid-template-rows:minmax(0,1fr)}
+#ef638InventoryScreen .ef638-character{grid-column:1;grid-row:1}
+#ef638InventoryScreen .ef638-storage{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:9px;align-items:center;padding:7px 10px;overflow:auto;touch-action:pan-y}
+#ef638InventoryScreen .ef638-storage>div{width:100%;max-width:440px;flex:none}
+#ef638InventoryScreen .ef638-storage h3{font-size:13px;margin:0 0 5px}
+#ef638InventoryScreen .ef638-storage .ef638-equip-board{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,39px);grid-template-areas:"weapon helm armor amulet offhand" "gloves ring1 belt ring2 boots";gap:4px}
+#ef638InventoryScreen .ef638-storage .ef638-equip-slot svg{width:19px;height:19px}
+#ef638InventoryScreen .ef638-storage .ef638-equip-slot span{font-size:10px;line-height:1;letter-spacing:0;white-space:nowrap}
+#ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px,max(275px,calc((100dvh - 224px) * 1.66)));margin-inline:auto}
+#ef638InventoryScreen .ef638-storage p{margin:4px 0 0;font-size:10px;text-align:center}
+@media(orientation:portrait){
+ #ef638InventoryScreen .ef638-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,42%) minmax(0,1fr)}
+ #ef638InventoryScreen .ef638-storage{grid-column:1;grid-row:2;padding:10px 8px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px)}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #ef638InventoryScreen .ef638-storage{gap:6px;padding:6px 7px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,275px)}
+}
