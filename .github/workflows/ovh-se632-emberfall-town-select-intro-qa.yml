@@ -6,6 +6,7 @@ on:
       - 'scripts/patch_emberfall_fullscreen_select.py'
       - 'scripts/build_emberfall_town_select_intro_candidate.py'
       - 'scripts/test_emberfall_preview_stream_se632.cjs'
+      - 'scripts/test_emberfall_menu_visual_browser_se632.cjs'
       - 'scripts/se632-private-native-receipt.json'
       - '.github/workflows/ovh-se632-emberfall-town-select-intro-qa.yml'
   workflow_dispatch:
@@ -53,7 +54,7 @@ jobs:
       - name: Animated title, reduced motion, disconnected preview and disposal
         run: |
           export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
-          node scripts/test_emberfall_menu_visual_browser.cjs "$RUNNER_TEMP/se632-candidate" "$RUNNER_TEMP/se632-visual-qa"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/se632-candidate" "$RUNNER_TEMP/se632-visual-qa"
       - name: Existing game menu persistence, safe disconnected failure and editor regressions
         run: |
           set -euo pipefail
@@ -73,7 +74,7 @@ jobs:
           assert m['qaOnly'] and m['emberfallTownSelectIntro']['revision']=='SE632'
           assert len(r)==2 and sorted(x['mobile'] for x in r)==[False,True]
           assert all(not x['errors'] and not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['profileCreationRetained'] and x['closed']['created']==x['closed']['disposed'] and not x['closed']['loop'] and not x['closed']['context'] for x in r)
-          assert any(x['animated'] for x in r) and any(x['reducedMotionHonored'] for x in r)
+          assert all(x['fullWorldCanvas'] for x in r) and any(x['animated'] for x in r) and any(x['reducedMotionHonored'] for x in r)
           assert all(y['stageAsset']['mode']=='fallback' and not y['stageAsset']['ready'] and not y['stageAsset']['loading'] and y['stageAsset']['requests']==0 for x in r for y in [x['main'],x['selection'],x['closed']])
           assert all(y['intro']['started']==0 and y['intro']['requests']==0 and y['intro']['cacheCount']==0 for x in r for y in [x['main'],x['selection'],x['closed']])
           assert len(menu)==2 and all(not x['errors'] and x['createdTwo'] and x['reloadSelection'] and x['disconnectedSafeFailure'] and x['priorEditorIntact'] and x['oldCards']==4 and x['corruptStoragePreserved'] for x in menu)
@@ -169,7 +170,7 @@ jobs:
           set -euo pipefail
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/emberfall_menu_scene.js scripts/patch_emberfall_town_select_intro.py scripts/patch_emberfall_fullscreen_select.py scripts/build_emberfall_town_select_intro_candidate.py scripts/test_emberfall_menu_visual_browser.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/se632-private-native-receipt.json .github/workflows/ovh-se632-emberfall-town-select-intro-qa.yml scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_emberfall_main_menu_browser_se630.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/emberfall_menu_scene.js scripts/patch_emberfall_town_select_intro.py scripts/patch_emberfall_fullscreen_select.py scripts/build_emberfall_town_select_intro_candidate.py scripts/test_emberfall_menu_visual_browser_se632.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/se632-private-native-receipt.json .github/workflows/ovh-se632-emberfall-town-select-intro-qa.yml scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_emberfall_main_menu_browser_se630.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
           git checkout --detach origin/main
           python - <<'PY'
           import hashlib,json,os,shutil
@@ -196,7 +197,7 @@ jobs:
           assert all(x['sourceHashes']=={'html':m['assets']['modeler.html']['sha256'],'js':m['assets']['swrlz-engine-v11.552.js']['sha256']} for x in chat)
           assert len(v)==2 and len(menu)==2 and all(not x['errors'] for x in v+menu)
           assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in v+menu)
-          assert all(not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['closed']['created']==x['closed']['disposed'] for x in v)
+          assert all(x['fullWorldCanvas'] and not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['closed']['created']==x['closed']['disposed'] for x in v)
           assert p['passed'] and p['assets']==m['assets'] and not p['pageErrors'] and not p['shaderErrors'] and set(p['heroes'])=={'nyx','aeloria'}
           assert all(x['previewNyx'] and x['previewAeloria'] and x['nativeIdleVerified'] and x['oneDownloadEach'] and x['gameStartReusedHeroBytes'] and x['cacheCleared'] and x['allPreviewVisualsDisposed'] and x['returnToSelect'] and x['cancelledPreviewOnClose'] and x['noOrphanFrames'] and x['nativeGateTitle'] and x['nativeTownSelect'] and x['stageOneDownloadAcrossModes'] and x['stageCreated']==x['stageDisposed'] and x['stageCancelledOnClose'] and x['nyxIntroPlayed'] and x['aeloriaIntroPlayed'] and x['bothReturnedToIdle'] and x['sameChoiceNoReplay'] and x['switchReselectCached'] and x['introCacheCleared'] for x in p['heroes'].values())
           fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
