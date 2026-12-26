@@ -48,5 +48,9 @@
     "revision": "SE636",
     "js": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349",
     "html": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139"
+  },
+  "expectedRuntime": {
+    "js": "5624ef6f29affbe09abd26c4a172a18407c9d8dae4fa6cc554fad200a2e5d522",
+    "html": "8b99ab783a63ce3e43ee43e3a14cf38d540d9e2af61942904b3da78b38cc44a2"
   }
 }
