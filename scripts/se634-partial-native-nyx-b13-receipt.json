@@ -1,0 +1,107 @@
+{
+  "candidateAssets": {
+    "modeler.html": "74fd85bd4841aefbbb73b27aa3bd1bb215625395503babb1fcf114bbc08b1be5",
+    "swrlz-engine-v11.552.js": "cf7d8aecdc736fe8f4cadeb4db3a3a32c753a3f2bd5c5deb75271035bc901621"
+  },
+  "fixtureOAuth": true,
+  "production": false,
+  "optionalPreviewMediaWithheld": true,
+  "nativeLaunchPassed": true,
+  "returnToSelectPassed": true,
+  "freshReopenPassed": false,
+  "aeloriaTested": false,
+  "latestCivicRoutesTested": false,
+  "variant": "nyx-b13",
+  "referenceSchema": "swyrl-lanternreach-assets-v12",
+  "nativeActorCount": 2,
+  "originalPositions": [
+    {
+      "role": "lanternreach-town",
+      "position": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "role": "emberfall-player",
+      "position": [
+        0,
+        0,
+        150
+      ]
+    }
+  ],
+  "exactMediaReadCount": 3,
+  "actualMediaRoles": [
+    "B13 archive",
+    "Nyx R11 hero",
+    "collision"
+  ],
+  "townTextureGroups": 103,
+  "townTextureFailures": 0,
+  "collisionParts": 119,
+  "landscapeViewport": [
+    915,
+    412
+  ],
+  "hud": {
+    "start": {
+      "position": [
+        0,
+        0,
+        150
+      ],
+      "distance": 15.76727307589997,
+      "animation": "idle_armed_main_r02"
+    },
+    "near": {
+      "position": [
+        0,
+        0,
+        150
+      ],
+      "distance": 14.505891229827963,
+      "animation": "idle_armed_main_r02"
+    },
+    "far": {
+      "position": [
+        0,
+        0,
+        150
+      ],
+      "distance": 15.811421440512488,
+      "animation": "idle_armed_main_r02"
+    },
+    "walk": {
+      "position": [
+        -0.2099116465723458,
+        0,
+        149.72745897690936
+      ],
+      "distance": 15.811421440512488,
+      "animation": "walk_armed_refined_r01"
+    },
+    "run": {
+      "position": [
+        -0.587512342273028,
+        0,
+        149.23719709003242
+      ],
+      "distance": 15.811421440512488,
+      "animation": "run_armed_refined_r02"
+    },
+    "idle": {
+      "position": [
+        -0.9714535344947546,
+        0,
+        148.7387029519347
+      ],
+      "distance": 15.811421440512488,
+      "animation": "idle_armed_main_r02"
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "status": "PARTIAL: native Nyx B13 mobile landscape launch, position/zoom/movement and return passed. Cloud reconnect interrupted next gate; no fresh reopen, Aeloria or latest civic claim."
+}
