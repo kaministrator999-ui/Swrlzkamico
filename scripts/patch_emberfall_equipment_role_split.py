@@ -24,8 +24,14 @@ def validated_nyx_pin(p):
  if not re.fullmatch(r'Nyxen-[A-Za-z0-9_.-]+\.swyrl\.json',p['name']) or 'Starter' not in p['name'] or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or not re.fullmatch(r'nyx-starter-r[0-9]+',p['revision']):raise ValueError('Invalid verified Nyx starter identity.')
  if p['bones']!=48 or p['clips']!=24 or not 0<p['triangles']<176275 or not 0<p['size']<=200*1024*1024:raise ValueError('Nyx starter must preserve the approved rig/clip contract and distinct reduced geometry.')
  return p
-def apply(src,dst,ael,nyx):
- ael=validated_aeloria_pin(ael);nyx=validated_nyx_pin(nyx);shutil.copytree(src,dst,dirs_exist_ok=True)
+def validated_nyx_menu_pin(p,kind):
+ if not isinstance(p,dict) or set(p)!={'name','size','sha256','base','clip'} or kind not in ('Idle','Intro'):raise ValueError('Exact reviewed Nyx menu pair descriptor required.')
+ if not re.fullmatch(r'Nyxen-R11-[A-Za-z0-9_.-]+-Menu-'+kind+r'-R[0-9]+\.json',p['name']) or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256']=='0'*64 or p['base']!='8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e' or not re.fullmatch(r'menu_nyx_[a-z0-9_]+',p['clip']) or not 0<p['size']<=1024*1024:raise ValueError('Invalid Nyx menu-only identity.')
+ return p
+def apply(src,dst,ael,nyx,nyxIdle,nyxIntro):
+ ael=validated_aeloria_pin(ael);nyx=validated_nyx_pin(nyx);nyxIdle=validated_nyx_menu_pin(nyxIdle,'Idle');nyxIntro=validated_nyx_menu_pin(nyxIntro,'Intro')
+ if nyxIdle['clip']==nyxIntro['clip'] or nyxIdle['sha256']==nyxIntro['sha256']:raise ValueError('Nyx idle and intro must be distinct exact pins.')
+ shutil.copytree(src,dst,dirs_exist_ok=True)
  aelPin={k:v for k,v in ael.items() if k!='revision'};nyxPin={k:v for k,v in nyx.items() if k!='revision'}
  for name in ('modeler.html','index.html'):
   p=dst/name;s=p.read_text()
@@ -37,8 +43,8 @@ def apply(src,dst,ael,nyx):
   s=one(s,mark.group(0),'const efGuardianPins=Object.freeze('+j(pins)+');')
   a=s.index('},loadMenuHeroIntro:');b=s.index('},beginMenuPreview',a);v=s[a:b]
   m=re.search(r'const pins=\{nyx:(\{[^\n]+?\}),aeloria:(\{[^\n]+?\})\};',v);assert m
-  v=one(v,m.group(0),'const pins={nyx:'+m.group(1)+',aeloria:'+j(AEL_INTRO)+'};')
-  v=one(v,"if(hero!=='nyx')throw Error('Unknown menu idle role.');\n  const pin={name:'Nyxen-R11-Shadowstep-Menu-Idle-R02.json',size:55203,sha256:'6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c'};","const pins={nyx:{name:'Nyxen-R11-Shadowstep-Menu-Idle-R02.json',size:55203,sha256:'6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c',base:'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e',clip:'menu_nyx_shadow_idle'},aeloria:"+j(AEL_IDLE)+"};\n  const pin=Object.hasOwn(pins,hero)?pins[hero]:null;if(!pin)throw Error('Unknown menu idle role.');")
+  v=one(v,m.group(0),'const pins={nyx:'+j(nyxIntro)+',aeloria:'+j(AEL_INTRO)+'};')
+  v=one(v,"if(hero!=='nyx')throw Error('Unknown menu idle role.');\n  const pin={name:'Nyxen-R11-Shadowstep-Menu-Idle-R02.json',size:55203,sha256:'6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c'};","const pins={nyx:"+j(nyxIdle)+",aeloria:"+j(AEL_IDLE)+"};\n  const pin=Object.hasOwn(pins,hero)?pins[hero]:null;if(!pin)throw Error('Unknown menu idle role.');")
   v=one(v,"d.hero==='nyx'&&d.baseSha256==='8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'&&d.clipId==='menu_nyx_shadow_idle'","d.hero===hero&&d.baseSha256===pin.base&&d.clipId===pin.clip")
   s=s[:a]+v+s[b:]
   a=s.index('loadGuardianCharacter:async(');b=s.index('},loadCollision:',a);v=s[a:b]
@@ -101,7 +107,7 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  a=s.index('function ef630CreateMenuVisual');b=s.index('function ef628',a+30);v=s[a:b]
  v=one(v,'const introCache=new Map(),idleCache=new Map(),invalidIdlePairs=new Set();','const introCache=new Map(),idleCache=new Map(),invalidIdlePairs=new Set(),invalidIntroPairs=new Set();')
  v=one(v,"return key==='nyx'&&menuIdleId?menuIdleId:baseIdleName(key);","return menuIdleId||baseIdleName(key);")
- v=one(v,"expected=idle?'menu_nyx_shadow_idle':key==='nyx'?'menu_nyx_shadowstep':'menu_dragon_regal_intro_r02'","expected=idle?(key==='nyx'?'menu_nyx_shadow_idle':'menu_dragon_ground_idle_r01'):key==='nyx'?'menu_nyx_shadowstep':'menu_dragon_ground_intro_r03'")
+ v=one(v,"expected=idle?'menu_nyx_shadow_idle':key==='nyx'?'menu_nyx_shadowstep':'menu_dragon_regal_intro_r02'","expected=idle?(key==='nyx'?"+j(nyxIdle['clip'])+":'menu_dragon_ground_idle_r01'):key==='nyx'?"+j(nyxIntro['clip'])+":'menu_dragon_ground_intro_r03'")
  v=one(v,"if(key!=='nyx'||invalidIdlePairs.has(key))return;","if(invalidIdlePairs.has(key)){if(key==='aeloria')throw Error('Grounded staff showcase idle unavailable.');return;}")
  v=one(v,"}catch(e){if(!signal.aborted&&id===serial)invalidIdlePairs.add(key);}\n }","}catch(e){if(!signal.aborted&&id===serial){invalidIdlePairs.add(key);if(key==='aeloria')throw Error('Grounded staff showcase idle unavailable. '+String(e?.message||e));}}\n }")
  v=one(v,"if(heroKey==='nyx'&&!menuIdleId){introPhase='fallback';return;}","if(!menuIdleId||invalidIntroPairs.has(heroKey)){introPhase='fallback';return;}")
@@ -123,6 +129,6 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  s=one(s,"efLanternreach.prepared?.variant!==selectedProfile.hero+'-'+map","efLanternreach.prepared?.variant!==starter.variant")
  p.write_text(s)
 def main():
- q=argparse.ArgumentParser();q.add_argument('source',type=Path);q.add_argument('output',type=Path);q.add_argument('--aeloria-pin',type=Path,required=True,help='Exact independently validated final starter descriptor; no provisional model accepted.');q.add_argument('--nyx-pin',type=Path,required=True,help='Exact reviewed starter descriptor; review build only until approved.');a=q.parse_args()
- apply(a.source,a.output,json.loads(a.aeloria_pin.read_text()),json.loads(a.nyx_pin.read_text()))
+ q=argparse.ArgumentParser();q.add_argument('source',type=Path);q.add_argument('output',type=Path);q.add_argument('--aeloria-pin',type=Path,required=True,help='Exact independently validated final starter descriptor; no provisional model accepted.');q.add_argument('--nyx-pin',type=Path,required=True,help='Exact reviewed starter descriptor; review build only until approved.');q.add_argument('--nyx-menu-idle',type=Path,required=True);q.add_argument('--nyx-menu-intro',type=Path,required=True);a=q.parse_args()
+ apply(a.source,a.output,json.loads(a.aeloria_pin.read_text()),json.loads(a.nyx_pin.read_text()),json.loads(a.nyx_menu_idle.read_text()),json.loads(a.nyx_menu_intro.read_text()))
 if __name__=='__main__':main()
