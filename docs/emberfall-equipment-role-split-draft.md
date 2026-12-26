@@ -1,12 +1,12 @@
 # Emberfall equipment-role split (draft scaffold, NOT a release)
 
-Baseline: exact sealed SE635. Preserve current menu environments, profile storage, legacy saved project v1–v15, editor starter cards, landscape/portrait controls. This source cannot be composed without the final independently approved Aeloria level-one native asset descriptor; no unverified fallback is permitted.
+Baseline: exact sealed SE635. Preserve current menu environments, profile storage, legacy saved project v1–v15, editor starter cards, landscape/portrait controls. This source review requires explicit immutable descriptors for all showcase and starter roles. It remains qaOnly and has no staging or deployment job; the held Nyx R03 gameplay starter may not launch until the final R04-R2 asset is approved.
 
 ## Identity and cache contract
 
-- `showcase-nyx`: exact R11 legendary look, existing corrected menu-only idle and intro R02.
+- `showcase-nyx`: independent R11-derived Showcase Visual R03 native, with corrected menu-only idle R03 and intro R03. All three must verify the new source base and compatible endpoints atomically before model materialization. Intro media is prefetched for compatibility; playback remains explicit-only and disabled for reduced motion. The original R11 pin remains an unchanged legacy gameplay/archive role.
 - `showcase-aeloria`: exact R35 legendary grounded-staff showcase, paired grounded idle R01 and intro R03 on the transient preview only. Required grounded idle must be verified; unavailable preview is explicit. An unavailable/mismatched intro leaves the verified grounded idle, not a side-carry idle.
-- `starter-nyx`: exact level-one Nyx R03 native; approved authored locomotion clips preserved.
+- `starter-nyx`: held review-only Nyx R03 descriptor until the user's requested wrist/grip R04-R2 correction and exact native proof are approved; approved authored locomotion clips remain.
 - `starter-aeloria`: final verified level-one native pin supplied after actual QA. No placeholder or implicit R34/R35 role is allowed.
 - Legacy roles `character`, `aeloria`, `guardian` and all existing saved references remain exact and available through existing editor/movement-test routes.
 - Only active menu showcase requests can use a role+SHA keyed in-memory cache. New Start Game releases that cache before any gameplay asset load; starter and legacy requests cannot read it. Wrong purpose, missing pin, authorization or checksum errors fail closed. No raw owner model bytes persist in local profile data.
@@ -25,4 +25,4 @@ v8–v15 remain reserved for already prepared independent civic/B13/B14 work; v2
 
 ## Scope and proof
 
-The source transform only patches the native provider, menu hero/paired preview animation, starter routing, new saved references, and existing exploration-only guard for the new variants. Actual world/sky/HUD, controls, and legacy paths unchanged. Current scaffold has passed source-anchor syntax and synthetic cache/reference fail-closed tests; no real Aeloria starter claim is made. Final release candidate must use immutable verified native assets and prove normal menu entry, both class showcase poses/animations, actual separate starter loads, existing profile compatibility, starter save/reopen, legacy save reopen, B11 and B09 routing, missing/mismatched pins preserving current editor state, no private ID/bytes in public source, and full resource cleanup in actual local Chromium. No deploy from scaffold.
+The source transform only patches the native provider, menu hero/paired preview animation, starter routing, new saved references, and existing exploration-only guard for the new variants. Actual world/sky/HUD, controls, and legacy paths unchanged. Current review has passed source-anchor syntax, synthetic cache/reference/atomic pair fail-closed tests, and source-only CI. Real Aeloria starter native and GLB have independent validation. Final release candidate must use immutable verified final Nyx starter and all showcase native assets and prove normal menu entry, both class showcase poses/animations, actual separate starter loads, existing profile compatibility, starter save/reopen, legacy save reopen, B11 and B09 routing, missing/mismatched pins preserving current editor state, no private ID/bytes in public source, and full resource cleanup in actual local Chromium. No deploy from scaffold.
