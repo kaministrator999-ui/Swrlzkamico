@@ -1649,6 +1649,7 @@ function ef630CreateMenuVisual(dialog){
  const mobile=matchMedia('(max-width: 700px), (any-pointer: coarse)');
  const home=get('ef630MainScene'),stage=get('ef630HeroScene'),message=get('ef630PreviewStatus'),label=get('ef630HeroLabel'),connect=get('ef630PreviewConnect');
  let gl=null,sc=null,cam=null,host=null,mode='',heroVisual=null,heroKey='',wanted='',wantedLabel='',ready=false,active=false,frame=0,raf=0,last=0,t=0,turn=0,observer=null,controller=null,debounce=0,serial=0,sceneObjects=null,lastReport=null,contextLost=false,cacheOpen=false;
+ let stageVisual=null,stagePending=null,stageController=null,stageAttempted=false,stageReport=null,stageRequests=0,stageCreated=0,stageDisposed=0,stageCancelled=0,stageMode='fallback';
  let created=0,disposed=0,heroCreated=0,heroDisposed=0,requests=0,cancelled=0,frameCount=0,lastStats={triangles:0,calls:0,geometries:0,textures:0},frameMs=0,frameCountSession=0;
  const mats=()=>({
   stone:new THREE.MeshStandardMaterial({color:0x424b63,roughness:.9}),
@@ -1677,8 +1678,43 @@ function ef630CreateMenuVisual(dialog){
   if(controller){controller.abort();controller=null;cancelled++}
   closeHero();
  }
+ function setStageMode(native){
+  stageMode=native?'native':'fallback';dialog.dataset.ef631Stage=stageMode;sceneObjects?.useNative?.(native);
+ }
+ function attachStage(){
+  if(!active||!sc||!stageVisual)return;
+  stageVisual.root.removeFromParent();sc.add(stageVisual.root);setStageMode(true);
+ }
+ function disposeStage(){
+  if(stageController){stageController.abort();stageController=null;stageCancelled++;}
+  for(const visual of new Set([stagePending,stageVisual].filter(Boolean))){visual.root.removeFromParent();visual.dispose();stageDisposed++;}
+  stagePending=null;stageVisual=null;stageReport=null;setStageMode(false);
+ }
+ async function requestStage(){
+  if(stageVisual){attachStage();return;}
+  if(stageAttempted||!active||!gl||!window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active)return;
+  stageAttempted=true;const c=new AbortController();stageController=c;stageRequests++;
+  let visual=null;
+  try{
+   let d=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuStage({signal:c.signal});
+   if(!active||stageController!==c||c.signal.aborted)return;
+   visual=efNativeActorVisual(THREE,d);d=null;stagePending=visual;stageCreated++;
+   // The pin has six prebounded source images; this budget retains the 768px
+   // source maximum, and the actual decoded bytes must remain under 12 MiB.
+   const r=await visual.loadTextures(64*1024*1024);
+   if(!active||stageController!==c||c.signal.aborted)return;
+   if(r.loaded!==6||r.failed||r.estimatedBytes>12*1024*1024)throw Error('Owner stage texture budget/validation failed');
+   stagePending=null;stageVisual=visual;stageReport=r;attachStage();draw(true);
+  }catch(e){
+   if(stagePending===visual&&visual){visual.root.removeFromParent();visual.dispose();stagePending=null;stageDisposed++;}
+   if(stageController===c)setStageMode(false);
+  }finally{if(stageController===c)stageController=null;}
+ }
  function disposeScene(){
   if(!sc)return;
+  // Keep the one native stage visual alive across title/select, detached from
+  // old scene traversal. It is disposed only on menu close/auth invalidation.
+  stageVisual?.root.removeFromParent();
   const geometry=new Set(),materials=new Set(),textures=new Set();
   sc.traverse(o=>{if(o.geometry)geometry.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);for(const v of Object.values(m.uniforms||{}))if(v?.value?.isTexture)textures.add(v.value)}});
   for(const g of geometry)g.dispose();for(const m of materials)m.dispose();for(const tx of textures)tx.dispose();
@@ -1688,7 +1724,7 @@ function ef630CreateMenuVisual(dialog){
   if(raf)cancelAnimationFrame(raf);raf=0;last=0;
  }
  function stopRenderer(){
-  stopDrawing();cancelLoad();disposeScene();observer?.disconnect();observer=null;
+  stopDrawing();cancelLoad();disposeStage();disposeScene();observer?.disconnect();observer=null;
   if(gl){gl.domElement.removeEventListener('webglcontextlost',lost);gl.dispose();gl.forceContextLoss?.();gl.domElement.remove();gl=null;disposed++;}
   host=null;mode='';contextLost=false;
  }
@@ -1702,7 +1738,7 @@ function ef630CreateMenuVisual(dialog){
   cacheOpen=false;
  }
  function lost(e){
-  e.preventDefault();contextLost=true;stopDrawing();cancelLoad();
+  e.preventDefault();contextLost=true;stopDrawing();cancelLoad();disposeStage();
   if(mode==='select')status('Live preview graphics are unavailable. You can still create a character and Start Game.',true);
   else dialog.dataset.ef630Graphics='fallback';
  }
@@ -1789,11 +1825,11 @@ function ef630CreateMenuVisual(dialog){
  }
  function sceneMain(){
   const s=new THREE.Scene();s.background=new THREE.Color(0x11192e);s.fog=new THREE.FogExp2(0x30354e,.026);
-  sky(s);const m=mats();const world=new THREE.Group();s.add(world);
+  sky(s);const m=mats();const world=new THREE.Group(),horizon=new THREE.Group();s.add(world,horizon);
   s.add(new THREE.HemisphereLight(0xb6c9f1,0x404055,2.0));light(s,0xffd299,2.25,[-5,9,5]);light(s,0x829cfe,1.6,[5,4,-6]);
   const moon=mesh(s,new THREE.SphereGeometry(1.1,20,12),new THREE.MeshBasicMaterial({color:0xf3dcb0}),-5.5,13,-25);
-  for(let i=0;i<12;i++)mountain(world,m,-29+i*5.4,-25-(i%3)*5,5+i%4,7+(i*7%11),i%2?0x28334c:0x202b43,i*.81);
-  for(let i=0;i<10;i++)mountain(world,m,-23+i*5,-16-(i%2)*4,3.1,4+(i*3%7),i%2?0x29364b:0x31384c,i*.47);
+  for(let i=0;i<12;i++)mountain(horizon,m,-29+i*5.4,-25-(i%3)*5,5+i%4,7+(i*7%11),i%2?0x28334c:0x202b43,i*.81);
+  for(let i=0;i<10;i++)mountain(horizon,m,-23+i*5,-16-(i%2)*4,3.1,4+(i*3%7),i%2?0x29364b:0x31384c,i*.47);
   const meadow=cyl(world,0,-.23,0,18,18,.43,m.moss,48);
   cyl(world,0,-.03,0,7.6,7.8,.28,m.dark,48);
   cyl(world,0,.14,0,7.25,7.25,.1,m.road,48);
@@ -1811,6 +1847,9 @@ function ef630CreateMenuVisual(dialog){
   const glowRing=ring(world,0,2.54,gateZ+.31,1.58,.026,m.glowBlue,false);
   const portalMat=new THREE.ShaderMaterial({uniforms:{time:{value:0}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec2 vUv;uniform float time;void main(){vec2 p=(vUv-.5)*2.;float r=length(p);float a=atan(p.y,p.x);float fil=sin(a*4.+r*18.-time*.85)*.5+.5;vec3 c=mix(vec3(.055,.075,.17),vec3(.32,.51,.79),smoothstep(.2,.9,r)*(.3+.7*fil));float rim=smoothstep(.78,.96,r);gl_FragColor=vec4(c+rim*vec3(.18,.23,.38),(1.-smoothstep(.93,1.,r))*.78);} ',transparent:true,depthWrite:false,side:THREE.DoubleSide});
   const portal=mesh(world,new THREE.CircleGeometry(1.56,48),portalMat,0,2.54,gateZ+.005);
+  const nativeFX=new THREE.Group();nativeFX.visible=false;s.add(nativeFX);
+  const nativePortalMat=portalMat.clone();nativePortalMat.fragmentShader=nativePortalMat.fragmentShader.replace('*.78','*.36');
+  mesh(nativeFX,new THREE.CircleGeometry(.94,48),nativePortalMat,0,2.23,-3.04);
   // Open arch supports and plinth read as physical stone, not a flat backdrop.
   for(const x of [-3.6,3.6])pillar(world,m,x,gateZ-.5,2.15);
   const flames=[];for(const [x,z] of [[-2.7,3.6],[2.7,3.6],[-3,-.6],[3,-.6],[-5.1,1],[5.1,1]])flames.push(lantern(world,m,x,z,1.8,1));
@@ -1823,9 +1862,10 @@ function ef630CreateMenuVisual(dialog){
   const runeRing=ring(floating,0,0,0,.58,.016,m.glowBlue,false);
   const embers=motes(world,0xffc481,60,6,41);
   const camera=new THREE.PerspectiveCamera(48,1,.08,100);
-  return {scene:s,camera,animate(seconds,still){const q=still?0:seconds;const portrait=host?.clientHeight>host?.clientWidth;
-    camera.position.set(6.7+Math.sin(q*.13)*.45,portrait?3.8:3.75,portrait?13.2:10.9);camera.lookAt(portrait?.1:-1.5,portrait?2.1:1.9,-1.15);
-    portalMat.uniforms.time.value=q;floating.rotation.y=q*.25;floating.position.y=4.85+Math.sin(q*.7)*.075;runeRing.rotation.z=q*.16;
+  return {scene:s,camera,useNative(native){world.visible=!native;nativeFX.visible=native;},animate(seconds,still){const q=still?0:seconds;const portrait=host?.clientHeight>host?.clientWidth;
+    if(nativeFX.visible){camera.fov=portrait?49:47;camera.position.set((portrait?.0:.55)+Math.sin(q*.13)*.18,2.25,portrait?6.4:6.1);camera.lookAt(portrait?0:-1.23,1.78,-.5);}
+    else{camera.fov=48;camera.position.set(6.7+Math.sin(q*.13)*.45,portrait?3.8:3.75,portrait?13.2:10.9);camera.lookAt(portrait?.1:-1.5,portrait?2.1:1.9,-1.15);}
+    camera.updateProjectionMatrix();nativePortalMat.uniforms.time.value=q;portalMat.uniforms.time.value=q;floating.rotation.y=q*.25;floating.position.y=4.85+Math.sin(q*.7)*.075;runeRing.rotation.z=q*.16;
     flames.forEach((o,i)=>o.scale.setScalar(1+Math.sin(q*1.5+i)*.12));drift(embers,q,still);
   }};
  }
@@ -1841,10 +1881,11 @@ function ef630CreateMenuVisual(dialog){
   for(let i=0;i<=12;i++)archBlock(world,m.stone,i*Math.PI/12,1.67,1.91,.34,0,2.62,-2.3);
   const embers=motes(world,0xdec09a,28,2.5,81);
   const camera=new THREE.PerspectiveCamera(38,1,.05,40);
-  return {scene:s,camera,heroMount,animate(seconds,still){
-    const a=.16+turn+(still?0:Math.sin(seconds*.20)*.09),portrait=host?.clientHeight>host?.clientWidth;
-    const radius=portrait?3.92:4.20;
-    camera.position.set(Math.sin(a)*radius,1.67,Math.cos(a)*radius);camera.lookAt(wanted==='aeloria'?-.16:0,1.23,0);
+  return {scene:s,camera,heroMount,useNative(native){world.visible=!native;heroMount.position.y=native?0:.23;},animate(seconds,still){
+    const native=!world.visible,portrait=host?.clientHeight>host?.clientWidth;
+    const a=(native?0:.16)+turn+(still?0:Math.sin(seconds*.20)*(native?.045:.09));
+    const radius=native?(portrait?5.20:5.40):(portrait?3.92:4.20);
+    camera.fov=native?38:38;camera.position.set(Math.sin(a)*radius,1.65,Math.cos(a)*radius);camera.lookAt(wanted==='aeloria'?-.16:0,native?1.52:1.23,native?-.38:0);camera.updateProjectionMatrix();
     drift(embers,seconds,still);
   }};
  }
@@ -1852,10 +1893,11 @@ function ef630CreateMenuVisual(dialog){
   cancelLoad();disposeScene();mode=which;t=0;last=0;turn=0;
   const target=which==='main'?home:stage;if(!ensureRenderer(target))return false;
   sceneObjects=which==='main'?sceneMain():sceneSelect();sc=sceneObjects.scene;cam=sceneObjects.camera;
-  resize();sceneObjects.animate(0,reduce.matches);return true;
+  resize();setStageMode(false);if(stageVisual)attachStage();sceneObjects.animate(0,reduce.matches);return true;
  }
  function draw(force=false,now=performance.now()){
   if(!active||!dialog.open||!gl||!sc||!cam||document.hidden||contextLost)return;
+  if((stageVisual||stagePending||stageController)&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true)disposeStage();
   if(ready&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true){cancelLoad();status('Connect your authorized Drive in Projects to preview this hero.',true);}
   const limit=mobile.matches?20:30;if(!force&&now-last<1000/limit)return;const dt=last?Math.min(.10,(now-last)/1000):0;last=now;
   if(!reduce.matches)t+=dt;
@@ -1869,12 +1911,12 @@ function ef630CreateMenuVisual(dialog){
  function startDrawing(){stopDrawing();draw(true);if(active&&dialog.open&&!document.hidden&&!reduce.matches&&gl&&sc&&!contextLost)raf=requestAnimationFrame(tick);}
  const paused=()=>{if(!active)return;if(document.hidden)stopDrawing();else startDrawing()};
  document.addEventListener('visibilitychange',paused);reduce.addEventListener?.('change',paused);
- window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{if(active&&mode==='select'){cancelLoad();status('Connect your authorized Drive in Projects to preview this hero.',true);draw(true)}});
+ window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{disposeStage();if(active&&mode==='select'){cancelLoad();status('Connect your authorized Drive in Projects to preview this hero.',true);}if(active)draw(true)});
  function show(which){
   if(!active)return;if(which===mode&&sc){startDrawing();return;}
   if(!installScene(which)){if(which==='select')status('Live preview graphics are unavailable. You can still create and play.',true);return;}
   if(which==='select'){label.textContent='Choose a character';status('Choose a hero to preview the actual model.');}
-  startDrawing();
+  startDrawing();void requestStage();
  }
  function select(key,description){
   if(!active||!dialog.open||mode!=='select'||!['nyx','aeloria'].includes(key))return;
@@ -1911,10 +1953,10 @@ function ef630CreateMenuVisual(dialog){
  function turnHero(delta){if(!active||mode!=='select')return;turn+=delta;draw(true)}
  get('ef630RotateLeft').onclick=()=>turnHero(-Math.PI/5);
  get('ef630RotateRight').onclick=()=>turnHero(Math.PI/5);
- function open(){active=true;cacheStart();frameCountSession=0;wanted='';wantedLabel='';}
+ function open(){active=true;cacheStart();stageAttempted=false;frameCountSession=0;wanted='';wantedLabel='';}
  function close({keepCache=false}={}){active=false;wanted='';wantedLabel='';stopRenderer();if(!keepCache)cacheEnd();}
- function resume(which,key,description){active=true;cacheStart();wanted='';show(which);if(which==='select')select(key,description)}
- return {open,show,select,close,resume,inspect:()=>({active,mode,context:!!gl,loop:!!raf,ready,hero:heroKey||null,wanted:wanted||null,clip:heroVisual?.inspectAnimation?.()||null,frames:frameCount,sessionFrames:frameCountSession,lastFrameMs:frameMs,render:lastStats,created,disposed,heroCreated,heroDisposed,requests,cancelled,loading:!!controller||!!debounce,textureReport:lastReport,cache:window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()||null})};
+ function resume(which,key,description){active=true;cacheStart();stageAttempted=false;wanted='';show(which);if(which==='select')select(key,description)}
+ return {open,show,select,close,resume,inspect:()=>({active,mode,context:!!gl,loop:!!raf,ready,hero:heroKey||null,wanted:wanted||null,clip:heroVisual?.inspectAnimation?.()||null,frames:frameCount,sessionFrames:frameCountSession,lastFrameMs:frameMs,render:lastStats,created,disposed,heroCreated,heroDisposed,requests,cancelled,loading:!!controller||!!debounce,textureReport:lastReport,stageAsset:{mode:stageMode,ready:!!stageVisual,loading:!!stageController,requests:stageRequests,created:stageCreated,disposed:stageDisposed,cancelled:stageCancelled,parts:stageVisual?51:0,triangles:stageVisual?33018:0,textureReport:stageReport},cache:window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()||null})};
 }
 
 (function ef628GameMenu(){
