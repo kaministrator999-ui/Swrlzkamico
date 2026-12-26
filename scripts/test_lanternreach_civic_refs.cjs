@@ -26,3 +26,16 @@ assert(Math.hypot(mover(collision,new P(0,0,0),5,0,npc,.55).x-3)>=1-1e-6);
 assert(Math.hypot(mover(collision,new P(0,0,0),5,0,npc).x-3)>=1.35-1e-6);
 assert(h.includes('id="ef627IncludeCivic" type="checkbox"'));assert(!h.includes('id="ef627IncludeCivic" type="checkbox" checked'));assert(h.includes('Rellan-Pike-R06-Civic-Idle.swyrl.json'));assert(h.includes('"size":19797187'));assert(e.includes('residentIdle?.advance(dt)'));assert(e.includes("s.lanternreach?.resident)return false;"));assert(e.includes('ef627CivicClose'));assert(fs.readFileSync(root+'/index.html').equals(Buffer.from(h)));
 console.log('PASS seven legacy pin sets exact, four strict civic pin sets, authored reference roles, movement capsule defaults and resident radius, optional selector');
+
+const node=()=>({hidden:true,textContent:'',focus(){this.focused=true;}});
+const nodes=Object.fromEntries(['ef627Talk','ef627Dialogue','ef627CivicHint','ef627Greeting','ef627Leave'].map(id=>[id,node()]));
+const classes=new Set(),hud={querySelector:s=>nodes[s.slice(1)],classList:{contains:k=>classes.has(k),toggle:(k,v)=>v?classes.add(k):classes.delete(k)}};
+let near=false,stickReset=0;const runtime={hud,down:new Set(['w']),resetStick:()=>stickReset++,session:{hero:{position:{x:0,y:0,z:150}},target:{},attackTarget:{},civicTalks:0,civicDialogue:false,lanternreach:{resident:true,residentApproach:()=>({near,anchor:[5.7,0,90],approachDistance:60}),placement:{greeting:'Fixture greeting'}}}};
+const context=vm.createContext({ef194:runtime,paused:false,renderer:{xr:{isPresenting:false}},Math});
+const civicUi=vm.runInContext(e.slice(e.indexOf('function ef627CivicRefresh(){'),e.indexOf('function ef194Update(dt){'))+'\n({refresh:ef627CivicRefresh,talk:ef627CivicTalk,close:ef627CivicClose})',context);
+civicUi.refresh();assert.equal(nodes.ef627Talk.hidden,true);assert.equal(nodes.ef627CivicHint.hidden,false);assert.equal(civicUi.talk(),false);assert.equal(runtime.session.civicTalks,0);
+near=true;civicUi.refresh();assert.equal(nodes.ef627Talk.hidden,false);assert.equal(nodes.ef627CivicHint.hidden,true);assert.equal(civicUi.talk(),true);assert.equal(runtime.session.civicTalks,1);assert.equal(runtime.session.target,null);assert.equal(runtime.session.attackTarget,null);assert.equal(runtime.down.size,0);assert.equal(stickReset,1);assert.equal(nodes.ef627Greeting.textContent,'Fixture greeting');assert.equal(nodes.ef627Dialogue.hidden,false);assert.equal(civicUi.close(),true);assert.equal(nodes.ef627Dialogue.hidden,true);
+assert.equal(civicUi.talk(),true);near=false;civicUi.refresh();assert.equal(runtime.session.civicDialogue,false);assert.equal(nodes.ef627Dialogue.hidden,true);assert.equal(nodes.ef627Talk.hidden,true);
+near=true;assert.equal(civicUi.talk(),true);context.paused=true;civicUi.refresh();assert.equal(runtime.session.civicDialogue,false);assert.equal(civicUi.talk(),false);context.paused=false;context.renderer.xr.isPresenting=true;civicUi.refresh();assert.equal(nodes.ef627Talk.hidden,true);assert.equal(civicUi.talk(),false);
+runtime.session=null;civicUi.refresh();assert.equal(nodes.ef627CivicHint.hidden,true);assert.equal(classes.size,0);
+console.log('PASS civic interaction state: out-of-range, open, movement target clearing, explicit close, walk-away, paused, XR and session cleanup');
