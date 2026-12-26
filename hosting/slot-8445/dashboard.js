@@ -85,7 +85,7 @@ loadOwnerControl();
     if (!model) return;
     const form = document.getElementById("tuningForm"), profiles = document.getElementById("tuningProfiles");
     const message = document.getElementById("tuningMessage"), history = document.getElementById("tuningHistory");
-    let catalog = [], selections = {}, epoch = 0, busy = false, actions = [];
+    let catalog = [], selections = {}, epoch = 0, busy = false, actions = [], factoryValues = {};
     const runtimeStatus=document.createElement("p"); message.after(runtimeStatus);
     const refreshStatus=document.createElement("button"); refreshStatus.type="button"; refreshStatus.textContent="Refresh runtime status"; runtimeStatus.after(refreshStatus);
     refreshStatus.addEventListener("click",()=>refresh(true));
@@ -106,7 +106,11 @@ loadOwnerControl();
     function controls() { baseline.disabled=busy||!profiles.value; const off=busy || !actions.includes(model.value==='coder'?'apply_tuning':'authorize_vision'); apply.disabled=off || !profiles.value; benchmark.disabled=busy || model.value!=='coder' || !actions.includes('benchmark') || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
     const fields = Array.from(form.querySelectorAll("input[name]"));
     function fill(settings) {
-      for (const input of fields) input.value = settings[input.name] ?? "";
+      for (const input of fields) {
+        input.disabled=model.value==="vision" && input.name==="ram_mib";
+        input.value = settings[input.name] ?? "";
+        input.placeholder = factoryValues[input.name] == null ? "Inherited / unknown" : String(factoryValues[input.name]);
+      }
     }
     async function refresh(preserve=false) {
       const current = ++epoch, selectedModel = model.value, selectedId=profiles.value;
@@ -117,15 +121,15 @@ loadOwnerControl();
         const status=await fetch("/api/control/status",{cache:"no-store"});
         const capabilities=status.ok?await status.json():{};
         if (current !== epoch) return;
-        catalog = data.configurations; selections = data.selections; actions=capabilities.actions||[];
+        catalog = data.configurations; selections = data.selections; actions=capabilities.actions||[]; factoryValues=data.runtime?.factory_values||{};
         profiles.replaceChildren(new Option("New profile",""));
         for (const item of catalog) {
-          const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind);
+          const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind==="high_memory"?"High Memory 3× (host capped)":kind==="factory"?"Factory":kind);
           profiles.add(new Option(item.id.slice(0,12) + (labels.length ? " · " + labels.join(", ") : ""),item.id));
         }
-        profiles.value = preserve && catalog.some(x=>x.id===selectedId)?selectedId:data.selections.staged || "";
+        profiles.value = preserve && catalog.some(x=>x.id===selectedId)?selectedId:data.selections.staged || data.selections.factory || "";
         if(!preserve) fill(catalog.find(x => x.id === profiles.value)?.settings || {});
-        runtimeStatus.textContent=selectedModel==="vision"?"Vision runtime: "+(data.runtime?.status||"unknown")+(data.runtime?.config_id?" · "+data.runtime.config_id.slice(0,12):""):"";
+        runtimeStatus.textContent=selectedModel==="vision"?"Vision runtime: "+(data.runtime?.status||"unknown")+(data.runtime?.config_id?" · "+data.runtime.config_id.slice(0,12):""):(data.runtime?.memory_target_mib ? "RAM experiment: "+data.runtime.memory_target_mib+" MiB (requested "+data.runtime.memory_requested_mib+" MiB)" : "3× profile requires a verified finite factory RAM limit.");
         history.replaceChildren();
         for (const run of data.history) {
           const line = document.createElement("p");
@@ -148,7 +152,7 @@ loadOwnerControl();
         controls();
       } catch (error) { if (current === epoch) message.textContent = error.message; }
     }
-    model.addEventListener("change", () => { catalog=[]; selections={}; actions=[]; runtimeStatus.textContent=""; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
+    model.addEventListener("change", () => { catalog=[]; selections={}; actions=[]; factoryValues={}; runtimeStatus.textContent=""; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
     profiles.addEventListener("change", () => {fill(catalog.find(x => x.id === profiles.value)?.settings || {}); controls();});
     async function activate(id, test=false) {
       if (busy || !id || (test && model.value!=="coder")) return;
@@ -174,7 +178,7 @@ loadOwnerControl();
     form.addEventListener("submit", async event => {
       event.preventDefault();
       const selectedModel=model.value, settings={};
-      for (const input of fields) if (input.value !== "") settings[input.name]=Number(input.value);
+      for (const input of fields) if (!input.disabled && input.value !== "") settings[input.name]=Number(input.value);
       const submit=form.querySelector('button[type="submit"]');
       submit.disabled=true;
       try {
