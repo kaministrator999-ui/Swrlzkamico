@@ -33,7 +33,7 @@ def restart_service():
 def healthy():
     from tuning_live import NoRedirect
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
-    deadline = time.monotonic()+60
+    deadline = time.monotonic()+600
     while time.monotonic()<deadline:
         try:
             with opener.open("http://127.0.0.1:16947/health",timeout=2) as response:
