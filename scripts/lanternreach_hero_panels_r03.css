@@ -120,3 +120,8 @@ html body:has(#ef638InventoryScreen:not([hidden])) #toast{visibility:hidden!impo
  #ef638InventoryScreen .ef638-rotate small{display:none}
  #ef638InventoryScreen .ef638-column{padding:8px 7px}
 }
+
+/* Long hand-slot labels stay fully readable at narrow landscape widths. */
+#ef638InventoryScreen .ef638-equip-slot:is([data-slot="weapon"],[data-slot="offhand"]) span{
+ font-size:8px;letter-spacing:-.15px;white-space:normal;overflow-wrap:normal;text-overflow:clip;overflow:visible;text-align:center;
+}

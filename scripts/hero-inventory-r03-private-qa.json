@@ -1,0 +1,96 @@
+{
+  "passed": true,
+  "sourceHashes": {
+    "modeler.html": "80427bf2fc86fd4269c46f1eaa6cebf74753aeefc13a3945e11b4b2c7dfc9af5",
+    "swrlz-engine-v11.552.js": "cbff78c6b723387d388a32b507d186f0f52c2c26d581b0fbf4358d9dea6e61bd"
+  },
+  "priorTestedSourceHashes": {
+    "modeler.html": "62d02765bda96b9f32bbbc4cedf1e7f9f3762a670be512b6ca814df169ce21c9",
+    "swrlz-engine-v11.552.js": "cbff78c6b723387d388a32b507d186f0f52c2c26d581b0fbf4358d9dea6e61bd"
+  },
+  "variant": "nyx-b14-starter",
+  "equipmentLoadout": "level-one-starter",
+  "textureGroups": 103,
+  "textureFailures": 0,
+  "collisionParts": 119,
+  "viewport": [
+    915,
+    412
+  ],
+  "layout": {
+    "screen": [
+      0,
+      0,
+      915,
+      412
+    ],
+    "left": [
+      10,
+      66,
+      223.75,
+      338
+    ],
+    "center": [
+      239.75,
+      66,
+      354.953125,
+      289
+    ],
+    "right": [
+      600.703125,
+      66,
+      304.296875,
+      338
+    ],
+    "grid": [
+      611.703125,
+      103.390625,
+      282.296875,
+      111.125
+    ],
+    "cell": [
+      611.703125,
+      103.390625,
+      25.515625,
+      25.515625
+    ]
+  },
+  "front": {
+    "active": true,
+    "angle": 0,
+    "frames": 4,
+    "viewport": [
+      354.953125,
+      289
+    ],
+    "error": null,
+    "borrowedNativeHero": true
+  },
+  "rotated": {
+    "active": true,
+    "angle": -0.9,
+    "frames": 42,
+    "viewport": [
+      354.953125,
+      289
+    ],
+    "error": null,
+    "borrowedNativeHero": true
+  },
+  "labels": [
+    {
+      "label": "Weapon",
+      "fullyVisible": true
+    },
+    {
+      "label": "Offhand",
+      "fullyVisible": true
+    }
+  ],
+  "cameraRestored": true,
+  "slotCount": 10,
+  "previewCells": 40,
+  "pageErrors": [],
+  "shaderErrors": [],
+  "scope": "Actual private local Chromium with exact B14 starter and collision, optional menu previews absent, actual native hero front and CDP touch rotation, reset and close. Owner-private screenshots. No physical device, XR, or live production proof. No item/gear mechanics."
+}
