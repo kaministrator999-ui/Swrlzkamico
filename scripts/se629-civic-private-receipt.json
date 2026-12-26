@@ -1,0 +1,229 @@
+{
+  "passed": true,
+  "scope": "Exact SE629 menu+sky+camera civic replay candidate; actual local Chromium menu and UI inputs, not live production or physical hardware. No full arrival-to-dispatch traversal.",
+  "assets": {
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "437db09bf90b64ed5a5c9fd4bf29a3e69c4f3479f858e54f8255072b984cca26",
+      "bytes": 10764119
+    },
+    "index.html": {
+      "sha256": "a8d44edbd96bca23fee6466240201fdcf0eb2e6e8d269fbb2e4d51d2d4610be0",
+      "bytes": 892952
+    },
+    "modeler.html": {
+      "sha256": "a8d44edbd96bca23fee6466240201fdcf0eb2e6e8d269fbb2e4d51d2d4610be0",
+      "bytes": 892952
+    }
+  },
+  "pin": {
+    "name": "Rellan-Pike-R06-Civic-Idle.swyrl.json",
+    "size": 19797187,
+    "sha256": "9e4d2fbb5e3866482ec628bdb2bed1f53daf402d74df63487b80e80e109ab5da",
+    "bones": 19,
+    "triangles": 67597,
+    "clips": 3
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "variant": "nyx-b11-civic",
+      "nativeSchema": "swyrl-lanternreach-assets-v10",
+      "nativeActorCount": 3,
+      "menuDirectStart": true,
+      "optIn": true,
+      "profileStorageUntouched": true,
+      "profileIdentityRetained": true,
+      "originalSpawn": [
+        0,
+        0,
+        150
+      ],
+      "residentPosition": [
+        6.73,
+        0.003,
+        89.52
+      ],
+      "qaOnlyTemporaryPlayerRelocation": [
+        3.7,
+        0,
+        90
+      ],
+      "realApproach": [
+        5.033190172547802,
+        0,
+        89.99999962081665
+      ],
+      "dialogueOpened": true,
+      "dismissed": true,
+      "reopenedDialogue": true,
+      "walkedAway": [
+        4.366595086273901,
+        0,
+        89.99999981040833
+      ],
+      "proximityAutoClose": true,
+      "menuReturn": true,
+      "originalNativeSaveReopened": true,
+      "restoredSpawn": [
+        0,
+        0,
+        150
+      ],
+      "textureGroups": 102,
+      "townDetailMaps": 2,
+      "residentTextureFailures": 0,
+      "collision": {
+        "parts": 119,
+        "cells": 860
+      },
+      "input": "touch-menu/joystick",
+      "viewport": [
+        412,
+        915
+      ],
+      "cameraFov": 42,
+      "cameraCenterNDC": [
+        0,
+        -1.8227802504701567e-15,
+        0.9954088686492067
+      ],
+      "skyCount": 1,
+      "skyRemovedOnStop": true,
+      "cameraInactiveOnStop": true,
+      "dialogueRect": {
+        "x": 145,
+        "y": 647.671875,
+        "width": 257,
+        "height": 245.328125
+      },
+      "talkRect": {
+        "x": 278.78125,
+        "y": 838.625,
+        "width": 119.21875,
+        "height": 54.375
+      },
+      "joystickRect": {
+        "x": 20,
+        "y": 781,
+        "width": 112,
+        "height": 112
+      },
+      "menuButtonRect": {
+        "x": 316,
+        "y": 10,
+        "width": 86,
+        "height": 48
+      },
+      "uiOverlap": false,
+      "assetReadCount": 8
+    },
+    "aeloria": {
+      "variant": "aeloria-b09-civic",
+      "nativeSchema": "swyrl-lanternreach-assets-v9",
+      "nativeActorCount": 3,
+      "menuDirectStart": true,
+      "optIn": true,
+      "profileStorageUntouched": true,
+      "profileIdentityRetained": true,
+      "originalSpawn": [
+        0,
+        0,
+        150
+      ],
+      "residentPosition": [
+        6.73,
+        0.003,
+        89.52
+      ],
+      "qaOnlyTemporaryPlayerRelocation": [
+        3.7,
+        0,
+        90
+      ],
+      "realApproach": [
+        4.498306596512043,
+        0,
+        90
+      ],
+      "dialogueOpened": true,
+      "dismissed": true,
+      "reopenedDialogue": true,
+      "walkedAway": [
+        4.4104512993544205,
+        0,
+        90
+      ],
+      "proximityAutoClose": true,
+      "menuReturn": true,
+      "originalNativeSaveReopened": true,
+      "restoredSpawn": [
+        0,
+        0,
+        150
+      ],
+      "textureGroups": 101,
+      "townDetailMaps": 2,
+      "residentTextureFailures": 0,
+      "collision": {
+        "parts": 119,
+        "cells": 860
+      },
+      "input": "desktop-menu/keyboard",
+      "viewport": [
+        1000,
+        760
+      ],
+      "cameraFov": 42,
+      "cameraCenterNDC": [
+        0,
+        0,
+        0.993990080897873
+      ],
+      "skyCount": 1,
+      "skyRemovedOnStop": true,
+      "cameraInactiveOnStop": true,
+      "dialogueRect": {
+        "x": 650,
+        "y": 527.453125,
+        "width": 340,
+        "height": 210.546875
+      },
+      "talkRect": {
+        "x": 866.78125,
+        "y": 683.625,
+        "width": 119.21875,
+        "height": 54.375
+      },
+      "joystickRect": {
+        "x": 20,
+        "y": 626,
+        "width": 112,
+        "height": 112
+      },
+      "menuButtonRect": {
+        "x": 904,
+        "y": 10,
+        "width": 86,
+        "height": 48
+      },
+      "uiOverlap": false,
+      "assetReadCount": 8
+    }
+  },
+  "qaTransport": "Synthetic authorized metadata/OAuth with exact owner-native asset bytes, no shared or published private asset bytes",
+  "visualNote": "Nyx is partially occluded by the authored Ward Dispatch Board from the specific test camera angle; dialogue/HUD are not occluded. No actor or camera change made for this visual observation.",
+  "notVerified": [
+    "physical mobile device or XR interaction",
+    "end-to-end arrival-to-dispatch-board walk",
+    "other map or visual menu/B13 composition"
+  ]
+}
