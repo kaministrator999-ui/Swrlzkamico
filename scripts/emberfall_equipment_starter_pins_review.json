@@ -1,13 +1,13 @@
 {
   "reviewOnly": true,
   "nyx": {
-    "name": "Nyxen-Level-One-Starter-R03.swyrl.json",
-    "size": 22518725,
-    "sha256": "c7bbbdb6f85c772a486679c883c50f49e1f4e7df8f9e3b4676fec4191a53d2e6",
+    "name": "Nyxen-Level-One-Starter-R05-R3-Candidate.json",
+    "size": 22644618,
+    "sha256": "f16f026dca53bb3229d8d4f9c07c2c516bebfbe15b1b030d950b14a4469788e2",
     "bones": 48,
     "triangles": 119448,
     "clips": 24,
-    "revision": "nyx-starter-r03"
+    "revision": "nyx-starter-r05-r3"
   },
   "aeloria": {
     "name": "Aeloria-Ashwayfarer-Starter-R01.swyrl.json",
@@ -19,8 +19,8 @@
     "revision": "aeloria-starter-r01"
   },
   "expectedRuntime": {
-    "js": "fdc336bba548acd6f92d49d8d6d81319439ad77113b267def047f52ad4c73d99",
-    "html": "68f2b804b348832969077dec13bbb806d54bdf642f155789d90fb34bb7f4e198"
+    "js": "ba3fe09b324ac75c863486671efbe26ea9211be9dee678d9f6b9fa17e8f636f0",
+    "html": "7e97e3943372b7ef4cb4d12992919e81d51d9a5373fd484b30c619843c958873"
   },
   "nyxMenuIdle": {
     "name": "Nyxen-R11-Shadowstep-Menu-Idle-R03.json",
