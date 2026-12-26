@@ -3,25 +3,25 @@
   "target": "/var/www/swrlz-engine",
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
+    "index.html": {
+      "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+      "bytes": 875943
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b",
+      "bytes": 10735744
+    },
+    "modeler.html": {
+      "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+      "bytes": 875943
+    },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
     },
-    "swrlz-engine-v11.552.js": {
-      "sha256": "7620b3b59e5d4f3c667733fb46d560f091afdc5a3c30733ebb85589208bfd1a6",
-      "bytes": 10732382
-    },
-    "modeler.html": {
-      "sha256": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
-      "bytes": 871612
-    },
     "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
       "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
       "bytes": 10091
-    },
-    "index.html": {
-      "sha256": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
-      "bytes": 871612
     }
   },
   "requiredStarterAssets": {
@@ -55,11 +55,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8600 s / 2.00 s",
+        "playbackTime": "0.8165 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
-          "swrlz-engine-v11.552.js": "7620b3b59e5d4f3c667733fb46d560f091afdc5a3c30733ebb85589208bfd1a6"
+          "modeler.html": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+          "swrlz-engine-v11.552.js": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -67,8 +67,8 @@
       }
     }
   },
-  "sourceCommit": "54404513a837ba2c0747d7274c1b8b3a948b40fa",
-  "browserRun": 51965960719,
+  "sourceCommit": "8894c45a82d227b34b6b1e7310245a33bc88a3ff",
+  "browserRun": 51968972275,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -84,11 +84,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8445 s / 2.00 s",
+        "playbackTime": "0.8600 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
-          "swrlz-engine-v11.552.js": "a3ae5bec48b544ab1b7544ce5ebe051676262d51f7b5490ba0f7bf71e2ca7208"
+          "modeler.html": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
+          "swrlz-engine-v11.552.js": "7620b3b59e5d4f3c667733fb46d560f091afdc5a3c30733ebb85589208bfd1a6"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -645,6 +645,237 @@
         "oldCards": 4,
         "modelsTabHidden": true,
         "disconnectedSafeFailure": true,
+        "errors": []
+      }
+    ]
+  },
+  "lanternreachRoofs": {
+    "revision": "SE626",
+    "requires": "SE625 exact previously staged overlay",
+    "baseline": {
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "7620b3b59e5d4f3c667733fb46d560f091afdc5a3c30733ebb85589208bfd1a6",
+        "bytes": 10732382
+      },
+      "modeler.html": {
+        "sha256": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
+        "bytes": 871612
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "index.html": {
+        "sha256": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
+        "bytes": 871612
+      }
+    },
+    "candidate": {
+      "index.html": {
+        "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+        "bytes": 875943
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b",
+        "bytes": 10735744
+      },
+      "modeler.html": {
+        "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+        "bytes": 875943
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      }
+    },
+    "scope": "Fresh roster defaults to B11 clay roofs R2, explicit B09 fallback. Solo Nyx R11 or Aeloria R34; v1-v5 unchanged; no combat/NPC addition.",
+    "pin": {
+      "name": "Act-I-Lanternreach-B11-Clay-Roofs-R2.zip",
+      "size": 37072319,
+      "sha256": "c7bee8172fc0a0c817fd06cf05448c681066ed286858d85d5498163a97c02a97",
+      "mapSize": 104239537,
+      "mapSha256": "aeedcd2c45312ff3ce5ba49c4dc416f80db6159889e4596438fa9a790ddad977",
+      "member": "Act-I-Lanternreach-B11.json",
+      "collisionHash": "990148b5a6d7fa4032b708196886f6264bf55028c890e3036ca26da9e4f25715"
+    },
+    "visualApproval": false,
+    "releaseMode": "browser-tested-stage-only",
+    "privateNativeQA": {
+      "passed": true,
+      "scope": "Exact local SE626 native Chromium served-hash verified. Real owner-authorized B11/B09 map and character bytes; fixture OAuth/metadata transport. No production/physical device claim. Keyboard Nyx and touch Aeloria B11 roster choices, native joystick, stop and fresh serialized ref reopening; explicit B09 fallback verified. No private records or IDs included.",
+      "assets": {
+        "swrlz-engine-v11.552.js": {
+          "sha256": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b",
+          "bytes": 10735744
+        },
+        "modeler.html": {
+          "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+          "bytes": 875943
+        },
+        "index.html": {
+          "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+          "bytes": 875943
+        },
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        },
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        }
+      },
+      "pin": {
+        "name": "Act-I-Lanternreach-B11-Clay-Roofs-R2.zip",
+        "size": 37072319,
+        "sha256": "c7bee8172fc0a0c817fd06cf05448c681066ed286858d85d5498163a97c02a97",
+        "mapSize": 104239537,
+        "mapSha256": "aeedcd2c45312ff3ce5ba49c4dc416f80db6159889e4596438fa9a790ddad977",
+        "member": "Act-I-Lanternreach-B11.json",
+        "collisionHash": "990148b5a6d7fa4032b708196886f6264bf55028c890e3036ca26da9e4f25715"
+      },
+      "pageErrors": [],
+      "shaderErrors": [],
+      "heroes": {
+        "nyx": {
+          "actorCount": 2,
+          "guardian": null,
+          "schema": "swyrl-lanternreach-assets-v6",
+          "variant": "nyx-b11",
+          "reopened": true,
+          "walk": "walk_armed_refined_r01",
+          "run": "run_armed_refined_r02",
+          "idle": "idle_armed_main_r02",
+          "stoppedClip": "idle_armed_main_r02",
+          "spawn": [
+            0,
+            0,
+            150
+          ],
+          "positionMoved": true,
+          "stoppedPosition": [
+            -0.2310821902491466,
+            0,
+            149.6999719759388
+          ],
+          "textureFailures": 0,
+          "townTextureGroups": 102,
+          "detailMaps": 2,
+          "townTextureBudgetBytes": 99614720,
+          "collisionParts": 119,
+          "collisionCells": 860,
+          "input": "keyboard"
+        },
+        "aeloria": {
+          "actorCount": 2,
+          "guardian": null,
+          "schema": "swyrl-lanternreach-assets-v7",
+          "variant": "aeloria-b11",
+          "reopened": true,
+          "walk": "walk_regal_staff",
+          "run": "run_regal_staff",
+          "idle": "idle_regal_main",
+          "stoppedClip": "idle_regal_main",
+          "spawn": [
+            0,
+            0,
+            150
+          ],
+          "positionMoved": true,
+          "stoppedPosition": [
+            -0.02288227772165727,
+            0,
+            149.97029055089254
+          ],
+          "textureFailures": 0,
+          "townTextureGroups": 102,
+          "detailMaps": 2,
+          "townTextureBudgetBytes": 99614720,
+          "collisionParts": 119,
+          "collisionCells": 860,
+          "input": "touch"
+        }
+      },
+      "fallback": {
+        "variant": "nyx-b09",
+        "schema": "swyrl-lanternreach-assets-v5",
+        "actorCount": 2,
+        "guardian": null,
+        "textureFailures": 0,
+        "townTextureGroups": 101,
+        "detailMaps": 2,
+        "collisionParts": 119,
+        "collisionCells": 860,
+        "spawn": [
+          0,
+          0,
+          150
+        ],
+        "choice": "explicit B09 radio then Nyx"
+      },
+      "privateAssetDownloads": 15
+    },
+    "publicRosterQA": [
+      {
+        "mobile": true,
+        "hashes": {
+          "modeler.html": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+          "swrlz-engine-v11.552.js": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b"
+        },
+        "buttonRects": [
+          {
+            "x": 32,
+            "y": 447.046875,
+            "width": 348,
+            "height": 89.984375
+          },
+          {
+            "x": 32,
+            "y": 546.03125,
+            "width": 348,
+            "height": 89.984375
+          }
+        ],
+        "oldCards": 4,
+        "modelsTabHidden": true,
+        "disconnectedSafeFailure": true,
+        "mapRevision": "B11",
+        "defaultB11": true,
+        "errors": []
+      },
+      {
+        "mobile": false,
+        "hashes": {
+          "modeler.html": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+          "swrlz-engine-v11.552.js": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b"
+        },
+        "buttonRects": [
+          {
+            "x": 146,
+            "y": 449.609375,
+            "width": 444.5,
+            "height": 89.984375
+          },
+          {
+            "x": 599.5,
+            "y": 449.609375,
+            "width": 444.5,
+            "height": 89.984375
+          }
+        ],
+        "oldCards": 4,
+        "modelsTabHidden": true,
+        "disconnectedSafeFailure": true,
+        "mapRevision": "B09",
+        "defaultB11": true,
         "errors": []
       }
     ]
