@@ -1,0 +1,35 @@
+name: §E SE622 Lanternreach Guardian source QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_guardian_candidate.py'
+      - 'scripts/test_lanternreach_guardian.cjs'
+      - 'projects/swrlz-forge-moba/runtime/emberfall_lanternreach_guardian.js'
+      - '.github/workflows/lanternreach-guardian-qa-se622.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate source and exact baseline in a non-deployable candidate
+        run: |
+          set -euo pipefail
+          if python -c "import json; m=json.load(open('.deploy/engine-runtime/payload/manifest.json')); assert m.get('animationCapacity',{}).get('revision')=='SE621' and not m.get('qaOnly')" ; then
+            python scripts/build_lanternreach_guardian_candidate.py --output "$RUNNER_TEMP/se622-candidate"
+          else
+            python scripts/ovh_animation_capacity_se621.py --output "$RUNNER_TEMP/se621-candidate"
+            python scripts/build_lanternreach_guardian_candidate.py --source "$RUNNER_TEMP/se621-candidate" --allow-qa-base --output "$RUNNER_TEMP/se622-candidate"
+          fi
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se622-candidate"
+          # Owner-only files and screenshots must never enter this public job.
+          # Private OAuth fixture verification takes place separately; this job cannot stage or deploy.
