@@ -6,7 +6,7 @@ on:
       - 'scripts/patch_emberfall_menu_visual.py'
       - 'scripts/build_emberfall_menu_visual_candidate.py'
       - 'scripts/test_emberfall_menu_visual_browser.cjs'
-      - 'scripts/test_emberfall_main_menu_browser.cjs'
+      - 'scripts/test_emberfall_main_menu_browser_se630.cjs'
       - 'scripts/test_emberfall_preview_stream.cjs'
       - 'scripts/se630-private-native-receipt.json'
       - '.github/workflows/ovh-se630-emberfall-animated-menu-qa.yml'
@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
-          node scripts/test_emberfall_main_menu_browser.cjs "$RUNNER_TEMP/se630-candidate" "$RUNNER_TEMP/se630-menu-qa"
+          node scripts/test_emberfall_main_menu_browser_se630.cjs "$RUNNER_TEMP/se630-candidate" "$RUNNER_TEMP/se630-menu-qa"
           node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se630-candidate" "$RUNNER_TEMP/se630-browser-qa" .deploy/engine-uv/payload/overlay
           node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/se630-candidate" "$RUNNER_TEMP/se630-chat-qa"
       - name: Require exact public browser receipts
@@ -164,7 +164,7 @@ jobs:
           set -euo pipefail
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/emberfall_menu_scene.js scripts/patch_emberfall_menu_visual.py scripts/build_emberfall_menu_visual_candidate.py scripts/test_emberfall_menu_visual_browser.cjs scripts/test_emberfall_preview_stream.cjs scripts/se630-private-native-receipt.json .github/workflows/ovh-se630-emberfall-animated-menu-qa.yml scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_emberfall_main_menu_browser.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/emberfall_menu_scene.js scripts/patch_emberfall_menu_visual.py scripts/build_emberfall_menu_visual_candidate.py scripts/test_emberfall_menu_visual_browser.cjs scripts/test_emberfall_preview_stream.cjs scripts/se630-private-native-receipt.json .github/workflows/ovh-se630-emberfall-animated-menu-qa.yml scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_emberfall_main_menu_browser_se630.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
           git checkout --detach origin/main
           python - <<'PY'
           import hashlib,json,os,shutil
