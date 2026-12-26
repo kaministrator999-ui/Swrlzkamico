@@ -1,0 +1,39 @@
+{
+  "scope": "Independent source checkpoint only; actual B14 private browser import and reopen pending",
+  "sourceSe633": {
+    "commit": "d1495202e52db064371ec9c28e098f8721766c87",
+    "js": "69c3b7557d0252090cf08ae8c041c3ffbeed632b2616d90582095c3f3493d811",
+    "html": "591262523d03e943bafef56b70e06bd0b11bec3bacc834d8b5b59d0e5d830d90"
+  },
+  "candidateSe633": {
+    "js": "ab451e468e5bcdb31ea16f2eada00fa5587cfb70a6cb53a8d81cf9720c888ea3",
+    "html": "d6534e391dd61968f0d167b2f4d6f5e1b1a4bbc7f2ee336e2e1e60a85ee38063"
+  },
+  "preSealSe635": {
+    "js": "6bb66bb2ef87638ca3c62b7484fd0a728e9999429a61176db5462e78d2581e18",
+    "html": "e0eaac4fcb5cde2fb926ee615d0e255525558ad8aa19eb88f657f72c3955675b",
+    "candidateJs": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349",
+    "candidateHtml": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139"
+  },
+  "staticPassed": true,
+  "privateVMArchiveExtractionPassed": true,
+  "nativeBrowserPassed": false,
+  "zip": {
+    "name": "Act-I-Lanternreach-B14-Cinderwood-Arrival-R03.zip",
+    "size": 39729863,
+    "sha256": "7959e60e653392e51be44bdf0a51d6aecf5e5f3dbc4e1a23e329390d2a9c6bd0",
+    "member": "Act-I-Lanternreach-B14-R03.json",
+    "memberSize": 108404194,
+    "memberSHA256": "97a450d9d3a79a1ef52f9341d09b9264c41d9408a12c22a5fb191225045efb81",
+    "parts": 1213,
+    "triangles": 880291,
+    "textureGroups": 103,
+    "visualSceneryParts": 13
+  },
+  "referenceSchemas": [
+    "swyrl-lanternreach-assets-v14",
+    "swyrl-lanternreach-assets-v15"
+  ],
+  "oldV1ThroughV7Exact": true,
+  "heldV8ThroughV13Absent": true
+}
