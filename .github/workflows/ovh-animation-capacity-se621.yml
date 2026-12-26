@@ -1,0 +1,125 @@
+name: §E SE621 animation capacity QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/ovh_animation_capacity_se621.py'
+      - 'scripts/test_animation_capacity_se621.cjs'
+      - 'scripts/test_animation_capacity_browser_se621.cjs'
+      - '.github/workflows/ovh-animation-capacity-se621.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'After successful QA, stage exact runtime on main for separate existing manual OVH promotion (does not deploy)'
+        required: true
+        default: false
+        type: boolean
+permissions: {}
+concurrency:
+  group: se621-animation-capacity-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build source-anchored review candidate, never modify deployed payload
+        run: |
+          set -euo pipefail
+          python scripts/ovh_animation_capacity_se621.py --output "$RUNNER_TEMP/se621-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se621-candidate"
+      - name: Install established Chromium test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify real native Project Library, 34 MiB fixture, last clip playback and original Starter Card
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se621-candidate" "$RUNNER_TEMP/se621-browser-qa" .deploy/engine-uv/payload/overlay
+      - name: Preserve browser evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se621-browser-qa
+          path: ${{ runner.temp }}/se621-browser-qa/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Preserve validated candidate bytes
+        uses: actions/upload-artifact@v4
+        with:
+          name: se621-review-candidate
+          path: ${{ runner.temp }}/se621-candidate/
+          retention-days: 14
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    # Same component scope as existing OVH release jobs; never invokes remote deploy.
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se621-browser-qa
+          path: se621-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se621-review-candidate
+          path: se621-candidate
+      - name: Stage only the exact validated payload with a fresh real Starter Card receipt
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/ovh_animation_capacity_se621.py scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs .github/workflows/ovh-animation-capacity-se621.yml
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se621-candidate')
+          dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text())
+          baseline=json.loads((dest/'manifest.json').read_text())
+          r=json.loads(Path('se621-browser-qa/receipt.json').read_text())
+          assert m['qaOnly'] and m['animationCapacity']['revision']=='SE621'
+          assert m['sealedSourceSha256']==baseline['sealedSourceSha256'] and m['requiredStarterAssets']==baseline['requiredStarterAssets']
+          assert set(m['assets'])==set(baseline['assets']) and all(m['animationCapacity']['baseline'][k]==baseline['assets'][k] for k in m['animationCapacity']['baseline'])
+          assert r['realStarterCard'] and r['errors']==[] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          m.pop('capturePlan',None)
+          m['animationCapacity'].update(releaseMode='browser-tested-stage-only',visualApproval=False)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE621 animation capacity for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE621_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo "No server deploy performed. Use the existing OVH restricted runtime promotion only after review."
