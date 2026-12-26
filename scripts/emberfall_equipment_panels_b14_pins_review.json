@@ -1,0 +1,52 @@
+{
+  "reviewOnly": true,
+  "nyx": {
+    "name": "R11-animation-candidate.json",
+    "size": 22661872,
+    "sha256": "bb22676f0ff9605b77bfd965e16b5ec8b3029f51586214eda7675185cbd80be4",
+    "bones": 48,
+    "triangles": 119448,
+    "clips": 24,
+    "revision": "nyx-starter-r11"
+  },
+  "aeloria": {
+    "name": "Aeloria-Ashwayfarer-Starter-R01.swyrl.json",
+    "size": 15063660,
+    "sha256": "b4f02df58f093cbd14e674d6dd54c2342d0b71ec0f15b99f815015a5e8ea7a9d",
+    "bones": 37,
+    "triangles": 117897,
+    "clips": 6,
+    "revision": "aeloria-starter-r01"
+  },
+  "nyxMenuIdle": {
+    "name": "Nyxen-R11-Shadowstep-Menu-Idle-R07.json",
+    "size": 55482,
+    "sha256": "a9f76802a15b0dd64b354f1001377edf4149e54107266d205b67f3b86d94efb0",
+    "base": "c573d5042fa12ca479cdde7eccfb569a451f6ab2a9cf714b8ca1e894a27cc6bc",
+    "clip": "menu_nyx_shadow_idle"
+  },
+  "nyxMenuIntro": {
+    "name": "Nyxen-R11-Shadowstep-Menu-Intro-R07.json",
+    "size": 169403,
+    "sha256": "1bf5290b910f8699a0a481ee2da5052eca945c586931ca767be0a426ade3c29b",
+    "base": "c573d5042fa12ca479cdde7eccfb569a451f6ab2a9cf714b8ca1e894a27cc6bc",
+    "clip": "menu_nyx_shadowstep"
+  },
+  "nyxShowcase": {
+    "name": "Nyxen-R11-Showcase-Visual-R07.swyrl.json",
+    "size": 17285774,
+    "sha256": "c573d5042fa12ca479cdde7eccfb569a451f6ab2a9cf714b8ca1e894a27cc6bc",
+    "bones": 48,
+    "triangles": 176275,
+    "clips": 24
+  },
+  "baseline": {
+    "revision": "SE636",
+    "js": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349",
+    "html": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139"
+  },
+  "heldRuntime": {
+    "js": "5624ef6f29affbe09abd26c4a172a18407c9d8dae4fa6cc554fad200a2e5d522",
+    "html": "8b99ab783a63ce3e43ee43e3a14cf38d540d9e2af61942904b3da78b38cc44a2"
+  }
+}
