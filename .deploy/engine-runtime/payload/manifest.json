@@ -4,24 +4,24 @@
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
     "index.html": {
-      "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
-      "bytes": 860113
+      "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+      "bytes": 867411
     },
-    "modeler.html": {
-      "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
-      "bytes": 860113
-    },
-    "swrlz-engine-v11.552.js": {
-      "sha256": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90",
-      "bytes": 10721684
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
     },
-    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
-      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
-      "bytes": 10091
+    "swrlz-engine-v11.552.js": {
+      "sha256": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034",
+      "bytes": 10727178
+    },
+    "modeler.html": {
+      "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+      "bytes": 867411
     }
   },
   "requiredStarterAssets": {
@@ -55,11 +55,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8632 s / 2.00 s",
+        "playbackTime": "0.8039 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
-          "swrlz-engine-v11.552.js": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90"
+          "modeler.html": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+          "swrlz-engine-v11.552.js": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -67,8 +67,8 @@
       }
     }
   },
-  "sourceCommit": "5069ca1ec9f0c9467295d40e73d5791627c9bda7",
-  "browserRun": 51916931219,
+  "sourceCommit": "3de64cffccd86f58b06340aacdeba7c7a2316ead",
+  "browserRun": 51921956678,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -84,11 +84,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8622 s / 2.00 s",
+        "playbackTime": "0.8632 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "61fa173f63fe4ff91a318ffa9404f52e17e384f64ea7e11fe84f6d41ca721cb9",
-          "swrlz-engine-v11.552.js": "efc1254142e10add964dbaec61dea44d286e584b93dfd345d6a93a3d9265eb4c"
+          "modeler.html": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+          "swrlz-engine-v11.552.js": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -238,5 +238,71 @@
     },
     "visualApproval": false,
     "releaseMode": "browser-tested-stage-only"
+  },
+  "lanternreachB09": {
+    "revision": "SE623",
+    "requires": "SE622 exact previously staged overlay",
+    "mapPin": {
+      "name": "Act-I-Lanternreach-B09-Southgate-Materials-R2.zip",
+      "size": 35992768,
+      "sha256": "0afb866f80c3e328f620472be0632f9d77799e23a64119ca49eb100de853dd95",
+      "mapSize": 102905552,
+      "mapSha256": "b920a741a19abaf2702d5bad664b5cc0da8da94d3d8006c91b6ad2cc28e234d9",
+      "member": "Act-I-Lanternreach-B09.json"
+    },
+    "baseline": {
+      "index.html": {
+        "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+        "bytes": 860113
+      },
+      "modeler.html": {
+        "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+        "bytes": 860113
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90",
+        "bytes": 10721684
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      }
+    },
+    "candidate": {
+      "index.html": {
+        "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+        "bytes": 867411
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034",
+        "bytes": 10727178
+      },
+      "modeler.html": {
+        "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+        "bytes": 867411
+      }
+    },
+    "textureBudgetMiB": 96,
+    "visualApproval": false,
+    "wyvelPresentation": true,
+    "scope": "additive B09 materials and playable-character preview, plus \u00a7wyvel presentation",
+    "releaseMode": "browser-tested-stage-only",
+    "wyvelQA": {
+      "realEntry": true,
+      "errors": [],
+      "drag": true
+    }
   }
 }
