@@ -78,3 +78,115 @@ el('controlRestart').addEventListener('click',async()=>{
 document.querySelectorAll('[data-nav="workload"]').forEach(a=>a.addEventListener('click',loadOwnerControl));
 loadOwnerControl();
 
+
+;(() => {
+  const init = () => {
+    const model = document.getElementById("tuningModel");
+    if (!model) return;
+    const form = document.getElementById("tuningForm"), profiles = document.getElementById("tuningProfiles");
+    const message = document.getElementById("tuningMessage"), history = document.getElementById("tuningHistory");
+    let catalog = [], selections = {}, epoch = 0, busy = false, actions = [];
+    const runtimeStatus=document.createElement("p"); message.after(runtimeStatus);
+    const refreshStatus=document.createElement("button"); refreshStatus.type="button"; refreshStatus.textContent="Refresh runtime status"; runtimeStatus.after(refreshStatus);
+    refreshStatus.addEventListener("click",()=>refresh(true));
+    const apply = document.getElementById('tuningApply'), factory = document.getElementById('tuningFactory'), rollback = document.getElementById('tuningRollback');
+    const benchmark=document.getElementById('tuningBenchmark');
+    const baseline=document.createElement("button");
+    baseline.type="button";baseline.textContent="Set comparison baseline";baseline.disabled=true;
+    benchmark.after(baseline);
+    baseline.addEventListener("click",async()=>{
+      if(busy||!profiles.value)return;
+      busy=true;controls();
+      try{
+        const r=await fetch("/api/tuning/"+model.value+"/baseline",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({config_id:profiles.value})});
+        if(!r.ok)throw Error("Baseline selection failed");
+        await refresh();message.textContent="Comparison baseline saved.";
+      }catch(e){message.textContent=e.message;}finally{busy=false;controls();}
+    });
+    function controls() { baseline.disabled=busy||!profiles.value; const off=busy || !actions.includes(model.value==='coder'?'apply_tuning':'authorize_vision'); apply.disabled=off || !profiles.value; benchmark.disabled=busy || model.value!=='coder' || !actions.includes('benchmark') || !profiles.value; factory.disabled=off || !selections.factory; rollback.disabled=off || !selections.previous; }
+    const fields = Array.from(form.querySelectorAll("input[name]"));
+    function fill(settings) {
+      for (const input of fields) input.value = settings[input.name] ?? "";
+    }
+    async function refresh(preserve=false) {
+      const current = ++epoch, selectedModel = model.value, selectedId=profiles.value;
+      try {
+        const response = await fetch("/api/tuning/" + selectedModel, {cache:"no-store"});
+        if (!response.ok) throw Error("Catalog unavailable");
+        const data = await response.json();
+        const status=await fetch("/api/control/status",{cache:"no-store"});
+        const capabilities=status.ok?await status.json():{};
+        if (current !== epoch) return;
+        catalog = data.configurations; selections = data.selections; actions=capabilities.actions||[];
+        profiles.replaceChildren(new Option("New profile",""));
+        for (const item of catalog) {
+          const labels = Object.entries(data.selections).filter(([,id]) => id === item.id).map(([kind]) => kind);
+          profiles.add(new Option(item.id.slice(0,12) + (labels.length ? " · " + labels.join(", ") : ""),item.id));
+        }
+        profiles.value = preserve && catalog.some(x=>x.id===selectedId)?selectedId:data.selections.staged || "";
+        if(!preserve) fill(catalog.find(x => x.id === profiles.value)?.settings || {});
+        runtimeStatus.textContent=selectedModel==="vision"?"Vision runtime: "+(data.runtime?.status||"unknown")+(data.runtime?.config_id?" · "+data.runtime.config_id.slice(0,12):""):"";
+        history.replaceChildren();
+        for (const run of data.history) {
+          const line = document.createElement("p");
+          const speed = run.metrics.generation_tokens_per_second;
+          const prefill = run.metrics.prompt_tokens_per_second;
+          line.textContent = new Date(run.created*1000).toLocaleString() + " · " + run.config_id.slice(0,12) + " · " + run.status + " · generation " + (speed == null ? "—" : speed.toFixed(2)) + " tok/s · prompt " + (prefill == null ? "—" : prefill.toFixed(2)) + " tok/s";
+          const m=run.metrics; line.textContent += " · RAM "+(m.max_sampled_ram_used_bytes==null?"—":(m.max_sampled_ram_used_bytes/1073741824).toFixed(2)+" GiB")+" · swap "+(m.max_sampled_swap_used_bytes==null?"—":(m.max_sampled_swap_used_bytes/1073741824).toFixed(2)+" GiB"); history.append(line);
+        }
+        if (!data.history.length) history.textContent = "No benchmark results yet.";
+        const latest=new Map();
+        for(const run of data.history) if(run.status==="completed" && !latest.has(run.config_id)) latest.set(run.config_id,run);
+        const comparison=document.createElement("table");
+        const headings=comparison.insertRow();
+        for(const name of ["Profile","Generation tok/s","Prompt tok/s","Peak host swap GiB","Generation vs baseline"]) headings.insertCell().textContent=name;
+        for(const run of latest.values()){
+          const row=comparison.insertRow(), m=run.metrics, b=latest.get(selections.baseline); const speed=b?.suite===run.suite?b.metrics.generation_tokens_per_second:null;
+          for(const value of [run.config_id.slice(0,12),m.generation_tokens_per_second?.toFixed(2),m.prompt_tokens_per_second?.toFixed(2),m.max_sampled_swap_used_bytes==null?null:(m.max_sampled_swap_used_bytes/1073741824).toFixed(2),speed>0&&m.generation_tokens_per_second!=null?((m.generation_tokens_per_second/speed-1)*100).toFixed(1)+"%":null]) row.insertCell().textContent=value??"—";
+        }
+        if(latest.size) history.prepend(comparison);
+        controls();
+      } catch (error) { if (current === epoch) message.textContent = error.message; }
+    }
+    model.addEventListener("change", () => { catalog=[]; selections={}; actions=[]; runtimeStatus.textContent=""; profiles.replaceChildren(new Option("New profile","")); fill({}); controls(); refresh(); });
+    profiles.addEventListener("change", () => {fill(catalog.find(x => x.id === profiles.value)?.settings || {}); controls();});
+    async function activate(id, test=false) {
+      if (busy || !id || (test && model.value!=="coder")) return;
+      const selectedModel=model.value;
+      const token=document.getElementById("controlToken").value;
+      if (!token) {message.textContent="Enter the owner control token above.";return;}
+      if (!window.confirm((test?"Benchmark running configuration ":"Apply and restart configuration ")+id.slice(0,12)+"?")) return;
+      busy=true; controls(); message.textContent=test?"Running protected benchmark…":"Requesting protected restart…";
+      try {
+        const response=await fetch("/api/tuning/"+selectedModel+"/"+(test?"benchmark":"apply"),{method:"POST",headers:{"Content-Type":"application/json","X-SWRLZ-Control-Token":token},body:JSON.stringify({config_id:id})});
+        const result=await response.json();
+        if (!response.ok || !result.ok) throw Error(result.error || "Application failed");
+        message.textContent=test?"Benchmark recorded.":result.status==="queued"?"Vision configuration queued; scheduler will apply when idle.":"Broker confirmed application.";
+        await refresh();
+      } catch(error) {message.textContent=error.message;}
+      finally {busy=false;document.getElementById("controlToken").value="";controls();}
+    }
+    apply.addEventListener("click",()=>activate(profiles.value));
+    benchmark.addEventListener("click",()=>activate(profiles.value,true));
+    factory.addEventListener("click",()=>activate(selections.factory));
+    rollback.addEventListener("click",()=>activate(selections.previous));
+    document.getElementById("tuningClear").addEventListener("click", () => { profiles.value=""; fill({}); controls(); });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const selectedModel=model.value, settings={};
+      for (const input of fields) if (input.value !== "") settings[input.name]=Number(input.value);
+      const submit=form.querySelector('button[type="submit"]');
+      submit.disabled=true;
+      try {
+        const response=await fetch("/api/tuning/"+selectedModel,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({settings})});
+        const result=await response.json();
+        if (!response.ok || !result.ok) throw Error(result.error || "Save failed");
+        message.textContent="Profile staged. Live inference unchanged.";
+        if (model.value===selectedModel) await refresh();
+      } catch(error) { message.textContent=error.message; }
+      finally { submit.disabled=false; }
+    });
+    refresh();
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded",init); else init();
+})();

@@ -8,8 +8,10 @@ UNIT = "swrlz-inference.service"
 SOCKET = "/run/swrlz-owner-control/restart.sock"
 MAX_MESSAGE = 4096
 
-def exchange(operation, token="", timeout=3):
-    request = json.dumps({"operation": operation, "token": token}).encode()+b"\n"
+def exchange(operation, token="", timeout=3, settings=None):
+    payload = {"operation": operation, "token": token}
+    if settings is not None: payload["settings"] = settings
+    request = json.dumps(payload).encode()+b"\n"
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(timeout)
         sock.connect(SOCKET)
@@ -34,7 +36,7 @@ def status():
         result["state"]["ActiveState"] = p.stdout.strip().partition("=")[2] or "unknown"
         code, body = exchange("status")
         if code == 200 and body.get("configured") is True:
-            result.update(configured=True,actions=["restart"])
+            result.update(configured=True,actions=["restart"] + (["apply_tuning"] if body.get("tuning") is True else []) + (["benchmark"] if body.get("benchmark") is True else []) + (["authorize_vision"] if body.get("vision") is True else []))
     except (OSError, ValueError, subprocess.SubprocessError):
         pass
     return result
@@ -46,3 +48,28 @@ def restart_owner(token):
         return exchange("restart",token,timeout=190)
     except (OSError, ValueError):
         return 503,{"ok":False,"error":"Restart not verified; broker unavailable or still processing. Check service status before retrying."}
+
+def apply_owner(token, settings):
+    if not isinstance(token,str) or not 32 <= len(token) <= 512 or not token.isascii():
+        return 403,{"ok":False,"error":"Owner authorization rejected"}
+    try:
+        return exchange("apply_tuning",token,timeout=400,settings=settings)
+    except (OSError,ValueError):
+        return 503,{"ok":False,"error":"Application not verified; check service status before retrying."}
+
+def benchmark_owner(token, settings):
+    if not isinstance(token,str) or not 32 <= len(token) <= 512 or not token.isascii():
+        return 403,{"ok":False,"error":"Owner authorization rejected"}
+    try:
+        return exchange("benchmark",token,timeout=600,settings=settings)
+    except (OSError,ValueError):
+        return 503,{"ok":False,"error":"Benchmark not verified"}
+
+
+def authorize_vision(token):
+    if not isinstance(token,str) or not 32<=len(token)<=512 or not token.isascii():
+        return 403,{"ok":False,"error":"Owner authorization rejected"}
+    try:
+        return exchange("authorize_vision",token)
+    except (OSError,ValueError):
+        return 503,{"ok":False,"error":"Vision authorization unavailable"}

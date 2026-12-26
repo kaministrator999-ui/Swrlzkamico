@@ -200,30 +200,44 @@ def failure(code, message):
 
 class Broker:
     def __init__(self, token, uid, lock=LOCK, activity=idle_metrics, get_state=state, run_restart=restart,
-                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None):
+                 *, vision_lock=VISION_LOCK, deploy_lock=DEPLOY_LOCK, deploy_uid=0, deploy_gid=None, apply_tuning=None, benchmark=None, vision_authorize=False):
         self.token,self.uid,self.lock = token,uid,lock
         self.activity,self.get_state,self.run_restart = activity,get_state,run_restart
         self.vision_lock,self.deploy_lock = vision_lock,deploy_lock
         self.deploy_uid,self.deploy_gid = deploy_uid,deploy_gid
+        self.apply_tuning = apply_tuning
+        self.benchmark = benchmark
+        self.vision_authorize = vision_authorize
         self.guard = threading.Lock()
         self.last_attempt = None
 
     def handle(self, peer_uid, request):
         if peer_uid != self.uid:
             return failure(403,"Peer authorization rejected")
-        if not isinstance(request,dict) or set(request)!={"operation","token"}:
+        if not isinstance(request,dict) or set(request) not in ({"operation","token"},{"operation","token","settings"}):
             return failure(400,"Invalid request")
         operation,token = request["operation"],request["token"]
-        if operation == "status" and token == "":
-            return 200,{"configured":True}
-        if operation != "restart":
+        if operation == "status" and token == "" and set(request)=={"operation","token"}:
+            return 200,{"configured":True,"tuning":self.apply_tuning is not None,"benchmark":self.benchmark is not None,"vision":self.vision_authorize}
+        if operation == "apply_tuning":
+            if self.apply_tuning is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
+                return failure(400,"Tuning unavailable or invalid request")
+        elif operation == "benchmark":
+            if self.benchmark is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
+                return failure(400,"Benchmark unavailable or invalid request")
+        elif operation == "authorize_vision":
+            if not self.vision_authorize or set(request)!={"operation","token"}:
+                return failure(400,"Vision tuning unavailable")
+        elif operation != "restart" or set(request)!={"operation","token"}:
             return failure(400,"Unsupported operation")
         if not isinstance(token,str) or not token.isascii() or len(token)>512 or not hmac.compare_digest(token.encode(),self.token):
             return failure(403,"Owner authorization rejected")
+        if operation == "authorize_vision":
+            return 200,{"ok":True}
         if not self.guard.acquire(blocking=False):
             return failure(409,"Restart operation already in progress")
         try:
-            if self.last_attempt is not None and time.monotonic()-self.last_attempt < MIN_INTERVAL:
+            if operation != "benchmark" and self.last_attempt is not None and time.monotonic()-self.last_attempt < MIN_INTERVAL:
                 return failure(429,"Restart cooldown active")
             with ExitStack() as stack:
                 leases = []
@@ -250,13 +264,22 @@ class Broker:
                     a,b=os.fstat(fd),os.stat(path,follow_symlinks=False)
                     if (a.st_dev,a.st_ino)!=(b.st_dev,b.st_ino):
                         return failure(409,"Inference lease changed")
+                if operation == "benchmark":
+                    try:
+                        result=self.benchmark(request["settings"])
+                        return 200,{"ok":True,"benchmark":result}
+                    except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                        return failure(502,"Benchmark failed")
                 self.last_attempt=time.monotonic()
                 print("owner restart requested; idle guards passed",flush=True)
                 try:
-                    self.run_restart()
+                    if operation == "apply_tuning":
+                        self.apply_tuning(request["settings"])
+                    else:
+                        self.run_restart()
                     if self.get_state().get("ActiveState")!="active":
                         return failure(502,"Restart completed but service is not active")
-                except (OSError,subprocess.SubprocessError,ValueError):
+                except (OSError,subprocess.SubprocessError,ValueError,RuntimeError):
                     print("owner restart failed",flush=True)
                     return failure(502,"Restart failed; verify service state")
                 finally:
@@ -318,8 +341,24 @@ def main():
         raise ValueError("Unsafe socket directory")
     os.umask(0o077)
     Path(SOCKET).unlink(missing_ok=True)
+    callback=None
+    benchmark_callback=None
+    if os.environ.get("SWRLZ_ENABLE_CODER_TUNING")=="1":
+        import sys
+        module_dir=Path("/usr/local/libexec/swrlz-tuning")
+        info=module_dir.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+            raise RuntimeError("Untrusted tuning module directory")
+        for name in ("tuning_owner","tuning_systemd","tuning_transaction","tuning_runtime","tuning_store","tuning_benchmark","tuning_live","tuning_resources"):
+            info=(module_dir/(name+".py")).lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:
+                raise RuntimeError("Untrusted tuning module")
+        sys.path.insert(0,str(module_dir))
+        from tuning_owner import apply_coder, benchmark_coder
+        benchmark_callback=benchmark_coder
+        callback=apply_coder
     with Server(SOCKET,Handler) as server:
-        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid)
+        server.broker=Broker(token,uid,deploy_gid=grp.getgrnam("swrlz-deploy").gr_gid,apply_tuning=callback,benchmark=benchmark_callback,vision_authorize=False)
         os.chown(SOCKET,0,gid)
         os.chmod(SOCKET,0o660)
         signal.signal(signal.SIGTERM,lambda *_:threading.Thread(target=server.shutdown,daemon=True).start())
