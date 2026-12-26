@@ -170,15 +170,25 @@ window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
  }),
  textureStatus:()=>{
    const expected=(model()?.parts||[]).filter(p=>!!p.uvPaintPNG);
+   // The streaming loader allocates a white 1px GPU map before decode.
+   // A WebGL allocation alone therefore cannot serve as a paint receipt.
+   const queue=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect?.();
+   const settled=!queue||(!queue.queued&&!queue.decoding&&!queue.failed&&queue.ready>0&&queue.ready===queue.groups);
    let activeUploaded=0,failed=0;
    for(const p of expected){
      const mesh=modelRoot2?.children.find(o=>o.isMesh&&o.userData?.atelierId===p.id);
      const mats=Array.isArray(mesh?.material)?mesh.material:[mesh?.material];
      const maps=mats.map(m=>m?.map).filter(t=>t?.isTexture);
      if(!mesh||!maps.length){failed++;continue;}
-     if(maps.every(t=>t.image&&t.image.width>0&&t.image.height>0&&renderer2?.properties?.get(t)?.__webglTexture))activeUploaded++;
+     if(maps.every(t=>{
+       const img=t.image;
+       if(!img||!img.width||!img.height)return false;
+       if(img.width===1&&img.height===1&&!(p.uvPaintSourceW===1&&p.uvPaintSourceH===1))return false;
+       const props=renderer2?.properties?.get(t);
+       return !!props?.__webglTexture&&props.__version===t.version;
+     }))activeUploaded++;
    }
-   return {activeGroups:expected.length,activeUploaded,failed};
+   return {activeGroups:expected.length,activeUploaded,failed,settled};
  }
 });
 """
@@ -391,17 +401,17 @@ def render(doc,stats):
                   const timeout=setTimeout(()=>{
                     cancelAnimationFrame(frame);
                     reject(Error("Native texture upload did not stabilize"));
-                  },30000);
+                  },45000);
                   const check=()=>{
                     const q=window.SWRLZ_NATIVE_CAPTURE_PROBE?.textureStatus?.();
-                    const ready=q&&q.activeGroups===count&&q.activeUploaded===count&&q.failed===0;
+                    const ready=q&&q.settled&&q.activeGroups===count&&q.activeUploaded===count&&q.failed===0;
                     consecutive=ready?consecutive+1:0;
                     if(consecutive>=2){clearTimeout(timeout);resolve(q);return;}
                     frame=requestAnimationFrame(check);
                   };
                   frame=requestAnimationFrame(check);
                 })""",texture_count)
-                require(q["activeUploaded"]==q["activeGroups"]==texture_count and q["failed"]==0,"Native texture upload receipt incomplete")
+                require(q["activeUploaded"]==q["activeGroups"]==texture_count and q["failed"]==0 and q["settled"],"Native texture upload receipt incomplete")
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"
