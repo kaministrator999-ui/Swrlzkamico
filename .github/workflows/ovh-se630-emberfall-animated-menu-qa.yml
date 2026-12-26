@@ -6,6 +6,7 @@ on:
       - 'scripts/patch_emberfall_menu_visual.py'
       - 'scripts/build_emberfall_menu_visual_candidate.py'
       - 'scripts/test_emberfall_menu_visual_browser.cjs'
+      - 'scripts/test_emberfall_main_menu_browser.cjs'
       - 'scripts/test_emberfall_preview_stream.cjs'
       - 'scripts/se630-private-native-receipt.json'
       - '.github/workflows/ovh-se630-emberfall-animated-menu-qa.yml'
