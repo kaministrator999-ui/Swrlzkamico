@@ -1,0 +1,177 @@
+{
+  "passed": true,
+  "assets": {
+    "swrlz-engine-v11.552.js": {
+      "sha256": "1a34617c61b64392b8a0df003a7fc41a07db7659be1f7d853ca22b2c909b733f",
+      "bytes": 10788898
+    },
+    "modeler.html": {
+      "sha256": "7a21f0cd7beb2dad28a1047c6ca0eb44cc021dec54f6eeed42929f1439d62734",
+      "bytes": 905522
+    },
+    "index.html": {
+      "sha256": "7a21f0cd7beb2dad28a1047c6ca0eb44cc021dec54f6eeed42929f1439d62734",
+      "bytes": 905522
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "previewNyx": true,
+      "previewAeloria": true,
+      "nativeIdleVerified": true,
+      "editorUntouched": true,
+      "oneDownloadEach": true,
+      "gameStartReusedHeroBytes": true,
+      "positionMoved": true,
+      "previewCacheBytes": 48132054,
+      "cacheCleared": true,
+      "allPreviewVisualsDisposed": true,
+      "noOrphanFrames": true,
+      "returnToSelect": true,
+      "cancelledPreviewOnClose": true,
+      "rendererCreated": 2,
+      "rendererDisposed": 2,
+      "previewNyxTriangles": 195285,
+      "previewAeloriaTriangles": 393522,
+      "nativeGateTitle": true,
+      "nativeTownSelect": true,
+      "stageOneDownloadAcrossModes": true,
+      "gateParts": 51,
+      "townParts": 99,
+      "townTriangles": 34158,
+      "gateTextureGroups": 6,
+      "townTextureGroupsNative": 15,
+      "stageTextureFailures": 0,
+      "stageEstimatedTextureBytes": 34355200,
+      "stageCreated": 2,
+      "stageDisposed": 2,
+      "stageCancelledOnClose": true,
+      "stageClearedAtGameStart": true,
+      "nyxIntroPlayed": true,
+      "aeloriaIntroPlayed": true,
+      "bothReturnedToIdle": true,
+      "initialOpenNoIntro": true,
+      "sameChoiceNoReplay": true,
+      "switchReselectCached": true,
+      "ordinaryRenderNoReplay": true,
+      "introMediaNyx": 1,
+      "introMediaAeloria": 1,
+      "introCacheCleared": true,
+      "introStarts": 5,
+      "introCompletions": 4,
+      "introInterrupted": 1,
+      "actorCount": 2,
+      "townTextureGroups": 102,
+      "collisionParts": 119,
+      "textureFailures": 0,
+      "variant": "nyx-b11",
+      "viewport": "mobile",
+      "titleRender": {
+        "triangles": 34900,
+        "calls": 64,
+        "geometries": 204,
+        "textures": 6
+      },
+      "nativeNyxRender": {
+        "triangles": 195285,
+        "calls": 53,
+        "geometries": 104,
+        "textures": 19
+      },
+      "nativeAeloriaRender": {
+        "triangles": 393522,
+        "calls": 52,
+        "geometries": 104,
+        "textures": 19
+      }
+    },
+    "aeloria": {
+      "previewNyx": true,
+      "previewAeloria": true,
+      "nativeIdleVerified": true,
+      "editorUntouched": true,
+      "oneDownloadEach": true,
+      "gameStartReusedHeroBytes": true,
+      "positionMoved": true,
+      "previewCacheBytes": 48132054,
+      "cacheCleared": true,
+      "allPreviewVisualsDisposed": true,
+      "noOrphanFrames": true,
+      "returnToSelect": true,
+      "cancelledPreviewOnClose": true,
+      "rendererCreated": 2,
+      "rendererDisposed": 2,
+      "previewNyxTriangles": 195285,
+      "previewAeloriaTriangles": 393522,
+      "nativeGateTitle": true,
+      "nativeTownSelect": true,
+      "stageOneDownloadAcrossModes": true,
+      "gateParts": 51,
+      "townParts": 99,
+      "townTriangles": 34158,
+      "gateTextureGroups": 6,
+      "townTextureGroupsNative": 15,
+      "stageTextureFailures": 0,
+      "stageEstimatedTextureBytes": 47462400,
+      "stageCreated": 2,
+      "stageDisposed": 2,
+      "stageCancelledOnClose": true,
+      "stageClearedAtGameStart": true,
+      "nyxIntroPlayed": true,
+      "aeloriaIntroPlayed": true,
+      "bothReturnedToIdle": true,
+      "initialOpenNoIntro": true,
+      "sameChoiceNoReplay": true,
+      "switchReselectCached": true,
+      "ordinaryRenderNoReplay": true,
+      "introMediaNyx": 1,
+      "introMediaAeloria": 1,
+      "introCacheCleared": true,
+      "introStarts": 4,
+      "introCompletions": 3,
+      "introInterrupted": 1,
+      "actorCount": 2,
+      "townTextureGroups": 102,
+      "collisionParts": 119,
+      "textureFailures": 0,
+      "variant": "aeloria-b11",
+      "viewport": "desktop",
+      "titleRender": {
+        "triangles": 35362,
+        "calls": 70,
+        "geometries": 289,
+        "textures": 6
+      },
+      "nativeNyxRender": {
+        "triangles": 195285,
+        "calls": 53,
+        "geometries": 104,
+        "textures": 19
+      },
+      "nativeAeloriaRender": {
+        "triangles": 393522,
+        "calls": 52,
+        "geometries": 104,
+        "textures": 19
+      }
+    }
+  },
+  "reducedMotion": {
+    "passed": true,
+    "nativeTownSelect": true,
+    "noIntroFetch": true,
+    "staticIdle": true,
+    "allDisposed": true
+  },
+  "method": "Exact sealed candidate and verified owner bytes in isolated local Chromium portrait mobile + desktop, actual live rendered menu, one-shot intro playback, game launch/movement and cancellation. Actual reduced-motion native static previews checked. Fixture-only OAuth/media, no live production sign-in, physical Android or VR claimed. All private asset bytes and Drive IDs excluded."
+}
