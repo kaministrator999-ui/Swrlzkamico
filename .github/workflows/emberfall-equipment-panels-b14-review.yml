@@ -9,6 +9,7 @@ on:
       - 'scripts/*lanternreach_hero_panels*.cjs'
       - 'scripts/build_emberfall_equipment_panels_b14_review.py'
       - 'scripts/emberfall_equipment_panels_b14_pins_review.json'
+      - 'scripts/test_lanternreach_roofs_refs_b14_compat.cjs'
       - '.github/workflows/emberfall-equipment-panels-b14-review.yml'
 permissions:
   contents: read
@@ -35,7 +36,7 @@ jobs:
           node scripts/test_lanternreach_landscape_hud.cjs
           node scripts/test_lanternreach_play_camera.cjs
           node scripts/test_lanternreach_skybox.cjs
-          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_lanternreach_roofs_refs_b14_compat.cjs "$RUNNER_TEMP/combined-review"
           node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/combined-review"
           node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/combined-review"
           node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/combined-review"
