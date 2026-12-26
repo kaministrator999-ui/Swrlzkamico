@@ -19,7 +19,21 @@
     "revision": "aeloria-starter-r01"
   },
   "expectedRuntime": {
-    "js": "66c043d6aa49e675a92d13b9bab943d20dc2f35c8db3bbb69ae3d27c395ff02c",
-    "html": "d87fc9fd591a254f9272c0bd47d38cc98e9d0767b51ecbb65866fea81b3d2c8f"
+    "js": "41130c319a68e9743efc3f1a155d29a5eb9781519981ffce71bf350f2250ba36",
+    "html": "5908331bb1a8f211eff6c61899faec61cdcbc49ed5ecdfe02eb1b1b6de7a1c87"
+  },
+  "nyxMenuIdle": {
+    "name": "Nyxen-R11-Shadowstep-Menu-Idle-R02.json",
+    "size": 55203,
+    "sha256": "6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c",
+    "base": "8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e",
+    "clip": "menu_nyx_shadow_idle"
+  },
+  "nyxMenuIntro": {
+    "name": "Nyxen-R11-Shadowstep-Menu-Intro-R02.json",
+    "size": 168543,
+    "sha256": "d9aa907753006b4bd47ca8b861b63e4c8ac7fd74893f0ad413fe57aa6949d54e",
+    "base": "8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e",
+    "clip": "menu_nyx_shadowstep"
   }
 }
