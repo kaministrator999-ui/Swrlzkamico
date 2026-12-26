@@ -1,0 +1,141 @@
+name: §E SE622 Lanternreach Guardian QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_guardian_candidate.py'
+      - 'scripts/test_lanternreach_guardian.cjs'
+      - 'projects/swrlz-forge-moba/runtime/emberfall_lanternreach_guardian.js'
+      - '.github/workflows/lanternreach-guardian-qa-se622.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage verified Guardian overlay on main for later manual OVH promotion; requires staged SE621; does not deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se622-lanternreach-guardian-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build review candidate, staging requires actual SE621 prepared payload
+        env:
+          PREPARE: ${{ inputs.prepare || false }}
+        run: |
+          set -euo pipefail
+          if python -c "import json; m=json.load(open('.deploy/engine-runtime/payload/manifest.json')); assert m.get('animationCapacity',{}).get('revision')=='SE621' and not m.get('qaOnly') and 'lanternreachGuardian' not in m"; then
+            python scripts/build_lanternreach_guardian_candidate.py --output "$RUNNER_TEMP/se622-candidate"
+          else
+            if [ "$PREPARE" = true ]; then
+              echo 'Prepare SE621 through its stage-only workflow first. No remote deployment required.'
+              exit 1
+            fi
+            python scripts/ovh_animation_capacity_se621.py --output "$RUNNER_TEMP/se621-candidate"
+            python scripts/build_lanternreach_guardian_candidate.py --source "$RUNNER_TEMP/se621-candidate" --allow-qa-base --output "$RUNNER_TEMP/se622-candidate"
+          fi
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se622-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se622-candidate"
+      - name: Install existing pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Reverify 34 MiB public synthetic fixture, 128 clips, last playback and real original Starter Card
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se622-candidate" "$RUNNER_TEMP/se622-browser-qa" .deploy/engine-uv/payload/overlay
+          # No private owner character asset or screenshot can enter this public job.
+      - name: Preserve public synthetic and original starter QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se622-browser-qa
+          path: ${{ runner.temp }}/se622-browser-qa/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve exact five-file candidate overlay for stage-only preparation
+        uses: actions/upload-artifact@v4
+        with:
+          name: se622-review-candidate
+          path: ${{ runner.temp }}/se622-candidate/
+          retention-days: 14
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se622-browser-qa
+          path: se622-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se622-review-candidate
+          path: se622-candidate
+      - name: Stage only exact browser-verified payload on unchanged SE621 baseline
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/build_lanternreach_guardian_candidate.py scripts/test_lanternreach_guardian.cjs scripts/ovh_animation_capacity_se621.py scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs projects/swrlz-forge-moba/runtime/emberfall_lanternreach_guardian.js .github/workflows/lanternreach-guardian-qa-se622.yml
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se622-candidate')
+          dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text())
+          baseline=json.loads((dest/'manifest.json').read_text())
+          r=json.loads(Path('se622-browser-qa/receipt.json').read_text())
+          assert baseline['animationCapacity']['revision']=='SE621' and not baseline.get('qaOnly') and 'lanternreachGuardian' not in baseline
+          assert baseline['browserReceipt']['realStarterCard'] and not baseline['browserReceipt']['errors']
+          assert m['qaOnly'] and m['lanternreachGuardian']['revision']=='SE622'
+          assert all(baseline['assets'][k]==v for k,v in m['lanternreachGuardian']['baseline'].items())
+          assert r['realStarterCard'] and r['errors']==[] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
+          assert set(m['assets'])==fixed
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          assert m['requiredStarterAssets']==baseline['requiredStarterAssets']
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          m.pop('capturePlan',None)
+          m['lanternreachGuardian'].update(releaseMode='browser-tested-stage-only',visualApproval=False)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE622 Dragon Guardian for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE622_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No server deploy performed. Private Guardian character files remain in owner Drive. Use separate OVH restricted runtime promotion only after review.'
