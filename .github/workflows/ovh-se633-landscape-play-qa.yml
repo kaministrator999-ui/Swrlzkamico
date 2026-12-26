@@ -1,0 +1,210 @@
+name: §E SE633 standalone landscape play QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/lanternreach_landscape_hud.js'
+      - 'scripts/lanternreach_landscape_hud.css'
+      - 'scripts/patch_lanternreach_landscape_hud.py'
+      - 'scripts/build_lanternreach_landscape_candidate.py'
+      - 'scripts/test_lanternreach_landscape_hud.cjs'
+      - 'scripts/se633-private-landscape-receipt.json'
+      - '.github/workflows/ovh-se633-landscape-play-qa.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage exact verified SE633 on main for separate manual OVH promotion; do not deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se633-landscape-play-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact sealed SE632 prerequisite, landscape HUD and prior game contracts
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_landscape_candidate.py --output "$RUNNER_TEMP/se633-candidate"
+          node --check "$RUNNER_TEMP/se633-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/se633-candidate"
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/se633-candidate"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/se633-candidate"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/se633-candidate"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se633-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se633-candidate"
+      - name: Install pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Animated title, reduced motion, disconnected preview and disposal
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/se633-candidate" "$RUNNER_TEMP/se633-visual-qa"
+      - name: Existing game menu persistence, safe disconnected failure and editor regressions
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_main_menu_browser_se630.cjs "$RUNNER_TEMP/se633-candidate" "$RUNNER_TEMP/se633-menu-qa"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se633-candidate" "$RUNNER_TEMP/se633-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/se633-candidate" "$RUNNER_TEMP/se633-chat-qa"
+      - name: Require exact public browser receipts
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'se633-candidate/manifest.json').read_text())
+          r=json.loads((d/'se633-visual-qa/receipt.json').read_text())
+          menu=json.loads((d/'se633-menu-qa/receipt.json').read_text())
+          assert m['qaOnly'] and m['lanternreachLandscapePlay']['revision']=='SE633'
+          assert len(r)==2 and sorted(x['mobile'] for x in r)==[False,True]
+          assert all(not x['errors'] and not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['profileCreationRetained'] and x['closed']['created']==x['closed']['disposed'] and not x['closed']['loop'] and not x['closed']['context'] for x in r)
+          assert all(x['fullWorldCanvas'] for x in r) and any(x['animated'] for x in r) and any(x['reducedMotionHonored'] for x in r)
+          assert all(y['stageAsset']['mode']=='fallback' and not y['stageAsset']['ready'] and not y['stageAsset']['loading'] and y['stageAsset']['requests']==0 for x in r for y in [x['main'],x['selection'],x['closed']])
+          assert all(y['intro']['started']==0 and y['intro']['requests']==0 and y['intro']['cacheCount']==0 for x in r for y in [x['main'],x['selection'],x['closed']])
+          assert len(menu)==2 and all(not x['errors'] and x['createdTwo'] and x['reloadSelection'] and x['disconnectedSafeFailure'] and x['priorEditorIntact'] and x['oldCards']==4 and x['corruptStoragePreserved'] for x in menu)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in r+menu)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se633-visual-qa
+          path: ${{ runner.temp }}/se633-visual-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se633-menu-qa
+          path: ${{ runner.temp }}/se633-menu-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se633-browser-qa
+          path: ${{ runner.temp }}/se633-browser-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se633-chat-qa
+          path: ${{ runner.temp }}/se633-chat-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se633-review-candidate
+          path: ${{ runner.temp }}/se633-candidate/
+      - name: Require exact private native landscape proof before stage
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'se633-candidate/manifest.json').read_text())
+          p=json.loads(Path('scripts/se633-private-landscape-receipt.json').read_text())
+          assert p['passed'] and p['assets']==m['assets'] and not p['pageErrors'] and not p['shaderErrors']
+          assert p['variant']=='nyx-b11' and p['nativeMenuLaunch'] and p['exactHeroDownloadedOnStart'] and p['optionalMenuMediaFallback'] and p['textureGroups']==102 and p['textureFailures']==0 and p['collisionParts']==119 and p['actorCount']==2
+          assert p['landscapeViewport']==[915,412] and p['portraitFallbackViewport']==[412,915] and p['landscapeRestored'] and p['centerMaxAbsNdc']<1e-5
+          assert p['topHudArea']<10000 and p['joystickSize']>=104 and p['portraitStickSize']>=120 and p['zoomButtonSize']>=47 and p['noOverlaps'] and p['genericHudHidden'] and p['drawerHidden']
+          assert p['zoomCloserDistance']<p['startDistance'] and p['zoomFartherDistance']>p['zoomCloserDistance'] and p['touchMoved'] and p['nativeWalkObserved'] and p['nativeRunObserved'] and p['nativeIdleObserved']
+          assert p['nativeReopen'] and p['nativeRefsPreserved'] and p['ordinaryEditorHudUnchanged'] and p['returnToSelect']
+          PY
+
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se633-visual-qa
+          path: se633-visual-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se633-menu-qa
+          path: se633-menu-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se633-browser-qa
+          path: se633-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se633-chat-qa
+          path: se633-chat-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se633-review-candidate
+          path: se633-candidate
+      - name: Seal exact reviewed standalone landscape candidate for manual promotion only
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/lanternreach_landscape_hud.js scripts/lanternreach_landscape_hud.css scripts/patch_lanternreach_landscape_hud.py scripts/build_lanternreach_landscape_candidate.py scripts/test_lanternreach_landscape_hud.cjs scripts/se633-private-landscape-receipt.json .github/workflows/ovh-se633-landscape-play-qa.yml scripts/test_emberfall_menu_visual_browser_se632.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/test_lanternreach_play_camera.cjs scripts/test_lanternreach_skybox.cjs scripts/test_emberfall_main_menu_browser_se630.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se633-candidate');dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text());b=json.loads((dest/'manifest.json').read_text())
+          v=json.loads(Path('se633-visual-qa/receipt.json').read_text());menu=json.loads(Path('se633-menu-qa/receipt.json').read_text())
+          r=json.loads(Path('se633-browser-qa/receipt.json').read_text());chat=json.loads(Path('se633-chat-qa/receipt.json').read_text())
+          p=json.loads(Path('scripts/se633-private-landscape-receipt.json').read_text())
+          assert b['emberfallTownSelectIntro']['revision']=='SE632' and not b.get('qaOnly') and 'lanternreachLandscapePlay' not in b
+          assert b['browserReceipt']['realStarterCard'] and not b['browserReceipt']['errors']
+          assert m['qaOnly'] and m['lanternreachLandscapePlay']['revision']=='SE633' and b['assets']==m['lanternreachLandscapePlay']['baseline']
+          for k in b:
+              if k not in {'assets','priorBrowserReceipt','browserReceipt','qaOnly'}:assert m[k]==b[k],k
+          assert r['realStarterCard'] and not r['errors'] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert len(chat)==2 and all(not x['errors'] and not x['failures'] and x['sourceHashes']=={'html':m['assets']['modeler.html']['sha256'],'js':m['assets']['swrlz-engine-v11.552.js']['sha256']} for x in chat)
+          assert len(v)==2 and len(menu)==2 and all(not x['errors'] and x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in v+menu)
+          assert all(x['fullWorldCanvas'] and not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['closed']['created']==x['closed']['disposed'] for x in v)
+          assert p['passed'] and p['assets']==m['assets'] and p['nativeReopen'] and p['nativeRefsPreserved'] and p['ordinaryEditorHudUnchanged'] and p['returnToSelect'] and not p['pageErrors'] and not p['shaderErrors']
+          fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
+          assert set(m['assets'])==fixed and set(pth.relative_to(source/'overlay').as_posix() for pth in (source/'overlay').rglob('*') if pth.is_file())==fixed
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          for name,key in [('patch_lanternreach_landscape_hud.py','patch'),('lanternreach_landscape_hud.js','module'),('lanternreach_landscape_hud.css','style')]:
+              data=Path('scripts',name).read_bytes();assert m['lanternreachLandscapePlay'][key]=={'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False;m['sourceCommit']=os.environ['GITHUB_SHA'];m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          m['lanternreachLandscapePlay'].update(releaseMode='browser-tested-stage-only',privateNativeQA=p,publicVisualQA=v,publicMenuQA=menu,userVisualApproval=False)
+          m.pop('capturePlan',None)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE633 landscape exploration for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE633_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed.'
