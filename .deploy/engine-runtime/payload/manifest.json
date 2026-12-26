@@ -4,16 +4,16 @@
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
     "index.html": {
-      "sha256": "61fa173f63fe4ff91a318ffa9404f52e17e384f64ea7e11fe84f6d41ca721cb9",
-      "bytes": 856951
+      "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+      "bytes": 860113
     },
     "modeler.html": {
-      "sha256": "61fa173f63fe4ff91a318ffa9404f52e17e384f64ea7e11fe84f6d41ca721cb9",
-      "bytes": 856951
+      "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+      "bytes": 860113
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "efc1254142e10add964dbaec61dea44d286e584b93dfd345d6a93a3d9265eb4c",
-      "bytes": 10712784
+      "sha256": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90",
+      "bytes": 10721684
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
@@ -55,6 +55,35 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
+        "playbackTime": "0.8632 s / 2.00 s",
+        "errors": [],
+        "served": {
+          "modeler.html": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+          "swrlz-engine-v11.552.js": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90"
+        },
+        "realStarterCard": true,
+        "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+        "accountIntegrationVerified": false
+      }
+    }
+  },
+  "sourceCommit": "5069ca1ec9f0c9467295d40e73d5791627c9bda7",
+  "browserRun": 51916931219,
+  "qaOnly": false,
+  "priorBrowserReceipt": {
+    "realStarterCard": true,
+    "errors": [],
+    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+    "profiles": {
+      "mobile": {
+        "checked": "SE621 candidate, Chromium mobile viewport + fake Drive; no account or production change",
+        "origin": "https://swrlz-engine.duckdns.org",
+        "bytes": 35651584,
+        "reads": 1,
+        "metadata": 2,
+        "clips": 128,
+        "keys": 1024,
+        "selected": "clip_127",
         "playbackTime": "0.8622 s / 2.00 s",
         "errors": [],
         "served": {
@@ -64,95 +93,6 @@
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
         "accountIntegrationVerified": false
-      }
-    }
-  },
-  "sourceCommit": "3ca74999fa868b77f50034f9c9b3b343a9398bbe",
-  "browserRun": 51916617821,
-  "qaOnly": false,
-  "priorBrowserReceipt": {
-    "realStarterCard": true,
-    "errors": [],
-    "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-    "profiles": {
-      "mobile": {
-        "mode": "candidate",
-        "executionHost": "swrlz-server",
-        "browserExecutable": "/usr/bin/chromium",
-        "origin": "https://40.160.61.231",
-        "transport": "server filesystem through isolated browser routes; not authenticated HTTP",
-        "accountIntegrationVerified": false,
-        "sandbox": true,
-        "profile": "mobile",
-        "viewport": {
-          "width": 412,
-          "height": 915
-        },
-        "deviceScaleFactor": 1,
-        "isMobile": true,
-        "hasTouch": true,
-        "evidenceSchema": "swrlz-browser-capture-plan-v1",
-        "planName": "emberfall-vr-smoke",
-        "planSha256": "5421ec31878659e9e4ebd488c45eeddbb62bb51e7b833224f10cc0e7ee3e1c49",
-        "featureEvidence": [
-          {
-            "feature": "native-model-open",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "01-SUCCESS-native-model-open.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "material-mode",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "02-SUCCESS-material-mode.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          },
-          {
-            "feature": "solid-mode",
-            "status": "SUCCESS",
-            "reason": "",
-            "screenshot": "03-SUCCESS-solid-mode.jpg",
-            "captureError": null,
-            "visualReview": "PENDING",
-            "observations": []
-          }
-        ],
-        "visualApproval": false,
-        "chromiumVersion": "156.0.8078.159",
-        "browserDisplay": {
-          "width": 412,
-          "height": 915,
-          "dpr": 1,
-          "screenWidth": 412,
-          "screenHeight": 915,
-          "touch": 1,
-          "coarse": true,
-          "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36"
-        },
-        "ok": true,
-        "realStarterCard": true,
-        "sceneSha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
-        "errors": [],
-        "missing": [],
-        "served": {
-          "modeler.html": "c23f53a778f9780e2986c037ecb0a2c39457e66a4843c617ff6f0b9a04a91df3",
-          "swrlz-engine-v11.552.js": "3dabd6b861acf2291bb9a8ad553813a92ae7260f4e775c7f4016d22f0fb8a715",
-          "assets/sheep-tag/grass-source-color-quest.webp": "6e3dd288200de2da62ba367056673b7e60bb2d68da66befb3725f702719afbda",
-          "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74"
-        },
-        "durationMs": 22292,
-        "screenshots": {
-          "starter-library.jpg": "b1b877672d51ee96e08b2fc17547ca6392d37aadd9e29c64f010f4acdc7f1070",
-          "01-SUCCESS-native-model-open.jpg": "9eae576fe225e2047e9f7e3dce8a7364e012fd13ec11eeb1906362d70f0fa15b",
-          "02-SUCCESS-material-mode.jpg": "f038a858170b5047f8588a1179c09daeb4d2e3177043498d007f5fed631a000b",
-          "03-SUCCESS-solid-mode.jpg": "c2de4bed0738225f9ae34c482734eff5ab3b50fab898eedd8ef460a38d868aa9"
-        }
       }
     }
   },
@@ -242,6 +182,58 @@
       "modeler.html": {
         "sha256": "61fa173f63fe4ff91a318ffa9404f52e17e384f64ea7e11fe84f6d41ca721cb9",
         "bytes": 856951
+      }
+    },
+    "visualApproval": false,
+    "releaseMode": "browser-tested-stage-only"
+  },
+  "lanternreachGuardian": {
+    "revision": "SE622",
+    "requires": "SE621 staged animation-capacity runtime",
+    "assetPins": {
+      "character": {
+        "name": "Nyxen-R11-Gameplay-24Clips.swyrl.json",
+        "size": 17245211,
+        "sha256": "8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e",
+        "bones": 48,
+        "triangles": 176275,
+        "clips": 24
+      },
+      "guardian": {
+        "name": "Aeloria-Emberdrake-R32-Idle.swyrl.json",
+        "size": 30592795,
+        "sha256": "4d2219d8564bdec708df3c606b8da717d501d69a2d72d8ff1d6cc8a0a424a531",
+        "bones": 27,
+        "triangles": 374664,
+        "clips": 4
+      }
+    },
+    "baseline": {
+      "swrlz-engine-v11.552.js": {
+        "sha256": "efc1254142e10add964dbaec61dea44d286e584b93dfd345d6a93a3d9265eb4c",
+        "bytes": 10712784
+      },
+      "index.html": {
+        "sha256": "61fa173f63fe4ff91a318ffa9404f52e17e384f64ea7e11fe84f6d41ca721cb9",
+        "bytes": 856951
+      },
+      "modeler.html": {
+        "sha256": "61fa173f63fe4ff91a318ffa9404f52e17e384f64ea7e11fe84f6d41ca721cb9",
+        "bytes": 856951
+      }
+    },
+    "candidate": {
+      "swrlz-engine-v11.552.js": {
+        "sha256": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90",
+        "bytes": 10721684
+      },
+      "index.html": {
+        "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+        "bytes": 860113
+      },
+      "modeler.html": {
+        "sha256": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
+        "bytes": 860113
       }
     },
     "visualApproval": false,
