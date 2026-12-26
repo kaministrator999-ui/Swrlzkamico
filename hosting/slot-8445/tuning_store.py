@@ -48,6 +48,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS selections (
                 model TEXT NOT NULL, kind TEXT NOT NULL, config_id TEXT NOT NULL
                 REFERENCES configurations(id), PRIMARY KEY(model,kind));
+            CREATE TABLE IF NOT EXISTS factory_metadata (model TEXT PRIMARY KEY, payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS benchmarks (
                 id INTEGER PRIMARY KEY, config_id TEXT NOT NULL REFERENCES configurations(id),
                 suite TEXT NOT NULL, environment TEXT NOT NULL, metrics TEXT NOT NULL,
@@ -139,3 +140,12 @@ class Store:
             if old:
                 db.execute("INSERT INTO selections VALUES (?,'previous',?) ON CONFLICT(model,kind) DO UPDATE SET config_id=excluded.config_id",(model,old[0]))
             db.execute("INSERT INTO selections VALUES (?,'last_working',?) ON CONFLICT(model,kind) DO UPDATE SET config_id=excluded.config_id",(model,ident))
+
+    def factory_metadata(self, model, values=None):
+        if model not in MODELS:
+            raise ValueError("Invalid model")
+        with closing(self.connect()) as db, db:
+            if values and "ram_mib" in values:
+                db.execute("INSERT OR IGNORE INTO factory_metadata VALUES (?,?)",(model,canonical(values)))
+            row=db.execute("SELECT payload FROM factory_metadata WHERE model=?",(model,)).fetchone()
+            return json.loads(row[0]) if row else (values or {})
