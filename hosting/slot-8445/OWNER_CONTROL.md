@@ -81,3 +81,7 @@ live privileged restart are distinct from source and dashboard deployment.
 ## Optional Coder tuning extension
 
 Before enabling SWRLZ_ENABLE_CODER_TUNING=1 in peer.env, install the reviewed tuning_*.py runtime modules (not tests) in /usr/local/libexec/swrlz-tuning, root:root, directory 0755, files 0644. Create the fixed drop-in directory /etc/systemd/system/swrlz-inference.service.d root:root 0755. Capture the original reviewed systemd ExecStart argument array in /etc/swrlz-owner-control/coder-factory-argv.json, root:root 0600, before any tuning override exists. Do not capture an untrusted process command or an already tuned configuration. Confirm it matches the actual MainPID command line and original swap policy. An empty profile removes only the owner tuning drop-in and restores the original unit policy. The root service's writable path is limited to that drop-in directory. Review existing drop-ins and confirm the original unit remains unchanged across deployments. Restart only the broker when idle to activate the extension. Do not enable until these checks pass.
+
+### Coder-first dashboard release checkpoint
+
+Publish this revision through the dashboard-only port 8445 route. PR #574 introduced the tuning panel; Vision authorization remains disabled. Root-owned Coder tuning provisioning is separate from dashboard publication. Verify the dashboard-only, telemetry and desktop/mobile browser receipts before enabling tuning.
