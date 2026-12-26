@@ -45,7 +45,7 @@ def restart_owner(token):
     if not isinstance(token,str) or not 32 <= len(token) <= 512 or not token.isascii():
         return 403,{"ok":False,"error":"Owner authorization rejected"}
     try:
-        return exchange("restart",token,timeout=190)
+        return exchange("restart",token,timeout=750)
     except (OSError, ValueError):
         return 503,{"ok":False,"error":"Restart not verified; broker unavailable or still processing. Check service status before retrying."}
 
@@ -53,7 +53,7 @@ def apply_owner(token, settings):
     if not isinstance(token,str) or not 32 <= len(token) <= 512 or not token.isascii():
         return 403,{"ok":False,"error":"Owner authorization rejected"}
     try:
-        return exchange("apply_tuning",token,timeout=400,settings=settings)
+        return exchange("apply_tuning",token,timeout=1500,settings=settings)
     except (OSError,ValueError):
         return 503,{"ok":False,"error":"Application not verified; check service status before retrying."}
 
