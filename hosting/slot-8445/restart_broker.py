@@ -218,7 +218,14 @@ class Broker:
             return failure(400,"Invalid request")
         operation,token = request["operation"],request["token"]
         if operation == "status" and token == "" and set(request)=={"operation","token"}:
-            return 200,{"configured":True,"tuning":self.apply_tuning is not None,"benchmark":self.benchmark is not None,"vision":self.vision_authorize}
+            body={"configured":True,"tuning":self.apply_tuning is not None,"benchmark":self.benchmark is not None,"vision":self.vision_authorize}
+            if self.apply_tuning is not None and self.apply_tuning.__module__ == "tuning_owner":
+                try:
+                    from tuning_owner import factory_values
+                    body["factory_values"]=factory_values()
+                except (OSError,ValueError,RuntimeError,subprocess.SubprocessError):
+                    pass
+            return 200,body
         if operation == "apply_tuning":
             if self.apply_tuning is None or set(request)!={"operation","token","settings"} or not isinstance(request["settings"],dict):
                 return failure(400,"Tuning unavailable or invalid request")
