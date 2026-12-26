@@ -1,0 +1,89 @@
+{
+  "passed": true,
+  "scope": "Exact local SE625 native Chromium served-hash verified. Real owner-authorized model/map bytes, fixture OAuth/metadata transport. No production or physical device claim. Keyboard Nyx and touchscreen Aeloria roster choices, native joystick, stop, serialized reference reopen. No private records or IDs included.",
+  "assets": {
+    "swrlz-engine-v11.552.js": {
+      "sha256": "7620b3b59e5d4f3c667733fb46d560f091afdc5a3c30733ebb85589208bfd1a6",
+      "bytes": 10732382
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "index.html": {
+      "sha256": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
+      "bytes": 871612
+    },
+    "modeler.html": {
+      "sha256": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
+      "bytes": 871612
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "actorCount": 2,
+      "guardian": null,
+      "schema": "swyrl-lanternreach-assets-v5",
+      "variant": "nyx-b09",
+      "reopened": true,
+      "walk": "walk_armed_refined_r01",
+      "run": "run_armed_refined_r02",
+      "idle": "idle_armed_main_r02",
+      "stoppedClip": "idle_armed_main_r02",
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "positionMoved": true,
+      "stoppedPosition": [
+        -0.2310821902491466,
+        0,
+        149.6999719759388
+      ],
+      "textureFailures": 0,
+      "townTextureGroups": 101,
+      "detailMaps": 2,
+      "townTextureBudgetBytes": 98959360,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "input": "keyboard"
+    },
+    "aeloria": {
+      "actorCount": 2,
+      "guardian": null,
+      "schema": "swyrl-lanternreach-assets-v4",
+      "variant": "aeloria-b09",
+      "reopened": true,
+      "walk": "walk_regal_staff",
+      "run": "run_regal_staff",
+      "idle": "idle_regal_main",
+      "stoppedClip": "idle_regal_main",
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "positionMoved": true,
+      "stoppedPosition": [
+        -0.02288227772165727,
+        0,
+        149.97029055089254
+      ],
+      "textureFailures": 0,
+      "townTextureGroups": 101,
+      "detailMaps": 2,
+      "townTextureBudgetBytes": 98959360,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "input": "touch"
+    }
+  },
+  "privateAssetDownloads": 12
+}
