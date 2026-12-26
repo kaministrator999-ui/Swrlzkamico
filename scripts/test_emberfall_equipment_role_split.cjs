@@ -24,7 +24,7 @@ for(const [i,[variant,spec]] of Object.entries(Object.entries(api.efStarterSpecs
 for(const [expected,ref,assets] of [['legacy',api.efLanternreachRefs],['guardian',api.efLanternreachGuardianRefs,['town','character','guardian']],['aeloria-b09',api.efLanternreachAeloriaRefs],['nyx-b09',api.efLanternreachNyxRefs],['nyx-b11',api.efLanternreachNyxB11Refs],['aeloria-b11',api.efLanternreachAeloriaB11Refs]]){
  const r=refs(ref,assets);assert.equal(api.efLanternreachReferenceSet(r),expected);if(expected!=='guardian')assert.throws(()=>api.efLanternreachReferenceSet([r[0],refs(api.efStarterSpecs['nyx-b11-starter'].refs)[1]]),/Invalid/);
 }
-const pinLine=html.match(/const efGuardianPins=Object\.freeze\((\{[^\n]+\})\);/);assert(pinLine);const pins=JSON.parse(pinLine[1]);assert.deepEqual(Object.keys(pins).sort(),['aeloria','character','guardian','showcase-aeloria','showcase-nyx','starter-aeloria','starter-nyx'].sort());assert.deepEqual(pins.character,pins['showcase-nyx']);assert.notEqual(pins.aeloria.sha256,pins['showcase-aeloria'].sha256);
+const pinLine=html.match(/const efGuardianPins=Object\.freeze\((\{[^\n]+\})\);/);assert(pinLine);const pins=JSON.parse(pinLine[1]);assert.deepEqual(Object.keys(pins).sort(),['aeloria','character','guardian','showcase-aeloria','showcase-nyx','starter-aeloria','starter-nyx'].sort());assert.notEqual(pins.character.sha256,pins['showcase-nyx'].sha256);assert.equal(pins.character.sha256,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e');assert.notEqual(pins.aeloria.sha256,pins['showcase-aeloria'].sha256);
 for(const spec of Object.values(api.efStarterSpecs))assert.equal(spec.refs.characterHash,pins[spec.role].sha256);
 assert.notEqual(pins['starter-nyx'].sha256,pins['showcase-nyx'].sha256);assert.notEqual(pins['starter-aeloria'].sha256,pins['showcase-aeloria'].sha256);
 const loadStart=html.indexOf('loadGuardianCharacter:async(')+'loadGuardianCharacter:'.length,loadEnd=html.indexOf('},loadCollision:',loadStart);assert(loadStart>0&&loadEnd>loadStart);
@@ -57,5 +57,24 @@ const load=vm.runInNewContext('('+html.slice(loadStart,loadEnd+1).trim()+')',con
  assert(js.includes("const starter=efStarterSpec(selectedProfile.hero+'-'+map+'-starter')")&&js.includes('busy=true;visual.close();')&&!js.includes('busy=true;visual.close({keepCache:true})'));
  assert(js.includes("provider.loadGuardianCharacter(starter?.role||(aeloriaTest?'aeloria':'character'),onProgress)"));
  assert(js.includes("menu_dragon_ground_idle_r01")&&js.includes("menu_dragon_ground_intro_r03"));
- console.log('PASS independent showcase cache/starter and legacy roles, immutable new saved refs v16–19, missing/wrong pin fail closed, level-one menu route');
+ // Actual menu helper: the new Nyx blade mount is never exposed unless
+ // both wrappers validate against the exact new native base and endpoints.
+ const va=js.indexOf('function validateIntro(d,key,idle=false){'),vb=js.indexOf('\n async function applyMenuIdle',va),ma=vb+1,mb=js.indexOf(' function cancelIntro(',ma);assert(va>=0&&vb>va&&mb>ma);
+ const helpers=js.slice(va,vb)+'\n'+js.slice(ma,mb);
+ const base=pins['showcase-nyx'].sha256,neutral={arm:[.3,.1,0],leg:[0,0,0]},bind={arm:[0,0,0],leg:[0,0,0]};
+ const wrapper=(clipId,loop,pose=neutral,baseSha256=base)=>({schema:'swyrl-menu-hero-clip-v1',hero:'nyx',baseSha256,clipId,clip:{label:'Fixture',duration:1,loop,timeline:[{time:0,pose},{time:1,pose}]}});
+ const idle=wrapper('menu_nyx_shadow_idle',true),introDoc=wrapper('menu_nyx_shadowstep',false);
+ function pairCase(which){
+  const calls=[];let signal=new AbortController();
+  const provider={loadMenuHeroIdle:async()=>{calls.push('idle');return idle;},loadMenuHeroIntro:async()=>{calls.push('intro');if(which==='missing')throw Error('missing paired intro');if(which==='abort')signal.abort();if(which==='base')return wrapper('menu_nyx_shadowstep',false,neutral,'f'.repeat(64));if(which==='endpoint')return wrapper('menu_nyx_shadowstep',false,bind);return introDoc;}};
+  const introRig={ids:['arm','leg'],first:bind,originalFirst:bind,base};
+  const ctx={window:{SWYRL_ENGINE_LANTERNREACH_ASSETS:provider},introRig,idleCache:new Map(),introCache:new Map(),invalidIdlePairs:new Set(),menuIdleId:null,idleRequests:0,introRequests:0,serial:1,active:true,mode:'select'};
+  const fn=vm.runInNewContext(helpers+'\n({applyMenuIdle,inspect:()=>({idleRequests,introRequests,menuIdleId,idleCache:idleCache.size,introCache:introCache.size,invalid:invalidIdlePairs.size,first:introRig.first})})',ctx);
+  const d={rigging:{clips:{}}};return {fn,d,calls,signal};
+ }
+ const ok=pairCase('valid');await ok.fn.applyMenuIdle(ok.d,'nyx',1,ok.signal.signal);assert.deepEqual(ok.calls,['idle','intro']);assert.equal(ok.fn.inspect().menuIdleId,'menu_nyx_shadow_idle');assert.equal(ok.fn.inspect().idleCache,1);assert.equal(ok.fn.inspect().introCache,1);assert.deepEqual(ok.d.rigging.clips.menu_nyx_shadow_idle,idle.clip);
+ for(const mode of ['missing','base','endpoint']){const q=pairCase(mode);await assert.rejects(q.fn.applyMenuIdle(q.d,'nyx',1,q.signal.signal),/Corrected Nyx showcase pair unavailable/);assert.equal(q.fn.inspect().idleCache,0);assert.equal(q.fn.inspect().introCache,0);assert.equal(q.fn.inspect().menuIdleId,null);assert.deepEqual(q.d.rigging.clips,{});}
+ const aborted=pairCase('abort');await aborted.fn.applyMenuIdle(aborted.d,'nyx',1,aborted.signal.signal);assert.equal(aborted.fn.inspect().idleCache,0);assert.equal(aborted.fn.inspect().introCache,0);assert.deepEqual(aborted.d.rigging.clips,{});
+ assert(js.includes("if(reduce.matches){introPhase='reduced-motion';return;}"));
+ console.log('PASS independent showcase cache/starter and legacy roles, atomic corrected Nyx trio, immutable v16–19, missing/wrong pin fail closed, level-one menu route');
 })().catch(e=>{console.error(e);process.exitCode=1});
