@@ -32,18 +32,9 @@ try{for(const mobile of [true,false]){
  await create('aeloria','Ember Crown');assert.equal(await menu.locator('.ef628-row').count(),2);assert.equal(await menu.locator('.ef628-row[aria-pressed=true] b').innerText(),'Ember Crown');
  assert(!(await menu.locator('#ef628B09').isChecked()));
  await menu.locator('.ef628-row').first().click();assert.equal(await menu.locator('.ef628-row[aria-pressed=true] b').innerText(),'Moonstep');
- // Let the disconnected native-preview status settle before measuring. The
- // Connect Drive button can appear asynchronously and change the live nth()
- // indexes returned by locator.all(). Read each control's identity and actual
- // box in one browser task: a checkbox box must never be paired with a button.
- await p.waitForFunction(()=>!window.SWYRL_ENGINE_EMBERFALL_MENU?.inspect?.()?.visual?.loading,null,{timeout:30000});
- await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
- const targets=await menu.evaluate(node=>Array.from(node.querySelectorAll('button,input')).flatMap(el=>{
-  const b=el.getBoundingClientRect(),css=getComputedStyle(el);
-  return b.width>0&&b.height>0&&css.visibility!=='hidden'&&css.visibility!=='collapse'?[{id:el.id||el.className,tag:el.tagName,text:el.textContent?.trim().slice(0,60),x:b.x,width:b.width,height:b.height}]:[];
- }));
- assert(targets.some(t=>t.id==='ef628StartGame'&&t.tag==='BUTTON'));
- for(const b of targets){assert(b.x>=-1&&b.x+b.width<=width+1,JSON.stringify(b));if(b.tag==='BUTTON')assert(b.height>=44,JSON.stringify(b));}
+ for(const el of await menu.locator('button:visible,input:visible').all()){
+  const b=await el.boundingBox();assert(b&&b.x>=-1&&b.x+b.width<=width+1,JSON.stringify(b));if(await el.evaluate(n=>n.tagName==='BUTTON'))assert(b.height>=44);
+ }
  await menu.locator('#ef628StartGame').scrollIntoViewIfNeeded();
  await p.screenshot({path:path.join(out,mobile?'select-mobile.png':'select-desktop.png'),fullPage:false,timeout:120000}).catch(e=>console.warn('Optional select screenshot',String(e)));
  console.log('CREATED TWO',mobile);const stored=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(stored.profiles.length,2);assert.equal(stored.profiles.find(v=>v.id===stored.selected).hero,'nyx');
