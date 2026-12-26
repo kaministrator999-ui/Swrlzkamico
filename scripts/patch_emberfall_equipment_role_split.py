@@ -30,7 +30,7 @@ def validated_nyx_showcase_pin(p):
  return p
 def validated_nyx_menu_pin(p,kind,showcase_sha):
  if not isinstance(p,dict) or set(p)!={'name','size','sha256','base','clip'} or kind not in ('Idle','Intro'):raise ValueError('Exact reviewed Nyx menu pair descriptor required.')
- if not re.fullmatch(r'Nyxen-R11-[A-Za-z0-9_.-]+-Menu-'+kind+r'-R[0-9]+\.json',p['name']) or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256']=='0'*64 or p['base']!=showcase_sha or not re.fullmatch(r'menu_nyx_[a-z0-9_]+',p['clip']) or not 0<p['size']<=1024*1024:raise ValueError('Invalid Nyx menu-only identity.')
+ if not re.fullmatch(r'Nyxen-R11-[A-Za-z0-9_.-]+-Menu-'+kind+r'-R[0-9]+(?:-R[0-9]+)?\.json',p['name']) or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256']=='0'*64 or p['base']!=showcase_sha or not re.fullmatch(r'menu_nyx_[a-z0-9_]+',p['clip']) or not 0<p['size']<=1024*1024:raise ValueError('Invalid Nyx menu-only identity.')
  return p
 def apply(src,dst,ael,nyx,nyxShowcase,nyxIdle,nyxIntro):
  ael=validated_aeloria_pin(ael);nyx=validated_nyx_pin(nyx);nyxShowcase=validated_nyx_showcase_pin(nyxShowcase);nyxIdle=validated_nyx_menu_pin(nyxIdle,'Idle',nyxShowcase['sha256']);nyxIntro=validated_nyx_menu_pin(nyxIntro,'Intro',nyxShowcase['sha256'])
