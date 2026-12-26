@@ -119,4 +119,10 @@ def factory_values():
             raw = subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p",prop,"--value"],timeout=5,text=True).strip()
             if raw.isdecimal() and int(raw)%1048576==0:
                 values[key]=int(raw)//1048576
+            elif raw == "infinity":
+                values[key]="Unlimited"
+        if values.get("ram_mib") == "Unlimited":
+            current = subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p","MemoryCurrent","--value"],timeout=5,text=True).strip()
+            if current.isdecimal() and int(current)>0:
+                values["observed_ram_mib"]=(int(current)+1048575)//1048576
     return values
