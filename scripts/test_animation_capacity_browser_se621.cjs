@@ -13,10 +13,11 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM||chromium.executablePath(),args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
- const context=await browser.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
+ const context=await browser.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
  const page=await context.newPage(),errors=[],served=[];
  page.on('pageerror',e=>{errors.push(String(e.stack||e));console.log('PAGE ERROR',String(e).slice(0,500))});
  page.on('dialog',d=>void d.accept());
+ await context.route('**/*',route=>route.abort('blockedbyclient'));
  await context.route(url=>url.origin===origin,async route=>{
    const name=decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/+/,'')||'index.html';
    let f=path.resolve(root,name);
@@ -37,7 +38,8 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
  try{
    await page.goto(origin+'/modeler.html',{waitUntil:'domcontentloaded',timeout:90000});
    await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready&&document.getElementById('se476StartupGate'),null,{timeout:90000});
-   if(await page.locator('#se476StartupGate').isVisible())await page.locator('#se476ContinueLocal').click({timeout:20000});
+   await page.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476.inspect().finished||document.getElementById('se476ContinueLocal')?.getClientRects().length>0,null,{timeout:45000});
+   if(!await page.evaluate(()=>window.SWYRL_ENGINE_STARTUP_476.inspect().finished))await page.locator('#se476ContinueLocal').click({timeout:20000});
    await page.waitForFunction(()=>document.getElementById('se476StartupGate')?.hidden===true&&document.documentElement.classList.contains('se127-editor-ready'),null,{timeout:45000});
    if(await page.locator('#seReleaseNotesDialog[open]').count())await page.locator('#seReleaseNotesClose').click();
    console.log('BROWSER BOOT',await page.evaluate(()=>({workspace:window.SWYRL_ENGINE_WORKSPACES?.inspect?.(),build:window.SWRLZ_FORGE_BUILD?.version})));
@@ -59,22 +61,26 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    console.log('DRIVE OPEN PASS',{reads,metadata,elapsedMs:Math.round(performance.now()-opened)});
    assert.equal(reads,1);assert(metadata>=2);
    // Native Animation lab rather than an isolated fake preview.
-   const mode=page.locator('#se496ModeTabs button').filter({hasText:'Animation'}).first();if(await mode.isVisible())await mode.click();
-   else await page.evaluate(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496?.setMode?.('animate'));
-   await page.evaluate(()=>{const el=document.getElementById('seLabControls');if(el?.textContent.includes('LAB TOOLS'))el.click()});
+   // Same native studio transition invoked by the menu; compact viewport may hide some navigation entries.
+   assert(await page.evaluate(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496.set('animate')));
+   await page.waitForFunction(()=>window.SWYRL_ENGINE_MINI_STUDIOS_496.mode()==='animate');
+   const lab=page.locator('#seLabControls'),select=page.locator('#se489ClothClip');
+   await lab.waitFor({state:'visible'});
+   if(!await select.isVisible())await lab.click();
+   await select.waitFor({state:'visible',timeout:15000});
    await page.waitForFunction(()=>document.getElementById('se489ClothClip')?.options.length===128);
    const status=await page.evaluate(()=>window.SWYRL_ENGINE_CLOTH_RIG_489.status());
    assert.equal(status.keyframes,1024);
-   // Select last clip through its native control, verify active keys, then playback via native Play.
-   await page.evaluate(()=>{const s=document.getElementById('se489ClothClip');s.value='clip_127';s.dispatchEvent(new Event('change',{bubbles:true}));});
+   // Select last clip via the visible native control, then use the actual Play button.
+   await select.selectOption('clip_127');
    await page.waitForFunction(()=>window.SWYRL_ENGINE_CLOTH_RIG_489.status().clip==='clip_127');
-   await page.evaluate(()=>document.getElementById('modelAtelierRigPlay').click());
+   await page.locator('#modelAtelierRigPlay').click();
    await page.waitForFunction(()=>window.SWYRL_ENGINE_RIG_STUDIO.status().playing===true);
    await page.waitForTimeout(750);
    const time=await page.locator('#modelAtelierRigTimeValue').textContent();
    assert.notEqual(time,'0.0000 s / 2.00 s');
    await page.screenshot({path:path.join(out,'animation-playback-last-clip.png')});
-   await page.evaluate(()=>document.getElementById('modelAtelierRigStop').click());
+   await page.locator('#modelAtelierRigStop').click();
    assert.equal(await page.evaluate(()=>window.SWYRL_ENGINE_RIG_STUDIO.status().playing),false);
    assert.equal(errors.filter(e=>/ReferenceError|TypeError|SyntaxError|RangeError/.test(e)).length,0,errors.join('\n'));
    console.log('SE621 BROWSER PROJECT LIBRARY / ACTIVE CLIP PLAYBACK PASS',time);

@@ -40,6 +40,9 @@ def patch_module(s):
         ("if(!existing&&Object.keys(r.clips).length>=8)throw Error('This rig has 8 clips. Name an existing clip to explicitly replace it, or save a separate model copy first.');",
          "if(!existing&&Object.keys(r.clips).length>=128)throw Error('This rig has 128 clips. Name an existing clip to explicitly replace it, or save a separate model copy first.');"),
         # UI supports dense native timelines without rounding them down to prototype resolution.
+        ('times.filter(v=>v<se220Time-.005).at(-1)', 'times.filter(v=>v<se220Time-.000001).at(-1)'),
+        ('times.find(v=>v>se220Time+.005)', 'times.find(v=>v>se220Time+.000001)'),
+
         ('id="modelAtelierRigTime" type="range" min="0" max="1.5" step=".05"', 'id="modelAtelierRigTime" type="range" min="0" max="1.5" step="any"'),
         ('at=+se220Time.toFixed(2);const exist=rig.timeline.findIndex(k=>Math.abs(k.time-at)<.02);',
          'at=+se220Time.toFixed(5);const exist=rig.timeline.findIndex(k=>Math.abs(k.time-at)<.0001);'),
