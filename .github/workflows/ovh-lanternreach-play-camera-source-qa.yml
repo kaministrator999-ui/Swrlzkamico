@@ -1,0 +1,45 @@
+name: Lanternreach gameplay camera source QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/lanternreach_play_camera.js'
+      - 'scripts/patch_lanternreach_play_camera.py'
+      - 'scripts/test_lanternreach_play_camera.cjs'
+      - '.github/workflows/ovh-lanternreach-play-camera-source-qa.yml'
+permissions:
+  contents: read
+jobs:
+  source-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Projected size, portrait width, azimuth and zoom
+        run: node scripts/test_lanternreach_play_camera.cjs
+      - name: Compose camera candidate and verify untouched runtime
+        run: |
+          python scripts/patch_lanternreach_play_camera.py .deploy/engine-runtime/payload/overlay "$RUNNER_TEMP/lanternreach-camera"
+          node --check "$RUNNER_TEMP/lanternreach-camera/swrlz-engine-v11.552.js"
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          baseline=Path('.deploy/engine-runtime/payload/overlay')
+          candidate=Path(os.environ['RUNNER_TEMP'])/'lanternreach-camera'
+          names={p.relative_to(baseline) for p in baseline.rglob('*') if p.is_file()}
+          assert names=={p.relative_to(candidate) for p in candidate.rglob('*') if p.is_file()}
+          changed={n.as_posix() for n in names if (baseline/n).read_bytes()!=(candidate/n).read_bytes()}
+          assert changed=={'swrlz-engine-v11.552.js'}, changed
+          key='swrlz-engine-v11.552.js'
+          before=(baseline/key).read_text()
+          after=(candidate/key).read_text()
+          def xr_branch(s):
+              start=s.index('function ef194MoveCamera(immediate=false){')
+              return s[start:s.index('\n ef194ReleaseCameraRig(s);',start)]
+          assert xr_branch(before)==xr_branch(after)
+          PY
