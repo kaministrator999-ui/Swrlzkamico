@@ -51,6 +51,10 @@ def apply_coder(settings):
     if parent.st_uid!=0 or parent.st_mode & 0o022 or DROPIN.parent.is_symlink():
         raise RuntimeError("Untrusted drop-in directory")
     try:
+        if "ram_mib" in settings:
+            total = int(next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemTotal:"))) // 1024
+            if settings["ram_mib"] > total - max(2048, total // 5):
+                raise ValueError("RAM allowance exceeds safe host budget")
         content = render_coder_dropin(trusted_baseline(),settings) if settings else None
         apply_transaction(DROPIN,content,reload_service,restart_service,lambda: healthy() and verify_applied(settings)>0,rollback_healthy=healthy)
     except (ValueError,OSError,subprocess.SubprocessError) as exc:
@@ -66,6 +70,10 @@ def verify_applied(settings):
     actual = Path("/proc",str(pid),"cmdline").read_bytes().rstrip(b"\0").split(b"\0")
     if actual != [os.fsencode(x) for x in expected]:
         raise RuntimeError("Running arguments do not match configuration")
+    if "ram_mib" in settings:
+        effective_ram = subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p","MemoryMax","--value"],timeout=5,text=True).strip()
+        if effective_ram != str(settings["ram_mib"]*1048576):
+            raise RuntimeError("Effective RAM limit does not match")
     if "swap_mib" in settings:
         effective = subprocess.check_output(["/usr/bin/systemctl","show",UNIT,"-p","MemorySwapMax","--value"],timeout=5,text=True).strip()
         if effective != str(settings["swap_mib"]*1048576):
