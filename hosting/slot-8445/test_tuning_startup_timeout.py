@@ -2,13 +2,15 @@
 import inspect
 import unittest
 from unittest.mock import patch, MagicMock
+from types import SimpleNamespace
 import service_control
 import tuning_owner
 
 class StartupTimeoutTests(unittest.TestCase):
     def test_health_window_is_ten_minutes(self):
-        clock=iter([0,0,601])
-        with patch("tuning_owner.time.monotonic",side_effect=lambda: next(clock)):
+        clock=iter([0,601])
+        fake_time=SimpleNamespace(monotonic=lambda: next(clock),sleep=lambda _:None)
+        with patch("tuning_owner.time",fake_time):
             with patch("tuning_owner.urllib.request.build_opener") as opener:
                 self.assertFalse(tuning_owner.healthy())
                 opener.return_value.open.assert_not_called()
@@ -17,12 +19,14 @@ class StartupTimeoutTests(unittest.TestCase):
         response=MagicMock()
         response.status=200
         response.read.return_value=b'{"status":"ok"}'
+        response.__enter__.return_value=response
         opener=MagicMock()
         opener.open.side_effect=[OSError("loading"),OSError("loading"),response]
-        with patch("tuning_owner.time.monotonic",side_effect=[0,0,120,247]):
+        clock=iter([0,0,120,247])
+        fake_time=SimpleNamespace(monotonic=lambda: next(clock),sleep=lambda _:None)
+        with patch("tuning_owner.time",fake_time):
             with patch("tuning_owner.urllib.request.build_opener",return_value=opener):
-                with patch("tuning_owner.time.sleep"):
-                    self.assertTrue(tuning_owner.healthy())
+                self.assertTrue(tuning_owner.healthy())
         self.assertEqual(opener.open.call_count,3)
 
     def test_restart_client_waits_long_enough(self):
