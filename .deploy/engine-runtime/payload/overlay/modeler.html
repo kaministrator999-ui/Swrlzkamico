@@ -3577,7 +3577,7 @@ html .app>.topbar>.se187-game-tabs button[data-se187-tab]{
 @media(prefers-reduced-motion:reduce){#ef194Hud .ef194-bar i,#ef194Hud button{transition:none}}
 
 </style>
-<style id="ef626TownRevisionStyle">#projectHub .ef626-town-revision{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));min-width:0;gap:7px;margin:10px 0 12px;padding:0;border:0}#projectHub .ef626-town-revision legend{font-size:12px;line-height:1.4;color:#ffe4a5;font-weight:700;margin-bottom:6px}#projectHub .ef626-town-revision label{display:flex;align-items:center;gap:8px;min-height:48px;min-width:0;padding:8px;border:1px solid #736a82;border-radius:8px;background:#252239;color:#eee6ff;cursor:pointer}#projectHub .ef626-town-revision label:has(input:checked){background:#45372b;border-color:#e0a867}#projectHub .ef626-town-revision label:focus-within{outline:2px solid #ffe1ae;outline-offset:2px}#projectHub .ef626-town-revision input{width:18px;height:18px;flex:0 0 auto;accent-color:#c49353}#projectHub .ef626-town-revision strong{display:block;font-size:12px}#projectHub .ef626-town-revision small{display:block;font-size:10px;color:#ddd2e2;margin-top:3px}</style><style id="ef631OwnerStageStyle">@media(max-width:700px) and (orientation:portrait){#ef628GameMenu[data-ef631-stage=native] #ef630HeroPreview{min-height:clamp(360px,48dvh,450px);max-height:55dvh}#ef628GameMenu[data-ef631-stage=native] #ef628Creation{padding:12px}#ef628GameMenu[data-ef631-stage=native] #ef628Name{font-size:16px}}</style><style id="ef630MenuVisualStyle">
+<style id="ef626TownRevisionStyle">#projectHub .ef626-town-revision{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));min-width:0;gap:7px;margin:10px 0 12px;padding:0;border:0}#projectHub .ef626-town-revision legend{font-size:12px;line-height:1.4;color:#ffe4a5;font-weight:700;margin-bottom:6px}#projectHub .ef626-town-revision label{display:flex;align-items:center;gap:8px;min-height:48px;min-width:0;padding:8px;border:1px solid #736a82;border-radius:8px;background:#252239;color:#eee6ff;cursor:pointer}#projectHub .ef626-town-revision label:has(input:checked){background:#45372b;border-color:#e0a867}#projectHub .ef626-town-revision label:focus-within{outline:2px solid #ffe1ae;outline-offset:2px}#projectHub .ef626-town-revision input{width:18px;height:18px;flex:0 0 auto;accent-color:#c49353}#projectHub .ef626-town-revision strong{display:block;font-size:12px}#projectHub .ef626-town-revision small{display:block;font-size:10px;color:#ddd2e2;margin-top:3px}</style><style id="ef632TownSelectStyle">@media(max-width:700px) and (orientation:portrait){#ef628GameMenu[data-ef632-stage=town] #ef630HeroPreview{min-height:clamp(380px,49dvh,460px);max-height:55dvh}#ef628GameMenu[data-ef632-stage=town] .ef630-stage-top{background:linear-gradient(#111822e8,#11182200)}} </style><style id="ef631OwnerStageStyle">@media(max-width:700px) and (orientation:portrait){#ef628GameMenu[data-ef631-stage=native] #ef630HeroPreview{min-height:clamp(360px,48dvh,450px);max-height:55dvh}#ef628GameMenu[data-ef631-stage=native] #ef628Creation{padding:12px}#ef628GameMenu[data-ef631-stage=native] #ef628Name{font-size:16px}}</style><style id="ef630MenuVisualStyle">
 #ef630MainScene{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 35%,#2e3555,#101621 76%)}
 #ef630MainScene[hidden],#ef630HeroPreview[hidden]{display:none!important}
 .ef630-scene-canvas{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none}
@@ -11626,6 +11626,34 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   const r=await provider.read(file.id,valid,undefined,{signal});signal?.throwIfAborted();
   if(generation!==epoch||!menuCacheValid()||Number(r.metadata.size)!==pin.size||r.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Menu stage revision or authorization changed.');
   return r.model;
+ },loadTownMenuStage:async({signal}={})=>{
+  const pin={name:'Emberfall-Lanternreach-Character-Stage-R02.swyrl.json',size:4382360,sha256:'d1b7204debe47c32da5fee198ed467db8a1e31aefd8a0ff1dc14c921412988a7'};
+  const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
+  const file=await provider.findPinnedNative(pin,{signal});signal?.throwIfAborted();
+  if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');
+  // The original plaza tile has repeated UVs beyond the editable Forge cap
+  // (25.8333). This exact pinned static renderer is not an editable import.
+  // Retain authored UVs, and independently bound every mesh/index/UV here.
+  const staticPart=p=>{const t=p?.topologyMesh,n=t?.positions?.length/3;if(p?.kind!=='topologyMesh'||p.skinning||!Array.isArray(t?.positions)||!Number.isInteger(n)||n<3||n>300000||!t.positions.every(v=>Number.isFinite(v)&&Math.abs(v)<=100)||!Array.isArray(t.uvs)||t.uvs.length!==n*2||!t.uvs.every(v=>Number.isFinite(v)&&Math.abs(v)<=32)||!Array.isArray(t.indices)||!t.indices.length||t.indices.length%3||!t.indices.every(v=>Number.isInteger(v)&&v>=0&&v<n))return false;for(let i=0;i<t.indices.length;i+=3)if(t.indices[i]===t.indices[i+1]||t.indices[i]===t.indices[i+2]||t.indices[i+1]===t.indices[i+2])return false;return true;};
+  const valid=d=>d?.schema==='swyrl-model-atelier-v1'&&!d.rigging&&d.menuStage?.heroFront==='+Z'&&JSON.stringify(d.menuStage.heroAnchor)==='[0,0,0]'&&d.menuStage.sourceSHA256==='04ee70fa5d139804c4af88f3e280a4168b6a74cf47d6df50bae3680a9b0241d4'&&d.parts?.length===99&&d.parts.every(p=>staticPart(p)&&(!p.uvPaintPNG||(p.uvPaintSourceW>0&&p.uvPaintSourceW<=1024&&p.uvPaintSourceH>0&&p.uvPaintSourceH<=1024)))&&d.parts.reduce((a,p)=>a+(p.topologyMesh?.indices?.length||0),0)===102474&&new Set(d.parts.map(p=>p.uvPaintPNG).filter(Boolean)).size===15&&window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(d)===true;
+  const r=await provider.read(file.id,valid,undefined,{signal});signal?.throwIfAborted();
+  if(generation!==epoch||!menuCacheValid()||Number(r.metadata.size)!==pin.size||r.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Town stage revision or authorization changed.');
+  return r.model;
+ },loadMenuHeroIntro:async(hero,{signal}={})=>{
+  const pins={nyx:{name:'Nyxen-R11-Shadowstep-Menu-Intro-R02.json',size:168543,sha256:'d9aa907753006b4bd47ca8b861b63e4c8ac7fd74893f0ad413fe57aa6949d54e',base:'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e',clip:'menu_nyx_shadowstep'},aeloria:{name:'Aeloria-R34-Menu-Dragon-Regal-Intro-R02.json',size:60707,sha256:'067d36471f04d0be7ebc5d7a45a9b2c6c4e8dfe9fc5b39a668689841f6083fcf',base:'33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026',clip:'menu_dragon_regal_intro_r02'}};
+  const pin=Object.hasOwn(pins,hero)?pins[hero]:null;if(!pin)throw Error('Unknown menu intro role.');
+  const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
+  const valid=d=>d.hero===hero&&d.baseSha256===pin.base&&d.clipId===pin.clip&&d.clip?.loop===false&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=5&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
+  const d=await provider.readPinnedMenuIntro(pin,valid,{signal});signal?.throwIfAborted();
+  if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');
+  return d;
+ },loadMenuHeroIdle:async(hero,{signal}={})=>{
+  if(hero!=='nyx')throw Error('Unknown menu idle role.');
+  const pin={name:'Nyxen-R11-Shadowstep-Menu-Idle-R02.json',size:55203,sha256:'6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c'};
+  const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
+  const valid=d=>d.hero==='nyx'&&d.baseSha256==='8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'&&d.clipId==='menu_nyx_shadow_idle'&&d.clip?.loop===true&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=6&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
+  const d=await provider.readPinnedMenuIntro(pin,valid,{signal});signal?.throwIfAborted();
+  if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');return d;
  },beginMenuPreview,endMenuPreview:clearMenuPreview,menuPreviewStatus,loadGuardianCharacter:async(role,onProgress,{signal,preview=false}={})=>{
   const pin=Object.hasOwn(efGuardianPins,role)?efGuardianPins[role]:null;if(!pin)throw Error('Unknown Lanternreach guardian asset role');
   const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');
@@ -12030,9 +12058,10 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(model?.schema!=='swyrl-model-atelier-v1'||!Array.isArray(model.parts)||!model.parts.length||!validate(model))throw Error('Not a supported native Model Studio JSON document.');
   return model;
  }
- async function read(id,validate,onProgress=()=>{},{signal,keepBytes=false}={}){
+ async function read(id,validate,onProgress=()=>{},options={}){return readVerified(id,validate,onProgress,options,parseModel,LIMIT);}
+ async function readVerified(id,validate,onProgress=()=>{},{signal,keepBytes=false}={},parser,limit){
   signal?.throwIfAborted();const before=await meta(id,signal);
-  if(!eligible(before))throw Error('Only authorized native JSON files up to 200 MiB can be opened.');
+  if(!eligible(before)||Number(before.size)>limit)throw Error(limit===LIMIT?'Only authorized native JSON files up to 200 MiB can be opened.':'Only authorized menu intro JSON up to 1 MiB can be opened.');
   onProgress({phase:'download',loaded:0,total:Number(before.size)});
   const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}),{signal});
   if(!response.body?.getReader)throw Error('Streaming Drive downloads are unavailable in this browser.');
@@ -12047,7 +12076,15 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
    if(hash!==after.sha256Checksum.toLowerCase())throw Error('Drive file checksum mismatch.');
   }
-  signal?.throwIfAborted();return {model:parseModel(new TextDecoder('utf-8',{fatal:true}).decode(bytes),validate),metadata:after,...(keepBytes?{bytes}: {})};
+  signal?.throwIfAborted();return {model:parser(new TextDecoder('utf-8',{fatal:true}).decode(bytes),validate),metadata:after,...(keepBytes?{bytes}: {})};
+ }
+ async function readPinnedMenuIntro(pin,validate,{signal}={}){
+  if(!pin||!Number.isSafeInteger(pin.size)||pin.size<1||pin.size>1024*1024)throw Error('Invalid menu intro pin.');
+  const file=await findPinnedNative(pin,{signal});signal?.throwIfAborted();
+  const parser=(raw,valid)=>{const d=JSON.parse(raw);if(d?.schema!=='swyrl-menu-hero-clip-v1'||!valid(d))throw Error('Invalid menu-only intro document.');return d;};
+  const r=await readVerified(file.id,validate,undefined,{signal},parser,1024*1024);
+  if(Number(r.metadata.size)!==pin.size||r.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Menu intro revision changed.');
+  return r.model;
  }
  async function saveCopy(name,model,validate){
   if(!validate(model)||model?.schema!=='swyrl-model-atelier-v1')throw Error('Invalid native model.');
@@ -12078,7 +12115,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(hash!==before.sha256Checksum.toLowerCase())throw Error('Archive checksum mismatch.');
   return {bytes,metadata:after};
  }
- return Object.freeze({list,meta,read,readArchive,saveCopy,parseModel,eligible,organize,findPinnedNative});
+ return Object.freeze({list,meta,read,readArchive,saveCopy,parseModel,eligible,organize,findPinnedNative,readPinnedMenuIntro});
 });
 
 </script>
@@ -12111,7 +12148,64 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   setTimeout(()=>observer.disconnect(),60000);
 })();
 </script>
-<dialog id="ef628GameMenu" aria-labelledby="ef628MenuTitle"><div id="ef630MainScene" aria-hidden="true"></div>
+<style id="ef632FullSceneSelectStyle">
+/* A real full-screen Three scene, not a framed 3D preview. The controls are
+   a compact translucent left rail; hero and town remain the game backdrop. */
+#ef630HeroScene[hidden]{display:none!important}
+#ef628GameMenu[data-ef630-screen=select]{padding:0!important;overflow:hidden!important;background:#101726}
+#ef628GameMenu[data-ef630-screen=select] #ef630HeroScene{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 55% 35%,#3b384b,#111b28 78%)}
+#ef628GameMenu[data-ef630-screen=select] .ef628-frame{--ef632-rail:clamp(240px,27vw,340px);width:100%!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;gap:0!important;position:relative;z-index:1;display:grid!important;grid-template-columns:var(--ef632-rail) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;align-items:stretch;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none}
+#ef628GameMenu[data-ef630-screen=select] .ef628-top{grid-column:1/-1;grid-row:1;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:linear-gradient(180deg,#101724e8,#10172400);pointer-events:none;position:relative;z-index:3}
+#ef628GameMenu[data-ef630-screen=select] .ef628-top button{pointer-events:auto;min-height:46px}
+#ef628GameMenu[data-ef630-screen=select] #ef628Select{grid-column:1;grid-row:2;display:flex!important;flex-direction:column;gap:7px;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:12px max(12px,env(safe-area-inset-left));background:linear-gradient(90deg,#101824e8,#101824b3 90%,#10182470);pointer-events:auto;position:relative;z-index:2}
+#ef628GameMenu[data-ef630-screen=select] #ef628SelectTitle{font-size:clamp(21px,2.8vw,32px);line-height:1.13;text-shadow:0 2px 8px #000}
+#ef628GameMenu[data-ef630-screen=select] #ef628Select>.ef628-split{display:flex!important;flex-direction:column;grid-template-columns:none!important;gap:8px}
+#ef628GameMenu[data-ef630-screen=select] .ef628-section{background:none!important;border:0!important;border-radius:0!important;padding:0!important;gap:6px;box-shadow:none!important;min-width:0}
+#ef628GameMenu[data-ef630-screen=select] .ef628-list{max-height:min(25vh,240px);padding:0;gap:5px}
+#ef628GameMenu[data-ef630-screen=select] .ef628-row{min-height:46px;padding:8px 10px;background:#253142d9;line-height:1.2}
+#ef628GameMenu[data-ef630-screen=select] .ef628-class{min-height:48px;padding:6px;gap:7px;background:#24303fe8;line-height:1.15}
+#ef628GameMenu[data-ef630-screen=select] .ef628-class svg{width:31px;height:31px}
+#ef628GameMenu[data-ef630-screen=select] #ef628Name{min-height:48px;width:100%;min-width:0}
+#ef628GameMenu[data-ef630-screen=select] #ef628MenuStatus{grid-column:1;grid-row:3;background:#101824dc;min-height:20px;padding:4px 12px;font-size:12px;line-height:1.2;pointer-events:auto;z-index:2}
+#ef628GameMenu[data-ef630-screen=select] #ef628MenuStatus:empty{min-height:0;padding:0}
+#ef628GameMenu[data-ef630-screen=select] #ef628SelectFooter{grid-column:1;grid-row:4;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px;margin:0!important;position:relative!important;min-width:0;padding:10px 12px max(14px,env(safe-area-inset-bottom));border-top:1px solid #c8a47466;border-radius:0;background:linear-gradient(90deg,#101824f5,#101824db);pointer-events:auto;z-index:3}
+#ef628GameMenu[data-ef630-screen=select] #ef628StartGame{width:100%!important;min-width:0;min-height:48px;box-shadow:0 6px 20px #c08b4355}
+#ef628GameMenu[data-ef630-screen=select] #ef628SelectFooter label{min-height:44px;font-size:12px;line-height:1.15;gap:6px}
+#ef628GameMenu[data-ef630-screen=select] #ef630CurrentSelection{max-width:none;font-size:11px;line-height:1.2;overflow-wrap:anywhere}
+#ef628GameMenu[data-ef630-screen=select] .ef628-footer{display:none!important}
+#ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview{position:fixed!important;top:64px;bottom:max(12px,env(safe-area-inset-bottom));left:calc(var(--ef632-rail) + 10px);right:12px;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;min-width:0;display:flex!important;flex-direction:column;justify-content:space-between;overflow:visible;pointer-events:none;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;z-index:3;gap:0;grid-row:auto!important;grid-column:auto!important}
+#ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview .ef630-stage-top{padding:6px 9px;min-height:0!important;background:linear-gradient(135deg,#101724b8,#10172400 88%);border-radius:6px;text-shadow:0 2px 5px #080d18;align-self:flex-start;max-width:95%}
+#ef628GameMenu[data-ef630-screen=select] #ef630HeroLabel{font-size:clamp(15px,2vw,20px);line-height:1.18;text-shadow:0 2px 6px #080d18}
+#ef628GameMenu[data-ef630-screen=select] #ef630PreviewStatus{font-size:11px;line-height:1.2;text-shadow:0 2px 6px #080d18}
+#ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview .ef630-stage-bottom{padding:6px;align-self:center;width:min(100%,260px);background:linear-gradient(0deg,#1017249c,transparent);margin-top:auto}
+#ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview .ef630-rotate button,#ef628GameMenu[data-ef630-screen=select] #ef630PreviewConnect{min-width:44px;min-height:44px;pointer-events:auto}
+@media(max-width:700px){
+ #ef628GameMenu[data-ef630-screen=select] .ef628-frame{--ef632-rail:clamp(142px,38vw,190px)}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-top{padding:5px 7px;gap:4px}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-top .ef628-brand{font-size:9px;letter-spacing:1.2px;max-width:52%}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-top button{font-size:11px;padding:6px 10px;min-height:44px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Select{padding:9px 7px;gap:9px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628SelectTitle{font-size:21px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Select .ef628-eyebrow{font-size:9px;letter-spacing:1.4px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Select .ef628-note{font-size:10px;line-height:1.25}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Select h3{font-size:15px;line-height:1.2}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Select button{font-size:12px;min-height:44px;padding:6px 7px;white-space:normal}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-class{min-height:58px;padding:6px 5px;gap:5px}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-class svg{display:none}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-class span small{font-size:10px;line-height:1.15}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Name{padding:6px;font-size:16px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628MenuStatus{font-size:11px;padding:3px 7px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628SelectFooter{padding:7px 7px max(9px,env(safe-area-inset-bottom));gap:3px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628SelectFooter label{font-size:11px;min-height:44px}
+ #ef628GameMenu[data-ef630-screen=select] #ef628StartGame{font-size:13px;min-height:48px;padding:5px 7px}
+ #ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview{top:56px;left:calc(var(--ef632-rail) + 5px);right:6px;bottom:max(8px,env(safe-area-inset-bottom))}
+ #ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview .ef630-stage-top{padding:5px;max-width:100%}
+ #ef628GameMenu[data-ef630-screen=select] #ef630HeroLabel{font-size:15px}
+ #ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview .ef630-rotate button{padding:6px 8px}
+ #ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview .ef630-rotate small{font-size:9px;text-align:center}
+}
+@media(max-height:520px) and (orientation:landscape){#ef628GameMenu[data-ef630-screen=select] .ef628-frame{--ef632-rail:clamp(180px,29vw,240px)}#ef628GameMenu[data-ef630-screen=select] #ef630HeroPreview{top:48px}}
+</style><dialog id="ef628GameMenu" aria-labelledby="ef628MenuTitle"><div id="ef630MainScene" aria-hidden="true"></div><div id="ef630HeroScene" aria-hidden="true" hidden></div>
 <div class="ef628-frame">
 <header class="ef628-top"><span class="ef628-brand">§WYRL§ ORIGINAL GAME</span><button id="ef628Exit" type="button">Return to editor</button></header>
 <div id="ef628Main" class="ef628-front">
@@ -12119,10 +12213,10 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
 <span class="ef628-eyebrow">Act I · Lanternreach</span><h1 id="ef628MenuTitle">EMBERFALL</h1><p>Enter the lantern-lit town and begin your adventure.</p><button class="ef628-primary" id="ef628SinglePlayer" type="button"><span class="ef630-floating-face">Single Player</span></button>
 </div>
 <section id="ef628Select" class="ef628-content" aria-labelledby="ef628SelectTitle" hidden>
-<div><span class="ef628-eyebrow">Single Player</span><h2 id="ef628SelectTitle">Character Select</h2><p class="ef628-note">Create a hero, select your character and begin in Lanternreach.</p></div>
+<div><span class="ef628-eyebrow">Single Player</span><h2 id="ef628SelectTitle">Character Select</h2><p class="ef628-note">Select or create a hero.</p></div>
 <div class="ef628-split">
-<section class="ef628-section"><h3>Your characters</h3><div id="ef628Profiles" class="ef628-list" aria-label="Saved characters"></div><p class="ef628-note" id="ef628ProfileNote">Characters are saved in this browser. Game progress is not saved by this roster.</p><button id="ef628NewCharacter" type="button" aria-controls="ef628Creation" aria-expanded="true">+ Create Character</button><button id="ef628Back" type="button">Back to main menu</button></section>
-<section id="ef630HeroPreview" aria-label="Live hero preview"><div id="ef630HeroScene" aria-hidden="true"></div><div class="ef630-stage-top"><span class="ef630-stage-eyebrow">Live character</span><strong id="ef630HeroLabel">Choose a character</strong><p id="ef630PreviewStatus" role="status" aria-live="polite">Choose a hero.</p></div><div class="ef630-stage-bottom"><button id="ef630PreviewConnect" type="button" hidden>Connect Drive in Projects</button><div class="ef630-rotate"><button id="ef630RotateLeft" type="button" aria-label="Rotate preview left">↶</button><small>Rotate live view</small><button id="ef630RotateRight" type="button" aria-label="Rotate preview right">↷</button></div></div></section>
+<section class="ef628-section"><h3>Your characters</h3><div id="ef628Profiles" class="ef628-list" aria-label="Saved characters"></div><p class="ef628-note" id="ef628ProfileNote">Local character roster only; game progress is separate.</p><button id="ef628NewCharacter" type="button" aria-controls="ef628Creation" aria-expanded="true">+ Create Character</button><button id="ef628Back" type="button" aria-label="Back to main menu">Main menu</button></section>
+
 <section class="ef628-section" id="ef628Creation"><h3>Create Character</h3><form id="ef628CreateForm">
 <label class="ef628-class"><input type="radio" name="ef628HeroClass" value="nyx" checked><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="currentColor" opacity=".5"/><path d="m8 8 20 28 5 3-2-6L12 5Zm32 0L20 36l-5 3 2-6L36 5Z" fill="currentColor"/><path d="m12 31 7-5M36 31l-7-5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span><b>Nyx</b><small>Void Duelist · agile assassin</small></span></label>
 <label class="ef628-class ef628-dragon"><input type="radio" name="ef628HeroClass" value="aeloria"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="currentColor" opacity=".5"/><path d="M10 6c1 12 5 15 11 16L16 13l8 7 8-7-5 9c6-1 10-4 11-16 5 10-1 23-7 27l-7 10-7-10C11 29 5 16 10 6Z" fill="currentColor"/><path d="m19 28 5 3 5-3" stroke="#292131" stroke-width="3"/></svg><span><b>Aeloria</b><small>Emberdrake · dragon regalia</small></span></label>
@@ -12131,6 +12225,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
 </form></section>
 </div>
 </section>
+<section id="ef630HeroPreview" aria-label="Character view controls" hidden><div class="ef630-stage-top"><span class="ef630-stage-eyebrow">Live character</span><strong id="ef630HeroLabel">Choose a character</strong><p id="ef630PreviewStatus" role="status" aria-live="polite">Choose a hero.</p></div><div class="ef630-stage-bottom"><button id="ef630PreviewConnect" type="button" hidden>Connect Drive in Projects</button><div class="ef630-rotate"><button id="ef630RotateLeft" type="button" aria-label="Rotate preview left">↶</button><small>Rotate live view</small><button id="ef630RotateRight" type="button" aria-label="Rotate preview right">↷</button></div></div></section>
 <p id="ef628MenuStatus" role="status" aria-live="polite"></p>
 <footer id="ef628SelectFooter" class="ef628-bottom" hidden><span id="ef630CurrentSelection">Choose a saved character</span><label><input id="ef628B09" type="checkbox">Use classic B09 town</label><button id="ef628StartGame" class="ef628-primary" type="button" disabled>Start Game</button></footer>
 <footer class="ef628-footer">Lanternreach · Single-player exploration preview</footer>

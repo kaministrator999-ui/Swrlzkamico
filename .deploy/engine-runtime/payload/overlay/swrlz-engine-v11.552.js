@@ -567,7 +567,7 @@ function efNativeActorVisual(THREE, document, options={}) {
   // Accept only explicit time/pose keyframes; fail visibly for unknown formats.
   if(active!==name||activeFrames!==frames){if(frames.length>1024||!frames.every((f,i)=>Number.isFinite(f.time)&&f.pose&&typeof f.pose==='object'&&(i===0||f.time>frames[i-1].time)))return false;const prior=active,priorDuration=rig?.clips?.[prior]?.duration,motion=n=>n==='walk_regal_staff'||n==='run_regal_staff';
    const phase=options.aeloriaMotion&&motion(prior)&&motion(name)&&prior!==name&&priorDuration>0?(elapsed%priorDuration)/priorDuration:0;
-   if(options.aeloriaMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));blendElapsed=0;transition={from:prior,to:name,phase};}
+   if(options.aeloriaMotion||options.menuMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));blendElapsed=0;transition={from:prior,to:name,phase};}
    active=name;activeFrames=frames;elapsed=phase*(Number(clip.duration)||0);}
   elapsed+=Math.max(0,dt);const duration=Number(clip.duration)||frames[frames.length-1].time;
   const time=duration>0?(clip.loop?elapsed%duration:Math.min(elapsed,duration)):0;
@@ -630,7 +630,7 @@ function efNativeActorVisual(THREE, document, options={}) {
  return {loaded,failed,cap,estimatedBytes,groupBudget,selectiveGroups,detailMaps:detailMaps?2:0};
  }
  return {root,pose,animate,loadTextures,clips:rig?.clips||{},dispose,
-   resetAnimation(name){if(options.aeloriaMotion)activeFrames=null;else active='';elapsed=0;return animate(name,0);},
+   resetAnimation(name,immediate=false){if(options.aeloriaMotion||options.menuMotion)activeFrames=null;else active='';elapsed=0;return animate(name,0,immediate?.18:0);},
    inspectAnimation(){const clip=rig?.clips?.[active];return {clip:active,elapsed,time:clip?.duration?(clip.loop?elapsed%clip.duration:Math.min(elapsed,clip.duration)):0,...(options.aeloriaMotion?{transition,blendRemaining:blendFrom?Math.max(0,.18-blendElapsed):0}:{})};}
  };
  }catch(e){dispose();throw e;}
@@ -1649,7 +1649,9 @@ function ef630CreateMenuVisual(dialog){
  const mobile=matchMedia('(max-width: 700px), (any-pointer: coarse)');
  const home=get('ef630MainScene'),stage=get('ef630HeroScene'),message=get('ef630PreviewStatus'),label=get('ef630HeroLabel'),connect=get('ef630PreviewConnect');
  let gl=null,sc=null,cam=null,host=null,mode='',heroVisual=null,heroKey='',wanted='',wantedLabel='',ready=false,active=false,frame=0,raf=0,last=0,t=0,turn=0,observer=null,controller=null,debounce=0,serial=0,sceneObjects=null,lastReport=null,contextLost=false,cacheOpen=false;
- let stageVisual=null,stagePending=null,stageController=null,stageAttempted=false,stageReport=null,stageRequests=0,stageCreated=0,stageDisposed=0,stageCancelled=0,stageMode='fallback';
+ const stageSlots={gate:{visual:null,pending:null,controller:null,attempted:false,report:null,requests:0,created:0,disposed:0,cancelled:0},town:{visual:null,pending:null,controller:null,attempted:false,report:null,requests:0,created:0,disposed:0,cancelled:0}};
+ let stageMode='fallback',stageKind=null;
+ const introCache=new Map(),idleCache=new Map(),invalidIdlePairs=new Set();let menuIdleId=null,idleRequests=0,introController=null,introQueued=false,introConsumed=false,introPlaying=null,introRig=null,introPhase='idle',introStarted=0,introCompleted=0,introCancelled=0,introInterrupted=0,introRequests=0;
  let created=0,disposed=0,heroCreated=0,heroDisposed=0,requests=0,cancelled=0,frameCount=0,lastStats={triangles:0,calls:0,geometries:0,textures:0},frameMs=0,frameCountSession=0;
  const mats=()=>({
   stone:new THREE.MeshStandardMaterial({color:0x424b63,roughness:.9}),
@@ -1669,7 +1671,57 @@ function ef630CreateMenuVisual(dialog){
  const ring=(group,x,y,z,r,w,m,flat=true)=>{const a=mesh(group,new THREE.TorusGeometry(r,w,6,48),m,x,y,z);if(flat)a.rotation.x=Math.PI*.5;return a};
  const light=(group,color,power,pos)=>{const a=new THREE.DirectionalLight(color,power);a.position.set(...pos);group.add(a);return a};
  function status(text,error=false){if(!message)return;message.textContent=text;message.dataset.error=String(error);message.hidden=!text;connect.hidden=!(error&&/Drive/i.test(text));}
+ function baseIdleName(key){return key==='nyx'?'idle_armed_main_r02':'idle_regal_main';}
+ function idleName(key){return key==='nyx'&&menuIdleId?menuIdleId:baseIdleName(key);}
+ function rememberIntroRig(d,key){
+  const ids=d.rigging?.bones?.map(b=>b.id)||[],start=d.rigging?.clips?.[baseIdleName(key)]?.timeline?.[0]?.pose||{},first=Object.fromEntries(ids.map(id=>[id,(start[id]||[0,0,0]).slice()]));
+  introRig={ids,first,originalFirst:first};
+ }
+ function validateIntro(d,key,idle=false){
+  const r=introRig,c=d?.clip,expected=idle?'menu_nyx_shadow_idle':key==='nyx'?'menu_nyx_shadowstep':'menu_dragon_regal_intro_r02';if(!r||d?.hero!==key||d.schema!=='swyrl-menu-hero-clip-v1'||d.clipId!==expected||typeof c?.label!=='string'||c.label.length>120||c.loop!==idle||!Number.isFinite(c.duration)||c.duration<=0||c.duration>(idle?6:5)||!Array.isArray(c.timeline)||c.timeline.length<2||c.timeline.length>128)return false;
+  let previous=-1;const known=new Set(r.ids);
+  const good=v=>Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=Math.PI*2);
+  for(const k of c.timeline){if(!Number.isFinite(k.time)||k.time<=previous||k.time>c.duration||!k.pose||Object.keys(k.pose).length!==known.size||!Object.keys(k.pose).every(id=>known.has(id)&&good(k.pose[id])))return false;previous=k.time;}
+  if(c.timeline[0].time!==0||Math.abs(previous-c.duration)>1e-8)return false;
+  const endpoint=idle?c.timeline[0].pose:r.first;return [c.timeline[0],c.timeline[c.timeline.length-1]].every(k=>r.ids.every(id=>k.pose[id].every((x,i)=>Math.abs(x-endpoint[id][i])<1e-7)));
+ }
+ async function applyMenuIdle(d,key,id,signal){
+  if(key!=='nyx'||invalidIdlePairs.has(key))return;
+  try{
+   let auxiliary=idleCache.get(key);if(!auxiliary){idleRequests++;auxiliary=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuHeroIdle(key,{signal});}
+   if(signal.aborted||id!==serial||!active||mode!=='select')return;
+   if(!validateIntro(auxiliary,key,true))throw Error('Invalid corrected menu idle.');
+   idleCache.set(key,auxiliary);menuIdleId=auxiliary.clipId;d.rigging.clips[menuIdleId]=auxiliary.clip;
+   introRig.first=Object.fromEntries(introRig.ids.map(id=>[id,auxiliary.clip.timeline[0].pose[id].slice()]));
+  }catch(e){if(!signal.aborted&&id===serial)invalidIdlePairs.add(key);}
+ }
+ function revertMenuIdle(key){
+  if(key!=='nyx'||!menuIdleId)return;invalidIdlePairs.add(key);idleCache.delete(key);introCache.delete(key);delete heroVisual.clips[menuIdleId];menuIdleId=null;if(introRig)introRig.first=introRig.originalFirst;heroVisual.resetAnimation(baseIdleName(key),reduce.matches);
+ }
+ function cancelIntro({playIdle=false}={}){
+  if(introController){introController.abort();introController=null;introCancelled++;}
+  if(introPlaying)introInterrupted++;introPlaying=null;introQueued=false;introPhase='idle';
+  if(playIdle&&ready&&heroVisual){heroVisual.resetAnimation(idleName(heroKey),true);status('Live native model · authored idle');}
+ }
+ async function activateIntro(){
+  if(!introQueued||introConsumed||!active||!ready||!heroVisual||mode!=='select')return;
+  introQueued=false;introConsumed=true;
+  if(reduce.matches){introPhase='reduced-motion';return;}
+  if(heroKey==='nyx'&&!menuIdleId){introPhase='fallback';return;}
+  const id=serial,key=heroKey,visual=heroVisual;let c=null;introPhase='loading';
+  try{
+   let d=introCache.get(key);
+   if(!d){c=new AbortController();introController=c;introRequests++;d=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuHeroIntro(key,{signal:c.signal});}
+   if(!active||mode!=='select'||id!==serial||visual!==heroVisual||c?.signal.aborted||reduce.matches||window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true)return;
+   if(!validateIntro(d,key))throw Error('Intro does not match native rig and main idle.');
+   introCache.set(key,d);visual.clips[d.clipId]=d.clip;
+   if(!visual.resetAnimation(d.clipId))throw Error('Menu intro unavailable.');
+   introPlaying={id:d.clipId,duration:d.clip.duration};introPhase='playing';introStarted++;status('Live native model · class intro');draw(true);
+  }catch(e){if(active&&id===serial&&visual===heroVisual&&!c?.signal.aborted){revertMenuIdle(key);introPhase='fallback';status('Live native model · authored idle');}}
+  finally{if(introController===c)introController=null;}
+ }
  function closeHero(){
+  cancelIntro();introRig=null;menuIdleId=null;introConsumed=false;
   if(heroVisual){heroVisual.dispose();heroDisposed++;heroVisual=null;}
   ready=false;heroKey='';lastReport=null;
  }
@@ -1678,43 +1730,53 @@ function ef630CreateMenuVisual(dialog){
   if(controller){controller.abort();controller=null;cancelled++}
   closeHero();
  }
- function setStageMode(native){
-  stageMode=native?'native':'fallback';dialog.dataset.ef631Stage=stageMode;sceneObjects?.useNative?.(native);
+ function setStageMode(kind){
+  stageKind=kind||null;stageMode=kind?'native':'fallback';dialog.dataset.ef631Stage=stageMode;dialog.dataset.ef632Stage=kind||'fallback';sceneObjects?.useNative?.(!!kind,kind);
  }
+ function detachStages(){for(const slot of Object.values(stageSlots))slot.visual?.root.removeFromParent();}
  function attachStage(){
-  if(!active||!sc||!stageVisual)return;
-  stageVisual.root.removeFromParent();sc.add(stageVisual.root);setStageMode(true);
+  if(!active||!sc)return;
+  const kind=mode==='select'&&stageSlots.town.visual?'town':stageSlots.gate.visual?'gate':null;
+  detachStages();if(kind)sc.add(stageSlots[kind].visual.root);setStageMode(kind);
  }
+ function resetStageAttempts(){for(const slot of Object.values(stageSlots))slot.attempted=false;}
  function disposeStage(){
-  if(stageController){stageController.abort();stageController=null;stageCancelled++;}
-  for(const visual of new Set([stagePending,stageVisual].filter(Boolean))){visual.root.removeFromParent();visual.dispose();stageDisposed++;}
-  stagePending=null;stageVisual=null;stageReport=null;setStageMode(false);
+  for(const slot of Object.values(stageSlots)){
+   if(slot.controller){slot.controller.abort();slot.controller=null;slot.cancelled++;}
+   for(const visual of new Set([slot.pending,slot.visual].filter(Boolean))){visual.root.removeFromParent();visual.dispose();slot.disposed++;}
+   slot.pending=null;slot.visual=null;slot.report=null;
+  }setStageMode(null);
  }
  async function requestStage(){
-  if(stageVisual){attachStage();return;}
-  if(stageAttempted||!active||!gl||!window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active)return;
-  stageAttempted=true;const c=new AbortController();stageController=c;stageRequests++;
-  let visual=null;
+  if(!active||!gl||!window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active)return;
+  attachStage();const kind=mode==='select'?'town':'gate',slot=stageSlots[kind];
+  if(slot.visual||slot.attempted)return;
+  slot.attempted=true;const c=new AbortController();slot.controller=c;slot.requests++;let visual=null;
   try{
-   let d=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuStage({signal:c.signal});
-   if(!active||stageController!==c||c.signal.aborted)return;
-   visual=efNativeActorVisual(THREE,d);d=null;stagePending=visual;stageCreated++;
-   // The pin has six prebounded source images; this budget retains the 768px
-   // source maximum, and the actual decoded bytes must remain under 12 MiB.
-   const r=await visual.loadTextures(64*1024*1024);
-   if(!active||stageController!==c||c.signal.aborted)return;
-   if(r.loaded!==6||r.failed||r.estimatedBytes>12*1024*1024)throw Error('Owner stage texture budget/validation failed');
-   stagePending=null;stageVisual=visual;stageReport=r;attachStage();draw(true);
+   const assets=window.SWYRL_ENGINE_LANTERNREACH_ASSETS;let d=kind==='town'?await assets.loadTownMenuStage({signal:c.signal}):await assets.loadMenuStage({signal:c.signal});
+   if(!active||slot.controller!==c||c.signal.aborted)return;
+   visual=efNativeActorVisual(THREE,d);d=null;slot.pending=visual;slot.created++;
+   // Exact pinned source image dimensions bound actual decoded bytes; cap
+   // retains the native 768px maps. Combined conservative texture estimate is <=36 MiB portrait and <=48 MiB desktop.
+   const r=await visual.loadTextures((kind==='town'&&!mobile.matches?160:64)*1024*1024);
+   if(!active||slot.controller!==c||c.signal.aborted)return;
+   if(r.loaded!==(kind==='town'?15:6)||r.failed||r.estimatedBytes>(kind==='town'?(mobile.matches?24:36):12)*1024*1024)throw Error('Owner stage texture validation failed');
+   slot.pending=null;slot.visual=visual;slot.report=r;attachStage();draw(true);
   }catch(e){
-   if(stagePending===visual&&visual){visual.root.removeFromParent();visual.dispose();stagePending=null;stageDisposed++;}
-   if(stageController===c)setStageMode(false);
-  }finally{if(stageController===c)stageController=null;}
+   if(slot.pending===visual&&visual){visual.root.removeFromParent();visual.dispose();slot.pending=null;slot.disposed++;}
+   if(slot.controller===c)attachStage();
+  }finally{if(slot.controller===c)slot.controller=null;}
+ }
+ function stageDiagnostics(){
+  const slots=Object.fromEntries(Object.entries(stageSlots).map(([kind,v])=>[kind,{ready:!!v.visual,loading:!!v.controller,requests:v.requests,created:v.created,disposed:v.disposed,cancelled:v.cancelled,textureReport:v.report}]));
+  const v=stageKind?stageSlots[stageKind]:null,sum=k=>Object.values(stageSlots).reduce((n,x)=>n+x[k],0);
+  return {mode:stageMode,kind:stageKind,ready:!!v?.visual,loading:Object.values(stageSlots).some(x=>!!x.controller),requests:sum('requests'),created:sum('created'),disposed:sum('disposed'),cancelled:sum('cancelled'),parts:v?(stageKind==='town'?99:51):0,triangles:v?(stageKind==='town'?34158:33018):0,textureReport:v?.report||null,slots,estimatedTextureBytes:Object.values(stageSlots).reduce((n,x)=>n+(x.report?.estimatedBytes||0),0)};
  }
  function disposeScene(){
   if(!sc)return;
   // Keep the one native stage visual alive across title/select, detached from
   // old scene traversal. It is disposed only on menu close/auth invalidation.
-  stageVisual?.root.removeFromParent();
+  detachStages();
   const geometry=new Set(),materials=new Set(),textures=new Set();
   sc.traverse(o=>{if(o.geometry)geometry.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){materials.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);for(const v of Object.values(m.uniforms||{}))if(v?.value?.isTexture)textures.add(v.value)}});
   for(const g of geometry)g.dispose();for(const m of materials)m.dispose();for(const tx of textures)tx.dispose();
@@ -1724,7 +1786,7 @@ function ef630CreateMenuVisual(dialog){
   if(raf)cancelAnimationFrame(raf);raf=0;last=0;
  }
  function stopRenderer(){
-  stopDrawing();cancelLoad();disposeStage();disposeScene();observer?.disconnect();observer=null;
+  stopDrawing();cancelLoad();introCache.clear();idleCache.clear();invalidIdlePairs.clear();disposeStage();disposeScene();observer?.disconnect();observer=null;
   if(gl){gl.domElement.removeEventListener('webglcontextlost',lost);gl.dispose();gl.forceContextLoss?.();gl.domElement.remove();gl=null;disposed++;}
   host=null;mode='';contextLost=false;
  }
@@ -1872,7 +1934,8 @@ function ef630CreateMenuVisual(dialog){
  function sceneSelect(){
   const s=new THREE.Scene();s.background=new THREE.Color(0x101726);s.fog=new THREE.Fog(0x11182a,9,28);sky(s,true);
   const m=mats(),world=new THREE.Group(),heroMount=new THREE.Group();m.stone.color.setHex(0x303c50);m.stoneLight.color.setHex(0x515b6d);m.dark.color.setHex(0x1f293c);s.add(world);s.add(heroMount);heroMount.position.y=.23;
-  s.add(new THREE.HemisphereLight(0xd1dafa,0x7b6472,2.25));light(s,0xffe1bf,3.15,[-3,5,4]);light(s,0xa6b7ff,2.2,[3,3,-5]);light(s,0xf8a3b3,.75,[-3,2,-2]);
+  const hemisphere=new THREE.HemisphereLight(0xd1dafa,0x7b6472,2.25);s.add(hemisphere);const keyLight=light(s,0xffe1bf,3.15,[-3,5,4]),rimLight=light(s,0xa6b7ff,2.2,[3,3,-5]),fillLight=light(s,0xf8a3b3,.75,[-3,2,-2]);
+  const warmLight=new THREE.PointLight(0xffbb72,0,5,2);warmLight.position.set(-1.7,1.7,0.3);s.add(warmLight);let selectKind=null;
   cyl(world,0,-.17,0,5,5,.3,m.dark,32);cyl(world,0,.04,0,1.22,1.4,.21,m.stone,32);
   cyl(world,0,.19,0,1.03,1.10,.13,m.stoneLight,32);ring(world,0,.263,0,.98,.014,m.gold);
   ring(world,0,.01,0,1.5,.015,m.glowBlue);
@@ -1881,11 +1944,17 @@ function ef630CreateMenuVisual(dialog){
   for(let i=0;i<=12;i++)archBlock(world,m.stone,i*Math.PI/12,1.67,1.91,.34,0,2.62,-2.3);
   const embers=motes(world,0xdec09a,28,2.5,81);
   const camera=new THREE.PerspectiveCamera(38,1,.05,40);
-  return {scene:s,camera,heroMount,useNative(native){world.visible=!native;heroMount.position.y=native?0:.23;},animate(seconds,still){
+  return {scene:s,camera,heroMount,useNative(native,kind){world.visible=!native;heroMount.position.y=native?0:.23;selectKind=kind||null;heroMount.rotation.y=0;
+    const town=kind==='town';hemisphere.color.setHex(town?0xeee5ce:0xd1dafa);hemisphere.groundColor.setHex(town?0x665060:0x7b6472);hemisphere.intensity=town?2.5:2.25;
+    keyLight.color.setHex(town?0xffd8a4:0xffe1bf);keyLight.intensity=town?3.3:3.15;rimLight.color.setHex(town?0xbccdf0:0xa6b7ff);rimLight.intensity=town?1.5:2.2;fillLight.intensity=town?.5:.75;warmLight.intensity=town?4:0;
+   },animate(seconds,still){
     const native=!world.visible,portrait=host?.clientHeight>host?.clientWidth;
-    const a=(native?0:.16)+turn+(still?0:Math.sin(seconds*.20)*(native?.045:.09));
-    const radius=native?(portrait?5.20:5.40):(portrait?3.92:4.20);
-    camera.fov=native?38:38;camera.position.set(Math.sin(a)*radius,1.65,Math.cos(a)*radius);camera.lookAt(wanted==='aeloria'?-.16:0,native?1.52:1.23,native?-.38:0);camera.updateProjectionMatrix();
+    heroMount.rotation.y=-turn;
+    const town=selectKind==='town',radius=portrait?5.40:(town?4.95:5.10),driftX=still?0:Math.sin(seconds*.16)*.045;
+    const rail=Math.min(.48,Math.max(0,(get('ef628Select')?.clientWidth||0)/Math.max(1,host?.clientWidth||1)));
+    camera.fov=portrait?46:42;camera.position.set(driftX,1.65,radius);
+    const shift=Math.tan(camera.fov*Math.PI/360)*radius*camera.aspect*rail;
+    camera.lookAt(-shift-(wanted==='aeloria'?(portrait?.16:.06):0),town?1.24:native?1.40:1.23,town?-.10:native?-.38:0);camera.updateProjectionMatrix();
     drift(embers,seconds,still);
   }};
  }
@@ -1893,36 +1962,39 @@ function ef630CreateMenuVisual(dialog){
   cancelLoad();disposeScene();mode=which;t=0;last=0;turn=0;
   const target=which==='main'?home:stage;if(!ensureRenderer(target))return false;
   sceneObjects=which==='main'?sceneMain():sceneSelect();sc=sceneObjects.scene;cam=sceneObjects.camera;
-  resize();setStageMode(false);if(stageVisual)attachStage();sceneObjects.animate(0,reduce.matches);return true;
+  resize();setStageMode(null);attachStage();sceneObjects.animate(0,reduce.matches);return true;
  }
  function draw(force=false,now=performance.now()){
   if(!active||!dialog.open||!gl||!sc||!cam||document.hidden||contextLost)return;
-  if((stageVisual||stagePending||stageController)&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true)disposeStage();
+  if(Object.values(stageSlots).some(v=>v.visual||v.pending||v.controller)&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true)disposeStage();
   if(ready&&window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()?.active!==true){cancelLoad();status('Connect your authorized Drive in Projects to preview this hero.',true);}
   const limit=mobile.matches?20:30;if(!force&&now-last<1000/limit)return;const dt=last?Math.min(.10,(now-last)/1000):0;last=now;
   if(!reduce.matches)t+=dt;
   const begin=performance.now();
   sceneObjects.animate(t,reduce.matches);
-  if(ready&&heroVisual&&!reduce.matches)heroVisual.animate(heroKey==='nyx'?'idle_armed_main_r02':'idle_regal_main',dt);
+  if(ready&&heroVisual&&!reduce.matches){
+   if(introPlaying){heroVisual.animate(introPlaying.id,dt);if((heroVisual.inspectAnimation()?.elapsed||0)>=introPlaying.duration){introPlaying=null;introPhase='idle';introCompleted++;heroVisual.resetAnimation(idleName(heroKey));status('Live native model · authored idle');}}
+   else heroVisual.animate(idleName(heroKey),dt);
+  }
   gl.render(sc,cam);frameCount++;frameCountSession++;frameMs=performance.now()-begin;
   lastStats={triangles:gl.info.render.triangles,calls:gl.info.render.calls,geometries:gl.info.memory.geometries,textures:gl.info.memory.textures};
  }
  function tick(now){raf=0;if(!active||!dialog.open||document.hidden||reduce.matches||!gl||!sc||contextLost)return;draw(false,now);raf=requestAnimationFrame(tick)}
  function startDrawing(){stopDrawing();draw(true);if(active&&dialog.open&&!document.hidden&&!reduce.matches&&gl&&sc&&!contextLost)raf=requestAnimationFrame(tick);}
- const paused=()=>{if(!active)return;if(document.hidden)stopDrawing();else startDrawing()};
+ const paused=()=>{if(!active)return;if(reduce.matches&&(introController||introPlaying||introQueued)){cancelIntro({playIdle:true});introConsumed=true;introPhase='reduced-motion';}if(document.hidden)stopDrawing();else startDrawing()};
  document.addEventListener('visibilitychange',paused);reduce.addEventListener?.('change',paused);
- window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{disposeStage();if(active&&mode==='select'){cancelLoad();status('Connect your authorized Drive in Projects to preview this hero.',true);}if(active)draw(true)});
+ window.addEventListener('swrlz:menu-preview-auth-invalidated',()=>{introCache.clear();idleCache.clear();invalidIdlePairs.clear();disposeStage();if(active&&mode==='select'){cancelLoad();status('Connect your authorized Drive in Projects to preview this hero.',true);}if(active)draw(true)});
  function show(which){
   if(!active)return;if(which===mode&&sc){startDrawing();return;}
   if(!installScene(which)){if(which==='select')status('Live preview graphics are unavailable. You can still create and play.',true);return;}
   if(which==='select'){label.textContent='Choose a character';status('Choose a hero to preview the actual model.');}
   startDrawing();void requestStage();
  }
- function select(key,description){
+ function select(key,description,explicit=false){
   if(!active||!dialog.open||mode!=='select'||!['nyx','aeloria'].includes(key))return;
   label.textContent=description|| (key==='nyx'?'Nyx · Void Duelist':'Aeloria · Emberdrake');
-  wantedLabel=description||'';if(wanted===key&&(ready||controller||debounce))return;
-  wanted=key;cancelLoad();if(!gl||!sc||contextLost){status('Live preview graphics are unavailable. You can still create and play.',true);return;}
+  wantedLabel=description||'';if(wanted===key&&(ready||controller||debounce)){if(explicit&&!introConsumed){introQueued=true;if(ready)void activateIntro();}return;}
+  wanted=key;cancelLoad();introQueued=explicit;if(!gl||!sc||contextLost){status('Live preview graphics are unavailable. You can still create and play.',true);return;}
   const id=serial;status('Loading verified hero model…');draw(true);
   debounce=setTimeout(async()=>{
    debounce=0;if(id!==serial||!active||mode!=='select')return;
@@ -1931,16 +2003,16 @@ function ef630CreateMenuVisual(dialog){
    try{
     let d=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadGuardianCharacter(role,p=>{if(id===serial&&!c.signal.aborted){const n=Number(p?.total)>0?Math.round(Number(p.loaded)/Number(p.total)*100):0;status(p?.phase==='verify'?'Verifying native model…':'Loading verified hero model… '+n+'%');}},{signal:c.signal,preview:true});
     if(id!==serial||c.signal.aborted||!active||mode!=='select')return;
-    visual=efNativeActorVisual(THREE,d,{nativeAvatarMaterial:true,aeloriaMotion:key==='aeloria'});d=null;heroCreated++;
+    rememberIntroRig(d,key);await applyMenuIdle(d,key,id,c.signal);if(id!==serial||c.signal.aborted||!active||mode!=='select')return;visual=efNativeActorVisual(THREE,d,{nativeAvatarMaterial:true,aeloriaMotion:key==='aeloria',menuMotion:true});d=null;heroCreated++;
     heroVisual=visual;
     status('Preparing model textures…');
     const r=await visual.loadTextures(32*1024*1024);
     if(id!==serial||c.signal.aborted||!active||mode!=='select'){if(heroVisual===visual)closeHero();return;}
     if(!r.loaded||r.failed)throw Error('Preview texture validation failed');
-    const clip=key==='nyx'?'idle_armed_main_r02':'idle_regal_main';
-    if(!visual.resetAnimation(clip))throw Error('Preview idle clip unavailable');
+    const clip=idleName(key);
+    if(!visual.resetAnimation(clip,reduce.matches))throw Error('Preview idle clip unavailable');
     sceneObjects.heroMount.add(visual.root);heroKey=key;ready=true;lastReport=r;turn=0;
-    status('Live native model · authored idle');draw(true);
+    status('Live native model · authored idle');draw(true);void activateIntro();
    }catch(e){
     if(id===serial&&!c.signal.aborted&&active&&mode==='select'){
      if(heroVisual===visual&&visual)closeHero();
@@ -1953,10 +2025,10 @@ function ef630CreateMenuVisual(dialog){
  function turnHero(delta){if(!active||mode!=='select')return;turn+=delta;draw(true)}
  get('ef630RotateLeft').onclick=()=>turnHero(-Math.PI/5);
  get('ef630RotateRight').onclick=()=>turnHero(Math.PI/5);
- function open(){active=true;cacheStart();stageAttempted=false;frameCountSession=0;wanted='';wantedLabel='';}
+ function open(){active=true;cacheStart();resetStageAttempts();frameCountSession=0;wanted='';wantedLabel='';}
  function close({keepCache=false}={}){active=false;wanted='';wantedLabel='';stopRenderer();if(!keepCache)cacheEnd();}
- function resume(which,key,description){active=true;cacheStart();stageAttempted=false;wanted='';show(which);if(which==='select')select(key,description)}
- return {open,show,select,close,resume,inspect:()=>({active,mode,context:!!gl,loop:!!raf,ready,hero:heroKey||null,wanted:wanted||null,clip:heroVisual?.inspectAnimation?.()||null,frames:frameCount,sessionFrames:frameCountSession,lastFrameMs:frameMs,render:lastStats,created,disposed,heroCreated,heroDisposed,requests,cancelled,loading:!!controller||!!debounce,textureReport:lastReport,stageAsset:{mode:stageMode,ready:!!stageVisual,loading:!!stageController,requests:stageRequests,created:stageCreated,disposed:stageDisposed,cancelled:stageCancelled,parts:stageVisual?51:0,triangles:stageVisual?33018:0,textureReport:stageReport},cache:window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()||null})};
+ function resume(which,key,description){active=true;cacheStart();resetStageAttempts();wanted='';show(which);if(which==='select')select(key,description)}
+ return {open,show,select,close,resume,inspect:()=>({active,mode,context:!!gl,loop:!!raf,ready,hero:heroKey||null,wanted:wanted||null,clip:heroVisual?.inspectAnimation?.()||null,frames:frameCount,sessionFrames:frameCountSession,lastFrameMs:frameMs,render:lastStats,created,disposed,heroCreated,heroDisposed,requests,cancelled,loading:!!controller||!!debounce,textureReport:lastReport,stageAsset:stageDiagnostics(),intro:{phase:introPhase,active:introPlaying?.id||null,started:introStarted,completed:introCompleted,cancelled:introCancelled,interrupted:introInterrupted,requests:introRequests,cacheCount:introCache.size,idleCacheCount:idleCache.size,idleRequests,menuIdle:menuIdleId,loading:!!introController,queued:introQueued},cache:window.SWYRL_ENGINE_LANTERNREACH_ASSETS?.menuPreviewStatus?.()||null})};
 }
 
 (function ef628GameMenu(){
@@ -1982,30 +2054,30 @@ function ef630CreateMenuVisual(dialog){
   try{const raw=JSON.stringify(v);if(raw.length>maxRaw)throw Error('Roster too large');localStorage.setItem(key,raw);profiles=next;selected=choice;return true}
   catch(_error){status('Character storage could not be saved. No character was created or changed.',true);return false}
  }
- function updatePreview(){
+ function updatePreview(explicit=false){
   const profile=profiles.find(p=>p.id===selected),hero=previewChoice||profile?.hero||form.querySelector('input[name=ef628HeroClass]:checked')?.value||'nyx';
   q('ef630CurrentSelection').textContent=profile?'Starting as '+profile.name+' · '+heroLabels[profile.hero]:'Choose a saved character';
-  if(screen==='select'&&!busy)visual.select(hero,previewChoice?heroLabels[hero]+' · creation preview':profile?profile.name+' · '+heroLabels[hero]:heroLabels[hero]);
+  if(screen==='select'&&!busy)visual.select(hero,previewChoice?heroLabels[hero]+' · creation preview':profile?profile.name+' · '+heroLabels[hero]:heroLabels[hero],explicit);
  }
- function render(){
+ function render(explicit=false){
   const list=q('ef628Profiles');list.replaceChildren();
   if(!profiles.length){const hint=document.createElement('p');hint.className='ef628-note';hint.textContent=storageOK?'No characters yet. Create your first hero.':'Character data unavailable.';list.append(hint);}
   for(const p of profiles){const b=document.createElement('button');b.type='button';b.className='ef628-row';b.dataset.profile=p.id;b.setAttribute('aria-pressed',String(p.id===selected));b.disabled=busy;
    const name=document.createElement('b'),role=document.createElement('small');name.textContent=p.name;role.textContent=heroLabels[p.hero];b.append(name,role);
-   b.onclick=()=>{if(busy||!read())return render();if(!profiles.some(x=>x.id===p.id))return render();if(write(profiles,p.id)){previewChoice=null;status(p.name+' selected.');render();list.querySelector('[aria-pressed=true]')?.focus()}};
+   b.onclick=()=>{if(busy||!read())return render();if(!profiles.some(x=>x.id===p.id))return render();if(write(profiles,p.id)){previewChoice=null;status(p.name+' selected.');render(true);list.querySelector('[aria-pressed=true]')?.focus()}};
    list.append(b);
   }
   q('ef628StartGame').disabled=busy||!storageOK||!profiles.some(p=>p.id===selected);
   q('ef628Create').disabled=busy||!storageOK||profiles.length>=maxProfiles;
   for(const n of form.querySelectorAll('input'))n.disabled=busy||!storageOK;
-  for(const id of ['ef628Exit','ef628Back','ef628SinglePlayer','ef628B09','ef628NewCharacter'])q(id).disabled=busy;updatePreview();
+  for(const id of ['ef628Exit','ef628Back','ef628SinglePlayer','ef628B09','ef628NewCharacter'])q(id).disabled=busy;updatePreview(explicit);
  }
  function creation(open){
   q('ef628Creation').hidden=!open;q('ef628NewCharacter').setAttribute('aria-expanded',String(open));
   q('ef628NewCharacter').textContent=open?'Close creation':'+ Create Character';
  }
  function show(which){
-  screen=which;previewChoice=null;dialog.dataset.ef630Screen=which;q('ef630MainScene').hidden=which!=='main';dialog.setAttribute('aria-labelledby',which==='select'?'ef628SelectTitle':'ef628MenuTitle');dialog.scrollTop=0;q('ef628Main').hidden=which!=='main';q('ef628Select').hidden=which!=='select';q('ef628SelectFooter').hidden=which!=='select';visual.show(which);
+  screen=which;previewChoice=null;dialog.dataset.ef630Screen=which;q('ef630MainScene').hidden=which!=='main';q('ef630HeroScene').hidden=which!=='select';q('ef630HeroPreview').hidden=which!=='select';dialog.setAttribute('aria-labelledby',which==='select'?'ef628SelectTitle':'ef628MenuTitle');dialog.scrollTop=0;q('ef628Main').hidden=which!=='main';q('ef628Select').hidden=which!=='select';q('ef628SelectFooter').hidden=which!=='select';visual.show(which);
   if(which==='select'){if(read())status('');creation(profiles.length===0||!matchMedia('(max-width:700px)').matches);render();(q('ef628Profiles').querySelector('[aria-pressed=true]')||form.querySelector('input:checked'))?.focus()}
   else{status('');q('ef628SinglePlayer').focus()}
  }
@@ -2036,7 +2108,7 @@ function ef630CreateMenuVisual(dialog){
  }
  q('ef628LaunchMenu').onclick=open;q('ef628HubMenu').onclick=open;q('ef628Exit').onclick=close;
  q('ef628SinglePlayer').onclick=()=>show('select');q('ef628Back').onclick=()=>show('main');q('ef628NewCharacter').onclick=()=>{const opening=q('ef628Creation').hidden;creation(opening);previewChoice=opening?(form.querySelector('input:checked')?.value||'nyx'):null;updatePreview();if(opening)form.querySelector('input:checked')?.focus();else q('ef628NewCharacter').focus()};
- form.addEventListener('change',e=>{if(e.target?.name==='ef628HeroClass'){previewChoice=e.target.value;updatePreview()}});
+ const chooseClass=e=>{if(e.target?.name==='ef628HeroClass'){previewChoice=e.target.value;updatePreview(true)}};form.addEventListener('change',chooseClass);form.addEventListener('click',chooseClass);
  q('ef630PreviewConnect').onclick=()=>{close();q('projectHub').classList.add('show');q('se170-tab-mine')?.click();q('seDriveTab-drive')?.click()};
  dialog.addEventListener('cancel',event=>{event.preventDefault();if(!busy)screen==='select'?show('main'):close()});
  // The engine has document-level movement/hotkeys; do not let editing a profile
