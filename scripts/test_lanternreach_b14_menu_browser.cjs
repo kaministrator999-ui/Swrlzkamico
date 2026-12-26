@@ -32,9 +32,16 @@ try{for(const mobile of [true,false]){
  await create('aeloria','Ember Crown');assert.equal(await menu.locator('.ef628-row').count(),2);assert.equal(await menu.locator('.ef628-row[aria-pressed=true] b').innerText(),'Ember Crown');
  assert(await menu.locator('#ef628B14').isChecked());assert.equal(await menu.locator('#ef628Civic').count(),0);
  await menu.locator('.ef628-row').first().click();assert.equal(await menu.locator('.ef628-row[aria-pressed=true] b').innerText(),'Moonstep');
- for(const el of await menu.locator('button:visible,input:visible').all()){
-  const b=await el.boundingBox();assert(b&&b.x>=-1&&b.x+b.width<=width+1,JSON.stringify(b));if(await el.evaluate(n=>n.tagName==='BUTTON'))assert(b.height>=44);
- }
+ // The selected hero changes the entire preview and control layout. Wait for
+ // post-selection layout to settle, not an arbitrarily timed one-frame measure.
+ await p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+ const interactive=()=>menu.locator('button:visible,input:visible');
+ const readLayout=async()=>await interactive().evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect(),s=getComputedStyle(n);return {id:n.id||n.outerHTML.slice(0,180),tag:n.tagName,x:r.x,width:r.width,height:r.height,minHeight:s.minHeight,cssHeight:s.height,transform:s.transform}}));
+ const fits=rows=>rows.length>0&&rows.every(r=>r.x>=-1&&r.x+r.width<=width+1&&(r.tag!=='BUTTON'||(Math.round(r.height*1000)/1000>=44&&parseFloat(r.minHeight)>=44)));
+ let layout=await readLayout();const deadline=Date.now()+3000;
+ while(!fits(layout)&&Date.now()<deadline){await p.waitForTimeout(100);layout=await readLayout()}
+ assert(fits(layout),'Visible controls must fit viewport and have >=44 CSS px button height (including computed min-height): '+JSON.stringify(layout));
+ console.log('CONTROL LAYOUT',mobile?'mobile':'desktop',JSON.stringify(layout));
  await menu.locator('#ef628StartGame').scrollIntoViewIfNeeded();
  await p.screenshot({path:path.join(out,mobile?'select-mobile.png':'select-desktop.png'),fullPage:false,timeout:120000}).catch(e=>console.warn('Optional select screenshot',String(e)));
  console.log('CREATED TWO',mobile);const stored=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(stored.profiles.length,2);assert.equal(stored.profiles.find(v=>v.id===stored.selected).hero,'nyx');
