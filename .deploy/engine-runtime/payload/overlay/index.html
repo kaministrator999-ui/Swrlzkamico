@@ -3577,7 +3577,59 @@ html .app>.topbar>.se187-game-tabs button[data-se187-tab]{
 @media(prefers-reduced-motion:reduce){#ef194Hud .ef194-bar i,#ef194Hud button{transition:none}}
 
 </style>
-<style id="ef626TownRevisionStyle">#projectHub .ef626-town-revision{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));min-width:0;gap:7px;margin:10px 0 12px;padding:0;border:0}#projectHub .ef626-town-revision legend{font-size:12px;line-height:1.4;color:#ffe4a5;font-weight:700;margin-bottom:6px}#projectHub .ef626-town-revision label{display:flex;align-items:center;gap:8px;min-height:48px;min-width:0;padding:8px;border:1px solid #736a82;border-radius:8px;background:#252239;color:#eee6ff;cursor:pointer}#projectHub .ef626-town-revision label:has(input:checked){background:#45372b;border-color:#e0a867}#projectHub .ef626-town-revision label:focus-within{outline:2px solid #ffe1ae;outline-offset:2px}#projectHub .ef626-town-revision input{width:18px;height:18px;flex:0 0 auto;accent-color:#c49353}#projectHub .ef626-town-revision strong{display:block;font-size:12px}#projectHub .ef626-town-revision small{display:block;font-size:10px;color:#ddd2e2;margin-top:3px}</style><style id="ef628GameMenuStyle">
+<style id="ef626TownRevisionStyle">#projectHub .ef626-town-revision{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));min-width:0;gap:7px;margin:10px 0 12px;padding:0;border:0}#projectHub .ef626-town-revision legend{font-size:12px;line-height:1.4;color:#ffe4a5;font-weight:700;margin-bottom:6px}#projectHub .ef626-town-revision label{display:flex;align-items:center;gap:8px;min-height:48px;min-width:0;padding:8px;border:1px solid #736a82;border-radius:8px;background:#252239;color:#eee6ff;cursor:pointer}#projectHub .ef626-town-revision label:has(input:checked){background:#45372b;border-color:#e0a867}#projectHub .ef626-town-revision label:focus-within{outline:2px solid #ffe1ae;outline-offset:2px}#projectHub .ef626-town-revision input{width:18px;height:18px;flex:0 0 auto;accent-color:#c49353}#projectHub .ef626-town-revision strong{display:block;font-size:12px}#projectHub .ef626-town-revision small{display:block;font-size:10px;color:#ddd2e2;margin-top:3px}</style><style id="ef630MenuVisualStyle">
+#ef630MainScene{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 35%,#2e3555,#101621 76%)}
+#ef630MainScene[hidden],#ef630HeroPreview[hidden]{display:none!important}
+.ef630-scene-canvas{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none}
+#ef628GameMenu[data-ef630-screen=main] .ef628-frame{z-index:1;border-color:#a7804d66;background:transparent;box-shadow:inset 0 0 55px #050b1b44}
+#ef628GameMenu[data-ef630-screen=main] .ef628-frame:before{content:"";position:absolute;inset:0;border-radius:18px;background:linear-gradient(90deg,#071222e8 0,#0b14256c 43%,#0a12201a 72%),linear-gradient(0deg,#101220d9,transparent 26%);pointer-events:none;z-index:-1}
+#ef628GameMenu[data-ef630-screen=main] .ef628-front{width:min(100%,510px);align-items:flex-start;text-align:left;justify-content:center;gap:13px;padding:30px 0 65px 8px}
+#ef628GameMenu[data-ef630-screen=main] .ef628-seal{width:85px;filter:drop-shadow(0 0 24px #efc17385)}
+#ef628GameMenu[data-ef630-screen=main] h1{font-size:clamp(34px,5vw,63px);letter-spacing:clamp(2px,.45vw,5px);white-space:nowrap;text-shadow:0 3px 22px #0a101e,0 0 32px #edb9703b}
+#ef628GameMenu[data-ef630-screen=main] .ef628-front p{color:#f3e8d4;text-shadow:0 2px 5px #07101d;max-width:300px}
+#ef628GameMenu[data-ef630-screen=main] #ef628SinglePlayer{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;position:relative;overflow:visible}
+#ef628GameMenu[data-ef630-screen=main] #ef628SinglePlayer .ef630-floating-face{display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;border-radius:9px;background:linear-gradient(145deg,#1d2c42c9,#4a372bbf);border:1px solid #e2b872;color:#ffe8bd;box-shadow:0 6px 25px #0b1029c4,inset 0 0 18px #d6bd8455;animation:ef630Bob 4s ease-in-out infinite;backdrop-filter:blur(5px);pointer-events:none}
+#ef628GameMenu[data-ef630-screen=main] #ef628SinglePlayer:hover .ef630-floating-face{background:linear-gradient(145deg,#3c4560,#745032);color:#fff3d8}
+#ef628GameMenu[data-ef630-screen=main] #ef628SinglePlayer:focus-visible .ef630-floating-face{animation:none}
+@keyframes ef630Bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+html #ef628GameMenu .ef628-frame{width:min(100%,1190px)}
+#ef628GameMenu[data-ef630-screen=select] .ef628-split{grid-template-columns:minmax(185px,1fr) minmax(240px,1.38fr) minmax(210px,1fr);align-items:start}
+#ef628GameMenu[data-ef630-screen=select] .ef628-split:has(#ef628Creation[hidden]){grid-template-columns:minmax(220px,1fr) minmax(300px,1.8fr)}
+#ef630HeroPreview{min-width:0;min-height:440px;position:relative;overflow:hidden;border:1px solid #b38c54;border-radius:13px;background:radial-gradient(ellipse at 50% 36%,#353049,#101b2c);display:flex;flex-direction:column;box-shadow:inset 0 0 26px #090e1c99}
+#ef630HeroScene{position:absolute;inset:0;min-width:0;min-height:0;overflow:hidden;pointer-events:none}
+#ef630HeroPreview .ef630-stage-top{position:relative;z-index:1;padding:12px 13px;background:linear-gradient(#101421d9,#10142100);pointer-events:none;min-height:63px}
+#ef630HeroLabel{font:700 18px/1.2 Georgia,serif;color:#f3d6a7;display:block;text-shadow:0 2px 6px #080d18}
+#ef630HeroPreview .ef630-stage-eyebrow{font-size:10px;font-weight:700;color:#e8c990;letter-spacing:1.6px;text-transform:uppercase}
+#ef630HeroPreview .ef630-stage-bottom{position:relative;z-index:1;margin-top:auto;padding:10px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(0deg,#0b1224e8,#0b12246f,transparent);pointer-events:none}
+#ef630PreviewStatus{font-size:11px;line-height:1.3;color:#eee4cb;margin-top:4px!important;text-shadow:0 1px 4px #080e1a;min-height:14px}
+#ef630PreviewStatus[data-error=true]{color:#ffd0b5}
+#ef630HeroPreview .ef630-rotate{display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+#ef630HeroPreview .ef630-rotate button,#ef630PreviewConnect{pointer-events:auto;border:1px solid #c8ac7b!important;background:#182238b8!important;color:#ffe5b1!important;min-width:44px;min-height:44px}
+#ef630HeroPreview .ef630-rotate small{color:#e7d5b6;font-size:10px;text-shadow:0 2px 5px #080e1a}
+#ef630CurrentSelection{font-size:12px;color:#ead3a4;max-width:230px;overflow-wrap:anywhere}
+#ef628GameMenu[data-ef630-screen=select] #ef628StartGame{box-shadow:0 6px 20px #c08b4355}
+#ef628GameMenu[data-ef630-screen=select] .ef628-bottom{position:sticky;bottom:0;z-index:3;background:#101722eb;border-top:1px solid #92704666;padding:10px 0;border-radius:4px}
+@media(max-width:940px){
+ #ef628GameMenu[data-ef630-screen=select] .ef628-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-split:has(#ef628Creation[hidden]){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #ef630HeroPreview{grid-column:1/-1;grid-row:1;min-height:350px}
+}
+@media(max-width:700px){
+ #ef628GameMenu[data-ef630-screen=main] .ef628-frame:before{background:linear-gradient(0deg,#08101fe8 0,#08101fdd 32%,#101a2a24 66%,#0a13253d 100%)}
+ #ef628GameMenu[data-ef630-screen=main] .ef628-front{width:100%;align-items:center;text-align:center;justify-content:flex-end;padding:18px 0 60px;gap:11px}
+ #ef628GameMenu[data-ef630-screen=main] .ef628-seal{width:62px}
+ #ef628GameMenu[data-ef630-screen=main] h1{font-size:clamp(32px,8vw,58px)}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-split,#ef628GameMenu[data-ef630-screen=select] .ef628-split:has(#ef628Creation[hidden]){grid-template-columns:minmax(0,1fr)}
+ #ef630HeroPreview{grid-column:1;grid-row:1;min-height:325px;max-height:46dvh}
+ #ef628GameMenu[data-ef630-screen=select] #ef628Creation{grid-row:2}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-split>section:first-child{grid-row:3}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-split:has(#ef628Creation[hidden])>section:first-child{grid-row:2}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-bottom{position:static;grid-template-columns:minmax(0,1fr);gap:6px}
+ #ef628GameMenu[data-ef630-screen=select] #ef630CurrentSelection{max-width:none}
+ #ef628GameMenu[data-ef630-screen=select] .ef628-bottom label{min-height:28px}
+}
+@media(prefers-reduced-motion:reduce){#ef628GameMenu #ef628SinglePlayer .ef630-floating-face{animation:none!important}}
+</style><style id="ef628GameMenuStyle">
 #ef628LaunchMenu,#ef628HubMenu{background:linear-gradient(135deg,#382947,#162337)!important;border:1px solid #bd965f!important;color:#ffebc5!important;min-height:44px;border-radius:9px;font-weight:800}
 #ef628HubCard{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px;border:1px solid #9c8053;border-radius:12px;background:linear-gradient(120deg,#282033,#152633);color:#f4e1bb}
 #ef628HubCard strong,#ef628HubCard small{display:block}#ef628HubCard strong{color:#f6d69b;font-size:17px}#ef628HubCard small{margin-top:4px;font-size:12px;color:#cbd3dc}
@@ -11513,6 +11565,16 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  window.SWYRL_ENGINE_DRIVE_ARCHIVES=Object.freeze({read:async(id,onProgress)=>{const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.readArchive(id,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');return result;}});
  // Pinned town package: sequential bounded extraction.
  const efGuardianPins=Object.freeze({"character":{"name":"Nyxen-R11-Gameplay-24Clips.swyrl.json","size":17245211,"sha256":"8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e","bones":48,"triangles":176275,"clips":24},"guardian":{"name":"Aeloria-Emberdrake-R32-Idle.swyrl.json","size":30592795,"sha256":"4d2219d8564bdec708df3c606b8da717d501d69a2d72d8ff1d6cc8a0a424a531","bones":27,"triangles":374664,"clips":4},"aeloria":{"name":"Aeloria-Emberdrake-R34-Locomotion.swyrl.json","size":30886843,"sha256":"33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026","bones":37,"triangles":374664,"clips":6}});
+  let ef630MenuPreviewCache=null;
+ const menuCacheValid=()=>!!ef630MenuPreviewCache&&ef630MenuPreviewCache.generation===epoch&&connected();
+ const clearMenuPreview=()=>{ef630MenuPreviewCache=null;};
+ function beginMenuPreview(){if(!menuCacheValid())ef630MenuPreviewCache={generation:epoch,entries:new Map()};}
+ function menuPreviewStatus(){return {active:menuCacheValid(),count:menuCacheValid()?ef630MenuPreviewCache.entries.size:0,bytes:menuCacheValid()?[...ef630MenuPreviewCache.entries.values()].reduce((n,v)=>n+v.bytes.byteLength,0):0};}
+ function validateGuardian(d,pin){
+  if(d?.schema!=='swyrl-model-atelier-v1'||d.parts?.length!==1||d.rigging?.bones?.length!==pin.bones||Object.keys(d.rigging?.clips||{}).length!==pin.clips||d.parts[0].topologyMesh?.indices?.length!==pin.triangles*3)return false;
+  if(window.SWYRL_ENGINE_CLOTH_RIG_489?.validate(d.rigging)!==true)throw Error('SE621 animation-capacity runtime or a valid native rig is required.');
+  return window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(d)===true&&window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate?.(d)===true;
+ }
  window.SWYRL_ENGINE_LANTERNREACH_ASSETS=Object.freeze({loadB09Town:async(onProgress)=>{
  const pin=Object.freeze({"name":"Act-I-Lanternreach-B09-Southgate-Materials-R2.zip","size":35992768,"sha256":"0afb866f80c3e328f620472be0632f9d77799e23a64119ca49eb100de853dd95","mapSize":102905552,"mapSha256":"b920a741a19abaf2702d5bad664b5cc0da8da94d3d8006c91b6ad2cc28e234d9","member":"Act-I-Lanternreach-B09.json"});
  const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');
@@ -11555,17 +11617,32 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  const model=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(out));
  if(model?.schema!=='swyrl-model-atelier-v1'||model.parts?.length!==1193||model.parts.reduce((n,p)=>n+(p.topologyMesh?.indices?.length||0)/3,0)!==864839||model.materialRevision?.schema!=='swyrl-lanternreach-material-study-v1')throw Error('Invalid B11 native map');
  return model;
- },loadGuardianCharacter:async(role,onProgress)=>{
+ },beginMenuPreview,endMenuPreview:clearMenuPreview,menuPreviewStatus,loadGuardianCharacter:async(role,onProgress,{signal,preview=false}={})=>{
   const pin=Object.hasOwn(efGuardianPins,role)?efGuardianPins[role]:null;if(!pin)throw Error('Unknown Lanternreach guardian asset role');
   const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');
-  const file=await provider.findPinnedNative(pin);
-  const result=await provider.read(file.id,d=>{
-   if(d?.schema!=='swyrl-model-atelier-v1'||d.parts?.length!==1||d.rigging?.bones?.length!==pin.bones||Object.keys(d.rigging?.clips||{}).length!==pin.clips||d.parts[0].topologyMesh?.indices?.length!==pin.triangles*3)return false;
-   if(window.SWYRL_ENGINE_CLOTH_RIG_489?.validate(d.rigging)!==true)throw Error('SE621 animation-capacity runtime or a valid native rig is required.');
-   return window.SWYRL_ENGINE_MY_PROJECTS_UPDATE_489?.validateModel?.(d)===true&&window.SWYRL_ENGINE_MODEL_FORGE_RENDER?.validate?.(d)===true;
-  },onProgress);
+  signal?.throwIfAborted();
+  const file=await provider.findPinnedNative(pin,{signal});
+  signal?.throwIfAborted();
+  if(generation!==epoch||!connected())throw Error('Drive authorization changed.');
+  const cache=menuCacheValid()&&['character','aeloria'].includes(role)?ef630MenuPreviewCache:null;
+  const cached=cache?.entries.get(role),validate=d=>validateGuardian(d,pin);
+  if(cached&&cached.id===file.id&&cached.version===file.version&&cached.bytes.byteLength===pin.size&&file.sha256Checksum?.toLowerCase()===pin.sha256){
+   onProgress?.({phase:'verify',loaded:pin.size,total:pin.size});
+   const model=provider.parseModel(new TextDecoder('utf-8',{fatal:true}).decode(cached.bytes),validate);
+   signal?.throwIfAborted();if(generation!==epoch||!connected())throw Error('Drive authorization changed.');
+   // Gameplay consumes the exact preview bytes and drops the cache immediately;
+   // no private model bytes are persisted in browser storage or app state.
+   if(!preview)cache.entries.delete(role);
+   return model;
+  }
+  const result=await provider.read(file.id,validate,onProgress,{signal,keepBytes:!!cache&&preview});
+  signal?.throwIfAborted();
   if(generation!==epoch||!connected())throw Error('Drive authorization changed.');
   if(Number(result.metadata.size)!==pin.size||result.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Unexpected guardian asset revision.');
+  if(cache&&preview&&menuCacheValid()&&ef630MenuPreviewCache===cache&&result.bytes?.byteLength===pin.size){
+   cache.entries.delete(role);const sum=[...cache.entries.values()].reduce((n,v)=>n+v.bytes.byteLength,0);
+   if(sum+pin.size<=48*1024*1024&&cache.entries.size<2)cache.entries.set(role,{id:file.id,version:result.metadata.version,bytes:result.bytes});
+  }
   return result.model;
  },loadCollision:async(id,onProgress,expectedHash)=>{if(id!=='1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl')throw Error('Unexpected collision asset');const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.read(id,d=>d?.schema==='swyrl-model-atelier-v1'&&Array.isArray(d.parts)&&d.parts.length===119&&!!d.gameplayLayout?.walkability,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');if(Number(result.metadata.size)!==2483982)throw Error('Unexpected collision revision size');if(expectedHash&&result.metadata.sha256Checksum?.toLowerCase()!==expectedHash)throw Error('Unexpected collision revision checksum');return result.model;},open:async(onProgress)=>{
   const result=await window.SWYRL_ENGINE_DRIVE_ARCHIVES.read('13oshYBaGPNeMAq1SGtEmdPA6nTwx9WXY',onProgress);
@@ -11634,7 +11711,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  }
  const cleanError=e=>String(e?.message||e).slice(0,200);
  function disconnect(){
-  clearTimeout(expiryTimer);clearSession();resumePending=false;progress();epoch++;token='';expires=0;rows=[];folders=[];folderPath=[];allModels=false;search='';client=null;localPickerKey='';fullRead=false;canSave=false;authorizing=false;render();status('Drive disconnected for this session.');
+  clearMenuPreview();window.dispatchEvent(new Event('swrlz:menu-preview-auth-invalidated'));clearTimeout(expiryTimer);clearSession();resumePending=false;progress();epoch++;token='';expires=0;rows=[];folders=[];folderPath=[];allModels=false;search='';client=null;localPickerKey='';fullRead=false;canSave=false;authorizing=false;render();status('Drive disconnected for this session.');
  }
  function activate(tab){
   activeTab=tab;const pane=node('se170-pane-mine');if(!pane)return;
@@ -11893,8 +11970,8 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(getToken()!==token)throw Error('Drive connection changed during the request.');
   return result;
  }
- async function meta(id) {
-  const m=await (await request(query(ROOT+'/'+fileId(id),{fields:FIELDS}))).json();
+ async function meta(id,signal) {
+  const m=await (await request(query(ROOT+'/'+fileId(id),{fields:FIELDS}),{signal})).json();
   if(m.id!==id)throw Error('Drive returned a different file.');
   return m;
  }
@@ -11924,13 +12001,13 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   for(const list of childFolders.values())list.sort((a,b)=>a.name.localeCompare(b.name));
   return {folders,childFolders,childModels};
  }
- async function findPinnedNative(pin,{archive=false}={}){
+ async function findPinnedNative(pin,{archive=false,signal}={}){
   if(!pin||typeof pin.name!=='string'||!/^[a-zA-Z0-9_.-]{1,120}$/.test(pin.name)||! /^[a-f0-9]{64}$/.test(pin.sha256)||!Number.isSafeInteger(pin.size)||pin.size<=0||pin.size>(archive?64*1024*1024:LIMIT))throw Error('Invalid native asset pin.');
   const matches=[];let pageToken='';let pages=0;
   do{
    const params={q:"trashed = false and name = '"+pin.name+"'",fields:'nextPageToken,files('+FIELDS+')',pageSize:'100'};
    if(pageToken)params.pageToken=pageToken;
-   const body=await (await request(query(ROOT,params))).json();
+   signal?.throwIfAborted();const body=await (await request(query(ROOT,params),{signal})).json();
    if(!Array.isArray(body.files))throw Error('Invalid Drive listing.');
    for(const m of body.files)if((archive?!m.trashed&&m.capabilities?.canDownload!==false&&/\.zip$/i.test(m.name||'')&&!!m.version:eligible(m))&&m.name===pin.name&&Number(m.size)===pin.size&&m.sha256Checksum?.toLowerCase()===pin.sha256){fileId(m.id);matches.push(m);}
    pageToken=body.nextPageToken||'';
@@ -11944,24 +12021,24 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(model?.schema!=='swyrl-model-atelier-v1'||!Array.isArray(model.parts)||!model.parts.length||!validate(model))throw Error('Not a supported native Model Studio JSON document.');
   return model;
  }
- async function read(id,validate,onProgress=()=>{}){
-  const before=await meta(id);
+ async function read(id,validate,onProgress=()=>{},{signal,keepBytes=false}={}){
+  signal?.throwIfAborted();const before=await meta(id,signal);
   if(!eligible(before))throw Error('Only authorized native JSON files up to 200 MiB can be opened.');
   onProgress({phase:'download',loaded:0,total:Number(before.size)});
-  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}));
+  const response=await request(query(ROOT+'/'+fileId(id),{alt:'media'}),{signal});
   if(!response.body?.getReader)throw Error('Streaming Drive downloads are unavailable in this browser.');
   const declared=Number(before.size),bytes=new Uint8Array(declared),reader=response.body.getReader();let total=0;
-  try{for(;;){const {done,value}=await reader.read();if(done)break;if(total+value.byteLength>declared)throw Error('Drive file exceeds its declared size or 200 MiB.');bytes.set(value,total);total+=value.byteLength;onProgress({phase:'download',loaded:total,total:declared});}}
+  try{for(;;){signal?.throwIfAborted();const {done,value}=await reader.read();if(done)break;if(total+value.byteLength>declared)throw Error('Drive file exceeds its declared size or 200 MiB.');bytes.set(value,total);total+=value.byteLength;onProgress({phase:'download',loaded:total,total:declared});}}
   catch(e){await reader.cancel().catch(()=>{});throw e;}
   finally{reader.releaseLock();}
   onProgress({phase:'verify',loaded:total,total:Number(before.size)});
-  const after=await meta(id);
+  signal?.throwIfAborted();const after=await meta(id,signal);
   if(before.version!==after.version||before.size!==after.size||before.sha256Checksum!==after.sha256Checksum||total!==Number(before.size))throw Error('Drive file changed during download. Refresh and reopen.');
   if(after.sha256Checksum){
    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
    if(hash!==after.sha256Checksum.toLowerCase())throw Error('Drive file checksum mismatch.');
   }
-  return {model:parseModel(new TextDecoder('utf-8',{fatal:true}).decode(bytes),validate),metadata:after};
+  signal?.throwIfAborted();return {model:parseModel(new TextDecoder('utf-8',{fatal:true}).decode(bytes),validate),metadata:after,...(keepBytes?{bytes}: {})};
  }
  async function saveCopy(name,model,validate){
   if(!validate(model)||model?.schema!=='swyrl-model-atelier-v1')throw Error('Invalid native model.');
@@ -12025,17 +12102,18 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   setTimeout(()=>observer.disconnect(),60000);
 })();
 </script>
-<dialog id="ef628GameMenu" aria-labelledby="ef628MenuTitle">
+<dialog id="ef628GameMenu" aria-labelledby="ef628MenuTitle"><div id="ef630MainScene" aria-hidden="true"></div>
 <div class="ef628-frame">
 <header class="ef628-top"><span class="ef628-brand">§WYRL§ ORIGINAL GAME</span><button id="ef628Exit" type="button">Return to editor</button></header>
 <div id="ef628Main" class="ef628-front">
 <svg class="ef628-seal" viewBox="0 0 128 128" fill="none" aria-hidden="true"><circle cx="64" cy="64" r="59" stroke="currentColor" stroke-width="1.3"/><path d="M64 9 75 39 109 32 88 60 113 83 80 87 64 119 48 87 15 83 40 60 19 32 53 39Z" stroke="currentColor" opacity=".65"/><path d="M67 23c-13 22 8 27 8 41 0 5-3 10-8 13 2-11-9-15-13-26-3 14-19 22-19 36 0 14 13 26 29 26s30-12 30-28c0-22-22-30-27-62Z" fill="currentColor" opacity=".8"/><path d="M64 75c-2 13-10 13-10 23 0 7 4 11 10 11 7 0 11-5 11-12 0-8-7-12-11-22Z" fill="#472d2d"/></svg>
-<span class="ef628-eyebrow">Act I · Lanternreach</span><h1 id="ef628MenuTitle">EMBERFALL</h1><p>Enter the lantern-lit town and begin your adventure.</p><button class="ef628-primary" id="ef628SinglePlayer" type="button">Single Player</button>
+<span class="ef628-eyebrow">Act I · Lanternreach</span><h1 id="ef628MenuTitle">EMBERFALL</h1><p>Enter the lantern-lit town and begin your adventure.</p><button class="ef628-primary" id="ef628SinglePlayer" type="button"><span class="ef630-floating-face">Single Player</span></button>
 </div>
 <section id="ef628Select" class="ef628-content" aria-labelledby="ef628SelectTitle" hidden>
 <div><span class="ef628-eyebrow">Single Player</span><h2 id="ef628SelectTitle">Character Select</h2><p class="ef628-note">Create a hero, select your character and begin in Lanternreach.</p></div>
 <div class="ef628-split">
 <section class="ef628-section"><h3>Your characters</h3><div id="ef628Profiles" class="ef628-list" aria-label="Saved characters"></div><p class="ef628-note" id="ef628ProfileNote">Characters are saved in this browser. Game progress is not saved by this roster.</p><button id="ef628NewCharacter" type="button" aria-controls="ef628Creation" aria-expanded="true">+ Create Character</button><button id="ef628Back" type="button">Back to main menu</button></section>
+<section id="ef630HeroPreview" aria-label="Live hero preview"><div id="ef630HeroScene" aria-hidden="true"></div><div class="ef630-stage-top"><span class="ef630-stage-eyebrow">Live character</span><strong id="ef630HeroLabel">Choose a character</strong><p id="ef630PreviewStatus" role="status" aria-live="polite">Choose a hero.</p></div><div class="ef630-stage-bottom"><button id="ef630PreviewConnect" type="button" hidden>Connect Drive in Projects</button><div class="ef630-rotate"><button id="ef630RotateLeft" type="button" aria-label="Rotate preview left">↶</button><small>Rotate live view</small><button id="ef630RotateRight" type="button" aria-label="Rotate preview right">↷</button></div></div></section>
 <section class="ef628-section" id="ef628Creation"><h3>Create Character</h3><form id="ef628CreateForm">
 <label class="ef628-class"><input type="radio" name="ef628HeroClass" value="nyx" checked><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="currentColor" opacity=".5"/><path d="m8 8 20 28 5 3-2-6L12 5Zm32 0L20 36l-5 3 2-6L36 5Z" fill="currentColor"/><path d="m12 31 7-5M36 31l-7-5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span><b>Nyx</b><small>Void Duelist · agile assassin</small></span></label>
 <label class="ef628-class ef628-dragon"><input type="radio" name="ef628HeroClass" value="aeloria"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="currentColor" opacity=".5"/><path d="M10 6c1 12 5 15 11 16L16 13l8 7 8-7-5 9c6-1 10-4 11-16 5 10-1 23-7 27l-7 10-7-10C11 29 5 16 10 6Z" fill="currentColor"/><path d="m19 28 5 3 5-3" stroke="#292131" stroke-width="3"/></svg><span><b>Aeloria</b><small>Emberdrake · dragon regalia</small></span></label>
@@ -12045,7 +12123,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
 </div>
 </section>
 <p id="ef628MenuStatus" role="status" aria-live="polite"></p>
-<footer id="ef628SelectFooter" class="ef628-bottom" hidden><label><input id="ef628B09" type="checkbox">Use classic B09 town</label><button id="ef628StartGame" class="ef628-primary" type="button" disabled>Start Game</button></footer>
+<footer id="ef628SelectFooter" class="ef628-bottom" hidden><span id="ef630CurrentSelection">Choose a saved character</span><label><input id="ef628B09" type="checkbox">Use classic B09 town</label><button id="ef628StartGame" class="ef628-primary" type="button" disabled>Start Game</button></footer>
 <footer class="ef628-footer">Lanternreach · Single-player exploration preview</footer>
 </div>
 </dialog>
