@@ -14,7 +14,7 @@ function check(r){const [w,h]=r.viewport;for(const p of Object.values(r.panels))
  await p.evaluate(code=>{window.ef194={hud:document.getElementById('ef194Hud'),down:new Set(),resetStick(){}};window.currentProject={arpg:{playableHero:'nyx'}};window.fixtureSession={inventory:[]};(0,eval)(code+'\nwindow.fixtureRefresh=ef637RefreshHeroPanels;window.fixtureClear=ef637ClearHeroPanels;');window.fixtureRefresh(window.fixtureSession,{name:'Moonstep',hero:'nyx'},true,true);},source);
  const closed=await read(p);check(closed);assert(Object.values(closed.panels).every(x=>!x.expanded));
  const buttons=k=>p.locator('[data-panel="'+k+'"] button');
- await buttons('inventory').tap();const one=await read(p);check(one);assert(one.panels.inventory.rect[3]>one.panels.skills.rect[3]*2);assert(one.panels.inventory.expanded);
+ await buttons('inventory').tap();const one=await read(p);check(one);assert(one.panels.inventory.rect[3]>one.panels.skills.rect[3]*2);assert(one.panels.inventory.expanded);assert(await p.evaluate(()=>{const g=document.querySelector('.ef637-grid').getBoundingClientRect(),b=document.getElementById('ef637Inventory').getBoundingClientRect();return g.bottom<=b.bottom+1}),'solo inventory must show the complete empty grid');
  for(const k of ['stats','skills','equipped'])await buttons(k).tap();
  const all=await read(p);check(all);assert(Object.values(all.panels).every(x=>x.expanded));assert(Math.abs(all.panels.inventory.rect[3]-all.panels.skills.rect[3])<2);assert(Math.abs(all.panels.stats.rect[3]-all.panels.equipped.rect[3])<2);
  assert(one.panels.inventory.rect[3]>all.panels.inventory.rect[3]+20);

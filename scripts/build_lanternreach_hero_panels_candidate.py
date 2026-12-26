@@ -14,7 +14,7 @@ def main():
     assert prior[MODULE]['sha256']=='6bb66bb2ef87638ca3c62b7484fd0a728e9999429a61176db5462e78d2581e18' and prior['modeler.html']['sha256']=='e0eaac4fcb5cde2fb926ee615d0e255525558ad8aa19eb88f657f72c3955675b'
     out.mkdir();patch=Path(__file__).with_name('patch_lanternreach_hero_panels.py');subprocess.run(['python',str(patch),str(src/'overlay'),str(out/'overlay')],check=True)
     m['assets']={k:rec(out/'overlay'/k) for k in FIXED}
-    assert m['assets'][MODULE]['sha256']=='3713f0841456d6566ae6733e805c68690b585c7eb8bf13baa881a2c8b687f943' and m['assets']['index.html']['sha256']=='d4e5998d95ad1476d5b315c2e3c2d08fad4448a3a690092c6c6c552de6d2e3eb'
+    assert m['assets'][MODULE]['sha256']=='3713f0841456d6566ae6733e805c68690b585c7eb8bf13baa881a2c8b687f943' and m['assets']['index.html']['sha256']=='4e8c52767eadd47eed5701d20d3077d3718c1172ff58b20aa46cb43a89f8a97b'
     assert (out/'overlay/index.html').read_bytes()==(out/'overlay/modeler.html').read_bytes() and set(p.relative_to(out/'overlay').as_posix() for p in (out/'overlay').rglob('*') if p.is_file())==FIXED
     assert all(m['assets'][k]==prior[k] for k in FIXED if k.endswith('.mjs'))
     s=(src/'overlay'/MODULE).read_text();t=(out/'overlay'/MODULE).read_text()
