@@ -3,25 +3,25 @@
   "target": "/var/www/swrlz-engine",
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
-    "index.html": {
-      "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
-      "bytes": 875943
+    "modeler.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
     },
     "swrlz-engine-v11.552.js": {
-      "sha256": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b",
-      "bytes": 10735744
-    },
-    "modeler.html": {
-      "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
-      "bytes": 875943
+      "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
+      "bytes": 10753249
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
     },
-    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
-      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
-      "bytes": 10091
+    "index.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
     }
   },
   "requiredStarterAssets": {
@@ -55,11 +55,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8165 s / 2.00 s",
+        "playbackTime": "0.9023 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
-          "swrlz-engine-v11.552.js": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b"
+          "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "swrlz-engine-v11.552.js": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -67,8 +67,8 @@
       }
     }
   },
-  "sourceCommit": "8894c45a82d227b34b6b1e7310245a33bc88a3ff",
-  "browserRun": 51968972275,
+  "sourceCommit": "50c680f2fec0e46470d2aac3d5398b7d6d072070",
+  "browserRun": 51978472184,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -84,11 +84,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8600 s / 2.00 s",
+        "playbackTime": "0.8165 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "e64b8d849a6f5e087635746618ad90dbcf9913191f3a6cc223943203006cfaf4",
-          "swrlz-engine-v11.552.js": "7620b3b59e5d4f3c667733fb46d560f091afdc5a3c30733ebb85589208bfd1a6"
+          "modeler.html": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+          "swrlz-engine-v11.552.js": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -876,6 +876,207 @@
         "disconnectedSafeFailure": true,
         "mapRevision": "B09",
         "defaultB11": true,
+        "errors": []
+      }
+    ]
+  },
+  "lanternreachSkybox": {
+    "revision": "SE628",
+    "scope": "Original low-cost session-owned procedural dusk panorama only, no authored world asset change.",
+    "patch": {
+      "sha256": "543066674b6af05f9a55101717c199463487da5a548e1f54799ede5a070bd8ec",
+      "bytes": 1386
+    },
+    "source": {
+      "sha256": "b911e838746520ec94261eda4610da6ce104053497a7e3d13064805cf2c8adae",
+      "bytes": 6296
+    },
+    "visualApproval": false,
+    "candidateRuntime": {
+      "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
+      "bytes": 10753249
+    },
+    "releaseMode": "browser-tested-stage-only"
+  },
+  "emberfallMainMenu": {
+    "revision": "SE628",
+    "requires": "SE626 exact previously staged overlay",
+    "baseline": {
+      "index.html": {
+        "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+        "bytes": 875943
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b",
+        "bytes": 10735744
+      },
+      "modeler.html": {
+        "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+        "bytes": 875943
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      }
+    },
+    "candidate": {
+      "modeler.html": {
+        "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+        "bytes": 889478
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
+        "bytes": 10753249
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "index.html": {
+        "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+        "bytes": 889478
+      }
+    },
+    "scope": "Separate game-facing main menu, local named Nyx/Aeloria profiles, direct native solo B11 or B09 play. All editor templates, saved native references, and prior release overlays retained. No progress persistence or new combat.",
+    "userVisualApproval": false,
+    "releaseMode": "browser-tested-stage-only",
+    "privateNativeQA": {
+      "passed": true,
+      "assets": {
+        "swrlz-engine-v11.552.js": {
+          "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
+          "bytes": 10753249
+        },
+        "modeler.html": {
+          "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "bytes": 889478
+        },
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        },
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        },
+        "index.html": {
+          "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "bytes": 889478
+        }
+      },
+      "pageErrors": [],
+      "shaderErrors": [],
+      "heroes": {
+        "nyx": {
+          "profileCreated": true,
+          "profileIdentityRetained": true,
+          "gameStartedDirectly": true,
+          "heroDisplay": true,
+          "cleanGamePresentation": true,
+          "returnToCharacterSelect": true,
+          "editorRestored": true,
+          "ordinaryEditorPlayUnchanged": true,
+          "actorCount": 2,
+          "guardian": null,
+          "positionMoved": true,
+          "reopened": true,
+          "collisionParts": 119,
+          "collisionCells": 860,
+          "textureFailures": 0,
+          "townTextureGroups": 102,
+          "schema": "swyrl-lanternreach-assets-v6",
+          "desktop": false,
+          "sky": {
+            "active": true,
+            "count": 1,
+            "triangles": 960,
+            "width": 1024,
+            "height": 512
+          },
+          "skyStopped": {
+            "active": false,
+            "count": 0,
+            "disposed": 1
+          }
+        },
+        "aeloria": {
+          "profileCreated": true,
+          "profileIdentityRetained": true,
+          "gameStartedDirectly": true,
+          "heroDisplay": true,
+          "cleanGamePresentation": true,
+          "returnToCharacterSelect": true,
+          "editorRestored": true,
+          "ordinaryEditorPlayUnchanged": true,
+          "actorCount": 2,
+          "guardian": null,
+          "positionMoved": true,
+          "reopened": true,
+          "collisionParts": 119,
+          "collisionCells": 860,
+          "textureFailures": 0,
+          "townTextureGroups": 102,
+          "schema": "swyrl-lanternreach-assets-v7",
+          "desktop": true,
+          "sky": {
+            "active": true,
+            "count": 1,
+            "triangles": 960,
+            "width": 1024,
+            "height": 512
+          },
+          "skyStopped": {
+            "active": false,
+            "count": 0,
+            "disposed": 1
+          }
+        }
+      },
+      "method": "Actual Chromium local exact owner-byte fixture with isolated OAuth/Drive transport; no signed-in live, physical Android, VR or production deployment claim."
+    },
+    "publicMenuQA": [
+      {
+        "mobile": true,
+        "hashes": {
+          "index.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "swrlz-engine-v11.552.js": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2"
+        },
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "errors": []
+      },
+      {
+        "mobile": false,
+        "hashes": {
+          "index.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "swrlz-engine-v11.552.js": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2"
+        },
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
         "errors": []
       }
     ]
