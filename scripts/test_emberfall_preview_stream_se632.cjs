@@ -5,6 +5,11 @@ const h=fs.readFileSync(path.resolve(process.argv[2],'overlay','modeler.html'),'
 const marker='function createDriveProvider(fetcher, getToken) {',endMarker='return Object.freeze({list,meta,read,readArchive,saveCopy,parseModel,eligible,organize,findPinnedNative,readPinnedMenuIntro});\n}';
 const start=h.indexOf(marker),end=h.indexOf(endMarker,start)+endMarker.length;assert(start>=0&&end>start);
 const factory=vm.runInNewContext('('+h.slice(start,end)+')',{fetch,crypto:crypto.webcrypto,TextEncoder,TextDecoder,Uint8Array,ReadableStream,Response,DOMException,AbortController,Date,Promise,console});
+// The pinned static town stage may retain repeated plaza UVs above editable
+// Forge limit 20, but it must reject beyond the narrowly bounded 32 range.
+const st=h.indexOf('const staticPart=p=>'),en=h.indexOf('\n  const valid=d=>',st);assert(st>=0&&en>st);const staticPart=vm.runInNewContext(h.slice(st+'const staticPart='.length,en).trim().replace(/;$/,''));
+const tile={kind:'topologyMesh',topologyMesh:{positions:[0,0,0,1,0,0,0,0,1],uvs:[0,0,25.8333333,0,0,25.8333333],indices:[0,1,2]}};
+assert(staticPart(tile));assert(!staticPart({...tile,topologyMesh:{...tile.topologyMesh,uvs:[0,0,33,0,0,25]}}));assert(!staticPart({...tile,topologyMesh:{...tile.topologyMesh,indices:[0,1,1]}}));assert(!staticPart({...tile,topologyMesh:{...tile.topologyMesh,positions:[0,0,0,101,0,0,0,0,1]}}));
 const model={schema:'swyrl-model-atelier-v1',parts:[{id:'synthetic-part'}]},bytes=Buffer.from(JSON.stringify(model)),sha=crypto.createHash('sha256').update(bytes).digest('hex');
 const meta={id:'fixture',name:'Synthetic-preview.json',mimeType:'application/json',size:String(bytes.length),version:'1',sha256Checksum:sha,capabilities:{canDownload:true}};
 let calls=0,cancelled=0,change=false,metadataReads=0;
