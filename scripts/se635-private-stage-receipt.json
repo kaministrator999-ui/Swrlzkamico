@@ -1,0 +1,133 @@
+{
+  "passed": true,
+  "assets": {
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "modeler.html": {
+      "sha256": "e0eaac4fcb5cde2fb926ee615d0e255525558ad8aa19eb88f657f72c3955675b",
+      "bytes": 922290
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "6bb66bb2ef87638ca3c62b7484fd0a728e9999429a61176db5462e78d2581e18",
+      "bytes": 10794802
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "index.html": {
+      "sha256": "e0eaac4fcb5cde2fb926ee615d0e255525558ad8aa19eb88f657f72c3955675b",
+      "bytes": 922290
+    }
+  },
+  "profiles": {
+    "landscape": {
+      "passed": true,
+      "viewport": {
+        "width": 915,
+        "height": 412
+      },
+      "fullWorldCanvas": true,
+      "minimumControlHeight": 46,
+      "titleRevision": "R02-weathered-courtyard",
+      "titleParts": 76,
+      "titleTriangles": 58947,
+      "titleTextureGroups": 8,
+      "townRevision": "R03-lived-in-square",
+      "townParts": 106,
+      "townTriangles": 38360,
+      "townTextureGroups": 15,
+      "combinedTextureBytes": 34355200,
+      "textureFailures": 0,
+      "oneMediaEach": true,
+      "nyxCorrectedMenuIdle": true,
+      "aeloriaAuthoredIdle": true,
+      "aeloriaExplicitIntroThenIdle": true,
+      "reducedMotionNoIntroFetch": false,
+      "stageCreated": 2,
+      "stageDisposed": 2,
+      "rendererCreated": 1,
+      "rendererDisposed": 1,
+      "heroCreated": 2,
+      "heroDisposed": 2,
+      "allCachesCleared": true,
+      "noAnimationLoopAfterClose": true,
+      "pageErrors": [],
+      "shaderErrors": [],
+      "noGameplayLoad": true
+    },
+    "portrait": {
+      "passed": true,
+      "viewport": {
+        "width": 412,
+        "height": 915
+      },
+      "fullWorldCanvas": true,
+      "minimumControlHeight": 44,
+      "titleRevision": "R02-weathered-courtyard",
+      "titleParts": 76,
+      "titleTriangles": 58947,
+      "titleTextureGroups": 8,
+      "townRevision": "R03-lived-in-square",
+      "townParts": 106,
+      "townTriangles": 38360,
+      "townTextureGroups": 15,
+      "combinedTextureBytes": 34355200,
+      "textureFailures": 0,
+      "oneMediaEach": true,
+      "nyxCorrectedMenuIdle": true,
+      "aeloriaAuthoredIdle": true,
+      "aeloriaExplicitIntroThenIdle": false,
+      "reducedMotionNoIntroFetch": true,
+      "stageCreated": 2,
+      "stageDisposed": 2,
+      "rendererCreated": 1,
+      "rendererDisposed": 1,
+      "heroCreated": 2,
+      "heroDisposed": 2,
+      "allCachesCleared": true,
+      "noAnimationLoopAfterClose": true,
+      "pageErrors": [],
+      "shaderErrors": [],
+      "noGameplayLoad": true
+    },
+    "fallback": {
+      "passed": true,
+      "viewport": {
+        "width": 915,
+        "height": 412
+      },
+      "fullWorldCanvas": true,
+      "minimumControlHeight": 46,
+      "titleRevision": "R01-menu",
+      "titleParts": 51,
+      "titleTriangles": 33018,
+      "titleTextureGroups": 6,
+      "townRevision": "R02",
+      "townParts": 99,
+      "townTriangles": 34158,
+      "townTextureGroups": 15,
+      "combinedTextureBytes": 34355200,
+      "textureFailures": 0,
+      "oneMediaEach": true,
+      "nyxCorrectedMenuIdle": true,
+      "aeloriaAuthoredIdle": true,
+      "aeloriaExplicitIntroThenIdle": false,
+      "reducedMotionNoIntroFetch": true,
+      "stageCreated": 2,
+      "stageDisposed": 2,
+      "rendererCreated": 1,
+      "rendererDisposed": 1,
+      "heroCreated": 2,
+      "heroDisposed": 2,
+      "allCachesCleared": true,
+      "noAnimationLoopAfterClose": true,
+      "pageErrors": [],
+      "shaderErrors": [],
+      "noGameplayLoad": true
+    }
+  },
+  "method": "Exact sealed SE633-derived SE635 candidate, verified owner-native stage and hero fixture bytes in isolated Chromium 915x412 landscape and 412x915 reduced-motion portrait; exact previous stage pins only in separately isolated old-fallback test. Actual game menu entry and native renderer, no gameplay launch or production sign-in, no physical Android/VR claim. Asset bytes/private Drive IDs excluded."
+}
