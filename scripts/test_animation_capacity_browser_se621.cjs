@@ -17,6 +17,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
  const page=await context.newPage(),errors=[],served=[];
  page.on('pageerror',e=>{errors.push(String(e.stack||e));console.log('PAGE ERROR',String(e).slice(0,500))});
  page.on('dialog',d=>void d.accept());
+ page.on('requestfailed',r=>{if(r.url().startsWith('https://www.googleapis.com/drive/'))console.log('DRIVE_FIXTURE_REQUEST_FAILED',r.method(),r.url(),r.failure()?.errorText)});
  await context.route('**/*',route=>route.abort('blockedbyclient'));
  await context.route(url=>url.origin===origin,async route=>{
    const name=decodeURIComponent(new URL(route.request().url()).pathname).replace(/^\/+/,'')||'index.html';
@@ -28,8 +29,9 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
  });
  await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'text/javascript',body:"window.google={accounts:{oauth2:{initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'fixture-only',expires_in:3600,scope:o.scope})}),hasGrantedAllScopes:(r,s)=>r.scope.split(' ').includes(s)}}}"}));
  let reads=0,metadata=0;
- await context.route('https://www.googleapis.com/drive/v3/files**',async route=>{
-   const u=new URL(route.request().url()),headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization','access-control-allow-methods':'GET,OPTIONS'};
+ await context.route(u=>u.origin==='https://www.googleapis.com'&&(u.pathname==='/drive/v3/files'||u.pathname.startsWith('/drive/v3/files/')),async route=>{
+   const u=new URL(route.request().url()),headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization,content-type','access-control-allow-methods':'GET,OPTIONS'};
+   console.log('DRIVE_FIXTURE_ROUTE',route.request().method(),u.pathname,u.searchParams.get('alt')||'meta/list');
    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
    assert.equal(route.request().headers().authorization,'Bearer fixture-only');
    if(u.pathname.endsWith('/'+id)){if(u.searchParams.get('alt')==='media'){reads++;return route.fulfill({status:200,contentType:'application/json',body:bytes,headers})}metadata++;return route.fulfill({json:fixture,headers})}
@@ -57,7 +59,8 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'t
    console.log('DRIVE CATALOG PASS',bytes.length);
    const opened=performance.now();
    await page.locator('[data-drive-open="'+id+'"]').click();
-   await page.waitForFunction(()=>!document.getElementById('projectHub').classList.contains('show')&&window.SWYRL_ENGINE_CLOTH_RIG_489?.status?.()?.keyframes===1024,null,{timeout:120000});
+   await page.waitForFunction(()=>document.getElementById('seDriveStatus')?.dataset.state==='error'||(!document.getElementById('projectHub').classList.contains('show')&&window.SWYRL_ENGINE_CLOTH_RIG_489?.status?.()?.keyframes===1024),null,{timeout:120000});
+   assert.equal(await page.evaluate(()=>document.getElementById('seDriveStatus')?.dataset.state),'neutral',await page.locator('#seDriveStatus').textContent());
    console.log('DRIVE OPEN PASS',{reads,metadata,elapsedMs:Math.round(performance.now()-opened)});
    assert.equal(reads,1);assert(metadata>=2);
    // Native Animation lab rather than an isolated fake preview.
