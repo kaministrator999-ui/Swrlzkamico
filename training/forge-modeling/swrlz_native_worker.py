@@ -383,9 +383,25 @@ def render(doc,stats):
             _CAPTURE_PHASE="textures-upload"
             print("SWRLZ_NATIVE_STAGE MATERIAL_UPLOAD",file=sys.stderr,flush=True)
             if texture_count:
-                page.wait_for_function("""()=>{const q=window.SWRLZ_NATIVE_CAPTURE_PROBE?.textureStatus?.();return q&&q.activeGroups>0&&q.activeUploaded===q.activeGroups&&q.failed===0}""",timeout=30000)
-                q=page.evaluate("()=>window.SWRLZ_NATIVE_CAPTURE_PROBE.textureStatus()")
-                require(q["activeUploaded"]==q["activeGroups"] and q["activeGroups"]>0,"Native texture upload receipt incomplete")
+                # Model Studio can replace materials while async uploads settle.
+                # Require two complete frames and reuse the checked snapshot
+                # instead of racing a second query as the editor rebuilds.
+                q=page.evaluate("""count=>new Promise((resolve,reject)=>{
+                  let consecutive=0,frame;
+                  const timeout=setTimeout(()=>{
+                    cancelAnimationFrame(frame);
+                    reject(Error("Native texture upload did not stabilize"));
+                  },30000);
+                  const check=()=>{
+                    const q=window.SWRLZ_NATIVE_CAPTURE_PROBE?.textureStatus?.();
+                    const ready=q&&q.activeGroups===count&&q.activeUploaded===count&&q.failed===0;
+                    consecutive=ready?consecutive+1:0;
+                    if(consecutive>=2){clearTimeout(timeout);resolve(q);return;}
+                    frame=requestAnimationFrame(check);
+                  };
+                  frame=requestAnimationFrame(check);
+                })""",texture_count)
+                require(q["activeUploaded"]==q["activeGroups"]==texture_count and q["failed"]==0,"Native texture upload receipt incomplete")
                 texture_receipt.update({"activeGroups":q["activeGroups"],"activeUploaded":q["activeUploaded"]})
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"

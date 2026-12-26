@@ -739,6 +739,161 @@ def _sheet_hair(parts,style,color):
     parts[k]=detail.join(plaits,fringe["id"],"Twin temple braids","Hair",color)
 
 
+def _sheet_palette(parts,palette):
+    """Keep the observed base of each plate separate from its applied edging."""
+    slots={"torso":"chest","lames":"shoulder","pauldron":"shoulder","bracer":"bracer",
+           "greave":"greave","knee":"greave","belt":"belt","boot":"boot","thigh":"underlayer"}
+    for p in parts:
+        key=p["id"].split("-")[0]
+        if "trim" not in p["id"] and slots.get(key) in palette:
+            p["color"]=palette[slots[key]]
+        if key=="belt" and "belt" in palette:
+            p["material"]="matte"
+
+
+def _plate_components(by,style,width,scale,cloth,edge,leather_boot):
+    """Recut the hollow steel shells, retaining editable attachments."""
+    from math import sin,cos,pi,tau
+    from native_limb_v1 import _profile, _rings
+    heavy=style.get("motif")=="heraldic"
+    star=style.get("motif")=="celestial"
+    ornate=style.get("relief")!="none"
+    def rail(path,r=.003):
+        return detail.lock([(*p,r) for p in path],0,steps=1,n=6,depth=.92,axis=(0,0,1))
+    def replace(key,pieces,color):
+        p=by[key]
+        p.update(detail.join(pieces,key,p["name"],"Armor",color,"metal"))
+    # The plate narrows over the ribs. Raise a median keel, and let the outer
+    # breast planes return to the unmodified neck and waist sections.
+    a=by["torso-cuirass"]["topologyMesh"]["positions"]
+    for k in range(2,len(a),3):
+        x,y,z=abs(a[k-2])/width,a[k-1]/scale,a[k]
+        if 1.10<y<1.445 and z>0:
+            relief=.011*gauss(x,y-1.24,.021,.118)+.018*gauss(x-.076,y-1.333,.050,.057)
+            a[k]=round(z+relief*min(1,z/.08),5)
+    if "heart-gem" in by:
+        a=by["heart-gem"]["topologyMesh"]["positions"]
+        for k in range(0,len(a),3):
+            a[k]=round(a[k]*.70,5)
+            a[k+1]=round(1.319*scale+(a[k+1]-1.319*scale)*.65,5)
+    for side,sign in (("left",-1),("right",1)):
+        suffix="-"+side
+        # Fold each lower return back toward the next smaller course.
+        # Every metal edge is sampled on its actual shell.
+        accent=style.get("shoulder")
+        layers=2 if accent=="layered" or (accent=="asymmetric" and sign<0) else 1
+        wing=(.05 if star else .022) if layers==2 else .008
+        shoulder=width*.202
+        lames=[];rims=[]
+        for course in range(layers+1):
+            cap=course==layers
+            rings=[]
+            for t,r in ((0,.89),(.06,1),(.15,1),(.59,.94),(.86,.80),(1,.67)):
+                if cap:r={.59:.74,.86:.5,1:.16}.get(t,r)
+                ring=[]
+                for i in range(24):
+                    angle=tau*i/24
+                    out=sign*cos(angle)
+                    flare=max(0,out)**5
+                    lift=flare*wing*(1-t)**2
+                    radius=(.092+.012*heavy-.004*course)*r
+                    y=1.347+.044*(2-layers+course)+.066*t+.049*max(0,-out)*(1-t)
+                    y+=lift-.018*abs(sin(angle))**8*(1-t)
+                    x=sign*(shoulder+.025-.014*course+radius*out+lift*.69)
+                    ring.append((x,y*scale,1.10*radius*sin(angle)))
+                rings.append(ring)
+            # Cap only the exposed crown rather than placing a disk through the arm.
+            shell=strips("lamina","","Armor",rings,cloth,"metal",False)
+            if cap:
+                mesh=shell["topologyMesh"]
+                pole=len(mesh["positions"])//3
+                mesh["positions"].extend((sign*(shoulder+.025-.014*course),1.504*scale,0.))
+                mesh["uvs"].extend((.5,1.))
+                for i in range(pole-25,pole-1):
+                    mesh["indices"].extend((pole,i+1,i))
+            rims.append(rail(rings[1]+rings[1][:1],.004))
+            if cap and ornate and (heavy or star):
+                # A narrow embossed ridge rises from the front lip to the
+                # outer crown. Keep its ends seated on the same shell.
+                for k in (3,6):
+                    col=k if sign>0 else 12-k
+                    rims.append(rail([ring[col] for ring in rings[1:]],.003))
+            if cap:replace("pauldron"+suffix,[shell],cloth)
+            else:lames.append(shell)
+        replace("lames"+suffix,lames,cloth)
+        replace("pauldron-trim"+suffix,rims,edge)
+
+        # Fit relief to the measured radii after limb taper, stature and build.
+        def section(name):
+            return list(_profile(by[name+suffix]["topologyMesh"]))
+        def at(rows,y,a,offset=0):
+            for low,high in zip(rows,rows[1:]):
+                if y<=high[0]:break
+            t=max(0,min(1,(y-low[0])/(high[0]-low[0])))
+            x,z,w,d=(l+(h-l)*t for l,h in zip(low[1:],high[1:]))
+            return x+sign*(w+offset)*sin(a),y,z+(d+offset)*cos(a)
+        shin=section("greave")
+        legs=shin+section("thigh")[1:]
+        arm=section("bracer")
+        # Taper the forefoot into a pointed toe and leave a broad heel.
+        boot=by["boot"+suffix]
+        shoe=section("boot")
+        def taper(x,y,z):
+            t=max(0,min(1,(z-.035)/.14))
+            cx=sign*.121
+            return cx+(x-cx)*(1-.32*t),y,z+.026*t*t
+        sole=boot["topologyMesh"]["positions"]
+        for k in range(0,len(sole),3):
+            sole[k:k+3]=[round(c,5) for c in taper(*sole[k:k+3])]
+        piping=[]
+        for name,stations in (("bracer",arm),("greave",shin)):
+            mesh=by[name+suffix]["topologyMesh"]
+            shell=mesh["positions"]
+            length=len(stations)-1
+            # Leave the joint seams at the ends of the sections unchanged.
+            for j,(start,row) in enumerate(_rings(mesh)):
+                if not 0<j<length:continue
+                _,_,z,_,d=stations[j]
+                for n in range(start+2,start+len(row),3):
+                    ridge=max(0,(shell[n]-z)/d)**7
+                    shell[n]=round(shell[n]+.009*ridge*sin(pi*j/length),5)
+            if not ornate:continue
+            for direction in (-1,1):
+                line=[]
+                for j,(y,*_) in enumerate(stations[:-1]):
+                    u=j/length
+                    angle=.12+(.88 if heavy else .71)*sin(pi*u)**.7
+                    line.append(at(stations,y,direction*angle,.003))
+                piping.append(rail(line))
+        # Shield-shaped poleyn with a rolled rim spanning both sides of the joint.
+        def shield(u,v):
+            t=2*u-1
+            y=.484+.051*abs(t)+(.166-.089*abs(t))*v
+            a=t*(.82+.39*sin(pi*v))
+            bevel=min(1.,(1-abs(t))*6,v*8,(1-v)*8)
+            h=.006+.009*bevel+.018*(1-abs(t))*sin(pi*v)
+            return at(legs,y*scale,a,h)
+        knee=[by["knee"+suffix]]
+        patch(knee,"guard",cloth,12,8,shield,sign<0)
+        replace("knee"+suffix,knee,cloth)
+        for v in (0,1):
+            piping.append(rail([shield(i/12,v) for i in range(13)],.004))
+        for u in (0,1):
+            piping.append(rail([shield(u,j/8) for j in range(9)]))
+        # Apply the same toe warp to the overlapped plates on the vamp.
+        plates=[boot]
+        for i in range(0 if leather_boot else 3):
+            def lath(u,v):
+                a=(2*u-1)*1.29
+                y=(.028+.032*i+.041*v+.006*abs(sin(a)))*scale
+                return taper(*at(shoe,y,a,.004+.003*i+.003*sin(pi*v)))
+            patch(plates,"vamp",cloth,14,4,lath,sign<0)
+            piping.append(rail([lath(j/14,0) for j in range(15)]))
+        if not leather_boot:
+            replace("boot"+suffix,plates,style.get("palette",{}).get("greave",cloth))
+        replace("piping"+suffix,piping,edge)
+
+
 def _sheet_layers(parts,style,width,cloth,edge,panel,fur,scale,surface,armored):
     """Fit raised borders to the rendered shell and hip panels, after scaling."""
     from math import sin,cos,pi
@@ -762,52 +917,99 @@ def _sheet_layers(parts,style,width,cloth,edge,panel,fur,scale,surface,armored):
             tufts.append(detail.lock([(x*width,y*scale,z,w) for x,y,z,w in path],
                                     1.7*i,steps=2,n=7,depth=.60,axis=(-front,0,side)))
         parts.append(detail.join(tufts,"gorget-fur","Layered fur mantle","Fur",fur,"matte"))
-    if motif not in ("celestial","heraldic"):return
+    metal=armored and style.get("armor")=="plate"
+    signature=motif in ("celestial","heraldic")
+    skirt=style.get("skirt","split" if motif=="celestial" else "long" if signature else None)
+    tiers=style.get("tassets","tiered" if signature else "single" if metal else "none")
+    if not signature and not metal and not skirt and tiers=="none":return
     star=motif=="celestial"
     # Short spear-point front for the skirmisher, long shield for the vanguard.
     def banner(u,v):
         t=2*u-1
-        w=.042+.028*v if star else .085+.015*v
-        hem=.565+.127*abs(t) if star else .342+.107*abs(t)
+        if skirt=="short":
+            w,hem=.055+.026*v,.76+.069*abs(t)
+        elif skirt=="split":
+            w,hem=.039+.026*v,.565+.127*abs(t)
+        else:
+            # Gather the root between the two front plate returns.
+            w,hem=.078-.027*max(0,(v-.70)/.30),.342+.107*abs(t)
         y=hem+(1.065-hem)*v
         z=.114+.085*(1-v)**.57-.012*t*t+.007*sin(3*pi*t)*sin(pi*v)
         return t*w,y*scale,z
-    patch(parts,"tabard",panel,16,12,banner)
-    parts[-1].update(group="Fine Costume",name="Pleated pointed tabard",material="silk")
-    for u in (0,1):
-        bead([banner(u,j/12) for j in range(13)])
-    bead([banner(i/16,0) for i in range(17)])
-    if armored:
-        # Bilinear interpolation of the spline cloth grid keeps both tassets
-        # clear of the actual folds even when waist and stature change.
+    if skirt and skirt!="none":
+        patch(parts,"tabard",panel,16,12,banner)
+        parts[-1].update(group="Fine Costume",name="Pleated pointed tabard",material="silk")
+        for u in (0,1):
+            bead([banner(u,j/12) for j in range(13)])
+        bead([banner(i/16,0) for i in range(17)])
+    if armored and tiers!="none":
+        # Sample the actual fitted cloth grid at both courses of each
+        # tasset. The upper plate overlaps the lower one in height and
+        # stands farther from the lining. Roll exposed edges toward the
+        # backing without filling in a hidden interior.
         plates=[]
         for side,sgn in (("left",-1),("right",1)):
             a=by["panel-"+side]["topologyMesh"]["positions"]
-            def guard(u,v):
-                col=11+18*u
-                row=(9.4 if star else 8.3)+2.25*u+(1.15 if star else -.75)*sin(pi*u)
-                row+=(15.84-row)*v
-                i,j=int(col),int(row)
+            def seat(col,row,depth):
+                i,j=min(int(col),29),min(int(row),15)
                 def coord(k):
                     def mix(q):
                         p=3*(31*q+i)+k
                         return a[p]+(a[p+3]-a[p])*(col-i)
                     return mix(j)+(mix(j+1)-mix(j))*(row-j)
                 x,y,z=(coord(k) for k in range(3))
-                shell=.007+(.009 if star else .021)*sin(pi*u)*sin(pi*v)
-                angle=-.46+u*1.58
-                return x+sgn*shell*cos(angle),y,z+shell*sin(angle)
-            patch(plates,"hip",cloth,18,6,guard,sgn>0)
-            bead([guard(i/18,0) for i in range(19)],.0036)
-            bead([guard(1,j/6) for j in range(7)])
-        parts.append(detail.join(plates,"hip-plates","Swept tassets","Fine Costume",cloth,"metal"))
-    if "heart-gem" in by:
+                # Unit normal approximation to the elliptical hip section.
+                nx,nz=abs(x),1.88*(z+.009)
+                d=depth/math.hypot(nx,nz)
+                return x+sgn*nx*d,y,z+nz*d
+            count=2 if tiers=="tiered" else 1
+            for level in range(count):
+                def guard(u,v,return_depth=0):
+                    col=7+23*u
+                    # Point the skirt-facing edge below the side seam.
+                    flank=sin(pi*u)
+                    low=(8.18 if star else 7.48)+2.37*u-(2.10 if star else 1.75)*flank
+                    low+=level*(3.32+.55*flank)
+                    high=15.92 if level+1==count else 13.85+.71*u
+                    row=low+(high-low)*v
+                    bevel=min(1.,21*u,21*(1-u),8*v,8*(1-v))
+                    rise=.006 if star or (count==2 and not level) else .009
+                    shell=.008+(.018 if star else .024)*level+.004*bevel+rise*flank*sin(pi*v)
+                    return seat(col,row,shell-return_depth)
+                patch(plates,"hip",cloth,20,7,guard,sgn>0)
+                # Each narrow return shares the exact curved boundary with
+                # its plate. Separate UVs keep the thickness visibly crisp.
+                patch(plates,"hem",cloth,20,1,
+                      lambda u,v:guard(u,0,(1-v)*.006),sgn>0)
+                for end in (0,1):
+                    patch(plates,"side",cloth,1,7,
+                          lambda u,v:guard(end,v,abs(u-end)*.005),sgn<0 if end==0 else sgn>0)
+                bead([guard(i/20,0) for i in range(21)],.0036)
+                bead([guard(1,j/7) for j in range(8)])
+                if metal and style.get("relief")!="none":
+                    bead([guard(i/20,.40-.18*sin(pi*i/20)) for i in range(21)],.0024)
+        parts.append(detail.join(plates,"hip-plates","Tiered tassets" if count==2 else "Swept tassets",
+                                 "Fine Costume",cloth,"metal"))
+    if skirt=="none":
+        # The temporary fit grid remains useful as a construction surface
+        # when the reference only has rigid protection over the trousers.
+        parts[:]=[p for p in parts if not p["id"].startswith(("panel-","binding-"))]
+    if metal and style.get("relief")!="none" and "abdomen" not in by:
+        for sign in (-1,1):
+            # Follow the fitted breast rim and the taper of the waist.
+            for path in ([(.006,1.245),(.070,1.261),(.122,1.293),(.151,1.360)],
+                         [(.019,1.077),(.031,1.162),(.059,1.255)]):
+                bead([(x*sign*width,y*scale,surface(x*sign*width,y*scale)+.002)
+                      for x,y in detail.spline(path,4)],.0036)
+    if "heart-gem" in by and motif in ("celestial","heraldic"):
         # The front filigree radius follows the fitted torso rather than a
         # plane through the outermost chest point.
         def ridge(points):
             bead([(x,y*scale,surface(x,y*scale)+.004)
                   for x,y in detail.spline(points,3)],.0034)
         for sign in (-1,1):
+            if metal:
+                ridge([(0,1.275),(.027*sign,1.319),(0,1.354)])
             if star:
                 ridge([(0,1.216),(.024*sign,1.282),(.092*sign,1.315),
                        (.026*sign,1.34),(0,1.396)])
@@ -869,9 +1071,11 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
     if not fabric:
         if style.get("armor")=="leather":armor="matte"
         if style.get("armor")=="plate":armor="metal"
-    if re.search(r"\b(?:leather|suede)\b",s) or (outfit=="duelist" and theme in ("night","grove") and not re.search(r"\b(?:plate|steel|metal|iron|silk)\b",s) and not fabric):
+    clothing=s if not style else re.sub(r"\b(?:leather|suede|silk|satin) (?:cape|cloak|collar|scarf|boots?|gloves?|straps?|belts?|panel|tabard|lining|drapes?)\b","",s)
+    if re.search(r"\b(?:leather|suede)\b",clothing) or (outfit=="duelist" and style.get("armor")!="plate" and theme in ("night","grove") and not re.search(r"\b(?:plate|steel|metal|iron|silk)\b",s) and not fabric):
         armor="matte"
-    if re.search(r"\b(?:silk|satin)\b",s):armor="silk"
+    if re.search(r"\b(?:silk|satin)\b",clothing):armor="silk"
+    steel=hd and armor=="metal" and style.get("armor")=="plate"
     parts=[]
 
     # Ascending elliptical sections (y, half-width, half-depth, x, z). Adjacent
@@ -905,8 +1109,8 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
         (1.12,waist,.088,0),(1.19,waist+.014,.097,.002),(1.26,.156*width,.117,.012),
         (1.335,.174*width,.13,.018),(1.39,.185*width,.109,.006),
         (1.445,.197*width,.085,-.006),(1.486,.106,.073,0),(1.51,.065,.058,0)]]
-    exposed=re.search(r"\b(?:midriff|crop(?:ped)? top|bare (?:waist|stomach|belly|abdomen)|exposed (?:abs|stomach|abdomen))\b",prompt,re.I)
-    if re.search(r"\b(?:covered|concealed|hidden|cover(?:ed)? (?:the |her |his )?|no |without ) *(?:exposed |bare )?(?:midriff|stomach|abdomen|belly)\b",prompt,re.I):
+    exposed=style.get("waist")=="bare" or re.search(r"\b(?:midriff|crop(?:ped)? top|bare (?:waist|stomach|belly|abdomen)|exposed (?:abs|stomach|abdomen))\b",prompt,re.I)
+    if re.search(r"\b(?:covered|concealed|hidden|cover(?:ed)? (?:the |her |his )?|no |without ) *(?:exposed |bare )?(?:midriff|waist|stomach|abdomen|belly)\b",prompt,re.I):
         exposed=False
     if exposed and not re.search(r"\b(?:no|covered|cover the|without) (?:bare |exposed )?midriff|full (?:plate|armor|armour)",prompt,re.I):
         sweep("waist-guard",body[:3]+[(1.068,(.163+waist)*.5,.099,0,0)],cloth,armor,12)
@@ -979,7 +1183,8 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
                            (.096,1.403,.102),(.012,1.332,.151)],
                [(.015,1.315,.165),(.107*width,1.363,.125),(.155*width,1.417,.074)],
                [(.012,1.255,.14),(.073*width,1.32,.15),(.112*width,1.39,.103),(.081,1.447,.08)]]
-        line("chest-inlay",paths[cut],.009,edge)
+        if not (style.get("relief")=="none" and hd):
+            line("chest-inlay",paths[cut],.005 if steel else .009,edge)
         # Exposed upper arm ends inside the cuff; no hidden arm inside the bracer.
         shoulder=.202*width
         limb("arm",[(1.032,.042,.044,shoulder+.1,.008),(1.134,.046,.049,shoulder+.079,-.015),
@@ -1006,21 +1211,35 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
         low={"mage":.18,"knight":.62,"duelist":.49}[outfit]+(0,.07,-.06)[cut]
         if heraldic:low=.285
         if celestial:low=.385
+        skirt=style.get("skirt") if hd else None
+        if skirt:low={"split":.385,"short":.667,"long":.285,"none":.51}[skirt]
         if fabric and re.search(r"\b(?:robe|robes|dress)\b",s):low=.17
         # Both edges of the turned hem follow the same profile. Alternate long
         # points with raised notches and cut the front back to expose the knee.
         angles=[-1.42,-1.05,-.6,0,.53,.9,1.15]
-        split=celestial and low>.17
+        split=(skirt=="split" if skirt else celestial) and low>.17
         offsets=[.095,-.035,.107,.235,.025,.18,.31] if split else [
             (.09,-.07,.035)[cut]*math.sin(a) for a in angles]
+        if skirt=="short":offsets=[.04,.015,.043,.018,0,.053,.089]
         rows=[]
         for y,w,d in [(low,.276,.159),(low+.016,.288,.17),(.836,.218,.15),(.975,.193,.127),(1.056,.16,.11)]:
             if split and y<.71:w+=.024
+            if skirt=="short" and y<.71:w-=.032
+            arc=[a-.39*max(0,a/1.15) for a in angles] if steel and y<.71 else angles
             rows.append([(sign*w*math.cos(a),y+(dy if y<.71 else 0),d*math.sin(a)-.009)
-                         for a,dy in zip(angles,offsets)])
+                         for a,dy in zip(arc,offsets)])
         if hd:
             rows=[detail.spline(row,5) for row in rows]
             rows=list(zip(*(detail.spline(column,4) for column in zip(*rows))))
+            if steel or skirt in ("split","long","short"):
+                # Seat the cloth at the waist, then deepen the flutes below
+                # the hip. Rows 0 and 1 turn back at the same hem.
+                def pleat(col,j,x,y,z):
+                    t=col/30
+                    r=(1-max(j-1,0)/15)**1.4
+                    fold=.009*r*math.sin(7*math.pi*t+.32*r)*math.sin(math.pi*t)
+                    return (x+sign*fold*math.cos(2.57*t-1.42),y,z+fold*math.sin(2.57*t-1.42))
+                rows=[[pleat(k,j,*pt) for k,pt in enumerate(row)] for j,row in enumerate(rows)]
         pts=[v for row in rows for pt in row for v in pt]
         nr,nc=len(rows),len(rows[0])
         tex=[v for j in range(nr) for k in range(nc) for v in (k/(nc-1),j/(nr-1))]
@@ -1031,7 +1250,7 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
                 tri=[a,a+nc,a+1,a+1,a+nc,a+nc+1]
                 ids.extend(tri if sign>0 else tri[::-1])
         parts.append(part("panel-"+side,"Turned split panel","Garments",pts,tex,ids,panel_color,
-                          "silk" if style.get("motif") in ("celestial","heraldic") else armor))
+                          "silk" if skirt or style.get("motif") in ("celestial","heraldic") else armor))
         cord("binding-"+side,[row[-1] for row in rows],.008,edge)
         if cape=="cape":
             hem=[(.374,.026,.011,.197,-.28),(.547,.147,.024,.149,-.251)]
@@ -1041,7 +1260,7 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
                  (.98,.134,.032,.131,-.199),(1.318,.113,.04,.11,-.141),
                  (1.45,.103,.045,.103,-.075)],cloak,"silk",8,True)
 
-    if not re.search(r"\b(?:no|without) (?:a |any )?(?:gem|gems|jewelry|accessories)\b",s):
+    if (style.get("relief")!="none" or "gem" in palette) and not re.search(r"\b(?:no|without) (?:a |any )?(?:gem|gems|jewelry|accessories)\b",s):
         sweep("heart-gem",[(1.258,.005,.004,0,.142),(1.319,.038,.019,0,.154),
          (1.366,.007,.006,0,.142)],glow,"emissive",6,True)
     if gear!="none":
@@ -1146,12 +1365,19 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
         m["uvs"]=[round(x,3) if x not in (0,1) else int(x) for x in m["uvs"]]
     if hd:
         by={p["id"]:p for p in parts}
+        if steel:
+            leather_boot=bool(re.search(r"\b(?:leather|suede|unarmou?red) boots?\b",s))
+            _plate_components(by,style,width,scale,cloth,edge,leather_boot)
         surface=fit_chest_details(by)
         parts.append(throat(by["face"],by["torso-cuirass"],skin,scale))
         if style:
             _sheet_layers(parts,style,width,cloth,edge,palette.get("panel",cloak),
-                          palette.get("fur","#CABDAA"),scale,surface,not fabric)
-            detail.reference_finishes(parts,style,edge)
+                          palette.get("fur","#CABDAA"),scale,surface,armor=="metal")
+    if style.get("armor")=="leather":
+        for p in parts:
+            if p["id"].startswith("lames-"):p["material"]="matte"
+    if palette:_sheet_palette(parts,palette)
+    if hd and style:detail.reference_finishes(parts,style,edge)
     # Keep paired textures and mirrored vertex runs within one deflate window.
     parts.sort(key=lambda p:re.sub(r"-(left|right)$","",p["id"]))
     name=re.search(r"\b(?:named|called)\s+([\w-]{1,36})",prompt,re.I)

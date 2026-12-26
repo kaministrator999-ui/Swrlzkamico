@@ -1124,8 +1124,37 @@ label.textContent="IDLE";globalThis.changed();assert.equal(blocked(),true);
 '''
     subprocess.run(["node","-e",js],check=True,timeout=15)
 
+def _native_review_template(installed,canonical):
+    """Match the existing resident lifecycle without installing or removing tuning."""
+    import hashlib
+    first='def read_resident_profile('
+    launch='def _launch_vision(port,*,compact_review):'
+    hook='    if not compact_review and port==PORT:cmd=resident_tuning(cmd)\n'
+    if first not in canonical:return canonical
+    a=canonical.index(first)
+    b=canonical.index(launch,a)
+    # Resident settings are independently managed. The release before tuning
+    # has neither the intervening functions nor the resident-only invocation.
+    if 'resident_tuning' not in installed and first not in installed:
+        return replace_once(canonical[:a]+canonical[b:],hook,'')
+    if installed.count(hook)!=1 or installed.count('def resident_tuning(cmd):')!=1:
+        raise RuntimeError("Installed Vision resident profile drift")
+    if canonical[a:b] in installed:return canonical
+    # Accept only the two earlier shipped resident helper blocks. Retain the
+    # exact installed bytes while checking the adjacent native loader.
+    start=installed.index('def resident_tuning(cmd):')
+    end=installed.find(launch,start)
+    helpers=installed[start:end]
+    if end<0 or first in installed or hashlib.sha256(helpers.encode()).hexdigest() not in {
+            "bb5dbd28325163dec43a6738254ca711080ef75e7b950d1242abea311588dfe2",
+            "2cf5d819c182c979d4df47746447ed91404b64973ae08aaec63bbd3bafadf5e8"}:
+        raise RuntimeError("Installed Vision resident profile drift")
+    return canonical[:a]+helpers+canonical[b:]
+
+
 def patch_vision_capacity_gate(installed,canonical):
     """Keep the full loader at 7 GiB and install the native-only compact profile."""
+    canonical=_native_review_template(installed,canonical)
     template="if RESIDENT is None and resident_pid() is None and available()>=int({}*GIB) and ready():"
     new=template.format("7.125")
     predecessors=[template.format(value) for value in ("7.5","7.25")]
@@ -1307,10 +1336,13 @@ def probe_native_reference():
     set_control(rid,tid,"stop_next")
     task="@render Reconstruct the main female duelist character in these two views of the same subject. Use the color sheet for materials and the wireframe for proportions. Keep her unmasked and unarmed."
     stream=reference_or_vision_events({"prompt":task,"visionImages":images,"requestId":rid,"threadId":tid},None)
-    output=[];phases=[];codes=[]
+    output=[];phases=[];codes=[];pixel_samples=False;tones=False
     start_mib=round(rt.available()/2**20)
     reported=set()
     for row in stream:
+        if row.get("phase")=="NATIVE_MODEL_REFERENCE_SOURCES":
+            pixel_samples |= "from color pixels." in row.get("reason","")
+            tones |= "Measured darker and lighter" in row.get("reason","")
         if row.get("phase") in ("NATIVE_MODEL_REFERENCE_SOURCES","NATIVE_MODEL_DESIGN_OK","NATIVE_MODEL_MATERIALS","NATIVE_MODEL_VISION_REVIEW","NATIVE_MODEL_READY") and row["phase"] not in reported:
             reported.add(row["phase"])
             print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"pair-progress","step":row["phase"],"freeMiB":round(rt.available()/2**20)}),file=sys.stderr,flush=True)
@@ -1336,6 +1368,7 @@ def probe_native_reference():
     count=review.get("referenceViewCount",0)
     print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps({"case":"paired-reference","views":count,
         "parts":len(items),"painted":packet["textureReceipt"]["parts"],"verdict":verdict,
+        "sampled":pixel_samples,"tones":tones,
         "style":"NATIVE_MODEL_REFERENCE_STYLE" in phases,"fitted":"NATIVE_MODEL_MEASURED" in phases,
         "reviewStatus":review.get("reason") if verdict=="unavailable" else "completed"}),file=sys.stderr,flush=True)
     if verdict not in ("acceptable","revise") or count<2 or len(review.get("referenceSha256",[]))!=count:

@@ -542,11 +542,67 @@ _FABRIC_KEYS={"panel","mantle","tabard"}
 _HIDE_KEYS={"boot","thigh","hand","fingers"}
 
 
+_MOTIFS=("celestial","heraldic","geometric","floral","plain")
+_FINISHES=("polished","brushed","weathered","matte")
+_RELIEF=("none","fine","bold")
+# A short, self-contained version tag keeps both dyes and the measured
+# gradient in the editor's 64-character group, including the prefix.
+_LAYER_FINISH={"P":"polished","B":"brushed","W":"weathered","M":"matte"}
+_LAYER_RELIEF={"n":"none","f":"fine","b":"bold"}
+_LAYER_PLATES={"torso","waist","cap","bracer","greave","hip","knee"}
+
+
+
+def _cut(ident,material):
+    """UV cuts of the generated mesh. Never infer these from the part's tint."""
+    key=ident.split("-")[0]
+    if ident.startswith("pauldron-trim-") or ident in ("gorget-binding","hair-clasp"):
+        return "trim"
+    if ident=="gorget-rim":return "collar"
+    if key=="boot" and material=="metal":return "boot"
+    if key in ("cuff","belt"):return "band"
+    if key in ("piping","chest","binding","heraldry"):return "trim"
+    if key in _HIDE_KEYS:return "hide"
+    if key in ("hip","knee"):return key
+    if key in ("pauldron","lames"):return "cap"
+    if key in _PLATE_KEYS|_FABRIC_KEYS:return key
+    return None
+
+
+def _tonal_code(part,kind,tones):
+    """Encode bounded relative shadow / light colors, never a baked-in dye."""
+    if not isinstance(tones,dict):return ""
+    key=part["id"].split("-")[0]
+    if kind=="trim":key="trim"
+    fallback={"band":"trim","trim":"trim","collar":"scarf","mantle":"cape",
+              "tabard":"panel","panel":"panel","hide":"leather"}.get(kind,"armor")
+    role={"torso":"chest","cap":"shoulder","knee":"greave","mantle":"cape",
+          "collar":"scarf","tabard":"panel"}.get(kind,key)
+    if key=="thigh":role="underlayer"
+    if key=="belt" and part["material"]!="metal":fallback="leather"
+    pair=tones.get(role,tones.get(fallback))
+    if not isinstance(pair,(tuple,list)) or len(pair)!=2:return ""
+    if not all(isinstance(c,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",c) for c in pair):return ""
+    base=bytes.fromhex(part["color"][1:])
+    low,high=(bytes.fromhex(tone[1:]) for tone in pair)
+    # A chosen dye can lie outside both observed shades. Recenter those
+    # channels so highlights and shadows don't both brighten the new dye.
+    center=[b if min(lo,hi)<=b<=max(lo,hi) else (lo+hi)*.5
+            for b,lo,hi in zip(base,low,high)]
+    # Six nibbles. Clip outliers from glints, occlusion or an adjacent region.
+    return " "+"".join(format(min(15,max(0,8+round(15*(x-b)/(b+24)))),"x")
+                       for tone in (low,high) for x,b in zip(tone,center))
+
+
 def reference_finishes(parts,style,edge):
     """Assign new surfaces only when the character builder has reference data."""
     if not style:return
     motif=style.get("motif","plain")
-    if motif not in ("celestial","heraldic"):motif="plain"
+    if motif not in _MOTIFS:motif="plain"
+    finish=style.get("finish")
+    if finish not in _FINISHES:finish="brushed"
+    relief=style.get("relief")
+    if relief not in _RELIEF:relief="fine"
     mark=style.get("eye_mark","none")
     if not isinstance(edge,str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}",edge):return
     accent=edge.upper()
@@ -560,12 +616,24 @@ def reference_finishes(parts,style,edge):
         elif key=="hair" and p["group"].startswith("Fine Strands "):
             recipe="Locks "+p["group"].split()[-1]
         elif ident=="gorget-fur":
-            recipe="Fur"
+            recipe="Tufts"
             p["material"]="matte"
-        elif key in _HIDE_KEYS:
-            recipe="Leather"
-        elif (key in _PLATE_KEYS|_FABRIC_KEYS or ident=="gorget-rim") and "trim" not in ident:
-            recipe="Costume "+motif+" "+accent
+        elif ident=="heart-gem":
+            recipe="Jewel"
+        elif (kind:=_cut(ident,p["material"])):
+            # Persist the exact recipe to reproduce paint after a scoped edit.
+            palette=style.get("palette")
+            slot="inset" if kind in _LAYER_PLATES and p["material"]=="metal" else (
+                "underlayer" if kind in _FABRIC_KEYS else None)
+            secondary=palette.get(slot) if slot and isinstance(palette,dict) else None
+            if isinstance(secondary,str) and re.fullmatch(r"#[a-fA-F0-9]{6}",secondary):
+                code=finish[0].upper()+relief[0]
+                if kind=="torso" and any(t["id"]=="abdomen" for t in parts):
+                    code+="C"  # cropped torso has a shorter vertical UV span
+                recipe=f"Layer {motif} {code} {accent} {secondary.upper()}"
+            else:
+                recipe=f"Surface {motif} {finish} {relief} {accent}"
+            recipe+=_tonal_code(p,kind,style.get("tones"))
         else:
             continue
         p["group"]="Fine Reference "+recipe
@@ -587,6 +655,34 @@ def _reference_paint(p,recipe):
         return _fibers(rgb,tip,"crown" if ident=="hair-crown" else "strand").copy()
     if recipe=="Fur" and ident=="gorget-fur":
         return _fibers(rgb,tuple(.61*c+.39*244 for c in rgb),"fur").copy()
+    if recipe=="Tufts" and ident=="gorget-fur":
+        return _tufts(rgb).copy()
+    if recipe=="Jewel" and ident=="heart-gem":
+        return _jewel(rgb).copy()
+    if recipe.startswith(("Surface ","Layer ")):
+        fields=recipe.split()
+        kind=_cut(ident,p["material"])
+        if len(fields) not in (5,6) or not kind:return None
+        inset=()
+        if fields[0]=="Layer":
+            _,motif,code,tone,secondary=fields[:5]
+            if kind not in _LAYER_PLATES|_FABRIC_KEYS:return None
+            if kind=="torso" and code.endswith("C"):
+                kind,code="crop",code[:-1]
+            if len(code)!=2:return None
+            finish=_LAYER_FINISH.get(code[0])
+            relief=_LAYER_RELIEF.get(code[1])
+            if not re.fullmatch(r"#[a-fA-F0-9]{6}",secondary):return None
+            inset=tuple(bytes.fromhex(secondary[1:]))
+        else:
+            _,motif,finish,relief,tone=fields[:5]
+        gradient=fields[5] if len(fields)==6 else ""
+        if motif not in _MOTIFS or finish not in _FINISHES or relief not in _RELIEF:return None
+        if not re.fullmatch(r"#[a-fA-F0-9]{6}",tone):return None
+        if gradient and not re.fullmatch(r"[a-f0-9]{6}",gradient):return None
+        edge=tuple(bytes.fromhex(tone[1:]))
+        return _surface_map(kind,rgb,edge,motif,finish,relief,p["material"],gradient,inset).copy()
+    # Historical maps retain their exact recipe for paint ownership checks.
     key=ident.split("-")[0]
     if recipe=="Leather" and key in _HIDE_KEYS:
         return _brocade("hide",rgb,rgb,"plain",p["material"]).copy()
@@ -759,3 +855,241 @@ def _brocade(kind,base,edge,motif,finish):
                 f=1.03+.094*sin(3*a)+.108*cos(91*v+6*a)
             raw.append((32 if paint else 0)+min(31,max(0,round((f-.53)/.026))))
     return _indexed_texture(width,height,ramp,raw)
+
+
+@lru_cache(maxsize=16)
+def _tufts(rgb):
+    """Fiber bundles follow each sweep from shaded roots to brighter tips."""
+    w,h=128,160
+    colors=[tuple(c*(.46+.016*i)+.55*max(0,i-25) for c in rgb) for i in range(64)]
+    raw=bytearray()
+    for j in range(h):
+        raw.append(0)
+        t=j/(h-1)
+        for i in range(w):
+            a=math.tau*i/(w-1)
+            curl=a+.024*cos(6*t+2*a)+.033*sin(9*t-4*a)
+            grain=.12*sin(13*curl+2*t)+.073*cos(31*curl)+.061*sin(47*curl-5*t)
+            f=1.14-.38*t+.058*cos(5*a+4*t)+grain
+            raw.append(min(63,max(0,round((f-.46)/.016))))
+    return _indexed_texture(w,h,colors,raw)
+
+
+@lru_cache(maxsize=16)
+def _jewel(rgb):
+    """Align triangular color facets to the six longitudinal gem faces."""
+    w,h=96,96
+    ramp=[tuple(c*(.23+.029*i)+max(0,i-28)*2.8 for c in rgb) for i in range(64)]
+    raw=bytearray()
+    for j in range(h):
+        raw.append(0)
+        v=j/(h-1)
+        for i in range(w):
+            s=6*i/(w-1)%6
+            t=s%1
+            mid=abs(v-.5)
+            q=min(t,1-t)
+            ridge=min(mid,q,abs(q-mid))
+            band=17*(v<.5)+12*(q<mid)+7*sin(2*pi*int(s)/6)
+            raw.append(max(0,min(63,round(9+band+16*mid+21*exp(-(ridge/.035)**2)))))
+    return _indexed_texture(w,h,ramp,raw)
+
+
+def _insignia(x,y,motif):
+    """Distance to inlay centerlines in local motif space, x mirrored."""
+    if motif=="celestial":
+        # Eight-point compass with an interrupted orbit.
+        spoke=min(x,abs(y),max(abs(x-abs(y)),math.hypot(x,y)-.37))
+        return min(abs(x+.66*abs(y)-.60),
+                   abs(math.hypot(x,y)-.46) if x>.13 else 1,
+                   max(spoke,math.hypot(x,y)-.67),abs(x-.62)+abs(y-.41))
+    if motif=="heraldic":
+        # Heraldic lily with hooked petals above an inverted chevron.
+        return min(abs(.26*x+abs(y-.29)*.12-.049) if abs(y-.29)<.4 else 1,
+                   abs(math.hypot(x-.31,y-.10)-.22) if y>-.08 else 1,
+                   abs(y+.18) if x<.38 else 1,abs(y+.72-.97*x),
+                   x if -.54<y<.68 else 1)
+    if motif=="geometric":
+        return min(abs(x+.74*abs(y)-.42),abs(x+.76*abs(y)-.68),
+                   abs(abs(y)-x) if x<.24 else 1)
+    if motif=="floral":
+        curve=.24*(1+sin(y*5))
+        # Small almond leaves along a paired vine.
+        leaf=abs(abs(x-.39-.23*y)-.13*cos(7*y)) if abs(y)<.22 else 1
+        return min(abs(x-curve),leaf,abs(math.hypot(x-.28,y-.48)-.14))
+    return 1.
+
+
+def _inlay(kind,u,v,d,border,motif):
+    """Normalized distances to an embroidery or etching pattern."""
+    if kind in _FABRIC_KEYS:
+        t=.35 if kind!="panel" else .51
+        if kind=="tabard":
+            # Undo the varying lower edge of banner() so the embroidered
+            # medallion doesn't fold into a chevron on the pointed hem.
+            span,slope,scale=(.5,.254,.075) if motif=="celestial" else (.723,.214,.105)
+            x=d/.40
+            y=((v-t)*span+slope*d*(1-v))/scale
+        else:
+            x=d/.225
+            y=(v-t)/.17
+        center=.14*_insignia(x,y,motif) if x<.86 and abs(y)<.87 else 1.
+        # Trace the pointed opened hems. Avoid a line along a closed cape seam.
+        return min(center,abs(border-.038),border*.86,
+                   abs(v-t+.18-.16*d),d if y>.82 and v<.87 else 1,
+                   abs(border-.068) if int(49*v+15*u)%2 else 1)
+    if kind in ("torso","waist"):
+        line=v-.36-.69*d
+        # Reserve the high center for the actual stone. The lower badge
+        # follows the medial keel between the ribs and the belt.
+        badge=.103*_insignia(d/.101,(v-.218)/.132,motif) if d<.08 and .104<v<.333 else 1.
+        return min(badge,abs(line),abs(line-.047)*1.5,
+                   abs(d-.096-.043*cos(7*v)) if v<.42 else 1,
+                   abs(border-.024))
+    if kind=="collar":
+        return abs(border-.069) if (u*32)%1<.80 else 1
+    # Different scallops for each arm and leg plate. The large crest stays
+    # on broad cloth where a viewer can read it without repeating tiny icons.
+    if kind in ("hip","knee"):
+        if kind=="knee":d=abs(u-.5)  # center the shield rather than its strap
+        rise=d*.58 if motif in ("geometric","celestial") else d*d*1.16
+        return min(border,abs(border-.063),abs(v-.23-rise))
+    if kind=="boot":
+        return min(abs(v-.30-.09*cos(math.tau*2*u)),abs(border-.058))
+    wave=abs(cos(math.tau*u))
+    if motif=="geometric":wave=1-abs(d*2-1)
+    elif motif=="celestial":wave=wave**.59
+    elif motif=="floral":wave=.8*wave+.2*abs(cos(3*math.tau*u))
+    rise=.34 if kind=="bracer" else .22 if kind=="cap" else .51
+    contour=abs(v-.12-rise*(1-wave))
+    return min(contour,abs(contour-.048)*1.58,border*.71)
+
+
+def _layer_field(kind,u,v,d,border,motif):
+    """Signed UV distance to the inset. Positive is backing or turned hem."""
+    if kind=="mantle":
+        # Each cape leaf is a thin closed ellipse. Warp its angular UV to
+        # projected width so binding is visible on both faces, never mid-back.
+        return .056-min(1-sin(pi*d),v*2)
+    if kind=="tabard":return .107-min(.5-d,3*border)
+    if kind=="panel":return .074-min(u,1-u,.32*border+max(0,v-.25))
+    if kind=="hip":
+        return .075-border+.065*sin(pi*u)*(1-v)
+    if kind=="knee":
+        # Open shield spans U=0..1. Center the pointed enamel on its crown.
+        return abs(u-.5)-.29-.116*sin(pi*v)
+    if kind=="waist":return d-.13-.084*v
+    if kind in ("torso","crop"):
+        # V follows authored rings (not linear world height). The mid-rib
+        # rail sits at V=.5 and the breast fullness peaks at V=.6.
+        flare=.126 if motif=="celestial" else .093 if motif=="heraldic" else .105
+        plate=.144+.030*cos(14*v)+flare*exp(-((v-.617)/.11)**2)
+        # Narrow vertical join just below the raised central stone.
+        return max(d-plate,.017-d-1.2*abs(v-.429),v-.712-.21*d)
+    if kind=="cap":
+        return .188+.129*cos(2*pi*d)**2-v
+    if kind=="bracer":
+        return d-.156-.130*sin(pi*v)**2
+    # Outer greave shadow flanks the narrow keel and flares below the poleyn.
+    return d-.189-.073*sin(pi*v)-.044*cos(4*pi*v)
+
+
+@lru_cache(maxsize=72)
+def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=()):
+    """Indexed sRGB albedo for the engine's per-mesh material presets."""
+    w,h={"torso":(208,208),"crop":(208,128),"panel":(192,176),"tabard":(144,256),
+         "mantle":(192,256),"greave":(144,176),"bracer":(128,128),
+         "hip":(144,112),"knee":(112,96),"cap":(144,96),"hide":(72,80),
+         "band":(128,48),"trim":(40,72)}.get(kind,(128,96))
+    cut=kind in ("tabard","panel","hip")
+    ornate=relief!="none" and motif!="plain" and kind not in ("hide","trim","band")
+    thickness=.016 if relief=="bold" else .0095
+    # Five coverage levels soften fine colored inlays. Tone pairs control the
+    # shadow and highlight slopes of the surface without baking in its dye.
+    tones=[(int(x,16)-8)/15 for x in gradient]
+    ramp=[]
+    for k in range(5):
+        for i in range(32):
+            f=.45+.032*i
+            tone=[]
+            for axis,(b,e) in enumerate(zip(base,edge)):
+                ground=b*f
+                if tones:
+                    sample=b+(b+24)*tones[axis+(3 if f>1 else 0)]*min(1,abs(f-1)/.27)
+                    ground=.52*ground+.48*sample
+                tone.append(ground+(e*f-ground)*k/4+max(0,i-20)*.82)
+            ramp.append(tone)
+    if inset:
+        # Entries 160..255 cover three transition levels towards the
+        # contrast dye. The existing 0..159 palette stays byte-compatible.
+        for k in range(1,4):
+            for i in range(32):
+                f=.45+.032*i
+                ramp.append([b+(c*f-b)*k/3 for b,c in zip(ramp[i],inset)])
+    metal=material=="metal"
+    textile=material=="silk"
+    wear={"polished":.015,"brushed":.047,"weathered":.116,"matte":.022}[finish]
+    raw=bytearray()
+    for j in range(h):
+        raw.append(0)
+        v=1-j/(h-1)
+        for i in range(w):
+            u=i/(w-1)
+            if not cut and i==w-1:u=0.  # duplicate the first column on closed strips
+            a=math.tau*u
+            # The front and rear of a closed strip are at U=.25 and .75.
+            d=abs(u-.5) if cut else abs(u%.5-.25)*2
+            border=min(u,1-u,v,1-v) if cut else min(v,1-v)
+            if metal:
+                # Curved brushing, fine nicks near exposed edges, oxidized recesses.
+                flow=v+.039*cos(2*a)+.014*cos(6*a)
+                patina=cos(29*flow+3*sin(8*a))*cos(13*a+6*v)
+                scratch=abs(sin(29*a+11*v+1.7*sin(11*a)))
+                f=1.04+.076*cos(4*a)-.056*cos(2*a)+wear*(.52*cos(237*flow)+patina)
+                if scratch<.10 and patina>0:f+=wear*2
+                if finish=="weathered":f-=.078+.096*abs(sin(17*flow))
+                if finish=="matte":f=.96+.5*(f-1)
+                f+=.224*exp(-(border/.035)**2)-.165*exp(-((border-.055)/.019)**2)
+                if kind=="band":
+                    f-=.28*exp(-((border-.23)/.066)**2)
+                    if abs(v-.5)+abs((u*16)%1-.5)<.19:f+=.29
+            elif textile:
+                fold=21*v+.67*sin(2*a) if kind=="collar" else 5*a+.78*sin(4*v+cos(a))
+                weave=cos(a*31+1.1*sin(7*v))*cos(v*199)
+                f=.94+.106*cos(fold)+.029*weave+.072*v-.076*exp(-((border-.053)/.018)**2)
+                if ornate:f+=.067*(abs((u*11)%1-.5)+abs((v*9)%1-.5)<.15)
+            else:
+                grain=sin(17*a+2*sin(84*v))*cos(93*v+3*cos(13*a))
+                f=.91+.066*grain+.058*cos(3*a)-.22*exp(-((border-.073)/.027)**2)
+                if .053<border<.089 and (u*22)%1<.61:f+=.42
+                if border<.028:f+=.085
+            coverage=0
+            if inset:
+                # Cropped cuirasses span the final 6/10 torso intervals.
+                ring=.4+.6*v if kind=="crop" else v
+                field=_layer_field(kind,u,ring,d,border,motif)
+                # Ambient shadow on the backing, soft rollover on the plate.
+                f-=.19*exp(-((field-.014)/.014)**2)
+                f+=.12*exp(-((field+.016)/.012)**2)
+            if ornate:
+                line=_inlay(kind,u,v,d,border,motif)
+                if inset:
+                    # Binding, pinstripes and stitches track cut lines instead
+                    # of crossing a color boundary at an unrelated angle.
+                    if kind in ("torso","crop","waist"):
+                        rail=abs(ring-.457-.28*d)
+                        line=min(abs(field),rail,abs(rail-.053)*1.85,abs(border-.035))
+                    elif kind in _FABRIC_KEYS:
+                        line=min(line,abs(field)*1.4)
+                        if 0<field<.034 and int(86*v+62*u)%3==0:
+                            line=min(line,abs(field-.021)*2.2)
+                    else:line=min(line,abs(field)*1.3)
+                q=(thickness-line)*min(w,h)
+                coverage=min(4,max(0,round(2+4*q)))
+                if coverage:f=1.04+.128*sin(3*a)+.074*cos(103*v+6*a)+.106*min(1,q)
+                elif q>-2:f-=.25*(1+q*.5)
+            if inset and not coverage:
+                blend=min(3,max(0,round(1.5+field*min(w,h)*2)))
+                if blend:coverage=4+blend
+            raw.append(32*coverage+min(31,max(0,round((f-.45)/.032))))
+    return _indexed_texture(w,h,ramp,raw)

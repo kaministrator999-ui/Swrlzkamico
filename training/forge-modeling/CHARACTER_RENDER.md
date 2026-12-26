@@ -45,6 +45,21 @@ The native authoring budget allows 64 parts and 100,000 vertices. Keep decoded J
 
 Vision can request corrections after capture. The worker compares a changed capture with the retained version before promoting an automatic refinement. Pause and stop apply at checkpoint boundaries. Initial validation can fail before a saved draft exists. Repeated rejected attempts or an unavailable review can leave the last verified model available while the worker waits and retries. The refinement loop depends on the connection and a running worker. Inference allows 15 minutes without content and corrections use a 2,048-token generation budget. Renderer, memory and packet limits still apply.
 
+## Matching a painted character sheet
+
+Attach one painted sheet and its optional wireframe for the same figure. Use PNG or JPEG bytes with a matching extension. Attach the images separately after unpacking an archive. A useful test is “@render Reconstruct the main character in these two views of the same subject. Match the worn outfit, plate colors, trim and cape. Use the wireframe for proportions. Unmasked, unarmed.” Use a separate request for a different character. For several named subjects specify the name or image numbers.
+
+The activity list distinguishes observed colors, estimates and silhouette measurements. A full standing front view works best. A cropped portrait, ambiguous pose or wide drape can prevent measurement. The build can continue using inferred choices. A measured shoulder width does not imply a measured waist or side depth. Inspect the first verified views and the review verdict separately.
+
+### Implementation and checks
+
+1. Read the primary outfit and validate fields against the allowed styles and color roles in `native_reference_v1.py`. Resolve the subject before sampling. Ignore grayscale sheets for color. Supplied front bounds are hints checked against the image. On hosts without Pillow the worker can read transient RGBA pixels using the existing sandboxed, offline browser.
+2. `native_landmarks_v1.py` checks standing silhouettes, separating candidate panels by their background and row spans. Use bilateral front samples only where there is support on both sides. Preserve the Vision estimate for uncertain color regions. Median colors and bounded quartile ranges temper reflection, background and shadow outliers. User-specified part colors override corresponding observations.
+3. `native_character_v1.py` builds the hollow shells and overlapping sections. The reference path assigns the chest, shoulders, bracers, greaves, boots, belt and underlayer independently. A contrasting plate inset can be supplied directly or located on both sides of the ribcage with a compatible lining estimate. The front drape (split, short, long or absent), hip plates (tiered, single or absent), shoulder layers and relief are separate choices. The two courses of overlapping tassets follow the fitted cloth surface with turned edges. The fit grid can be removed for equipment without drapes. `native_detail_v1.py` uses the sampled tones, native material presets, UVs, selected finish and motif family to generate paint. The group records the recipe so scoped edits can regenerate affected paint. These maps approximate surface appearance. There is no recovered source UV atlas or measured physical roughness from a sheet.
+4. Verify in §E using the wireframe, material captures, texture receipt and visual review. Compare the dominant shapes, color boundaries, trim, garment contrast and glints. Automatic geometry repairs protect the palette. Use a targeted chat edit for a color or finish change. A successful import and a positive likeness verdict are separate checks.
+
+Run `python native_reference_v1.py`, `python native_landmarks_v1.py`, `python native_authoring_job_v1.py` and `python native_revision_v1.py` for local checks. The deployment test uses synthetic inputs. Keep private reference art and any derived models outside source control.
+
 ## Optional private reference library
 
 Build the index on the machine that has access to the source models. Use a local manifest like this.
