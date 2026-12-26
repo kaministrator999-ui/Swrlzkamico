@@ -88,3 +88,5 @@ Publish this revision through the dashboard-only port 8445 route. PR #574 introd
 
 ### RAM tuning extension
 Reinstall the reviewed root-owned broker and tuning modules before enabling RAM tuning. The new ram_mib setting is a MemoryMax ceiling, not a reservation. It is verified after restart and capped at host RAM minus the greater of 2 GiB or 20%. Factory argument values are exposed through the peer-authorized status response; finite factory limits are read only without the tuning drop-in. Unlimited or unavailable limits must not be represented as numeric factory limits. Vision RAM tuning remains disabled.
+
+The owner override uses 99-owner-tuning.conf so the existing 95-metrics.conf remains intact and factory reset restores its arguments. Do not install over an existing legacy 90-owner-tuning.conf without migration review.
