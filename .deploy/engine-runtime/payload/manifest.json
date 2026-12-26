@@ -3,6 +3,14 @@
   "target": "/var/www/swrlz-engine",
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
+    "index.html": {
+      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+      "bytes": 889478
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e",
+      "bytes": 10755503
+    },
     "modeler.html": {
       "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
       "bytes": 889478
@@ -11,17 +19,9 @@
       "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
       "bytes": 10091
     },
-    "swrlz-engine-v11.552.js": {
-      "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
-      "bytes": 10753249
-    },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
-    },
-    "index.html": {
-      "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
-      "bytes": 889478
     }
   },
   "requiredStarterAssets": {
@@ -55,11 +55,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.9023 s / 2.00 s",
+        "playbackTime": "0.8925 s / 2.00 s",
         "errors": [],
         "served": {
           "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
-          "swrlz-engine-v11.552.js": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2"
+          "swrlz-engine-v11.552.js": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -67,8 +67,8 @@
       }
     }
   },
-  "sourceCommit": "50c680f2fec0e46470d2aac3d5398b7d6d072070",
-  "browserRun": 51978472184,
+  "sourceCommit": "fe75b3ccf36df264e67a6c718c8c9531d651b266",
+  "browserRun": 51980585099,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -84,11 +84,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8165 s / 2.00 s",
+        "playbackTime": "0.9023 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
-          "swrlz-engine-v11.552.js": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b"
+          "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "swrlz-engine-v11.552.js": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -1067,6 +1067,325 @@
           "index.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
           "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
           "swrlz-engine-v11.552.js": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2"
+        },
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "errors": []
+      }
+    ]
+  },
+  "lanternreachPlayCamera": {
+    "revision": "SE629",
+    "requires": "SE628 exact sealed runtime",
+    "baseline": {
+      "modeler.html": {
+        "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+        "bytes": 889478
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "4d8cef1f169eae2364637587080a46296c0c5056315ba44da674dd8c35581cf2",
+        "bytes": 10753249
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "index.html": {
+        "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+        "bytes": 889478
+      }
+    },
+    "candidate": {
+      "index.html": {
+        "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+        "bytes": 889478
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e",
+        "bytes": 10755503
+      },
+      "modeler.html": {
+        "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+        "bytes": 889478
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      }
+    },
+    "patch": {
+      "sha256": "a159534ae51ee05a85ba5c3129de2c770d0b437e7573562cb94a0a62d9aa5e48",
+      "bytes": 1634
+    },
+    "source": {
+      "sha256": "cb7ba6a05510de4f2debbe5a3c14820718b5441b3f3e0070b1dd45890202bb02",
+      "bytes": 1802
+    },
+    "scope": "Non-XR Lanternreach Play only: 49.28-degree elevated camera, torso-centered aim, responsive portrait fit, unchanged azimuth and existing wheel zoom; editor and XR branches unchanged. No authored asset or collision changes.",
+    "userVisualApproval": false,
+    "releaseMode": "browser-tested-stage-only",
+    "privateNativeQA": {
+      "passed": true,
+      "assets": {
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        },
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        },
+        "index.html": {
+          "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "bytes": 889478
+        },
+        "swrlz-engine-v11.552.js": {
+          "sha256": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e",
+          "bytes": 10755503
+        },
+        "modeler.html": {
+          "sha256": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "bytes": 889478
+        }
+      },
+      "pageErrors": [],
+      "shaderErrors": [],
+      "heroes": {
+        "nyx": {
+          "profileCreated": true,
+          "profileIdentityRetained": true,
+          "gameStartedDirectly": true,
+          "heroDisplay": true,
+          "cleanGamePresentation": true,
+          "returnToCharacterSelect": true,
+          "editorRestored": true,
+          "ordinaryEditorPlayUnchanged": true,
+          "actorCount": 2,
+          "schema": "swyrl-lanternreach-assets-v6",
+          "desktop": false,
+          "input": "mobile-joystick",
+          "editorCameraInactive": true,
+          "zoomVerified": true,
+          "guardian": null,
+          "positionMoved": true,
+          "reopened": true,
+          "collisionParts": 119,
+          "collisionCells": 860,
+          "textureFailures": 0,
+          "townTextureGroups": 102,
+          "sky": {
+            "active": true,
+            "count": 1,
+            "triangles": 960,
+            "width": 1024,
+            "height": 512
+          },
+          "skyStopped": {
+            "active": false,
+            "count": 0,
+            "disposed": 1
+          },
+          "camera": {
+            "initial": {
+              "active": true,
+              "aspect": 0.45027322404371584,
+              "fov": 42,
+              "distance": 20.309931605291528,
+              "zoom": 1,
+              "referenceBodySpan": 0.07539491222013955,
+              "centerError": 1.8227802504701567e-15
+            },
+            "zoom": {
+              "active": true,
+              "aspect": 0.45027322404371584,
+              "fov": 42,
+              "distance": 18.68513707686821,
+              "zoom": 0.92,
+              "referenceBodySpan": 0.08196778885024295,
+              "centerError": 4.400179213751037e-15
+            },
+            "restoredZoom": {
+              "active": true,
+              "aspect": 0.45027322404371584,
+              "fov": 42,
+              "distance": 20.36679941378635,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.07518392246301372,
+              "centerError": 4.0368616639917786e-15
+            },
+            "walk": {
+              "active": true,
+              "aspect": 0.45027322404371584,
+              "fov": 42,
+              "distance": 20.36679941378635,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.0751839224630138,
+              "centerError": 4.0368616639917786e-15
+            },
+            "run": {
+              "active": true,
+              "aspect": 0.45027322404371584,
+              "fov": 42,
+              "distance": 20.36679941378635,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.07518392246301372,
+              "centerError": 4.036861663991781e-15
+            },
+            "stopped": {
+              "active": true,
+              "aspect": 0.45027322404371584,
+              "fov": 42,
+              "distance": 20.36679941378635,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.07518392246301372,
+              "centerError": 4.036861663991781e-15
+            },
+            "editorPlay": {
+              "active": true,
+              "aspect": 0.5099009900990099,
+              "fov": 42,
+              "distance": 17.934890423033405,
+              "zoom": 1,
+              "referenceBodySpan": 0.08540637383676036,
+              "centerError": 0
+            }
+          }
+        },
+        "aeloria": {
+          "profileCreated": true,
+          "profileIdentityRetained": true,
+          "gameStartedDirectly": true,
+          "heroDisplay": true,
+          "cleanGamePresentation": true,
+          "returnToCharacterSelect": true,
+          "editorRestored": true,
+          "ordinaryEditorPlayUnchanged": true,
+          "actorCount": 2,
+          "schema": "swyrl-lanternreach-assets-v7",
+          "desktop": true,
+          "input": "desktop-keyboard",
+          "editorCameraInactive": true,
+          "zoomVerified": true,
+          "guardian": null,
+          "positionMoved": true,
+          "reopened": true,
+          "collisionParts": 119,
+          "collisionCells": 860,
+          "textureFailures": 0,
+          "townTextureGroups": 102,
+          "sky": {
+            "active": true,
+            "count": 1,
+            "triangles": 960,
+            "width": 1024,
+            "height": 512
+          },
+          "skyStopped": {
+            "active": false,
+            "count": 0,
+            "disposed": 1
+          },
+          "camera": {
+            "initial": {
+              "active": true,
+              "aspect": 1.3157894736842106,
+              "fov": 42,
+              "distance": 15.76727307589997,
+              "zoom": 1,
+              "referenceBodySpan": 0.09718904706607809,
+              "centerError": 0
+            },
+            "zoom": {
+              "active": true,
+              "aspect": 1.3157894736842106,
+              "fov": 42,
+              "distance": 14.505891229827963,
+              "zoom": 0.92,
+              "referenceBodySpan": 0.10567622699359175,
+              "centerError": 2.552103943975605e-15
+            },
+            "restoredZoom": {
+              "active": true,
+              "aspect": 1.3157894736842106,
+              "fov": 42,
+              "distance": 14.505891229827963,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.10567622699359175,
+              "centerError": 2.552103943975605e-15
+            },
+            "walk": null,
+            "run": {
+              "active": true,
+              "aspect": 1.3157894736842106,
+              "fov": 42,
+              "distance": 15.811421440512488,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.09691666418627934,
+              "centerError": 0
+            },
+            "stopped": {
+              "active": true,
+              "aspect": 1.3157894736842106,
+              "fov": 42,
+              "distance": 15.811421440512488,
+              "zoom": 1.0028000000000001,
+              "referenceBodySpan": 0.09691666418627934,
+              "centerError": 0
+            },
+            "editorPlay": {
+              "active": true,
+              "aspect": 1.5313935681470139,
+              "fov": 42,
+              "distance": 15.76727307589997,
+              "zoom": 1,
+              "referenceBodySpan": 0.09718904706607809,
+              "centerError": 0
+            }
+          }
+        }
+      },
+      "method": "Actual Chromium local exact combined candidate with isolated owner-byte fixture transport; no QA render hooks, signed-in live engine, physical Android, XR or production deployment claim."
+    },
+    "publicMenuQA": [
+      {
+        "mobile": true,
+        "hashes": {
+          "index.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "swrlz-engine-v11.552.js": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e"
+        },
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "errors": []
+      },
+      {
+        "mobile": false,
+        "hashes": {
+          "index.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "modeler.html": "a3eaa6164388b3973a558c61dbac1a28d19de3955eca4c24b528f9debd6ac91a",
+          "swrlz-engine-v11.552.js": "e08696f300cd3e2fa4856047cd0dde37691254f31dbef55c5a0fa207cbbdaa8e"
         },
         "mainSinglePlayer": true,
         "createdTwo": true,
