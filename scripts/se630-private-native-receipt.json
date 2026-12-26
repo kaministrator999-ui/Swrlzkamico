@@ -1,0 +1,116 @@
+{
+  "passed": true,
+  "assets": {
+    "modeler.html": {
+      "sha256": "e22156bdee369690d3b1a93cffd65c969f33ed060eaff5ba961ae24eed10755e",
+      "bytes": 899142
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "index.html": {
+      "sha256": "e22156bdee369690d3b1a93cffd65c969f33ed060eaff5ba961ae24eed10755e",
+      "bytes": 899142
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "123c73705ee3d8e6d3d910aeac7452dd53531f358c8052cd1ca6db1e11614daa",
+      "bytes": 10778605
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "previewNyx": true,
+      "previewAeloria": true,
+      "nativeIdleVerified": true,
+      "editorUntouched": true,
+      "oneDownloadEach": true,
+      "gameStartReusedHeroBytes": true,
+      "positionMoved": true,
+      "previewCacheBytes": 48132054,
+      "cacheCleared": true,
+      "allPreviewVisualsDisposed": true,
+      "noOrphanFrames": true,
+      "returnToSelect": true,
+      "cancelledPreviewOnClose": true,
+      "rendererCreated": 2,
+      "rendererDisposed": 2,
+      "previewNyxTriangles": 179691,
+      "previewAeloriaTriangles": 377916,
+      "actorCount": 2,
+      "townTextureGroups": 102,
+      "collisionParts": 119,
+      "textureFailures": 0,
+      "schema": "swyrl-lanternreach-assets-v6",
+      "viewport": "mobile",
+      "titleRender": {
+        "triangles": 8395,
+        "calls": 149,
+        "geometries": 149,
+        "textures": 0
+      },
+      "nativeNyxRender": {
+        "triangles": 179691,
+        "calls": 60,
+        "geometries": 61,
+        "textures": 2
+      },
+      "nativeAeloriaRender": {
+        "triangles": 377916,
+        "calls": 55,
+        "geometries": 62,
+        "textures": 2
+      }
+    },
+    "aeloria": {
+      "previewNyx": true,
+      "previewAeloria": true,
+      "nativeIdleVerified": true,
+      "editorUntouched": true,
+      "oneDownloadEach": true,
+      "gameStartReusedHeroBytes": true,
+      "positionMoved": true,
+      "previewCacheBytes": 48132054,
+      "cacheCleared": true,
+      "allPreviewVisualsDisposed": true,
+      "noOrphanFrames": true,
+      "returnToSelect": true,
+      "cancelledPreviewOnClose": true,
+      "rendererCreated": 2,
+      "rendererDisposed": 2,
+      "previewNyxTriangles": 179087,
+      "previewAeloriaTriangles": 377500,
+      "actorCount": 2,
+      "townTextureGroups": 102,
+      "collisionParts": 119,
+      "textureFailures": 0,
+      "schema": "swyrl-lanternreach-assets-v7",
+      "viewport": "desktop",
+      "titleRender": {
+        "triangles": 10133,
+        "calls": 236,
+        "geometries": 236,
+        "textures": 0
+      },
+      "nativeNyxRender": {
+        "triangles": 179087,
+        "calls": 36,
+        "geometries": 37,
+        "textures": 2
+      },
+      "nativeAeloriaRender": {
+        "triangles": 377500,
+        "calls": 38,
+        "geometries": 40,
+        "textures": 2
+      }
+    }
+  },
+  "method": "Exact sealed candidate runtime and owner-native bytes in isolated local Chromium Desktop and mobile emulation; fixture-only OAuth/media transport, real renderer, actual UI and Game Play; no production sign-in or physical Android/VR validation. Private fixture bodies and identifiers deliberately excluded."
+}
