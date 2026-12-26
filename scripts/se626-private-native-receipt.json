@@ -1,0 +1,115 @@
+{
+  "passed": true,
+  "scope": "Exact local SE626 native Chromium served-hash verified. Real owner-authorized B11/B09 map and character bytes; fixture OAuth/metadata transport. No production/physical device claim. Keyboard Nyx and touch Aeloria B11 roster choices, native joystick, stop and fresh serialized ref reopening; explicit B09 fallback verified. No private records or IDs included.",
+  "assets": {
+    "swrlz-engine-v11.552.js": {
+      "sha256": "399b6113ef14e2830f4e1098a331ed17e1a7654418494f67bcc5d039959af91b",
+      "bytes": 10735744
+    },
+    "modeler.html": {
+      "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+      "bytes": 875943
+    },
+    "index.html": {
+      "sha256": "9d3a24607ef69a5bfc9fb2e718af0bfa7c6991e8e1daedda9a1be351072c384a",
+      "bytes": 875943
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    }
+  },
+  "pin": {
+    "name": "Act-I-Lanternreach-B11-Clay-Roofs-R2.zip",
+    "size": 37072319,
+    "sha256": "c7bee8172fc0a0c817fd06cf05448c681066ed286858d85d5498163a97c02a97",
+    "mapSize": 104239537,
+    "mapSha256": "aeedcd2c45312ff3ce5ba49c4dc416f80db6159889e4596438fa9a790ddad977",
+    "member": "Act-I-Lanternreach-B11.json",
+    "collisionHash": "990148b5a6d7fa4032b708196886f6264bf55028c890e3036ca26da9e4f25715"
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "actorCount": 2,
+      "guardian": null,
+      "schema": "swyrl-lanternreach-assets-v6",
+      "variant": "nyx-b11",
+      "reopened": true,
+      "walk": "walk_armed_refined_r01",
+      "run": "run_armed_refined_r02",
+      "idle": "idle_armed_main_r02",
+      "stoppedClip": "idle_armed_main_r02",
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "positionMoved": true,
+      "stoppedPosition": [
+        -0.2310821902491466,
+        0,
+        149.6999719759388
+      ],
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "detailMaps": 2,
+      "townTextureBudgetBytes": 99614720,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "input": "keyboard"
+    },
+    "aeloria": {
+      "actorCount": 2,
+      "guardian": null,
+      "schema": "swyrl-lanternreach-assets-v7",
+      "variant": "aeloria-b11",
+      "reopened": true,
+      "walk": "walk_regal_staff",
+      "run": "run_regal_staff",
+      "idle": "idle_regal_main",
+      "stoppedClip": "idle_regal_main",
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "positionMoved": true,
+      "stoppedPosition": [
+        -0.02288227772165727,
+        0,
+        149.97029055089254
+      ],
+      "textureFailures": 0,
+      "townTextureGroups": 102,
+      "detailMaps": 2,
+      "townTextureBudgetBytes": 99614720,
+      "collisionParts": 119,
+      "collisionCells": 860,
+      "input": "touch"
+    }
+  },
+  "fallback": {
+    "variant": "nyx-b09",
+    "schema": "swyrl-lanternreach-assets-v5",
+    "actorCount": 2,
+    "guardian": null,
+    "textureFailures": 0,
+    "townTextureGroups": 101,
+    "detailMaps": 2,
+    "collisionParts": 119,
+    "collisionCells": 860,
+    "spawn": [
+      0,
+      0,
+      150
+    ],
+    "choice": "explicit B09 radio then Nyx"
+  },
+  "privateAssetDownloads": 15
+}
