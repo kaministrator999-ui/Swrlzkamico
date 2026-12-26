@@ -1,0 +1,80 @@
+/* Standalone Lanternreach exploration: unobstructed, portrait-first play, not an editor panel. */
+#ef194Hud .ef634-hero-role,#ef194Hud #ef634ViewControls{display:none}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"]{
+ --ef634-left:max(14px,calc(10px + env(safe-area-inset-left,0px)));
+ --ef634-right:max(14px,calc(10px + env(safe-area-inset-right,0px)));
+ --ef634-top:max(12px,calc(8px + env(safe-area-inset-top,0px)));
+ --ef634-bottom:max(22px,calc(16px + env(safe-area-inset-bottom,0px)));
+ --ef634-stick:112px;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] :is(.ef194-bars,.ef194-overview,.ef194-actions,.ef194-side,.ef194-tip){display:none!important;pointer-events:none!important}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] .ef194-top{
+ left:var(--ef634-left)!important;right:auto!important;top:var(--ef634-top)!important;
+ width:max-content;min-width:0!important;max-width:calc(100% - var(--ef634-left) - var(--ef634-right) - 88px)!important;
+ display:block!important;padding:6px 11px!important;gap:0!important;
+ border:0!important;border-inline-start:2px solid #d6ae70!important;border-radius:4px 0 0 4px!important;
+ background:linear-gradient(90deg,#121a25d9,#121a2540 82%,#121a2500)!important;box-shadow:none!important;pointer-events:none;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] .ef194-heading{min-width:0!important;max-width:100%;gap:3px}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] .ef194-heading strong{font:800 11px/1.1 system-ui,sans-serif;letter-spacing:1.5px;color:#f9d79b;white-space:nowrap}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] .ef194-heading span{
+ display:block;max-width:100%!important;min-width:0;overflow:hidden;text-overflow:ellipsis;
+ white-space:nowrap!important;overflow-wrap:normal!important;font:750 16px/1.18 system-ui,sans-serif!important;color:#fff5e4!important;letter-spacing:0!important;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] .ef634-hero-role{display:block;font:600 11px/1.15 system-ui,sans-serif;color:#ded5c3;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef628ReturnMenu{
+ top:var(--ef634-top)!important;right:var(--ef634-right)!important;
+ min-width:72px!important;min-height:48px!important;padding:7px 12px!important;
+ background:#151c28dc!important;border:1px solid #d8b579a6!important;border-radius:10px!important;
+ box-shadow:0 3px 12px #0005!important;color:#fff0d3!important;font:750 14px/1.1 system-ui,sans-serif!important;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef194MoveStick{
+ left:var(--ef634-left)!important;bottom:var(--ef634-bottom)!important;width:var(--ef634-stick)!important;height:var(--ef634-stick)!important;
+ border:1px solid #dfc08d9c!important;border-radius:50%!important;
+ background:radial-gradient(circle at 50% 50%,#101720cc 0 18%,#17233288 20% 58%,#dbc18d28 59% 61%,#151f2b9c 63% 100%)!important;
+ box-shadow:inset 0 0 0 5px #141b28aa,0 4px 14px #0004!important;
+ user-select:none;-webkit-user-select:none;touch-action:none!important;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef194MoveStick::before{
+ content:"";position:absolute;inset:13%;border:1px solid #e5c98e4d;border-radius:50%;pointer-events:none;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef194MoveStick>div{
+ width:calc(var(--ef634-stick)*.34)!important;height:calc(var(--ef634-stick)*.34)!important;
+ left:calc(50% - var(--ef634-stick)*.17)!important;top:calc(50% - var(--ef634-stick)*.17)!important;
+ background:radial-gradient(circle at 38% 28%,#f5e4b9c9,#a88c5fbb 70%,#594a3ca6)!important;
+ border:1px solid #fff0c58c;box-shadow:0 3px 9px #0007;pointer-events:none!important;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef634ViewControls{
+ display:flex;gap:8px;align-items:center;position:absolute;right:var(--ef634-right);bottom:var(--ef634-bottom);z-index:6;pointer-events:auto;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef634ViewControls button{
+ display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;
+ border-radius:50%;border:1px solid #d6b77f9e;background:#14202bcc;color:#fff0d3;font:600 24px/1 system-ui,sans-serif;
+ box-shadow:0 3px 12px #0005;touch-action:manipulation;user-select:none;-webkit-user-select:none;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef634ViewControls button:focus-visible{outline:2px solid #f6d298;outline-offset:2px}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef634ViewControls button:disabled{opacity:.42}
+@media(orientation:portrait){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"]{--ef634-stick:clamp(104px,min(30vw,15dvh),132px)}
+}
+@media(orientation:landscape) and (max-height:500px){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"]{--ef634-stick:104px;--ef634-bottom:max(12px,calc(8px + env(safe-area-inset-bottom,0px)))}
+}
+/* Optional civic composition: direction hint above view controls; interaction owns right thumb. */
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef627CivicHint{
+ right:var(--ef634-right)!important;bottom:calc(var(--ef634-bottom) + 58px)!important;
+ max-width:calc(100% - var(--ef634-left) - var(--ef634-right) - var(--ef634-stick) - 12px)!important;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] :is(#ef627Talk,#ef627Dialogue){
+ right:var(--ef634-right)!important;bottom:var(--ef634-bottom)!important;
+ max-width:calc(100% - var(--ef634-left) - var(--ef634-right) - var(--ef634-stick) - 12px)!important;
+}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"]:has(#ef627Talk:not([hidden]),#ef627Dialogue:not([hidden])) #ef634ViewControls{display:none!important}
+/* Keep transient engine notifications clear of both thumb controls. */
+html body.ef628-game-session:has(#ef194Hud[data-ef634-standalone="true"]) #toast{
+ top:max(82px,calc(76px + env(safe-area-inset-top,0px)))!important;bottom:auto!important;
+ right:max(14px,calc(10px + env(safe-area-inset-right,0px)))!important;
+ max-width:calc(100% - 28px)!important;pointer-events:none!important;
+}
+/* The collapsed themed editor drawer otherwise leaves a purple border line in Play. */
+html body.ef628-game-session:has(#ef194Hud[data-ef634-standalone="true"]) #contentDrawer{display:none!important;pointer-events:none!important}

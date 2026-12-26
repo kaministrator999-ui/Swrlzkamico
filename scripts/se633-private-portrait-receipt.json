@@ -1,0 +1,63 @@
+{
+  "passed": true,
+  "assets": {
+    "modeler.html": {
+      "sha256": "9a68148570a1ac26a0b91d96300a5e001ff81687c500758998349a5ed91f12a5",
+      "bytes": 921116
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "index.html": {
+      "sha256": "9a68148570a1ac26a0b91d96300a5e001ff81687c500758998349a5ed91f12a5",
+      "bytes": 921116
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "e83b0327e0ce15883c5383128b24cc5dd311403732aed0c7570f07489708f0a0",
+      "bytes": 10794236
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "variant": "nyx-b11",
+  "nativeMenuLaunch": true,
+  "exactHeroDownloadedOnStart": true,
+  "optionalMenuMediaFallback": true,
+  "textureGroups": 102,
+  "textureFailures": 0,
+  "collisionParts": 119,
+  "actorCount": 2,
+  "portraitViewport": [
+    412,
+    915
+  ],
+  "landscapeViewport": [
+    915,
+    412
+  ],
+  "portraitRestored": true,
+  "centerMaxAbsNdc": 4.400179213751037e-15,
+  "topHudArea": 8102.595458984375,
+  "joystickSize": 123.59375,
+  "zoomButtonSize": 48,
+  "noOverlaps": true,
+  "genericHudHidden": true,
+  "drawerHidden": true,
+  "startDistance": 20.309931605291528,
+  "zoomCloserDistance": 18.68513707686821,
+  "zoomFartherDistance": 20.36679941378635,
+  "touchMoved": true,
+  "nativeWalkObserved": true,
+  "nativeIdleObserved": true,
+  "nativeRunObserved": false,
+  "nativeReopen": true,
+  "nativeRefsPreserved": true,
+  "ordinaryEditorHudUnchanged": true,
+  "returnToSelect": true,
+  "scope": "Actual owner-native assets via isolated local Chromium fixture OAuth, menu optional preview fallback intentionally omitted. Separate fresh native snapshot restore. No authenticated live production, physical phone, hardware VR or new combat features."
+}
