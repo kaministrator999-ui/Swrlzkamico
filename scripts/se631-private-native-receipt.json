@@ -1,0 +1,140 @@
+{
+  "passed": true,
+  "assets": {
+    "swrlz-engine-v11.552.js": {
+      "sha256": "cb14e92b2e3ab989f47b31bb3b24b43f9bc5de8d4b655497bae1179dacdf4f1a",
+      "bytes": 10782310
+    },
+    "modeler.html": {
+      "sha256": "0038a6bed757020efb7d7594131318263189bf2e2ca62d616444fcd474f9a2ef",
+      "bytes": 900828
+    },
+    "index.html": {
+      "sha256": "0038a6bed757020efb7d7594131318263189bf2e2ca62d616444fcd474f9a2ef",
+      "bytes": 900828
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    }
+  },
+  "pageErrors": [],
+  "shaderErrors": [],
+  "heroes": {
+    "nyx": {
+      "previewNyx": true,
+      "previewAeloria": true,
+      "nativeIdleVerified": true,
+      "editorUntouched": true,
+      "oneDownloadEach": true,
+      "gameStartReusedHeroBytes": true,
+      "positionMoved": true,
+      "previewCacheBytes": 48132054,
+      "cacheCleared": true,
+      "allPreviewVisualsDisposed": true,
+      "noOrphanFrames": true,
+      "returnToSelect": true,
+      "cancelledPreviewOnClose": true,
+      "rendererCreated": 2,
+      "rendererDisposed": 2,
+      "previewNyxTriangles": 209917,
+      "previewAeloriaTriangles": 408306,
+      "nativeStageTitle": true,
+      "nativeStageSelect": true,
+      "stageOneDownloadAcrossModes": true,
+      "stageParts": 51,
+      "stageTriangles": 33018,
+      "stageTextureGroups": 6,
+      "stageTextureFailures": 0,
+      "stageEstimatedTextureBytes": 11141120,
+      "stageCreated": 1,
+      "stageDisposed": 1,
+      "stageCancelledOnClose": true,
+      "stageClearedAtGameStart": true,
+      "actorCount": 2,
+      "townTextureGroups": 102,
+      "collisionParts": 119,
+      "textureFailures": 0,
+      "variant": "nyx-b11",
+      "viewport": "mobile",
+      "titleRender": {
+        "triangles": 34900,
+        "calls": 64,
+        "geometries": 204,
+        "textures": 6
+      },
+      "nativeNyxRender": {
+        "triangles": 209917,
+        "calls": 53,
+        "geometries": 53,
+        "textures": 8
+      },
+      "nativeAeloriaRender": {
+        "triangles": 408306,
+        "calls": 53,
+        "geometries": 53,
+        "textures": 8
+      }
+    },
+    "aeloria": {
+      "previewNyx": true,
+      "previewAeloria": true,
+      "nativeIdleVerified": true,
+      "editorUntouched": true,
+      "oneDownloadEach": true,
+      "gameStartReusedHeroBytes": true,
+      "positionMoved": true,
+      "previewCacheBytes": 48132054,
+      "cacheCleared": true,
+      "allPreviewVisualsDisposed": true,
+      "noOrphanFrames": true,
+      "returnToSelect": true,
+      "cancelledPreviewOnClose": true,
+      "rendererCreated": 2,
+      "rendererDisposed": 2,
+      "previewNyxTriangles": 209917,
+      "previewAeloriaTriangles": 408306,
+      "nativeStageTitle": true,
+      "nativeStageSelect": true,
+      "stageOneDownloadAcrossModes": true,
+      "stageParts": 51,
+      "stageTriangles": 33018,
+      "stageTextureGroups": 6,
+      "stageTextureFailures": 0,
+      "stageEstimatedTextureBytes": 11141120,
+      "stageCreated": 1,
+      "stageDisposed": 1,
+      "stageCancelledOnClose": true,
+      "stageClearedAtGameStart": true,
+      "actorCount": 2,
+      "townTextureGroups": 102,
+      "collisionParts": 119,
+      "textureFailures": 0,
+      "variant": "aeloria-b11",
+      "viewport": "desktop",
+      "titleRender": {
+        "triangles": 35362,
+        "calls": 70,
+        "geometries": 289,
+        "textures": 6
+      },
+      "nativeNyxRender": {
+        "triangles": 209917,
+        "calls": 53,
+        "geometries": 53,
+        "textures": 8
+      },
+      "nativeAeloriaRender": {
+        "triangles": 408306,
+        "calls": 53,
+        "geometries": 53,
+        "textures": 8
+      }
+    }
+  },
+  "method": "Exact candidate runtime plus verified owner native bytes in local isolated Chromium, real 3D renderer and actual menu/Play flow; fixture-only OAuth/media transport; no physical Android/VR or live production sign-in claimed. Native actor count and B11 hero variant verified; prior SE630 independently checked actor reference schemas. Private fixture bodies/IDs excluded."
+}
