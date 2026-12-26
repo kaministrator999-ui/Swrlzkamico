@@ -137,17 +137,17 @@ css='''<style id="ef627CivicStyle">
 #projectHub .ef627-civic-choice:focus-within{outline:2px solid #ffe5a1;outline-offset:2px}
 #ef194Hud #ef627Talk[hidden],#ef194Hud #ef627Dialogue[hidden],#ef194Hud #ef627CivicHint[hidden]{display:none!important}
 #ef194Hud.ef627-civic-play .ef194-actions,#ef194Hud.ef627-civic-play .ef194-side,#ef194Hud.ef627-civic-play .ef194-tip{display:none}
-#ef194Hud #ef627CivicHint{position:absolute;bottom:30px;right:12px;max-width:calc(100% - 155px);padding:9px 12px;border:1px solid #9d8653;background:#141d28ed;border-radius:9px;color:#ffe6b4;font-weight:700;font-size:11px;text-align:right}
-#ef194Hud #ef627Talk{position:absolute;right:14px;bottom:88px;min-height:54px;max-width:calc(100% - 155px);pointer-events:auto;border-color:#efd29c;font-size:13px;font-weight:700;box-shadow:0 4px 16px #0009}
+#ef194Hud #ef627CivicHint{position:absolute;bottom:140px;right:12px;max-width:calc(100% - 155px);padding:9px 12px;border:1px solid #9d8653;background:#141d28ed;border-radius:9px;color:#ffe6b4;font-weight:700;font-size:11px;text-align:right}
+#ef194Hud #ef627Talk{position:absolute;right:14px;bottom:140px;min-height:54px;max-width:calc(100% - 155px);pointer-events:auto;border-color:#efd29c;font-size:13px;font-weight:700;box-shadow:0 4px 16px #0009}
 #ef194Hud #ef627Talk small{font-weight:400}
 #ef194Hud #ef627Talk:focus-visible,#ef194Hud #ef627Leave:focus-visible{outline:2px solid #ffe2ab;outline-offset:2px}
-#ef194Hud #ef627Dialogue{position:absolute;right:10px;bottom:30px;width:min(340px,calc(100% - 155px));max-height:calc(100% - 145px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#252532fa,#191e29fb);color:#f4e9d4;padding:14px;border:1px solid #c5a56f;border-radius:12px;box-shadow:0 16px 45px #000b}
+#ef194Hud #ef627Dialogue{position:absolute;right:10px;bottom:140px;width:min(340px,calc(100% - 155px));max-height:calc(100% - 225px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#252532fa,#191e29fb);color:#f4e9d4;padding:14px;border:1px solid #c5a56f;border-radius:12px;box-shadow:0 16px 45px #000b}
 #ef194Hud #ef627Dialogue header{display:grid;gap:4px}
 #ef194Hud #ef627Dialogue header small{font-size:9px;letter-spacing:1px;color:#d7b474}
 #ef194Hud #ef627Dialogue header strong{font:700 17px/1.2 Georgia,serif;color:#ffe2ab}
 #ef194Hud #ef627Dialogue p{margin:10px 0;line-height:1.45;font-size:12px}
 #ef194Hud #ef627Leave{min-height:44px;width:100%;touch-action:manipulation}
-@media(max-height:430px){#ef194Hud #ef627Dialogue{bottom:6px;max-height:calc(100% - 60px)}#ef194Hud #ef627Talk{bottom:30px}#ef194Hud #ef627CivicHint{bottom:8px}}
+@media(max-height:430px){#ef194Hud #ef627Dialogue{bottom:96px;max-height:calc(100% - 145px)}#ef194Hud #ef627Talk{bottom:96px}#ef194Hud #ef627CivicHint{bottom:96px}}
 </style>'''
 H('<style id="ef626TownRevisionStyle">',css+'<style id="ef626TownRevisionStyle">')
 E("revision:'SE626'","revision:'SE627'")
