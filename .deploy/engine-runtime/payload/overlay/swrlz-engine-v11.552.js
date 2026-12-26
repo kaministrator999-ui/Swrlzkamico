@@ -1795,7 +1795,7 @@ function ef630CreateMenuVisual(dialog){
   for(const slot of Object.values(stageSlots)){
    if(slot.controller){slot.controller.abort();slot.controller=null;slot.cancelled++;}
    for(const visual of new Set([slot.pending,slot.visual].filter(Boolean))){visual.root.removeFromParent();visual.dispose();slot.disposed++;}
-   slot.pending=null;slot.visual=null;slot.report=null;
+   slot.pending=null;slot.visual=null;slot.report=null;slot.spec=null;
   }setStageMode(null);
  }
  async function requestStage(){
@@ -1806,13 +1806,13 @@ function ef630CreateMenuVisual(dialog){
   try{
    const assets=window.SWYRL_ENGINE_LANTERNREACH_ASSETS;let d=kind==='town'?await assets.loadTownMenuStage({signal:c.signal}):await assets.loadMenuStage({signal:c.signal});
    if(!active||slot.controller!==c||c.signal.aborted)return;
-   visual=efNativeActorVisual(THREE,d);d=null;slot.pending=visual;slot.created++;
+   const spec={parts:d.parts.length,triangles:d.parts.reduce((n,p)=>n+p.topologyMesh.indices.length/3,0),textures:new Set(d.parts.map(p=>p.uvPaintPNG).filter(Boolean)).size,revision:d.menuStage.revision||'R02'};visual=efNativeActorVisual(THREE,d);d=null;slot.pending=visual;slot.created++;
    // Exact pinned source image dimensions bound actual decoded bytes; cap
    // retains the native 768px maps. Combined conservative texture estimate is <=36 MiB portrait and <=48 MiB desktop.
    const r=await visual.loadTextures((kind==='town'&&!mobile.matches?160:64)*1024*1024);
    if(!active||slot.controller!==c||c.signal.aborted)return;
-   if(r.loaded!==(kind==='town'?15:6)||r.failed||r.estimatedBytes>(kind==='town'?(mobile.matches?24:36):12)*1024*1024)throw Error('Owner stage texture validation failed');
-   slot.pending=null;slot.visual=visual;slot.report=r;attachStage();draw(true);
+   if(r.loaded!==spec.textures||r.failed||r.estimatedBytes>(kind==='town'?(mobile.matches?24:36):12)*1024*1024)throw Error('Owner stage texture validation failed');
+   slot.pending=null;slot.visual=visual;slot.report=r;slot.spec=spec;attachStage();draw(true);
   }catch(e){
    if(slot.pending===visual&&visual){visual.root.removeFromParent();visual.dispose();slot.pending=null;slot.disposed++;}
    if(slot.controller===c)attachStage();
@@ -1821,7 +1821,7 @@ function ef630CreateMenuVisual(dialog){
  function stageDiagnostics(){
   const slots=Object.fromEntries(Object.entries(stageSlots).map(([kind,v])=>[kind,{ready:!!v.visual,loading:!!v.controller,requests:v.requests,created:v.created,disposed:v.disposed,cancelled:v.cancelled,textureReport:v.report}]));
   const v=stageKind?stageSlots[stageKind]:null,sum=k=>Object.values(stageSlots).reduce((n,x)=>n+x[k],0);
-  return {mode:stageMode,kind:stageKind,ready:!!v?.visual,loading:Object.values(stageSlots).some(x=>!!x.controller),requests:sum('requests'),created:sum('created'),disposed:sum('disposed'),cancelled:sum('cancelled'),parts:v?(stageKind==='town'?99:51):0,triangles:v?(stageKind==='town'?34158:33018):0,textureReport:v?.report||null,slots,estimatedTextureBytes:Object.values(stageSlots).reduce((n,x)=>n+(x.report?.estimatedBytes||0),0)};
+  return {mode:stageMode,kind:stageKind,ready:!!v?.visual,loading:Object.values(stageSlots).some(x=>!!x.controller),requests:sum('requests'),created:sum('created'),disposed:sum('disposed'),cancelled:sum('cancelled'),parts:v?.spec?.parts||0,triangles:v?.spec?.triangles||0,revision:v?.spec?.revision||null,textureReport:v?.report||null,slots,estimatedTextureBytes:Object.values(stageSlots).reduce((n,x)=>n+(x.report?.estimatedBytes||0),0)};
  }
  function disposeScene(){
   if(!sc)return;
@@ -1879,7 +1879,7 @@ function ef630CreateMenuVisual(dialog){
  }
  function sky(group,hero=false){
   const mat=new THREE.ShaderMaterial({
-   uniforms:{zenith:{value:new THREE.Color(hero?0x101324:0x121f3d)},horizon:{value:new THREE.Color(hero?0x50364e:0x84546a)},ground:{value:new THREE.Color(0x0b1120)}},
+   uniforms:{zenith:{value:new THREE.Color(hero?0x101324:0x121f3d)},horizon:{value:new THREE.Color(hero?0x50364e:0x6f6370)},ground:{value:new THREE.Color(0x0b1120)}},
    vertexShader:'varying vec3 vDir; void main(){vDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
    fragmentShader:'uniform vec3 zenith;uniform vec3 horizon;uniform vec3 ground;varying vec3 vDir;void main(){float y=normalize(vDir).y;vec3 c=mix(horizon,zenith,smoothstep(-0.04,0.72,y));c=mix(c,ground,smoothstep(0.0,0.38,-y));gl_FragColor=vec4(c,1.0); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}',
    side:THREE.BackSide,depthWrite:false
@@ -1937,9 +1937,9 @@ function ef630CreateMenuVisual(dialog){
   mesh(group,g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}),x,-.02,z);
  }
  function sceneMain(){
-  const s=new THREE.Scene();s.background=new THREE.Color(0x11192e);s.fog=new THREE.FogExp2(0x30354e,.026);
+  const s=new THREE.Scene();s.background=new THREE.Color(0x11192e);s.fog=new THREE.FogExp2(0x53515f,.035);
   sky(s);const m=mats();const world=new THREE.Group(),horizon=new THREE.Group();s.add(world,horizon);
-  s.add(new THREE.HemisphereLight(0xb6c9f1,0x404055,2.0));light(s,0xffd299,2.25,[-5,9,5]);light(s,0x829cfe,1.6,[5,4,-6]);
+  s.add(new THREE.HemisphereLight(0xc5cfdf,0x56545f,2.35));light(s,0xffd1a1,2.1,[-5,9,5]);light(s,0xa0b2d8,1.2,[5,4,-6]);
   const moon=mesh(s,new THREE.SphereGeometry(1.1,20,12),new THREE.MeshBasicMaterial({color:0xf3dcb0}),-5.5,13,-25);
   for(let i=0;i<12;i++)mountain(horizon,m,-29+i*5.4,-25-(i%3)*5,5+i%4,7+(i*7%11),i%2?0x28334c:0x202b43,i*.81);
   for(let i=0;i<10;i++)mountain(horizon,m,-23+i*5,-16-(i%2)*4,3.1,4+(i*3%7),i%2?0x29364b:0x31384c,i*.47);
@@ -1970,12 +1970,12 @@ function ef630CreateMenuVisual(dialog){
   for(const x of [-4.5,4.5,-6.6,6.6])for(const z of [-3.4,-5.8]){
    cyl(world,x,.5,z,.09,.14,1,m.dark,6);for(let i=0;i<3;i++)mesh(world,new THREE.ConeGeometry(.8-i*.14,1.35,7),m.moss,x,1.1+i*.62,z);
   }
-  const floating=new THREE.Group();floating.position.set(0,4.85,gateZ);world.add(floating);
+  const nativeLanternLights=[];for(const x of [-3.75,3.75]){const l=new THREE.PointLight(0xffb56a,0,5.0,2);l.position.set(x,1.05,-3.65);s.add(l);nativeLanternLights.push(l);}const floating=new THREE.Group();floating.position.set(0,4.85,gateZ);world.add(floating);
   mesh(floating,new THREE.OctahedronGeometry(.29),m.gold);
   const runeRing=ring(floating,0,0,0,.58,.016,m.glowBlue,false);
   const embers=motes(world,0xffc481,60,6,41);
   const camera=new THREE.PerspectiveCamera(48,1,.08,100);
-  return {scene:s,camera,useNative(native){world.visible=!native;nativeFX.visible=native;},animate(seconds,still){const q=still?0:seconds;const portrait=host?.clientHeight>host?.clientWidth;
+  return {scene:s,camera,useNative(native){world.visible=!native;nativeFX.visible=native;nativeLanternLights.forEach(l=>l.intensity=native?7:0);},animate(seconds,still){const q=still?0:seconds;const portrait=host?.clientHeight>host?.clientWidth;
     if(nativeFX.visible){camera.fov=portrait?49:47;camera.position.set((portrait?.0:.55)+Math.sin(q*.13)*.18,2.25,portrait?6.4:6.1);camera.lookAt(portrait?0:-1.23,1.78,-.5);}
     else{camera.fov=48;camera.position.set(6.7+Math.sin(q*.13)*.45,portrait?3.8:3.75,portrait?13.2:10.9);camera.lookAt(portrait?.1:-1.5,portrait?2.1:1.9,-1.15);}
     camera.updateProjectionMatrix();nativePortalMat.uniforms.time.value=q;portalMat.uniforms.time.value=q;floating.rotation.y=q*.25;floating.position.y=4.85+Math.sin(q*.7)*.075;runeRing.rotation.z=q*.16;
@@ -1996,8 +1996,8 @@ function ef630CreateMenuVisual(dialog){
   const embers=motes(world,0xdec09a,28,2.5,81);
   const camera=new THREE.PerspectiveCamera(38,1,.05,40);
   return {scene:s,camera,heroMount,useNative(native,kind){world.visible=!native;heroMount.position.y=native?0:.23;selectKind=kind||null;heroMount.rotation.y=0;
-    const town=kind==='town';hemisphere.color.setHex(town?0xeee5ce:0xd1dafa);hemisphere.groundColor.setHex(town?0x665060:0x7b6472);hemisphere.intensity=town?2.5:2.25;
-    keyLight.color.setHex(town?0xffd8a4:0xffe1bf);keyLight.intensity=town?3.3:3.15;rimLight.color.setHex(town?0xbccdf0:0xa6b7ff);rimLight.intensity=town?1.5:2.2;fillLight.intensity=town?.5:.75;warmLight.intensity=town?4:0;
+    const town=kind==='town';hemisphere.color.setHex(town?0xeee5ce:0xd1dafa);hemisphere.groundColor.setHex(town?0x665060:0x7b6472);hemisphere.intensity=town?2.15:2.25;
+    keyLight.color.setHex(town?0xffd8a4:0xffe1bf);keyLight.intensity=town?2.75:3.15;rimLight.color.setHex(town?0xbccdf0:0xa6b7ff);rimLight.intensity=town?1.5:2.2;fillLight.intensity=town?.5:.75;warmLight.intensity=town?4:0;
    },animate(seconds,still){
     const native=!world.visible,portrait=host?.clientHeight>host?.clientWidth;
     heroMount.rotation.y=-turn;
