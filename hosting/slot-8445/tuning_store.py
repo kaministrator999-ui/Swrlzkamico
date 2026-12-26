@@ -11,12 +11,14 @@ MODELS = {"coder", "vision"}
 LIMITS = {"threads": (1, 256), "context": (128, 1048576),
           "batch": (1, 65536), "ubatch": (1, 65536),
           "threads_batch": (1, 256), "parallel": (1, 64),
-          "swap_mib": (0, 1048576)}
+          "swap_mib": (0, 1048576), "ram_mib": (1, 1048576)}
 BOOLS = {"mmap", "mlock"}
 
 def validate(model, settings):
     if not isinstance(model,str) or model not in MODELS or not isinstance(settings, dict):
         raise ValueError("Invalid model or settings")
+    if model == "vision" and "ram_mib" in settings:
+        raise ValueError("Vision shares the chat memory cgroup")
     if set(settings) - (set(LIMITS) | BOOLS):
         raise ValueError("Unsupported setting")
     for key, value in settings.items():
@@ -68,7 +70,7 @@ class Store:
         return ident
 
     def select(self, model, kind, ident):
-        if kind not in {"factory", "default", "staged", "last_working", "baseline", "previous"}:
+        if kind not in {"factory", "default", "staged", "last_working", "baseline", "previous", "high_memory"}:
             raise ValueError("Invalid selection")
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
