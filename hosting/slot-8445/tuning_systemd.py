@@ -12,6 +12,8 @@ def render_coder_dropin(original, settings):
     if any(not re.fullmatch(r"[A-Za-z0-9_./:=,+@-]+", arg) for arg in argv):
         raise ValueError("Unsupported systemd argument")
     lines = ["[Service]", "ExecStart=", "ExecStart=" + " ".join(argv)]
+    if "ram_mib" in settings:
+        lines.append("MemoryMax=" + str(settings["ram_mib"] * 1048576))
     if "swap_mib" in settings:
         lines.append("MemorySwapMax=" + str(settings["swap_mib"] * 1048576))
     return "\n".join(lines) + "\n"
