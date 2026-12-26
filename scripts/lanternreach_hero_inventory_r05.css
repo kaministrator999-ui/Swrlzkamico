@@ -1,0 +1,23 @@
+/* R05 viewport equipment: slim original silhouettes flank the live hero. */
+#ef638InventoryScreen .ef638-character .ef638-equipment{position:absolute;inset:0;pointer-events:none}
+#ef638InventoryScreen .ef638-character .ef638-equipment h3{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);margin:0;white-space:nowrap;color:#d5b991;font:650 10px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #000}
+#ef638InventoryScreen .ef638-character .ef638-equipment h3 small{color:#aea99b;font:500 9px/1.2 system-ui,sans-serif}
+#ef638InventoryScreen .ef638-character .ef638-equip-board{position:absolute;inset:25px 9px 18px;display:grid;grid-template-columns:clamp(50px,7.5vw,70px) clamp(50px,7.5vw,70px);grid-template-rows:repeat(5,minmax(0,1fr));grid-template-areas:"weapon offhand" "helm amulet" "armor gloves" "belt ring1" "boots ring2";justify-content:space-between;gap:4px;pointer-events:none}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot{background:linear-gradient(150deg,#273642e0,#111923df);border-color:#bfa16aad}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot svg{width:19px;height:19px}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot span{font-size:10px;line-height:1;letter-spacing:0;white-space:nowrap}
+#ef638InventoryScreen .ef638-storage{padding:14px 11px}
+#ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px,max(280px,calc((100dvh - 156px) * 1.66)))}
+#ef638InventoryScreen .ef638-storage .ef638-backpack h3{margin-bottom:10px}
+#ef638InventoryScreen .ef638-storage .ef638-backpack p{margin-top:9px}
+@media(orientation:portrait){
+ #ef638InventoryScreen .ef638-character .ef638-equip-board{grid-template-columns:54px 54px;inset:25px 8px 20px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px)}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #ef638InventoryScreen .ef638-character .ef638-equip-board{inset:18px 8px 16px;gap:2px}
+ #ef638InventoryScreen .ef638-character .ef638-equip-slot svg{width:15px;height:15px}
+ #ef638InventoryScreen .ef638-character .ef638-equip-slot span{font-size:9px}
+ #ef638InventoryScreen .ef638-storage{padding:7px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,330px)}
+}
