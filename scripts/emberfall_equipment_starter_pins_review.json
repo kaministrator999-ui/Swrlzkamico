@@ -19,21 +19,29 @@
     "revision": "aeloria-starter-r01"
   },
   "expectedRuntime": {
-    "js": "41130c319a68e9743efc3f1a155d29a5eb9781519981ffce71bf350f2250ba36",
-    "html": "5908331bb1a8f211eff6c61899faec61cdcbc49ed5ecdfe02eb1b1b6de7a1c87"
+    "js": "fdc336bba548acd6f92d49d8d6d81319439ad77113b267def047f52ad4c73d99",
+    "html": "68f2b804b348832969077dec13bbb806d54bdf642f155789d90fb34bb7f4e198"
   },
   "nyxMenuIdle": {
-    "name": "Nyxen-R11-Shadowstep-Menu-Idle-R02.json",
-    "size": 55203,
-    "sha256": "6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c",
-    "base": "8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e",
+    "name": "Nyxen-R11-Shadowstep-Menu-Idle-R03.json",
+    "size": 55379,
+    "sha256": "6331b231644bca51106f421858aa742e79c156f1ee52fa71ce5c8c2ae8d3f755",
+    "base": "d35e1ce7c0d088a28b4f28fb6fa845d81228ca9ccb01928bac286975443ff88a",
     "clip": "menu_nyx_shadow_idle"
   },
   "nyxMenuIntro": {
-    "name": "Nyxen-R11-Shadowstep-Menu-Intro-R02.json",
-    "size": 168543,
-    "sha256": "d9aa907753006b4bd47ca8b861b63e4c8ac7fd74893f0ad413fe57aa6949d54e",
-    "base": "8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e",
+    "name": "Nyxen-R11-Shadowstep-Menu-Intro-R03.json",
+    "size": 169061,
+    "sha256": "33a5e97cb1cb32dd307a2dc680ac95ca78597d79f96d8f94a6c2dfe9f84c8087",
+    "base": "d35e1ce7c0d088a28b4f28fb6fa845d81228ca9ccb01928bac286975443ff88a",
     "clip": "menu_nyx_shadowstep"
+  },
+  "nyxShowcase": {
+    "name": "Nyxen-R11-Showcase-Visual-R03.swyrl.json",
+    "size": 17270804,
+    "sha256": "d35e1ce7c0d088a28b4f28fb6fa845d81228ca9ccb01928bac286975443ff88a",
+    "bones": 48,
+    "triangles": 176275,
+    "clips": 24
   }
 }
