@@ -1,0 +1,45 @@
+name: Emberfall equipment role split source review only
+on:
+  pull_request:
+    paths:
+      - 'scripts/patch_emberfall_equipment_role_split.py'
+      - 'scripts/test_emberfall_equipment_role_split.cjs'
+      - 'scripts/build_emberfall_equipment_role_split_review.py'
+      - 'scripts/emberfall_equipment_starter_pins_review.json'
+      - '.github/workflows/emberfall-equipment-role-split-review.yml'
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Review-only source build (no stage or deployment)
+        run: |
+          set -euo pipefail
+          python scripts/build_emberfall_equipment_role_split_review.py --output "$RUNNER_TEMP/equipment-review"
+          node --check "$RUNNER_TEMP/equipment-review/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_equipment_role_split.cjs "$RUNNER_TEMP/equipment-review/overlay"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/equipment-review"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/equipment-review"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/equipment-review"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/equipment-review"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/equipment-review"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/equipment-review"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          m=json.loads((Path(os.environ['RUNNER_TEMP'])/'equipment-review/manifest.json').read_text())
+          assert m['qaOnly'] and m['emberfallEquipmentRoleSplitReview']['reviewOnly'] and not m['browserReceipt']['realStarterCard']
+          print('Review-only source contract complete. No production artifact, staging or deployment.')
+          PY

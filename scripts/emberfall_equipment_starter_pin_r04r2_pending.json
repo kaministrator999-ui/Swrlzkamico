@@ -1,0 +1,16 @@
+{
+  "reviewOnly": true,
+  "approvedForControlledTest": true,
+  "productionApproved": false,
+  "baseSealedMain": "a863bd830b722f76edf9ada0d652211272888255",
+  "nyx": {
+    "name": "Nyxen-Level-One-Starter-R04-R2.swyrl.json",
+    "size": 22576024,
+    "sha256": "0283ac73cd61be34062cf177b3d77bdfb53f508e6404fe55bbed99205c9b4882",
+    "bones": 48,
+    "triangles": 119448,
+    "clips": 24,
+    "revision": "nyx-starter-r04-r2"
+  },
+  "notes": "Exact native fixture verified against this SHA; offline asset QA passed 10 active clips over 1474 exact samples, zero strict blade/body penetration. Merge this descriptor's nyx object into the existing role-split review descriptor only when recomputing expectedRuntime from the exact sealed overlay; do not use the prior R03 review hash. Final exact two-hero runtime composition, private menu-to-game, movement and save/reopen checks remain pending. No stage or deployment."
+}
