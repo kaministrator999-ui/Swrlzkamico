@@ -21,15 +21,19 @@ def validated_aeloria_pin(p):
  return p
 def validated_nyx_pin(p):
  if not isinstance(p,dict) or set(p)!={'name','size','sha256','bones','triangles','clips','revision'}:raise ValueError('Exact reviewed Nyx level-one pin required.')
- if not re.fullmatch(r'Nyxen-[A-Za-z0-9_.-]+\.swyrl\.json',p['name']) or 'Starter' not in p['name'] or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or not re.fullmatch(r'nyx-starter-r[0-9]+',p['revision']):raise ValueError('Invalid verified Nyx starter identity.')
+ if not re.fullmatch(r'Nyxen-[A-Za-z0-9_.-]+\.swyrl\.json',p['name']) or 'Starter' not in p['name'] or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or not re.fullmatch(r'nyx-starter-r[0-9]+(?:-r[0-9]+)?',p['revision']):raise ValueError('Invalid verified Nyx starter identity.')
  if p['bones']!=48 or p['clips']!=24 or not 0<p['triangles']<176275 or not 0<p['size']<=200*1024*1024:raise ValueError('Nyx starter must preserve the approved rig/clip contract and distinct reduced geometry.')
  return p
-def validated_nyx_menu_pin(p,kind):
- if not isinstance(p,dict) or set(p)!={'name','size','sha256','base','clip'} or kind not in ('Idle','Intro'):raise ValueError('Exact reviewed Nyx menu pair descriptor required.')
- if not re.fullmatch(r'Nyxen-R11-[A-Za-z0-9_.-]+-Menu-'+kind+r'-R[0-9]+\.json',p['name']) or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256']=='0'*64 or p['base']!='8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e' or not re.fullmatch(r'menu_nyx_[a-z0-9_]+',p['clip']) or not 0<p['size']<=1024*1024:raise ValueError('Invalid Nyx menu-only identity.')
+def validated_nyx_showcase_pin(p):
+ if not isinstance(p,dict) or set(p)!={'name','size','sha256','bones','triangles','clips'}:raise ValueError('Exact versioned Nyx showcase native pin required.')
+ if not re.fullmatch(r'Nyxen-R11-Showcase-Visual-R[0-9]+\.swyrl\.json',p['name']) or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or p['bones']!=48 or p['triangles']!=176275 or p['clips']!=24 or not 0<p['size']<=200*1024*1024:raise ValueError('Invalid separate Nyx showcase identity.')
  return p
-def apply(src,dst,ael,nyx,nyxIdle,nyxIntro):
- ael=validated_aeloria_pin(ael);nyx=validated_nyx_pin(nyx);nyxIdle=validated_nyx_menu_pin(nyxIdle,'Idle');nyxIntro=validated_nyx_menu_pin(nyxIntro,'Intro')
+def validated_nyx_menu_pin(p,kind,showcase_sha):
+ if not isinstance(p,dict) or set(p)!={'name','size','sha256','base','clip'} or kind not in ('Idle','Intro'):raise ValueError('Exact reviewed Nyx menu pair descriptor required.')
+ if not re.fullmatch(r'Nyxen-R11-[A-Za-z0-9_.-]+-Menu-'+kind+r'-R[0-9]+\.json',p['name']) or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256']=='0'*64 or p['base']!=showcase_sha or not re.fullmatch(r'menu_nyx_[a-z0-9_]+',p['clip']) or not 0<p['size']<=1024*1024:raise ValueError('Invalid Nyx menu-only identity.')
+ return p
+def apply(src,dst,ael,nyx,nyxShowcase,nyxIdle,nyxIntro):
+ ael=validated_aeloria_pin(ael);nyx=validated_nyx_pin(nyx);nyxShowcase=validated_nyx_showcase_pin(nyxShowcase);nyxIdle=validated_nyx_menu_pin(nyxIdle,'Idle',nyxShowcase['sha256']);nyxIntro=validated_nyx_menu_pin(nyxIntro,'Intro',nyxShowcase['sha256'])
  if nyxIdle['clip']==nyxIntro['clip'] or nyxIdle['sha256']==nyxIntro['sha256']:raise ValueError('Nyx idle and intro must be distinct exact pins.')
  shutil.copytree(src,dst,dirs_exist_ok=True)
  aelPin={k:v for k,v in ael.items() if k!='revision'};nyxPin={k:v for k,v in nyx.items() if k!='revision'}
@@ -39,7 +43,7 @@ def apply(src,dst,ael,nyx,nyxIdle,nyxIntro):
   # using a showcase request for gameplay (or vice versa).
   mark=re.search(r'const efGuardianPins=Object\.freeze\((\{[^\n]+\})\);',s)
   assert mark;old=json.loads(mark.group(1));assert set(old)=={'character','guardian','aeloria'}
-  pins={**old,'showcase-nyx':old['character'],'showcase-aeloria':AEL_SHOW,'starter-nyx':nyxPin,'starter-aeloria':aelPin}
+  pins={**old,'showcase-nyx':nyxShowcase,'showcase-aeloria':AEL_SHOW,'starter-nyx':nyxPin,'starter-aeloria':aelPin}
   s=one(s,mark.group(0),'const efGuardianPins=Object.freeze('+j(pins)+');')
   a=s.index('},loadMenuHeroIntro:');b=s.index('},beginMenuPreview',a);v=s[a:b]
   m=re.search(r'const pins=\{nyx:(\{[^\n]+?\}),aeloria:(\{[^\n]+?\})\};',v);assert m
@@ -108,13 +112,40 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  v=one(v,'const introCache=new Map(),idleCache=new Map(),invalidIdlePairs=new Set();','const introCache=new Map(),idleCache=new Map(),invalidIdlePairs=new Set(),invalidIntroPairs=new Set();')
  v=one(v,"return key==='nyx'&&menuIdleId?menuIdleId:baseIdleName(key);","return menuIdleId||baseIdleName(key);")
  v=one(v,"expected=idle?'menu_nyx_shadow_idle':key==='nyx'?'menu_nyx_shadowstep':'menu_dragon_regal_intro_r02'","expected=idle?(key==='nyx'?"+j(nyxIdle['clip'])+":'menu_dragon_ground_idle_r01'):key==='nyx'?"+j(nyxIntro['clip'])+":'menu_dragon_ground_intro_r03'")
- v=one(v,"if(key!=='nyx'||invalidIdlePairs.has(key))return;","if(invalidIdlePairs.has(key)){if(key==='aeloria')throw Error('Grounded staff showcase idle unavailable.');return;}")
- v=one(v,"}catch(e){if(!signal.aborted&&id===serial)invalidIdlePairs.add(key);}\n }","}catch(e){if(!signal.aborted&&id===serial){invalidIdlePairs.add(key);if(key==='aeloria')throw Error('Grounded staff showcase idle unavailable. '+String(e?.message||e));}}\n }")
+ v=one(v,'introRig={ids,first,originalFirst:first};',"introRig={ids,first,originalFirst:first,base:key==='nyx'?"+j(nyxShowcase['sha256'])+":"+j(AEL_SHOW['sha256'])+"};")
+ v=one(v,"if(!r||d?.hero!==key||","if(!r||r.base&&d?.baseSha256!==r.base||d?.hero!==key||")
+ # New Nyx showroom blade mount requires its verified corrected idle AND
+ # intro pair before any model is displayed. Intro media is prefetched for
+ # compatibility validation but never played on initial or reduced-motion open.
+ x=v.index(' async function applyMenuIdle(');y=v.index(' function cancelIntro(',x)
+ v=v[:x]+''' async function applyMenuIdle(d,key,id,signal){
+  const reason=key==='nyx'?'Corrected Nyx showcase pair unavailable.':'Grounded staff showcase idle unavailable.';
+  if(invalidIdlePairs.has(key))throw Error(reason);
+  try{
+   let auxiliary=idleCache.get(key);if(!auxiliary){idleRequests++;auxiliary=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuHeroIdle(key,{signal});}
+   if(signal.aborted||id!==serial||!active||mode!=='select')return;
+   if(!validateIntro(auxiliary,key,true))throw Error('Invalid corrected menu idle.');
+   const first=Object.fromEntries(introRig.ids.map(b=>[b,auxiliary.clip.timeline[0].pose[b].slice()]));
+   introRig.first=first;
+   let paired=null;
+   if(key==='nyx'){
+    paired=introCache.get(key);if(!paired){introRequests++;paired=await window.SWYRL_ENGINE_LANTERNREACH_ASSETS.loadMenuHeroIntro(key,{signal});}
+    if(signal.aborted||id!==serial||!active||mode!=='select')return;
+    if(!validateIntro(paired,key))throw Error('Corrected menu intro and idle endpoints or base do not match.');
+   }
+   idleCache.set(key,auxiliary);if(paired)introCache.set(key,paired);
+   menuIdleId=auxiliary.clipId;d.rigging.clips[menuIdleId]=auxiliary.clip;
+  }catch(e){if(!signal.aborted&&id===serial){
+   invalidIdlePairs.add(key);idleCache.delete(key);introCache.delete(key);menuIdleId=null;if(introRig)introRig.first=introRig.originalFirst;
+   throw Error(reason+' '+String(e?.message||e));
+  }}
+ }
+'''+v[y:]
  v=one(v,"if(heroKey==='nyx'&&!menuIdleId){introPhase='fallback';return;}","if(!menuIdleId||invalidIntroPairs.has(heroKey)){introPhase='fallback';return;}")
- v=one(v,"revertMenuIdle(key);introPhase='fallback';status('Live native model · authored idle');","if(key==='nyx')revertMenuIdle(key);else{invalidIntroPairs.add(key);introCache.delete(key);heroVisual.resetAnimation(idleName(key),reduce.matches);}introPhase='fallback';status('Legendary showcase · authored idle');")
+ v=one(v,"revertMenuIdle(key);introPhase='fallback';status('Live native model · authored idle');","invalidIntroPairs.add(key);introCache.delete(key);heroVisual.resetAnimation(idleName(key),reduce.matches);introPhase='fallback';status('Legendary showcase · authored idle');")
  v=one(v,"const role=key==='nyx'?'character':'aeloria';","const role=key==='nyx'?'showcase-nyx':'showcase-aeloria';")
- v=one(v,"visual.resetAnimation(clip,reduce.matches)","visual.resetAnimation(clip,key==='aeloria'||reduce.matches)")
- v=one(v,"status(unavailable?'Connect your authorized Drive in Projects to preview this hero.':'Live model could not load. Try selecting the hero again.',unavailable);","status(String(e?.message||e).startsWith('Grounded staff showcase idle unavailable.')?'Grounded staff showcase animation unavailable. Restore its exact Drive asset and retry.':unavailable?'Connect your authorized Drive in Projects to preview this hero.':'Live model could not load. Try selecting the hero again.',unavailable);")
+ v=one(v,"visual.resetAnimation(clip,reduce.matches)","visual.resetAnimation(clip,true)")
+ v=one(v,"status(unavailable?'Connect your authorized Drive in Projects to preview this hero.':'Live model could not load. Try selecting the hero again.',unavailable);","status(String(e?.message||e).startsWith('Corrected Nyx showcase pair unavailable.')?'Corrected Nyx showcase animation pair unavailable. Restore its exact Drive assets and retry.':String(e?.message||e).startsWith('Grounded staff showcase idle unavailable.')?'Grounded staff showcase animation unavailable. Restore its exact Drive asset and retry.':unavailable?'Connect your authorized Drive in Projects to preview this hero.':'Live model could not load. Try selecting the hero again.',unavailable);")
 
  # All successful idle/intro labels describe showcase rather than owned gear.
  v=v.replace('Live native model · class intro','Legendary showcase · class intro').replace('Live native model · authored idle','Legendary showcase · authored idle')
@@ -129,6 +160,6 @@ const efStarterByTemplate=template=>Object.values(efStarterSpecs).find(x=>x.temp
  s=one(s,"efLanternreach.prepared?.variant!==selectedProfile.hero+'-'+map","efLanternreach.prepared?.variant!==starter.variant")
  p.write_text(s)
 def main():
- q=argparse.ArgumentParser();q.add_argument('source',type=Path);q.add_argument('output',type=Path);q.add_argument('--aeloria-pin',type=Path,required=True,help='Exact independently validated final starter descriptor; no provisional model accepted.');q.add_argument('--nyx-pin',type=Path,required=True,help='Exact reviewed starter descriptor; review build only until approved.');q.add_argument('--nyx-menu-idle',type=Path,required=True);q.add_argument('--nyx-menu-intro',type=Path,required=True);a=q.parse_args()
- apply(a.source,a.output,json.loads(a.aeloria_pin.read_text()),json.loads(a.nyx_pin.read_text()),json.loads(a.nyx_menu_idle.read_text()),json.loads(a.nyx_menu_intro.read_text()))
+ q=argparse.ArgumentParser();q.add_argument('source',type=Path);q.add_argument('output',type=Path);q.add_argument('--aeloria-pin',type=Path,required=True,help='Exact independently validated final starter descriptor; no provisional model accepted.');q.add_argument('--nyx-pin',type=Path,required=True,help='Exact reviewed starter descriptor; review build only until approved.');q.add_argument('--nyx-showcase',type=Path,required=True);q.add_argument('--nyx-menu-idle',type=Path,required=True);q.add_argument('--nyx-menu-intro',type=Path,required=True);a=q.parse_args()
+ apply(a.source,a.output,json.loads(a.aeloria_pin.read_text()),json.loads(a.nyx_pin.read_text()),json.loads(a.nyx_showcase.read_text()),json.loads(a.nyx_menu_idle.read_text()),json.loads(a.nyx_menu_intro.read_text()))
 if __name__=='__main__':main()
