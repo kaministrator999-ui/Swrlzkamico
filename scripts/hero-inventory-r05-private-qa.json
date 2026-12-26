@@ -1,0 +1,104 @@
+{
+  "passed": true,
+  "sourceHashes": {
+    "modeler.html": "f543fe465c6146b0ccc770f01820a4b99ffcf1e7d3bd84ead229d7d54ba6b99a",
+    "swrlz-engine-v11.552.js": "514f14bb50d11b2131e2af0f70c21fddf448b6aa192089161eed3e8c92ae1d54"
+  },
+  "variant": "nyx-b14-starter",
+  "equipmentLoadout": "level-one-starter",
+  "textureGroups": 103,
+  "textureFailures": 0,
+  "collisionParts": 119,
+  "viewport": [
+    915,
+    412
+  ],
+  "layout": {
+    "screen": [
+      0,
+      0,
+      915,
+      412
+    ],
+    "left": [
+      11,
+      66,
+      485.25,
+      289
+    ],
+    "center": [
+      11,
+      66,
+      485.25,
+      289
+    ],
+    "right": [
+      514.25,
+      80,
+      378.75,
+      273.421875
+    ],
+    "grid": [
+      514.25,
+      104.296875,
+      378.75,
+      226.125
+    ],
+    "cell": [
+      514.25,
+      104.296875,
+      35.171875,
+      35.171875
+    ],
+    "gearLeft": [
+      20,
+      91,
+      68.625,
+      46
+    ],
+    "gearRight": [
+      418.625,
+      91,
+      68.625,
+      46
+    ]
+  },
+  "front": {
+    "active": true,
+    "angle": 0,
+    "frames": 5,
+    "viewport": [
+      485.25,
+      289
+    ],
+    "error": null,
+    "borrowedNativeHero": true
+  },
+  "rotated": {
+    "active": true,
+    "angle": -0.9,
+    "frames": 45,
+    "viewport": [
+      485.25,
+      289
+    ],
+    "error": null,
+    "borrowedNativeHero": true
+  },
+  "labels": [
+    {
+      "label": "Weapon",
+      "fullyVisible": true
+    },
+    {
+      "label": "Offhand",
+      "fullyVisible": true
+    }
+  ],
+  "cameraRestored": true,
+  "slotCount": 10,
+  "previewCells": 60,
+  "pageErrors": [],
+  "shaderErrors": [],
+  "scope": "Actual private local Chromium with exact B14 starter and collision, optional menu previews absent. Real native character flanked by equipment slot outlines, front touch drag reset close. All 60 cells visible at 915x412, no hero occlusion. No live production, physical device, XR, or item mechanics."
+}
