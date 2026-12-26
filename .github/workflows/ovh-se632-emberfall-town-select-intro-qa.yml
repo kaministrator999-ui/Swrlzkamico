@@ -126,11 +126,11 @@ jobs:
               assert x['previewNyxTriangles']>=176275 and x['previewAeloriaTriangles']>=374664
               assert x['nativeGateTitle'] and x['nativeTownSelect'] and x['stageOneDownloadAcrossModes'] and x['gateParts']==51 and x['townParts']==99 and x['townTriangles']==34158
               assert x['gateTextureGroups']==6 and x['townTextureGroupsNative']==15 and x['stageTextureFailures']==0 and x['stageEstimatedTextureBytes']<=(36 if x['viewport']=='mobile' else 48)*1024*1024
-              assert x['nyxIntroPlayed'] and x['aeloriaIntroPlayed'] and x['bothReturnedToIdle'] and x['initialOpenNoIntro'] and x['sameChoiceNoReplay'] and x['switchReselectCached'] and x['ordinaryRenderNoReplay'] and x['introMediaNyx']==1 and x['introMediaAeloria']==1 and x['introCacheCleared']
+              assert x['nyxIntroPlayed'] and x['aeloriaIntroPlayed'] and x['bothReturnedToIdle'] and x['initialOpenNoIntro'] and x['sameChoiceNoReplay'] and x['switchReselectCached'] and x['ordinaryRenderNoReplay'] and x['introMediaNyx']==1 and x['introMediaAeloria']==1 and x['introCacheCleared'] and x['correctedNyxIdle'] and x['originalGameplayIdle'] and x['fullWorldCanvas']
               assert x['stageCreated']==x['stageDisposed'] and x['stageCancelledOnClose'] and x['stageClearedAtGameStart']
               assert x['actorCount']==2 and x['townTextureGroups']==102 and x['collisionParts']==119 and x['textureFailures']==0
           assert p['heroes']['nyx']['variant']=='nyx-b11' and p['heroes']['aeloria']['variant']=='aeloria-b11'
-          assert p['reducedMotion']['passed'] and p['reducedMotion']['nativeTownSelect'] and p['reducedMotion']['noIntroFetch'] and p['reducedMotion']['staticIdle'] and p['reducedMotion']['allDisposed']
+          assert p['reducedMotion']['passed'] and p['reducedMotion']['nativeTownSelect'] and p['reducedMotion']['noIntroFetch'] and p['reducedMotion']['staticIdle'] and p['reducedMotion']['correctedNeutral'] and p['reducedMotion']['fullWorldCanvas'] and p['reducedMotion']['allDisposed']
           PY
   prepare:
     needs: qa
@@ -199,7 +199,7 @@ jobs:
           assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in v+menu)
           assert all(x['fullWorldCanvas'] and not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['closed']['created']==x['closed']['disposed'] for x in v)
           assert p['passed'] and p['assets']==m['assets'] and not p['pageErrors'] and not p['shaderErrors'] and set(p['heroes'])=={'nyx','aeloria'}
-          assert all(x['previewNyx'] and x['previewAeloria'] and x['nativeIdleVerified'] and x['oneDownloadEach'] and x['gameStartReusedHeroBytes'] and x['cacheCleared'] and x['allPreviewVisualsDisposed'] and x['returnToSelect'] and x['cancelledPreviewOnClose'] and x['noOrphanFrames'] and x['nativeGateTitle'] and x['nativeTownSelect'] and x['stageOneDownloadAcrossModes'] and x['stageCreated']==x['stageDisposed'] and x['stageCancelledOnClose'] and x['nyxIntroPlayed'] and x['aeloriaIntroPlayed'] and x['bothReturnedToIdle'] and x['sameChoiceNoReplay'] and x['switchReselectCached'] and x['introCacheCleared'] for x in p['heroes'].values())
+          assert all(x['previewNyx'] and x['previewAeloria'] and x['nativeIdleVerified'] and x['oneDownloadEach'] and x['gameStartReusedHeroBytes'] and x['cacheCleared'] and x['allPreviewVisualsDisposed'] and x['returnToSelect'] and x['cancelledPreviewOnClose'] and x['noOrphanFrames'] and x['nativeGateTitle'] and x['nativeTownSelect'] and x['stageOneDownloadAcrossModes'] and x['stageCreated']==x['stageDisposed'] and x['stageCancelledOnClose'] and x['nyxIntroPlayed'] and x['aeloriaIntroPlayed'] and x['bothReturnedToIdle'] and x['sameChoiceNoReplay'] and x['switchReselectCached'] and x['introCacheCleared'] and x['correctedNyxIdle'] and x['originalGameplayIdle'] and x['fullWorldCanvas'] for x in p['heroes'].values())
           fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
           assert set(m['assets'])==fixed and set(pth.relative_to(source/'overlay').as_posix() for pth in (source/'overlay').rglob('*') if pth.is_file())==fixed
           for name,meta in m['assets'].items():
