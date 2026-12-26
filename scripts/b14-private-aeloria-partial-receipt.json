@@ -1,0 +1,34 @@
+{
+  "candidateAssets": {
+    "modelerHTML": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139",
+    "js": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349"
+  },
+  "hero": "aeloria",
+  "variant": "aeloria-b14",
+  "referenceSchema": "swyrl-lanternreach-assets-v15",
+  "nativeActorCount": 2,
+  "viewport": [
+    915,
+    412
+  ],
+  "optionalPreviewMediaWithheld": true,
+  "nativeLaunchPassed": true,
+  "positionMoved": true,
+  "actualMediaRoles": [
+    "B14 archive",
+    "Aeloria R34 hero",
+    "collision"
+  ],
+  "actualMediaReadCount": 3,
+  "townTextureGroups": 103,
+  "townTextureFailures": 0,
+  "collisionParts": 119,
+  "observedPageErrorsBeforeReset": [],
+  "observedShaderErrorsBeforeReset": [],
+  "processExitCode": 0,
+  "returnToSelectFinalReceiptRecovered": false,
+  "freshReopenPassed": false,
+  "production": false,
+  "fixtureOAuth": true,
+  "scope": "Partial Aeloria native launch and actual movement verified in local runner before cloud reset. Actual screenshot retained privately. The final return receipt was lost when the execution workspace reset after process exit. Fresh desktop reopen not run; do not stage or deploy."
+}
