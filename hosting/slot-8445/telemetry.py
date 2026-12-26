@@ -397,9 +397,12 @@ class Handler(BaseHTTPRequestHandler):
                         code,capability=503,{}
                     if code==200 and capability.get("tuning") is True:
                         store.select(model,"factory",store.save(model,{}))
-                        values=capability.get("factory_values",{})
+                        values=store.factory_metadata(model,capability.get("factory_values",{}))
                         runtime["factory_values"]=values
                         base=values.get("ram_mib")
+                        if base=="Unlimited":
+                            base=values.get("observed_ram_mib")
+                            runtime["memory_basis"]="observed factory usage; factory limit unlimited"
                         if type(base) is int and base>0:
                             total=int(next(line.split()[1] for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemTotal:")))//1024
                             target=min(base*3,total-max(2048,total//5))
