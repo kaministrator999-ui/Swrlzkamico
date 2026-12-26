@@ -1,0 +1,42 @@
+name: §E SE633 integrated source-only review
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_combined*.py'
+      - 'scripts/patch_lanternreach_*civic*.py'
+      - 'scripts/patch_lanternreach_portrait_hud.py'
+      - 'scripts/lanternreach_portrait_hud.*'
+      - 'scripts/test_lanternreach_combined*.cjs'
+      - 'scripts/test_lanternreach_portrait*.cjs'
+      - '.github/workflows/se633-lanternreach-integrated-review.yml'
+permissions: {}
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact sealed SE632 and combined source contract
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_combined_candidate.py --output "$RUNNER_TEMP/se633-source-review"
+          node --check "$RUNNER_TEMP/se633-source-review/overlay/swrlz-engine-v11.552.js"
+          node --check scripts/test_lanternreach_combined_private_runner.cjs
+          node --check scripts/test_lanternreach_portrait_private_helper.cjs
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/se633-source-review"
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se633-source-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se633-source-review-candidate
+          path: ${{ runner.temp }}/se633-source-review/
+# Source-only diagnostic. No browser, credentials, private Drive data, stage or deployment.
