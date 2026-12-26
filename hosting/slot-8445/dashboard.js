@@ -65,9 +65,9 @@ el('controlRestart').addEventListener('click',async()=>{
  const token=el('controlToken').value;
  if(!token){put('controlMessage','Enter owner control token.');return}
  if(!confirm('Restart swrlz-inference.service only if idle? This may reload the 30B model.'))return;
- controlPending=true;el('controlRestart').disabled=true;put('controlMessage','Checking idle state and requesting restart…');
+ controlPending=true;el('controlRestart').disabled=true;put('controlMessage','Checking idle state and loading model…');
  try{
-  const r=await fetch('/api/control/restart',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-SWRLZ-Control-Token':token},body:'{}',signal:AbortSignal.timeout(195000)});
+  const r=await fetch('/api/control/restart',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-SWRLZ-Control-Token':token},body:'{}',signal:AbortSignal.timeout(755000)});
   const d=await r.json();
   if(!r.ok)throw Error(d.error+(d.reason?' · '+d.reason:''));
   put('controlMessage',d.message||'Restart completed; verify model health.');
@@ -161,7 +161,7 @@ loadOwnerControl();
       const token=document.getElementById("controlToken").value;
       if (!token) {message.textContent="Enter the owner control token above.";return;}
       if (!window.confirm((test?"Benchmark running configuration ":"Apply and restart configuration ")+id.slice(0,12)+"?")) return;
-      busy=true; controls(); message.textContent=test?"Running protected benchmark…":"Requesting protected restart…";
+      busy=true; controls(); message.textContent=test?"Running protected benchmark…":"Loading model / verifying configuration… (up to 10 minutes; rollback may take longer)";
       try {
         const response=await fetch("/api/tuning/"+selectedModel+"/"+(test?"benchmark":"apply"),{method:"POST",headers:{"Content-Type":"application/json","X-SWRLZ-Control-Token":token},body:JSON.stringify({config_id:id})});
         const result=await response.json();
