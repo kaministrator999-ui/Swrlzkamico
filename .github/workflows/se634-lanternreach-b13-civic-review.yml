@@ -1,0 +1,56 @@
+name: §E B13 civic on landscape SE633 source and public browser review
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_b13_civic_candidate.py'
+      - 'scripts/build_lanternreach_combined_diagnostic.py'
+      - 'scripts/patch_lanternreach_*civic*.py'
+      - 'scripts/test_lanternreach_combined*.cjs'
+      - '.github/workflows/se634-lanternreach-b13-civic-review.yml'
+permissions: {}
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact sealed landscape baseline and check source contracts
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_b13_civic_candidate.py --output "$RUNNER_TEMP/se634-candidate"
+          node --check "$RUNNER_TEMP/se634-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/se634-candidate"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se634-candidate"
+      - name: Install public disconnected-browser QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Public UI regression only (no private owner assets)
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/se634-candidate" "$RUNNER_TEMP/se634-visual-qa"
+          node scripts/test_lanternreach_combined_menu_browser.cjs "$RUNNER_TEMP/se634-candidate" "$RUNNER_TEMP/se634-menu-qa"
+          node scripts/test_lanternreach_combined_editor_browser.cjs "$RUNNER_TEMP/se634-candidate" "$RUNNER_TEMP/se634-editor-qa"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se634-public-review
+          path: |
+            ${{ runner.temp }}/se634-candidate/
+            ${{ runner.temp }}/se634-visual-qa/
+            ${{ runner.temp }}/se634-menu-qa/
+            ${{ runner.temp }}/se634-editor-qa/
+          if-no-files-found: warn
+# This draft review runs no native private fixtures, stage, deployment or write job.
