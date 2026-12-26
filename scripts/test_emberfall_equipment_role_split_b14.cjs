@@ -52,7 +52,7 @@ const load=vm.runInNewContext('('+html.slice(loadStart,loadEnd+1).trim()+')',con
  assert.equal(parses.length,1);assert(reads.slice(2).every(x=>x.keepBytes===false));assert.equal(cache.entries.size,2);
  fail=true;const before=calls.length;await assert.rejects(load('starter-aeloria'),/Required private Drive asset unavailable/);assert.equal(calls.length,before+1);assert.equal(calls.at(-1),pins['starter-aeloria'].name);fail=false;
  wrongHash=true;await assert.rejects(load('starter-nyx'),/Unexpected guardian asset revision/);assert.equal(calls.at(-1),pins['starter-nyx'].name);wrongHash=false;
- connected=false;await assert.rejects(load('starter-nyx'),/Connect Google Drive/);connected=true;
+ connected=false;cacheValid=false;await assert.rejects(load('starter-nyx'),/Connect Google Drive/);await assert.rejects(load('showcase-nyx',undefined,preview),/Connect Google Drive/);connected=true;cacheValid=true;
  cacheValid=false;const closedCalls=calls.length;await assert.rejects(load('showcase-nyx',undefined,preview),/Open the authorized character preview/);assert.equal(calls.length,closedCalls);assert.equal(parses.length,1);cacheValid=true;
  assert(js.includes("const map=selectedMap(),starter=efStarterSpec(selectedProfile.hero+'-'+map+'-starter')")&&js.includes('busy=true;visual.close();')&&!js.includes('busy=true;visual.close({keepCache:true})'));
  assert(js.includes("provider.loadGuardianCharacter(starter?.role||(aeloriaTest?'aeloria':'character'),onProgress)"));
