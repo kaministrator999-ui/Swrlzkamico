@@ -15,16 +15,17 @@ STYLE=r"""<style id="ef632FullSceneSelectStyle">
 #ef628GameMenu[data-ef630-screen=select] .ef628-frame{--ef632-rail:clamp(240px,27vw,340px);width:100%!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;gap:0!important;position:relative;z-index:1;display:grid!important;grid-template-columns:var(--ef632-rail) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;align-items:stretch;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;pointer-events:none}
 #ef628GameMenu[data-ef630-screen=select] .ef628-top{grid-column:1/-1;grid-row:1;padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));background:linear-gradient(180deg,#101724e8,#10172400);pointer-events:none;position:relative;z-index:3}
 #ef628GameMenu[data-ef630-screen=select] .ef628-top button{pointer-events:auto;min-height:46px}
-#ef628GameMenu[data-ef630-screen=select] #ef628Select{grid-column:1;grid-row:2;display:flex!important;flex-direction:column;gap:10px;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:12px max(12px,env(safe-area-inset-left));background:linear-gradient(90deg,#101824e8,#101824b3 90%,#10182470);pointer-events:auto;position:relative;z-index:2}
+#ef628GameMenu[data-ef630-screen=select] #ef628Select{grid-column:1;grid-row:2;display:flex!important;flex-direction:column;gap:7px;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:12px max(12px,env(safe-area-inset-left));background:linear-gradient(90deg,#101824e8,#101824b3 90%,#10182470);pointer-events:auto;position:relative;z-index:2}
 #ef628GameMenu[data-ef630-screen=select] #ef628SelectTitle{font-size:clamp(21px,2.8vw,32px);line-height:1.13;text-shadow:0 2px 8px #000}
-#ef628GameMenu[data-ef630-screen=select] #ef628Select>.ef628-split{display:flex!important;flex-direction:column;grid-template-columns:none!important;gap:12px}
-#ef628GameMenu[data-ef630-screen=select] .ef628-section{background:none!important;border:0!important;border-radius:0!important;padding:0!important;gap:9px;box-shadow:none!important;min-width:0}
+#ef628GameMenu[data-ef630-screen=select] #ef628Select>.ef628-split{display:flex!important;flex-direction:column;grid-template-columns:none!important;gap:8px}
+#ef628GameMenu[data-ef630-screen=select] .ef628-section{background:none!important;border:0!important;border-radius:0!important;padding:0!important;gap:6px;box-shadow:none!important;min-width:0}
 #ef628GameMenu[data-ef630-screen=select] .ef628-list{max-height:min(25vh,240px);padding:0;gap:5px}
 #ef628GameMenu[data-ef630-screen=select] .ef628-row{min-height:46px;padding:8px 10px;background:#253142d9;line-height:1.2}
-#ef628GameMenu[data-ef630-screen=select] .ef628-class{min-height:56px;padding:6px;gap:7px;background:#24303fe8;line-height:1.15}
+#ef628GameMenu[data-ef630-screen=select] .ef628-class{min-height:48px;padding:6px;gap:7px;background:#24303fe8;line-height:1.15}
 #ef628GameMenu[data-ef630-screen=select] .ef628-class svg{width:31px;height:31px}
 #ef628GameMenu[data-ef630-screen=select] #ef628Name{min-height:48px;width:100%;min-width:0}
 #ef628GameMenu[data-ef630-screen=select] #ef628MenuStatus{grid-column:1;grid-row:3;background:#101824dc;min-height:20px;padding:4px 12px;font-size:12px;line-height:1.2;pointer-events:auto;z-index:2}
+#ef628GameMenu[data-ef630-screen=select] #ef628MenuStatus:empty{min-height:0;padding:0}
 #ef628GameMenu[data-ef630-screen=select] #ef628SelectFooter{grid-column:1;grid-row:4;display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px;margin:0!important;position:relative!important;min-width:0;padding:10px 12px max(14px,env(safe-area-inset-bottom));border-top:1px solid #c8a47466;border-radius:0;background:linear-gradient(90deg,#101824f5,#101824db);pointer-events:auto;z-index:3}
 #ef628GameMenu[data-ef630-screen=select] #ef628StartGame{width:100%!important;min-width:0;min-height:48px;box-shadow:0 6px 20px #c08b4355}
 #ef628GameMenu[data-ef630-screen=select] #ef628SelectFooter label{min-height:44px;font-size:12px;line-height:1.15;gap:6px}
@@ -73,6 +74,9 @@ for name in ('index.html','modeler.html'):
     start=s.index('<section id="ef630HeroPreview"');end=s.index('</section>',start)+len('</section>');section=s[start:end];s=s[:start]+s[end:];section=section.replace('aria-label="Live hero preview"','aria-label="Character view controls" hidden',1)
     s=once(s,'<p id="ef628MenuStatus" role="status"',section+'\n<p id="ef628MenuStatus" role="status"')
     s=once(s,'<dialog id="ef628GameMenu" aria-labelledby="ef628MenuTitle">',STYLE+'<dialog id="ef628GameMenu" aria-labelledby="ef628MenuTitle">')
+    s=once(s,'Create a hero, select your character and begin in Lanternreach.','Select or create a hero.')
+    s=once(s,'Characters are saved in this browser. Game progress is not saved by this roster.','Local character roster only; game progress is separate.')
+    s=once(s,'id="ef628Back" type="button">Back to main menu','id="ef628Back" type="button" aria-label="Back to main menu">Main menu')
     p.write_text(s)
 p=OUT/'swrlz-engine-v11.552.js';s=p.read_text()
 s=once(s,"q('ef630MainScene').hidden=which!=='main';dialog.setAttribute(","q('ef630MainScene').hidden=which!=='main';q('ef630HeroScene').hidden=which!=='select';q('ef630HeroPreview').hidden=which!=='select';dialog.setAttribute(")
@@ -84,6 +88,6 @@ s=s[:a]+r'''    heroMount.rotation.y=-turn;
     const rail=Math.min(.48,Math.max(0,(get('ef628Select')?.clientWidth||0)/Math.max(1,host?.clientWidth||1)));
     camera.fov=portrait?46:42;camera.position.set(driftX,1.65,radius);
     const shift=Math.tan(camera.fov*Math.PI/360)*radius*camera.aspect*rail;
-    camera.lookAt(-shift-(wanted==='aeloria'?.06:0),town?1.24:native?1.40:1.23,town?-.10:native?-.38:0);camera.updateProjectionMatrix();
+    camera.lookAt(-shift-(wanted==='aeloria'?(portrait?.16:.06):0),town?1.24:native?1.40:1.23,town?-.10:native?-.38:0);camera.updateProjectionMatrix();
 ''' +s[b:]
 p.write_text(s)
