@@ -90,3 +90,31 @@ Publish this revision through the dashboard-only port 8445 route. PR #574 introd
 Reinstall the reviewed root-owned broker and tuning modules before enabling RAM tuning. The new ram_mib setting is a MemoryMax ceiling, not a reservation. It is verified after restart and capped at host RAM minus the greater of 2 GiB or 20%. Factory argument values are exposed through the peer-authorized status response; finite factory limits are read only without the tuning drop-in. Unlimited or unavailable limits must not be represented as numeric factory limits. Vision RAM tuning remains disabled.
 
 The owner override uses 99-owner-tuning.conf so the existing 95-metrics.conf remains intact and factory reset restores its arguments. Do not install over an existing legacy 90-owner-tuning.conf without migration review.
+
+### Slow 30B cold-start timeout release
+
+The previous 60-second Coder health window caused the broker to reject a
+configuration while the 30B model was still loading (247 seconds observed).
+The reviewed tuning_owner.py now waits at most 600 seconds for health and
+re-verifies running arguments. The dashboard client waits up to 1,500
+seconds for apply (including a possible 600-second rollback), and the
+ordinary restart API waits up to 750 seconds. The existing deploy workflow
+publishes the **unprivileged** dashboard/client files only; it does not
+install or overwrite root-owned broker modules.
+
+After the pinned dashboard-only release succeeds, the administrator must
+check the new source's Git blob hash against the reviewed revision, install
+only tuning_owner.py root:root mode 0644 into
+/usr/local/libexec/swrlz-tuning/tuning_owner.py, and restart **only**
+swrlz-owner-restart.service while there is no broker operation active. Do
+not replace /etc/swrlz-owner-control/token, peer.env, coder-factory-argv.json
+or 95-metrics.conf; do not restart swrlz-inference.service during
+provisioning. Confirm the inference MainPID stayed unchanged and inspect
+journalctl -u swrlz-owner-restart.service, then GET /api/control/status.
+The root-owned tuning_owner.py Git blob SHA for this update is
+a50b4f0b6005fd59952828501f804e65caadf8c9.
+
+Tests: GitHub Actions inference tuning regression run 51911165646 succeeded
+for the corrected slow-start tests. This is source/CI verification, not an
+observed production startup of the new configuration. Manual profile apply
+and benchmark require an idle engine and owner token after provisioning.
