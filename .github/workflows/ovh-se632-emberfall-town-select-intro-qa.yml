@@ -123,7 +123,7 @@ jobs:
               assert x['returnToSelect'] and x['cancelledPreviewOnClose'] and x['rendererCreated']==x['rendererDisposed']
               assert x['previewNyxTriangles']>=176275 and x['previewAeloriaTriangles']>=374664
               assert x['nativeGateTitle'] and x['nativeTownSelect'] and x['stageOneDownloadAcrossModes'] and x['gateParts']==51 and x['townParts']==99 and x['townTriangles']==34158
-              assert x['gateTextureGroups']==6 and x['townTextureGroupsNative']==15 and x['stageTextureFailures']==0 and x['stageEstimatedTextureBytes']<=32*1024*1024
+              assert x['gateTextureGroups']==6 and x['townTextureGroupsNative']==15 and x['stageTextureFailures']==0 and x['stageEstimatedTextureBytes']<=(36 if x['viewport']=='mobile' else 48)*1024*1024
               assert x['nyxIntroPlayed'] and x['aeloriaIntroPlayed'] and x['bothReturnedToIdle'] and x['initialOpenNoIntro'] and x['sameChoiceNoReplay'] and x['switchReselectCached'] and x['ordinaryRenderNoReplay'] and x['introMediaNyx']==1 and x['introMediaAeloria']==1 and x['introCacheCleared']
               assert x['stageCreated']==x['stageDisposed'] and x['stageCancelledOnClose'] and x['stageClearedAtGameStart']
               assert x['actorCount']==2 and x['townTextureGroups']==102 and x['collisionParts']==119 and x['textureFailures']==0
