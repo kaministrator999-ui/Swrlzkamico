@@ -1,0 +1,48 @@
+/* Landscape-first side bubbles: dock only around the established centered world. */
+#ef637HeroPanels,#ef637HeroPanels[hidden]{display:none}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef637HeroPanels:not([hidden]){
+ display:block;position:absolute;inset:0;z-index:4;pointer-events:none;
+ --ef637-width:clamp(178px,29vw,306px);
+ --ef637-top:calc(var(--ef634-top) + 73px);
+ --ef637-bottom:calc(var(--ef634-bottom) + var(--ef634-stick) + 11px);
+}
+#ef637HeroPanels .ef637-rail{position:absolute;top:var(--ef637-top);bottom:var(--ef637-bottom);width:var(--ef637-width);display:flex;flex-direction:column;justify-content:space-between;gap:7px;pointer-events:none;min-height:96px}
+#ef637HeroPanels .ef637-left{left:var(--ef634-left);align-items:flex-start}
+#ef637HeroPanels .ef637-right{right:var(--ef634-right);align-items:flex-end}
+#ef637HeroPanels .ef637-panel{display:flex;flex-direction:column;min-height:44px;max-width:100%;width:max-content;pointer-events:auto}
+#ef637HeroPanels .ef637-panel[data-open="true"]{flex:1 1 0;width:100%;min-height:44px;overflow:hidden;border:1px solid #bc9c6c9c;border-radius:17px;background:linear-gradient(155deg,#111a25ef,#17232eeb);box-shadow:0 5px 14px #0005}
+#ef637HeroPanels .ef637-toggle{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid #c6a675bd;border-radius:24px;color:#fff0d3;background:#14202bde;font:750 13px/1.1 system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;box-shadow:0 3px 10px #0006}
+#ef637HeroPanels .ef637-toggle span{font-size:19px;color:#e9c58b}
+#ef637HeroPanels .ef637-panel[data-open="true"] .ef637-toggle{flex:0 0 44px;width:100%;justify-content:flex-start;border:0;border-radius:0;background:#293748aa;box-shadow:none}
+#ef637HeroPanels .ef637-panel[data-open="true"] .ef637-toggle:after{content:"×";font:600 22px/1 system-ui,sans-serif;margin-left:auto;color:#e8d3b0}
+#ef637HeroPanels .ef637-toggle:focus-visible{outline:2px solid #f5d39b;outline-offset:-3px}
+#ef637HeroPanels .ef637-content[hidden]{display:none!important}
+#ef637HeroPanels .ef637-content{flex:1;min-height:0;overflow:auto;padding:8px 10px;color:#ddd8ca;font:12px/1.35 system-ui,sans-serif;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto}
+#ef637HeroPanels .ef637-content p{margin:6px 0 2px;color:#c2c5c6;font-size:11px}
+#ef637HeroPanels .ef637-content strong{color:#f4dba9;font-weight:800}
+#ef637HeroPanels dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 9px;margin:0}
+#ef637HeroPanels dt{color:#c5bba6}
+#ef637HeroPanels dd{margin:0;color:#fff0d5;overflow-wrap:anywhere;font-weight:700}
+#ef637HeroPanels .ef637-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#ef637HeroPanels .ef637-slots span{padding:5px 2px;border:1px solid #b39b7259;border-radius:5px;color:#c5bba6;text-align:center;font-size:10px;background:#0b111b74}
+#ef637HeroPanels .ef637-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,1fr);gap:2px;max-width:230px;margin:6px 0}
+#ef637HeroPanels .ef637-grid i{display:block;aspect-ratio:1;border:1px solid #b39b7270;border-radius:2px;background:linear-gradient(135deg,#141c27,#0c1119)}
+#ef637HeroPanels .ef637-tree{position:relative;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center;gap:5px;opacity:.66}
+#ef637HeroPanels .ef637-tree i{display:block;width:18px;height:18px;transform:rotate(45deg);border:1px solid #b39b72;background:#101722}
+#ef637HeroPanels .ef637-tree i:nth-child(odd){margin-top:18px}
+#ef637HeroPanels .ef637-tree:before{content:"";position:absolute;left:9%;right:9%;top:50%;border-top:1px dashed #b39b725c}
+@media(orientation:portrait){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef637HeroPanels:not([hidden]){--ef637-width:calc((100% - 84px - var(--ef634-left) - var(--ef634-right))/2)}
+ #ef637HeroPanels .ef637-toggle{padding:0 9px;gap:5px;font-size:12px}
+ #ef637HeroPanels .ef637-content{padding:7px 6px;font-size:11px}
+ #ef637HeroPanels .ef637-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ef637HeroPanels .ef637-tree i{width:13px;height:13px}
+}
+@media(orientation:landscape) and (max-height:360px){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef637HeroPanels:not([hidden]){--ef637-top:calc(var(--ef634-top) + 65px);--ef637-bottom:calc(var(--ef634-bottom) + var(--ef634-stick) + 4px)}
+}
+/* A transient toast is pushed into the unobstructed center rather than across
+   the upper-right Skills bubble. */
+html body.ef628-game-session:has(#ef637HeroPanels:not([hidden])) #toast{
+ right:50%!important;transform:translateX(50%)!important;max-width:44%!important;text-align:center;
+}
