@@ -1,0 +1,182 @@
+name: §E SE624 Aeloria movement and §wyvel Chat QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_aeloria_movement_candidate.py'
+      - 'scripts/patch_aeloria_movement.py'
+      - 'scripts/patch_wyvel_chat_se624.py'
+      - 'scripts/test_aeloria_movement_refs.cjs'
+      - 'scripts/test_wyvel_chat_se624_browser.cjs'
+      - 'scripts/se624-private-native-receipt.json'
+      - '.github/workflows/ovh-se624-aeloria-wyvel-qa.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage verified SE624 exact overlay on main for separate manual OVH promotion; no remote deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se624-b09-wyvel-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build from exact staged SE623 and verify source safety plus prior capacity limits
+        run: |
+          set -euo pipefail
+          python scripts/build_aeloria_movement_candidate.py --output "$RUNNER_TEMP/se624-candidate"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/se624-candidate"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/se624-candidate"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se624-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se624-candidate"
+      - name: Install pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Fresh native original Starter Card and 34 MiB synthetic capacity proof
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se624-candidate" "$RUNNER_TEMP/se624-browser-qa" .deploy/engine-uv/payload/overlay
+      - name: Verify real native §wyvel portrait/landscape navigation, studio search and drag
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_wyvel_se623_browser.cjs "$RUNNER_TEMP/se624-candidate" "$RUNNER_TEMP/se624-wyvel-qa"
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/se624-candidate" "$RUNNER_TEMP/se624-chat-qa"
+          python - <<'PY2'
+          import json,os
+          from pathlib import Path
+          m=json.loads((Path(os.environ['RUNNER_TEMP'])/'se624-candidate/manifest.json').read_text())
+          r=json.loads(Path('scripts/se624-private-native-receipt.json').read_text())
+          assert r['passed'] and r['assets']==m['assets'] and r['pageErrors']==[] and r['shaderErrors']==[]
+          assert r['movement']['walk']>0 and r['movement']['run']>r['movement']['walk'] and r['reopened'] and r['cameraFollow']
+          PY2
+          # Public workflow never retrieves any private Drive asset or private screenshot.
+      - name: Preserve public synthetic and original starter QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se624-browser-qa
+          path: ${{ runner.temp }}/se624-browser-qa/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve public native §wyvel QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se624-wyvel-qa
+          path: ${{ runner.temp }}/se624-wyvel-qa/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve public Chat QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se624-chat-qa
+          path: ${{ runner.temp }}/se624-chat-qa/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve exact five-file candidate overlay
+        uses: actions/upload-artifact@v4
+        with:
+          name: se624-review-candidate
+          path: ${{ runner.temp }}/se624-candidate/
+          retention-days: 14
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se624-browser-qa
+          path: se624-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se624-wyvel-qa
+          path: se624-wyvel-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se624-review-candidate
+          path: se624-candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: se624-chat-qa
+          path: se624-chat-qa
+      - name: Stage exact verified SE624 overlay, without touching OVH or deployment markers
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/build_aeloria_movement_candidate.py scripts/patch_aeloria_movement.py scripts/patch_wyvel_chat_se624.py scripts/test_aeloria_movement_refs.cjs scripts/test_wyvel_chat_se624_browser.cjs scripts/se624-private-native-receipt.json .github/workflows/ovh-se624-aeloria-wyvel-qa.yml scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_se623_browser.cjs
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se624-candidate')
+          dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text())
+          baseline=json.loads((dest/'manifest.json').read_text())
+          r=json.loads(Path('se624-browser-qa/receipt.json').read_text())
+          w=json.loads(Path('se624-wyvel-qa/receipt-after.json').read_text())
+          assert baseline['lanternreachB09']['revision']=='SE623' and not baseline.get('qaOnly') and 'aeloriaMovement' not in baseline
+          assert baseline['browserReceipt']['realStarterCard'] and not baseline['browserReceipt']['errors']
+          assert m['qaOnly'] and m['aeloriaMovement']['revision']=='SE624'
+          assert baseline['assets']==m['aeloriaMovement']['baseline']
+          assert r['realStarterCard'] and r['errors']==[] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert w['realEntry'] and w['errors']==[] and w['mode']=='after' and w['drag']['positioned'] and 'Lab controls' in w['toolLabels'] and 'Play clip' in w['toolLabels']
+          fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
+          assert set(m['assets'])==fixed
+          assert set(p.relative_to(source/'overlay').as_posix() for p in (source/'overlay').rglob('*') if p.is_file())==fixed
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          assert m['requiredStarterAssets']==baseline['requiredStarterAssets']
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          private=json.loads(Path('scripts/se624-private-native-receipt.json').read_text())
+          chat=json.loads(Path('se624-chat-qa/receipt.json').read_text())
+          assert private['passed'] and private['assets']==m['assets'] and private['pageErrors']==[] and private['shaderErrors']==[]
+          assert private['reopened'] and private['cameraFollow']
+          assert len(chat)==2 and all(not x['errors'] and not x['failures'] for x in chat)
+          assert all(x['sourceHashes']=={'html':m['assets']['modeler.html']['sha256'],'js':m['assets']['swrlz-engine-v11.552.js']['sha256']} for x in chat)
+          m['aeloriaMovement'].update(releaseMode='browser-tested-stage-only',wyvelQA={'realEntry':True,'errors':[],'drag':True,'chatClearance':True},privateNativeQA=private,visualApproval=False)
+          m.pop('capturePlan',None)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE624 Aeloria movement and §wyvel Chat for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE624_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed. Use separate OVH restricted runtime promotion only after review.'
