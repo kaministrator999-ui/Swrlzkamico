@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/patch_emberfall_town_select_intro.py'
+      - 'scripts/patch_emberfall_fullscreen_select.py'
       - 'scripts/build_emberfall_town_select_intro_candidate.py'
       - 'scripts/test_emberfall_preview_stream_se632.cjs'
       - 'scripts/se632-private-native-receipt.json'
@@ -168,7 +169,7 @@ jobs:
           set -euo pipefail
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/emberfall_menu_scene.js scripts/patch_emberfall_town_select_intro.py scripts/build_emberfall_town_select_intro_candidate.py scripts/test_emberfall_menu_visual_browser.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/se632-private-native-receipt.json .github/workflows/ovh-se632-emberfall-town-select-intro-qa.yml scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_emberfall_main_menu_browser_se630.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/emberfall_menu_scene.js scripts/patch_emberfall_town_select_intro.py scripts/patch_emberfall_fullscreen_select.py scripts/build_emberfall_town_select_intro_candidate.py scripts/test_emberfall_menu_visual_browser.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/se632-private-native-receipt.json .github/workflows/ovh-se632-emberfall-town-select-intro-qa.yml scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_emberfall_main_menu_browser_se630.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
           git checkout --detach origin/main
           python - <<'PY'
           import hashlib,json,os,shutil
@@ -203,7 +204,7 @@ jobs:
           for name,meta in m['assets'].items():
               data=(source/'overlay'/name).read_bytes()
               assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
-          for name,key in [('scripts/patch_emberfall_town_select_intro.py','patch')]:
+          for name,key in [('scripts/patch_emberfall_town_select_intro.py','patch'),('scripts/patch_emberfall_fullscreen_select.py','layout')]:
               data=Path(name).read_bytes()
               assert m['emberfallTownSelectIntro'][key]=={'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
           assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
