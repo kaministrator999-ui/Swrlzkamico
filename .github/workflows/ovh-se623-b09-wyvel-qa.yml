@@ -1,0 +1,154 @@
+name: §E SE623 B09 and §wyvel QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_b09_candidate.py'
+      - 'scripts/patch_b09_native_shader.py'
+      - 'scripts/patch_b09_runtime.py'
+      - 'scripts/patch_wyvel_se623.py'
+      - 'scripts/test_lanternreach_b09.mjs'
+      - 'scripts/test_wyvel_se623_browser.cjs'
+      - '.github/workflows/ovh-se623-b09-wyvel-qa.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage verified SE623 exact overlay on main for separate manual OVH promotion; no remote deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se623-b09-wyvel-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build from exact staged SE622 and verify source safety plus prior capacity limits
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_b09_candidate.py --output "$RUNNER_TEMP/se623-candidate"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/se623-candidate"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se623-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se623-candidate"
+      - name: Install pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Fresh native original Starter Card and 34 MiB synthetic capacity proof
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se623-candidate" "$RUNNER_TEMP/se623-browser-qa" .deploy/engine-uv/payload/overlay
+      - name: Verify real native §wyvel portrait/landscape navigation, studio search and drag
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_wyvel_se623_browser.cjs "$RUNNER_TEMP/se623-candidate" "$RUNNER_TEMP/se623-wyvel-qa"
+          # Public workflow never retrieves any private Drive asset or private screenshot.
+      - name: Preserve public synthetic and original starter QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se623-browser-qa
+          path: ${{ runner.temp }}/se623-browser-qa/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve public native §wyvel QA
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: se623-wyvel-qa
+          path: ${{ runner.temp }}/se623-wyvel-qa/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Preserve exact five-file candidate overlay
+        uses: actions/upload-artifact@v4
+        with:
+          name: se623-review-candidate
+          path: ${{ runner.temp }}/se623-candidate/
+          retention-days: 14
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se623-browser-qa
+          path: se623-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se623-wyvel-qa
+          path: se623-wyvel-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se623-review-candidate
+          path: se623-candidate
+      - name: Stage exact verified SE623 overlay, without touching OVH or deployment markers
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/build_lanternreach_b09_candidate.py scripts/patch_b09_native_shader.py scripts/patch_b09_runtime.py scripts/patch_wyvel_se623.py scripts/test_lanternreach_b09.mjs scripts/test_wyvel_se623_browser.cjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs .github/workflows/ovh-se623-b09-wyvel-qa.yml
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se623-candidate')
+          dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text())
+          baseline=json.loads((dest/'manifest.json').read_text())
+          r=json.loads(Path('se623-browser-qa/receipt.json').read_text())
+          w=json.loads(Path('se623-wyvel-qa/receipt-after.json').read_text())
+          assert baseline['lanternreachGuardian']['revision']=='SE622' and not baseline.get('qaOnly') and 'lanternreachB09' not in baseline
+          assert baseline['browserReceipt']['realStarterCard'] and not baseline['browserReceipt']['errors']
+          assert m['qaOnly'] and m['lanternreachB09']['revision']=='SE623'
+          assert baseline['assets']==m['lanternreachB09']['baseline']
+          assert r['realStarterCard'] and r['errors']==[] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert w['realEntry'] and w['errors']==[] and w['mode']=='after' and w['drag']['positioned'] and 'Lab controls' in w['toolLabels'] and 'Play clip' in w['toolLabels']
+          fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
+          assert set(m['assets'])==fixed
+          assert set(p.relative_to(source/'overlay').as_posix() for p in (source/'overlay').rglob('*') if p.is_file())==fixed
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          assert m['requiredStarterAssets']==baseline['requiredStarterAssets']
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          m['lanternreachB09'].update(releaseMode='browser-tested-stage-only',wyvelQA={'realEntry':True,'errors':[],'drag':True},visualApproval=False)
+          m.pop('capturePlan',None)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE623 B09 and §wyvel for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE623_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed. Use separate OVH restricted runtime promotion only after review.'
