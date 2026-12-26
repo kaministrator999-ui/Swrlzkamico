@@ -1,0 +1,113 @@
+name: §E SE637 equipment roles and hero panels verification and stage only
+on:
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage exact verified SE637 on main for separate manual OVH promotion; do not deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se637-equipment-panels-stage-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact sealed SE636 and exact equipment/panels source
+        run: |
+          set -euo pipefail
+          python scripts/build_emberfall_equipment_panels_b14_review.py --output "$RUNNER_TEMP/combined-review"
+          node --check "$RUNNER_TEMP/combined-review/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_equipment_role_split_b14.cjs "$RUNNER_TEMP/combined-review/overlay"
+          node scripts/test_lanternreach_hero_panels.cjs
+          node scripts/test_lanternreach_roofs_refs_b14_compat.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_emberfall_stage_cohesion_se635.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/combined-review"
+      - name: Install pinned Chromium for actual public browser regressions
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Public visual, B14 menu fallback, real starter and chat
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_lanternreach_hero_panels_browser.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-visual-qa"
+          node scripts/test_emberfall_equipment_panels_b14_menu_browser.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-menu-qa"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-chat-qa"
+      - name: Require public actual browser receipts and truthful private native receipts
+        run: |
+          set -euo pipefail
+          python scripts/verify_and_stage_emberfall_equipment_panels_b14.py --candidate "$RUNNER_TEMP/combined-review" --baseline .deploy/engine-runtime/payload --qa-dir "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se637-equipment-panels-stage-evidence
+          path: |
+            ${{ runner.temp }}/combined-review/
+            ${{ runner.temp }}/se637-visual-qa/
+            ${{ runner.temp }}/se637-menu-qa/
+            ${{ runner.temp }}/se637-browser-qa/
+            ${{ runner.temp }}/se637-chat-qa/
+          if-no-files-found: error
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se637-equipment-panels-stage-evidence
+          path: se637-equipment-panels-stage-evidence
+      - name: Stage exact verified SE637 without production action
+        env:
+          SE637_STAGE_CONFIRMATION: ${{ inputs.prepare }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor 5800f112ba78779cb6fc21457fd7ca75eba68579 origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/build_emberfall_equipment_panels_b14_review.py scripts/patch_emberfall_equipment_role_split_b14.py scripts/test_emberfall_equipment_role_split_b14.cjs scripts/emberfall_equipment_panels_b14_pins_review.json scripts/lanternreach_hero_panels.js scripts/lanternreach_hero_panels.css scripts/patch_lanternreach_hero_panels.py scripts/test_lanternreach_hero_panels.cjs scripts/test_lanternreach_hero_panels_browser.cjs scripts/test_lanternreach_roofs_refs_b14_compat.cjs scripts/test_emberfall_equipment_panels_b14_menu_browser.cjs scripts/verify_and_stage_emberfall_equipment_panels_b14.py scripts/se637-private-combined-receipts.json .github/workflows/ovh-se637-equipment-panels-stage-only.yml scripts/test_emberfall_stage_cohesion_se635.cjs scripts/test_emberfall_preview_stream_se632.cjs scripts/test_emberfall_menu_visual_browser_se632.cjs scripts/test_lanternreach_landscape_hud.cjs scripts/lanternreach_landscape_hud.js scripts/test_lanternreach_play_camera.cjs scripts/lanternreach_play_camera.js scripts/test_lanternreach_skybox.cjs scripts/lanternreach_skybox.js scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git checkout --detach origin/main
+          python scripts/verify_and_stage_emberfall_equipment_panels_b14.py --candidate se637-equipment-panels-stage-evidence/combined-review --baseline .deploy/engine-runtime/payload --qa-dir se637-equipment-panels-stage-evidence --seal
+          git diff --quiet -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/assets
+          git add -f .deploy/engine-runtime/payload
+          git diff --cached --name-only | sort > /tmp/se637-staged-paths
+          cat > /tmp/se637-expected-paths <<'EOF'
+          .deploy/engine-runtime/payload/manifest.json
+          .deploy/engine-runtime/payload/overlay/index.html
+          .deploy/engine-runtime/payload/overlay/modeler.html
+          .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          EOF
+          diff -u /tmp/se637-expected-paths /tmp/se637-staged-paths
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage verified SE637 equipment roles and panels for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE637_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed; use separate existing manual pinned OVH promotion.'
