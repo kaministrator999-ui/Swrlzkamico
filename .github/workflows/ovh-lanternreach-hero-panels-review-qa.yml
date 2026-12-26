@@ -1,0 +1,107 @@
+name: §E Lanternreach hero bubble panel review QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/lanternreach_hero_panels.js'
+      - 'scripts/lanternreach_hero_panels.css'
+      - 'scripts/patch_lanternreach_hero_panels.py'
+      - 'scripts/build_lanternreach_hero_panels_candidate.py'
+      - 'scripts/test_lanternreach_hero_panels.cjs'
+      - 'scripts/test_lanternreach_hero_panels_browser.cjs'
+      - '.github/workflows/ovh-lanternreach-hero-panels-review-qa.yml'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: lanternreach-hero-panels-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact SE635 prerequisite, four panel state and native pin regressions
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_hero_panels_candidate.py --output "$RUNNER_TEMP/hero-panels-candidate"
+          node --check "$RUNNER_TEMP/hero-panels-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_hero_panels.cjs
+          node scripts/test_emberfall_stage_cohesion_se635.cjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/hero-panels-candidate"
+      - name: Install pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Existing game menu and visual regressions
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_lanternreach_hero_panels_browser.cjs "$RUNNER_TEMP/hero-panels-candidate"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/hero-panels-candidate" "$RUNNER_TEMP/hero-panels-visual-qa"
+          node scripts/test_emberfall_main_menu_browser_se630.cjs "$RUNNER_TEMP/hero-panels-candidate" "$RUNNER_TEMP/hero-panels-menu-qa"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/hero-panels-candidate" "$RUNNER_TEMP/hero-panels-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/hero-panels-candidate" "$RUNNER_TEMP/hero-panels-chat-qa"
+      - name: Require public browser receipts
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'hero-panels-candidate/manifest.json').read_text())
+          v=json.loads((d/'hero-panels-visual-qa/receipt.json').read_text())
+          menu=json.loads((d/'hero-panels-menu-qa/receipt.json').read_text())
+          r=json.loads((d/'hero-panels-browser-qa/receipt.json').read_text())
+          chat=json.loads((d/'hero-panels-chat-qa/receipt.json').read_text())
+          assert m['qaOnly'] and m['lanternreachHeroPanels']['revision']=='R01-review-only'
+          assert len(v)==2 and sorted(x['mobile'] for x in v)==[False,True]
+          assert all(not x['errors'] and not x['shaderErrors'] and x['noOrphanFrames'] and x['disconnectedFallback'] and x['profileCreationRetained'] and x['fullWorldCanvas'] and x['closed']['created']==x['closed']['disposed'] and not x['closed']['loop'] and not x['closed']['context'] for x in v)
+          assert all(y['stageAsset']['mode']=='fallback' and not y['stageAsset']['ready'] and not y['stageAsset']['loading'] and y['stageAsset']['requests']==0 for x in v for y in [x['main'],x['selection'],x['closed']])
+          assert len(menu)==2 and all(not x['errors'] and x['createdTwo'] and x['reloadSelection'] and x['disconnectedSafeFailure'] and x['priorEditorIntact'] and x['oldCards']==4 and x['corruptStoragePreserved'] for x in menu)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','index.html','swrlz-engine-v11.552.js']} for x in v+menu)
+          assert r['realStarterCard'] and not r['errors'] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024 and r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ['modeler.html','swrlz-engine-v11.552.js'])
+          assert len(chat)==2 and all(not x['errors'] and not x['failures'] and x['sourceHashes']=={'html':m['assets']['modeler.html']['sha256'],'js':m['assets']['swrlz-engine-v11.552.js']['sha256']} for x in chat)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-panels-visual-qa
+          path: ${{ runner.temp }}/hero-panels-visual-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-panels-menu-qa
+          path: ${{ runner.temp }}/hero-panels-menu-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-panels-browser-qa
+          path: ${{ runner.temp }}/hero-panels-browser-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-panels-chat-qa
+          path: ${{ runner.temp }}/hero-panels-chat-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hero-panels-review-candidate
+          path: ${{ runner.temp }}/hero-panels-candidate/
