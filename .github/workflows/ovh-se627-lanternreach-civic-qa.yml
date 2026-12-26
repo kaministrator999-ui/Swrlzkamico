@@ -1,0 +1,202 @@
+name: §E SE627 Lanternreach civic interaction QA and stage only
+on:
+  pull_request:
+    paths:
+      - 'scripts/patch_lanternreach_civic.py'
+      - 'scripts/build_lanternreach_civic_candidate.py'
+      - 'scripts/test_lanternreach_civic_refs.cjs'
+      - 'scripts/test_lanternreach_civic_browser.cjs'
+      - 'scripts/se627-private-civic-receipt.json'
+      - '.github/workflows/ovh-se627-lanternreach-civic-qa.yml'
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Stage verified SE627 exact overlay on main for separate manual OVH promotion; no remote deploy'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: se627-lanternreach-civic-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact SE626 prerequisite and all eleven saved reference variants
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_civic_candidate.py --output "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_lanternreach_civic_refs.cjs "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_lanternreach_roofs_refs.cjs "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_lanternreach_roster_refs.cjs "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/se627-candidate"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/se627-candidate"
+      - name: Install pinned Chromium QA
+        run: |
+          npm install --prefix "$RUNNER_TEMP/engine-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/engine-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real native roster entry and disconnect safety, no private assets
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_lanternreach_civic_browser.cjs "$RUNNER_TEMP/se627-candidate" "$RUNNER_TEMP/se627-roster-qa"
+          node scripts/test_lanternreach_roofs_browser.cjs "$RUNNER_TEMP/se627-candidate" "$RUNNER_TEMP/se627-solo-qa"
+      - name: Regression proof for original starter and §wyvel Chat
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/engine-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/se627-candidate" "$RUNNER_TEMP/se627-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/se627-candidate" "$RUNNER_TEMP/se627-chat-qa"
+      - name: Require separately completed exact-owner byte test
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          m=json.loads((d/'se627-candidate/manifest.json').read_text())
+          p=json.loads(Path('scripts/se627-private-civic-receipt.json').read_text())
+          r=json.loads((d/'se627-roster-qa/receipt.json').read_text())
+          solo=json.loads((d/'se627-solo-qa/receipt.json').read_text())
+          assert p['passed'] and p['assets']==m['assets'] and not p['pageErrors'] and not p['shaderErrors']
+          assert set(p['heroes'])=={'nyx','aeloria'}
+          assert all(x['actorCount']==3 and x['resident'] and x['reopened'] and x['near'] and x['dialogue'] and x['dismissed'] and x['walkedAway'] and x['spawn']==[0,0,150] and x['textureFailures']==0 for x in p['heroes'].values())
+          assert p['heroes']['nyx']['schema']=='swyrl-lanternreach-assets-v10' and p['heroes']['aeloria']['schema']=='swyrl-lanternreach-assets-v9'
+          assert p['heroes']['nyx']['variant']=='nyx-b11-civic' and p['heroes']['aeloria']['variant']=='aeloria-b09-civic'
+          assert p['pin']==m['lanternreachCivic']['pin'] and all(x['detailMaps']==2 and x['collisionParts']==119 and x['collisionCells']==860 for x in p['heroes'].values())
+          assert len(r)==2 and all(x['disconnectedSafeFailure'] and not x['errors'] and x['oldCards']==4 and x['defaultB11'] for x in r) and sorted(x['mapRevision'] for x in r)==['B09','B11'] and all(x['civicOptIn'] for x in r)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','swrlz-engine-v11.552.js']} for x in r)
+          assert len(solo)==2 and all(x['disconnectedSafeFailure'] and not x['errors'] and x['oldCards']==4 and x['defaultB11'] for x in solo)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','swrlz-engine-v11.552.js']} for x in solo)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se627-roster-qa
+          path: ${{ runner.temp }}/se627-roster-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se627-solo-qa
+          path: ${{ runner.temp }}/se627-solo-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se627-browser-qa
+          path: ${{ runner.temp }}/se627-browser-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: se627-chat-qa
+          path: ${{ runner.temp }}/se627-chat-qa/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: se627-review-candidate
+          path: ${{ runner.temp }}/se627-candidate/
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: se627-roster-qa
+          path: se627-roster-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se627-solo-qa
+          path: se627-solo-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se627-browser-qa
+          path: se627-browser-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se627-chat-qa
+          path: se627-chat-qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: se627-review-candidate
+          path: se627-candidate
+      - name: Stage exact verified SE627 civic interaction without deployment
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- .deploy/engine-runtime/payload .deploy/engine-uv/payload scripts/patch_lanternreach_civic.py scripts/build_lanternreach_civic_candidate.py scripts/test_lanternreach_civic_refs.cjs scripts/test_lanternreach_roofs_refs.cjs scripts/test_lanternreach_roofs_browser.cjs scripts/test_lanternreach_civic_browser.cjs scripts/se627-private-civic-receipt.json .github/workflows/ovh-se627-lanternreach-civic-qa.yml scripts/test_lanternreach_roster_refs.cjs scripts/test_aeloria_movement_refs.cjs scripts/test_lanternreach_b09.mjs scripts/test_lanternreach_guardian.cjs scripts/test_animation_capacity_se621.cjs scripts/test_animation_capacity_browser_se621.cjs scripts/test_wyvel_chat_se624_browser.cjs
+          git checkout --detach origin/main
+          python - <<'PY'
+          import hashlib,json,os,shutil
+          from pathlib import Path
+          source=Path('se627-candidate')
+          dest=Path('.deploy/engine-runtime/payload')
+          m=json.loads((source/'manifest.json').read_text())
+          baseline=json.loads((dest/'manifest.json').read_text())
+          r=json.loads(Path('se627-browser-qa/receipt.json').read_text())
+          chat=json.loads(Path('se627-chat-qa/receipt.json').read_text())
+          roster=json.loads(Path('se627-roster-qa/receipt.json').read_text())
+          solo=json.loads(Path('se627-solo-qa/receipt.json').read_text())
+          private=json.loads(Path('scripts/se627-private-civic-receipt.json').read_text())
+          assert baseline['lanternreachRoofs']['revision']=='SE626' and not baseline.get('qaOnly') and 'lanternreachCivic' not in baseline
+          assert baseline['browserReceipt']['realStarterCard'] and not baseline['browserReceipt']['errors']
+          assert m['qaOnly'] and m['lanternreachCivic']['revision']=='SE627'
+          assert baseline['assets']==m['lanternreachCivic']['baseline']
+          assert r['realStarterCard'] and r['errors']==[] and r['clips']==128 and r['keys']==1024 and r['reads']==1 and r['metadata']>=2 and r['bytes']>32*1024*1024
+          assert r['hash']==m['requiredStarterAssets']['scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json']['sha256']
+          assert all(r['served'][k]==m['assets'][k]['sha256'] for k in ('modeler.html','swrlz-engine-v11.552.js'))
+          assert len(chat)==2 and all(not x['errors'] and not x['failures'] for x in chat)
+          assert all(x['sourceHashes']=={'html':m['assets']['modeler.html']['sha256'],'js':m['assets']['swrlz-engine-v11.552.js']['sha256']} for x in chat)
+          assert len(roster)==2 and all(x['disconnectedSafeFailure'] and not x['errors'] and x['oldCards']==4 and x['defaultB11'] for x in roster) and sorted(x['mapRevision'] for x in roster)==['B09','B11'] and all(x['civicOptIn'] for x in roster)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','swrlz-engine-v11.552.js']} for x in roster)
+          assert len(solo)==2 and all(x['disconnectedSafeFailure'] and not x['errors'] and x['oldCards']==4 and x['defaultB11'] for x in solo)
+          assert all(x['hashes']=={k:m['assets'][k]['sha256'] for k in ['modeler.html','swrlz-engine-v11.552.js']} for x in solo)
+          assert private['passed'] and private['assets']==m['assets'] and not private['pageErrors'] and not private['shaderErrors']
+          assert set(private['heroes'])=={'nyx','aeloria'} and all(x['actorCount']==3 and x['resident'] and x['reopened'] and x['dialogue'] and x['dismissed'] and x['walkedAway'] and x['collisionParts']==119 and x['collisionCells']==860 for x in private['heroes'].values())
+          assert private['pin']==m['lanternreachCivic']['pin'] and private['heroes']['nyx']['schema']=='swyrl-lanternreach-assets-v10' and private['heroes']['aeloria']['schema']=='swyrl-lanternreach-assets-v9'
+          fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
+          assert set(m['assets'])==fixed and set(p.relative_to(source/'overlay').as_posix() for p in (source/'overlay').rglob('*') if p.is_file())==fixed
+          for name,meta in m['assets'].items():
+              data=(source/'overlay'/name).read_bytes()
+              assert len(data)==meta['bytes'] and hashlib.sha256(data).hexdigest()==meta['sha256'],name
+          assert (source/'overlay/index.html').read_bytes()==(source/'overlay/modeler.html').read_bytes()
+          assert m['requiredStarterAssets']==baseline['requiredStarterAssets']
+          shutil.copytree(source,dest,dirs_exist_ok=True)
+          m['qaOnly']=False
+          m['sourceCommit']=os.environ['GITHUB_SHA']
+          m['browserRun']=int(os.environ['GITHUB_RUN_ID'])
+          m['browserReceipt']={'realStarterCard':True,'errors':[],'hash':r['hash'],'profiles':{'mobile':r}}
+          m['lanternreachCivic'].update(releaseMode='browser-tested-stage-only',privateNativeQA=private,publicRosterQA=roster,publicSoloQA=solo,visualApproval=False)
+          m.pop('capturePlan',None)
+          (dest/'manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          assert (dest/'manifest.json').stat().st_size<=256*1024
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f .deploy/engine-runtime/payload
+          git commit -m 'Stage verified SE627 Lanternreach civic interaction for manual OVH promotion [skip ci]'
+          git push origin HEAD:main
+          echo "SE627_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'No production operation performed.'
