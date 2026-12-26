@@ -48,5 +48,9 @@
   "heldRuntime": {
     "js": "5624ef6f29affbe09abd26c4a172a18407c9d8dae4fa6cc554fad200a2e5d522",
     "html": "8b99ab783a63ce3e43ee43e3a14cf38d540d9e2af61942904b3da78b38cc44a2"
+  },
+  "expectedRuntime": {
+    "js": "539cfac04a52dd4e7c10519054effbe90c6316b5bb95524d818eb7835e4374ec",
+    "html": "6f20ada05e491e0afb1efbd2a97d3b2e532b09b0b2306a3e41e92fcc98bd025b"
   }
 }
