@@ -3,25 +3,25 @@
   "target": "/var/www/swrlz-engine",
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
-    "index.html": {
-      "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
-      "bytes": 867411
-    },
     "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
       "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
       "bytes": 10091
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "a3ae5bec48b544ab1b7544ce5ebe051676262d51f7b5490ba0f7bf71e2ca7208",
+      "bytes": 10731076
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
     },
-    "swrlz-engine-v11.552.js": {
-      "sha256": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034",
-      "bytes": 10727178
+    "index.html": {
+      "sha256": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+      "bytes": 868733
     },
     "modeler.html": {
-      "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
-      "bytes": 867411
+      "sha256": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+      "bytes": 868733
     }
   },
   "requiredStarterAssets": {
@@ -55,11 +55,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8039 s / 2.00 s",
+        "playbackTime": "0.8445 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
-          "swrlz-engine-v11.552.js": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034"
+          "modeler.html": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+          "swrlz-engine-v11.552.js": "a3ae5bec48b544ab1b7544ce5ebe051676262d51f7b5490ba0f7bf71e2ca7208"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -67,8 +67,8 @@
       }
     }
   },
-  "sourceCommit": "3de64cffccd86f58b06340aacdeba7c7a2316ead",
-  "browserRun": 51921956678,
+  "sourceCommit": "925981b652e9e21f6c502c4d09925eda4d7fe61e",
+  "browserRun": 51925331644,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -84,11 +84,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8632 s / 2.00 s",
+        "playbackTime": "0.8039 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "f32da2c6a75e95ed3de8ad337cf6d6080323b85d23d7d19ab783cf3dfce8e4bf",
-          "swrlz-engine-v11.552.js": "ad940d9c9e3b233545f60aac70388d24cb8162dfa34cc71c6485eca9f80e4f90"
+          "modeler.html": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+          "swrlz-engine-v11.552.js": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -303,6 +303,158 @@
       "realEntry": true,
       "errors": [],
       "drag": true
+    }
+  },
+  "aeloriaMovement": {
+    "revision": "SE624",
+    "requires": "SE623 exact previously staged overlay",
+    "pin": {
+      "name": "Aeloria-Emberdrake-R34-Locomotion.swyrl.json",
+      "size": 30886843,
+      "sha256": "33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026",
+      "bones": 37,
+      "triangles": 374664,
+      "clips": 6
+    },
+    "baseline": {
+      "index.html": {
+        "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+        "bytes": 867411
+      },
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "30eb7b5b1e078c5da1ffa306dd6a51703925b77cddae89e6923db18a3f6c2034",
+        "bytes": 10727178
+      },
+      "modeler.html": {
+        "sha256": "96685e075e3b30979541ec3f1d4de93eb68b658615e1eb23355fb5effc95d26f",
+        "bytes": 867411
+      }
+    },
+    "candidate": {
+      "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+        "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+        "bytes": 10091
+      },
+      "swrlz-engine-v11.552.js": {
+        "sha256": "a3ae5bec48b544ab1b7544ce5ebe051676262d51f7b5490ba0f7bf71e2ca7208",
+        "bytes": 10731076
+      },
+      "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+        "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+        "bytes": 7710
+      },
+      "index.html": {
+        "sha256": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+        "bytes": 868733
+      },
+      "modeler.html": {
+        "sha256": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+        "bytes": 868733
+      }
+    },
+    "scope": "additive movement-only Aeloria R34 preview option; B09 existing starters unchanged",
+    "walkSpeed": 0.7172131147540984,
+    "runSpeed": 1.757105943152455,
+    "visualApproval": false,
+    "wyvelChatClearance": true,
+    "releaseMode": "browser-tested-stage-only",
+    "wyvelQA": {
+      "realEntry": true,
+      "errors": [],
+      "drag": true,
+      "chatClearance": true
+    },
+    "privateNativeQA": {
+      "passed": true,
+      "scope": "Local native Chromium exact owner-authorized fixture bytes; synthetic OAuth and metadata transport; no production contact. No private identifiers or raw assets in this receipt.",
+      "assets": {
+        "modeler.html": {
+          "sha256": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+          "bytes": 868733
+        },
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        },
+        "swrlz-engine-v11.552.js": {
+          "sha256": "a3ae5bec48b544ab1b7544ce5ebe051676262d51f7b5490ba0f7bf71e2ca7208",
+          "bytes": 10731076
+        },
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        },
+        "index.html": {
+          "sha256": "20a176f51e629b264cb8a7c69776ded5213bda22c578c3e33f0690f0f991d594",
+          "bytes": 868733
+        }
+      },
+      "pageErrors": [],
+      "shaderErrors": [],
+      "movement": {
+        "walk": 0.7172131147541753,
+        "run": 1.7571059431525327,
+        "transitionPhase": 0.11897321428571764,
+        "blendRemaining": 0,
+        "stopped": 0,
+        "clipNames": [
+          "idle_regal_main",
+          "walk_regal_staff",
+          "run_regal_staff",
+          "idle_regal_main"
+        ]
+      },
+      "cameraFollow": true,
+      "cameraDisplacementError": 0.0,
+      "reopened": true,
+      "spawn": [
+        0,
+        0,
+        150
+      ],
+      "savedSchema": "swyrl-lanternreach-assets-v4",
+      "actorCount": 2,
+      "guardian": null,
+      "collision": {
+        "parts": 119,
+        "cells": 860
+      },
+      "textureReport": {
+        "hero": {
+          "loaded": 1,
+          "failed": 0,
+          "cap": 1024,
+          "estimatedBytes": 6993920,
+          "groupBudget": 10485760,
+          "selectiveGroups": 0,
+          "detailMaps": 0
+        },
+        "town": {
+          "loaded": 101,
+          "failed": 0,
+          "cap": 256,
+          "estimatedBytes": 98457600,
+          "groupBudget": 98959360,
+          "selectiveGroups": 4,
+          "detailMaps": 2
+        },
+        "guardian": null
+      },
+      "nativeFixtureReads": 6,
+      "sourcePins": {
+        "R34": "33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026",
+        "B09": "0afb866f80c3e328f620472be0632f9d77799e23a64119ca49eb100de853dd95",
+        "collision": "990148b5a6d7fa4032b708196886f6264bf55028c890e3036ca26da9e4f25715"
+      },
+      "limitations": "Physical Android/VR and full garment intersection certification pending. Generic preexisting play HUD shows disabled combat buttons; no combat behavior in this variant. Not permanent character selection."
     }
   }
 }
