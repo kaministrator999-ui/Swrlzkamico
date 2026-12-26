@@ -21,7 +21,7 @@ def validated_aeloria_pin(p):
  return p
 def validated_nyx_pin(p):
  if not isinstance(p,dict) or set(p)!={'name','size','sha256','bones','triangles','clips','revision'}:raise ValueError('Exact reviewed Nyx level-one pin required.')
- if not re.fullmatch(r'Nyxen-[A-Za-z0-9_.-]+\.swyrl\.json',p['name']) or 'Starter' not in p['name'] or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or not re.fullmatch(r'nyx-starter-r[0-9]+(?:-r[0-9]+)?',p['revision']):raise ValueError('Invalid verified Nyx starter identity.')
+ if not re.fullmatch(r'Nyxen-[A-Za-z0-9_.-]+(?:\.swyrl)?\.json',p['name']) or 'Starter' not in p['name'] or not re.fullmatch('[a-f0-9]{64}',p['sha256']) or p['sha256'] in {'0'*64,'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'} or not re.fullmatch(r'nyx-starter-r[0-9]+(?:-r[0-9]+)?',p['revision']):raise ValueError('Invalid verified Nyx starter identity.')
  if p['bones']!=48 or p['clips']!=24 or not 0<p['triangles']<176275 or not 0<p['size']<=200*1024*1024:raise ValueError('Nyx starter must preserve the approved rig/clip contract and distinct reduced geometry.')
  return p
 def validated_nyx_showcase_pin(p):
