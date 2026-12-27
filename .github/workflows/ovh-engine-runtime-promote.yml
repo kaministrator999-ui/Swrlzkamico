@@ -50,7 +50,11 @@ jobs:
           r09=$(python3 -c 'import json,sys; print("yes" if "vrInventoryR09" in json.load(open(sys.argv[1])) else "no")' "$manifest")
           deployed=no
           verify_r09() {
-            python3 scripts/verify_lanternreach_r09_promotion.py --manifest "$manifest" --phase "$1" --log "$2"
+            if python3 -c 'import json,sys; sys.exit(0 if "lanternreachCumulativeR10R03Context" in json.load(open(sys.argv[1])) else 1)' "$manifest"; then
+              python3 scripts/verify_stage_lanternreach_cumulative.py --manifest "$manifest" --phase "$1" --log "$2"
+            else
+              python3 scripts/verify_lanternreach_r09_promotion.py --manifest "$manifest" --phase "$1" --log "$2"
+            fi
           }
           rollback_r09_on_failure() {
             if test "$r09" = yes && test "$deployed" = yes; then

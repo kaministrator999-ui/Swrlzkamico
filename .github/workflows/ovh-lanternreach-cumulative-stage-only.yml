@@ -1,0 +1,123 @@
+name: Lanternreach cumulative exact eight-asset stage only
+on:
+  workflow_dispatch:
+    inputs:
+      prepare:
+        description: 'Seal exact verified Cumulative on main for separate manual OVH promotion (never deploy here)'
+        type: boolean
+        required: true
+        default: false
+permissions: {}
+concurrency:
+  group: lanternreach-cumulative-stage-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exact Cumulative review build and restricted publisher transaction tests
+        run: |
+          set -euo pipefail
+          python3 scripts/build_lanternreach_cumulative_review.py --output "$RUNNER_TEMP/cumulative-candidate"
+          cmp "$RUNNER_TEMP/cumulative-candidate/manifest.json" scripts/lanternreach-cumulative-review-manifest.json
+          python3 -c 'import json,sys; p=sys.argv[1]; m=json.load(open(p)); m["requiredStarterAssets"]=json.load(open(".deploy/engine-runtime/payload/manifest.json"))["requiredStarterAssets"]; open(p,"w").write(json.dumps(m,indent=2)+"\n")' "$RUNNER_TEMP/cumulative-candidate/manifest.json"
+          node --check "$RUNNER_TEMP/cumulative-candidate/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_vr_skill_r08.cjs "$RUNNER_TEMP/cumulative-candidate/overlay/assets/models/webxr-touch-v3"
+          node scripts/test_lanternreach_vr_inventory_r09.cjs "$RUNNER_TEMP/cumulative-candidate/overlay"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/cumulative-candidate/overlay"
+          bash -n scripts/ovh_engine_install_runtime_r09_gate.sh
+          sudo python3 scripts/test_ovh_engine_runtime_publisher.py
+          sudo python3 scripts/test_ovh_engine_runtime_publisher_r09.py
+      - name: Fresh public Chromium starter and responsive menu regression
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/cumulative-browser" --no-audit --no-fund playwright@1.62.1
+          "$RUNNER_TEMP/cumulative-browser/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/cumulative-browser/node_modules"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/cumulative-candidate" "$RUNNER_TEMP/cumulative-public-starter" .deploy/engine-uv/payload/overlay
+          node scripts/test_lanternreach_cumulative_menu_browser.cjs "$RUNNER_TEMP/cumulative-candidate" "$RUNNER_TEMP/cumulative-public-menu"
+          python3 scripts/verify_stage_lanternreach_cumulative.py --candidate "$RUNNER_TEMP/cumulative-candidate" --baseline .deploy/engine-runtime/payload --public "$RUNNER_TEMP/cumulative-public-starter/receipt.json" --menu "$RUNNER_TEMP/cumulative-public-menu/receipt.json"
+          git diff --exit-code -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lanternreach-cumulative-stage-evidence
+          path: |
+            ${{ runner.temp }}/cumulative-candidate/
+            ${{ runner.temp }}/cumulative-public-starter/
+            ${{ runner.temp }}/cumulative-public-menu/
+          if-no-files-found: error
+  prepare:
+    needs: qa
+    if: github.event_name == 'workflow_dispatch' && inputs.prepare && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    concurrency:
+      group: ovh-engine-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: lanternreach-cumulative-stage-evidence
+          path: cumulative-stage-evidence
+      - name: Read actual installed root publisher capability and prior live asset hashes
+        env:
+          HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
+          LOGIN: ${{ secrets.SWRLZ_SERVER_USER }}
+          SSH_KEY: ${{ secrets.SWRLZ_SERVER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SWRLZ_SERVER_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$HOST" && test "$LOGIN" = swrlz-deploy && test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          umask 077
+          d=$(mktemp -d)
+          trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$d/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$d/known_hosts"
+          unset SSH_KEY KNOWN_HOSTS
+          ssh -F /dev/null -T -i "$d/key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o HostKeyAlgorithms=ssh-ed25519 -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" swrlz-engine-check | tee "$RUNNER_TEMP/cumulative-live-preflight.txt"
+          grep -Fxq SWRLZ_ENGINE_GATE_OK "$RUNNER_TEMP/cumulative-live-preflight.txt"
+          grep -Fxq SWRLZ_ENGINE_RUNTIME_GATE_EIGHT_ASSETS_V1 "$RUNNER_TEMP/cumulative-live-preflight.txt"
+      - name: Seal verified exact eight-file Cumulative on main only
+        env:
+          CUMULATIVE_STAGE_CONFIRMATION: ${{ inputs.prepare }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor 901959472dd48d561062dac7f5117db59a7e7de8 origin/main
+          git merge-base --is-ancestor c7d5ef1ed82ebf5aa05bc3792a1747c8d1290777 origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git diff --quiet "$GITHUB_SHA" origin/main -- scripts .github/workflows .deploy/engine-runtime/payload .deploy/engine-uv/payload projects/swrlz-forge-moba/assets/models/webxr-touch-v3
+          git checkout --detach origin/main
+          python3 scripts/verify_stage_lanternreach_cumulative.py --candidate cumulative-stage-evidence/cumulative-candidate --baseline .deploy/engine-runtime/payload --public cumulative-stage-evidence/cumulative-public-starter/receipt.json --menu cumulative-stage-evidence/cumulative-public-menu/receipt.json --live "$RUNNER_TEMP/cumulative-live-preflight.txt" --seal
+          git diff --quiet -- .deploy/engine-uv/payload .deploy/engine-runtime/payload/overlay/assets/uv-unwrapper
+          git add -f .deploy/engine-runtime/payload
+          git diff --cached --name-only | sort > /tmp/cumulative-staged-paths
+          cat > /tmp/cumulative-expected-paths <<'EOF'
+          .deploy/engine-runtime/payload/manifest.json
+          .deploy/engine-runtime/payload/overlay/index.html
+          .deploy/engine-runtime/payload/overlay/modeler.html
+          .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+          EOF
+          diff -u /tmp/cumulative-expected-paths /tmp/cumulative-staged-paths
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage exact verified Lanternreach Cumulative eight runtime assets (no deploy) [skip ci]'
+          git push origin HEAD:main
+          echo "CUMULATIVE_STAGE_ONLY_READY $(git rev-parse HEAD)"
+          echo 'Separate manual OVH runtime promotion required; no live change performed.'
