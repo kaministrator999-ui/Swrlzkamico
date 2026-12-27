@@ -1,0 +1,43 @@
+name: Lanternreach B17 civic source review
+on:
+  pull_request:
+    branches: [main, review/lanternreach-gothic-scenery-r03]
+    paths:
+      - 'scripts/*b17*civic*'
+      - 'scripts/b17-pins.json'
+      - 'scripts/patch_gate_cutaway_r04.py'
+      - 'scripts/patch_metric_surface_r04.py'
+      - '.github/workflows/lanternreach-b17-civic-source-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            .deploy/engine-runtime/payload/overlay
+      - name: Build isolated exact B17 review
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_town_texture_review.py --output "$RUNNER_TEMP/sharp-b14"
+          python scripts/build_lanternreach_gothic_review.py --base "$RUNNER_TEMP/sharp-b14/overlay" --output "$RUNNER_TEMP/gothic-r03"
+          python scripts/build_b17_civic_review.py "$RUNNER_TEMP/gothic-r03/overlay" "$RUNNER_TEMP/b17-overlay"
+          node --check "$RUNNER_TEMP/b17-overlay/swrlz-engine-v11.552.js"
+          node --check scripts/qa_b17_civic_browser.cjs
+          node --check scripts/qa_b17_civic_save_reopen.cjs
+          node scripts/test_b17_civic_refs.cjs "$RUNNER_TEMP/gothic-r03/overlay" "$RUNNER_TEMP/b17-overlay"
+          python - <<'PY2'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'b17-manifest.json'
+          m=json.loads(p.read_text())
+          assert m['qaOnly'] and not m['deploymentApproved']
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='7958e4a0652573fab25a7e0830536d11fad6a70049d2dfd22633137f12a982ce'
+          assert m['assets']['index.html']['sha256']=='43b0262045473172a7db0d461ce4883c0839218d5575fc43ade3a842a460a318'
+          print('PASS held B17 source; no stage or deploy')
+          PY2
