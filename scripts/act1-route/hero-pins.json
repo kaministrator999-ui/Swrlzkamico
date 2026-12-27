@@ -1,18 +1,18 @@
 {
   "act1-starter-nyx": {
-    "name": "Nyx-Rebound-Crescent-R01.json",
-    "size": 27785055,
-    "sha256": "1cd3f0671787e969aaadd93da33dbb58d492604f251869f4e21baad7de49f1e6",
+    "name": "Nyx-Gloam-Requiem-R01.json",
+    "size": 27904425,
+    "sha256": "a00f32b5a27558970fa9b26983bf082f1070da5fef3f477a5f0d745ba4047f28",
     "bones": 48,
     "triangles": 143080,
-    "clips": 31
+    "clips": 32
   },
   "act1-starter-aeloria": {
-    "name": "Aeloria-Emberforged-Offhand-R01.model.json",
-    "size": 29680519,
-    "sha256": "bd7861764546d0cca65a179d84c08f6fc30d99dceb0d3216a5ad9e575c301ab3",
+    "name": "Aeloria-Drakeheart-Verdict-R01.model.json",
+    "size": 29774586,
+    "sha256": "8cd1300b5e616a2defbcbabb3de13241e8826029f803976763cd8bc221cb953a",
     "bones": 37,
     "triangles": 176823,
-    "clips": 16
+    "clips": 17
   }
 }

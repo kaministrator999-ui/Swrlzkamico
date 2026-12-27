@@ -33,4 +33,5 @@ jobs:
           node scripts/act1-route/test_combo_evolution.cjs
           node scripts/act1-route/test_offhand_progression.cjs
           node scripts/act1-route/test_offhand_runtime.cjs
+          node scripts/act1-route/test_three_phase_skills.cjs
           echo 'Source review only. No owner media, stage or deployment.'

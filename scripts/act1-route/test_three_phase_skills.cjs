@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'act1_class_skills.js'),'utf8'),defs=JSON.parse(source.match(/const EF_ACT1_CLASS_SKILLS=Object\.freeze\((.*)\);/)[1]);
+const a=source.indexOf('const EF_ACT1_SEQUENCE_TIMES'),b=source.indexOf('/* Emberforged Edge:',a);
+class V{constructor(x=0,y=0,z=0){Object.assign(this,{x,y,z})}clone(){return new V(this.x,this.y,this.z)}sub(v){this.x-=v.x;this.y-=v.y;this.z-=v.z;return this}setY(y){this.y=y;return this}lengthSq(){return this.x*this.x+this.y*this.y+this.z*this.z}normalize(){const l=Math.sqrt(this.lengthSq());if(l){this.x/=l;this.y/=l;this.z/=l;}return this}dot(v){return this.x*v.x+this.y*v.y+this.z*v.z}applyAxisAngle(_,t){const x=this.x,z=this.z;this.x=x*Math.cos(t)+z*Math.sin(t);this.z=-x*Math.sin(t)+z*Math.cos(t);return this}add(v){this.x+=v.x;this.y+=v.y;this.z+=v.z;return this}}
+const hits=[],fx=[],T={Vector3:V};let blocked=false;
+const ctx={THREE:T,Math,efAct1Sight:()=>!blocked,efAct1NearbyHostiles:(s,p,r)=>s.monsters.filter(e=>e.alive&&Math.hypot(e.actor.position.x-p.x,e.actor.position.z-p.z)<=r&&!blocked),efAct1MobTarget:(s,r,p)=>!blocked&&p?.alive?p:null,efAct1SkillStrike:(s,e,k,id,dmg)=>{hits.push({mob:e.id,id,dmg});e.hp-=dmg;e.alive=e.hp>0;return true},efAct1CombatImpact:()=>{},efAct1StaffTip:()=>new V(0,1,0)};
+vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);
+ctx.efAct1SequenceArc=(s,p,d,k,r,theta,ph)=>fx.push({ph,r,theta});ctx.efAct1SequenceSeal=(s,p,k,r,ph)=>fx.push({ph,r});ctx.efAct1SequenceThread=(s,o,t,k)=>fx.push({single:true});
+const mob=(id,x,z,hp=50)=>({id,hp,alive:true,actor:{position:new V(x,0,z)}});
+const state=(monsters)=>({time:0,dead:false,act1:{},hero:{position:new V()},lanternreach:{zone:{safe:false},zoneId:'sable',hero:{root:{getObjectByName:()=>null}}},monsters});
+const cast=(id)=>({skill:defs[id],id:id+':1',dir:new V(0,0,1),targetId:'main',zone:'sable',start:0});
+let s=state([mob('main',0,1),mob('neighbor',.5,1.1),mob('outside',0,2.6),mob('behind',0,-.7)]),c=cast('gloam-requiem');
+assert(ctx.efAct1SequenceRelease(s,c,0));s.time=.57;ctx.efAct1SequenceAdvance(s,c);s.time=.96;ctx.efAct1SequenceAdvance(s,c);ctx.efAct1SequenceAdvance(s,c);
+assert.deepEqual(hits.map(x=>x.mob),['main','neighbor','main','neighbor','main']);assert(hits.every(x=>x.id===c.id));assert.equal(hits.at(-1).dmg,9);assert.equal(fx.filter(x=>x.single).length,1);
+hits.length=0;fx.length=0;s=state([mob('main',0,2),mob('neighbor',.6,2.1),mob('outside',3,2),mob('behind',0,-2)]);c=cast('drakeheart-verdict');
+assert(ctx.efAct1SequenceRelease(s,c,0));s.time=.69;ctx.efAct1SequenceAdvance(s,c);s.time=1.12;ctx.efAct1SequenceAdvance(s,c);
+assert.deepEqual(hits.map(x=>x.mob),['main','main','neighbor','main']);assert(hits.every(x=>x.id===c.id));assert.equal(hits.at(-1).dmg,10);
+hits.length=0;s=state([mob('main',0,1)]);c=cast('drakeheart-verdict');blocked=true;assert(!ctx.efAct1SequenceRelease(s,c,0));s.time=1.12;ctx.efAct1SequenceAdvance(s,c);assert(!hits.length);blocked=false;
+s=state([mob('main',0,1)]);c=cast('gloam-requiem');assert(ctx.efAct1SequenceRelease(s,c,0));s.lanternreach.zoneId='alder';s.time=1.2;ctx.efAct1SequenceAdvance(s,c);assert.equal(hits.length,1);
+const {makeAct1Progression:make,assertProgressionMonotonic:mono}=require('./act1-progression.cjs'),load=n=>JSON.parse(fs.readFileSync(path.join(__dirname,'Act-I-Learning-Manifest-R0'+n+'.json'))),m=load(5),zone='sable-hollow',monster='sable-hollow-g01-m01';
+for(const hero of ['nyx','aeloria']){const id=hero==='nyx'?'gloam-requiem':'drakeheart-verdict',ct={trusted:true,hero,zone,level:1};for(let rev=1;rev<=4;rev++){let x=make(load(rev),null,{hero,zone,level:1});assert(x.apply({type:'defeat',mobId:monster},ct).ok);const old=x.snapshot();let y=make(m,old,{hero,zone,level:1,defeated:[monster]});assert.equal(y.catalog().length,8);for(const key of Object.keys(old.abilities))assert.deepEqual(old.abilities[key],y.snapshot().abilities[key]);assert(mono(m,old,y.snapshot()));assert.equal(y.skill(id).rank,1);}
+const x=make(m,null,{hero,zone,level:1});assert(x.apply({type:'defeat',mobId:monster},ct).ok);let castId=x.nextCastId(id);assert(x.apply({type:'skill-cast',skillId:id,castId},ct).changed);for(let i=0;i<3;i++){const res=x.apply({type:'skill-hit',skillId:id,castId,mobId:monster},ct);assert.equal(res.changed,i===0);}assert.equal(x.skill(id).masteryXP,1);}
+console.log('PASS AoE-AoE-single and single-AoE-single, exact phase and target boundaries, LOS/zone guard, replay dedupe, old checkpoint migration and one mastery per cast.');
