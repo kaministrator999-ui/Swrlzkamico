@@ -1,0 +1,18 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const runtime=fs.readFileSync(path.join(process.argv[2],'swrlz-engine-v11.552.js'),'utf8');
+const start=runtime.indexOf('// Lanternreach VR spatial R09.'),end=runtime.indexOf('function ef194MoveCamera(immediate=false){',start);
+assert(start>=0&&end>start);
+const src=runtime.slice(start,end),p=src.indexOf('const ef639PanelSize=q=>');
+assert(p>0);
+const ctx=vm.createContext({});
+vm.runInContext(src.slice(0,p)+'\nthis.layout={EF639_VR_MENU_SCALE,EF639_INVENTORY,EF639_CANVAS};',ctx);
+const {EF639_VR_MENU_SCALE:s,EF639_INVENTORY:i,EF639_CANVAS:k}=ctx.layout;
+assert.equal(s.panel,1.18);assert.equal(s.bubble,1.14);assert.equal(s.hint,1.14);
+assert.equal(i.w,1440);assert.equal(i.h,1200);assert.equal(k.w,1024);assert.equal(k.h,960);
+assert(Math.abs(i.width/3.2-1.18)<1e-10&&Math.abs(i.height/2.6666666667-1.18)<1e-10);
+assert(Math.abs(k.width/2.75-1.18)<1e-10&&Math.abs(k.height/2.578125-1.18)<1e-10);
+assert(s.gap>0&&s.gap<.25);
+assert(src.includes('ef639PanelSize(q).width/2+EF639_VR_MENU_SCALE.gap'));
+assert(src.includes('menuScale:{...EF639_VR_MENU_SCALE}'));
+console.log('PASS enlarged panel width/height with native canvas coordinates, positive center separation and diagnostic scale');
