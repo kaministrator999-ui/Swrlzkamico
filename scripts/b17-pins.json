@@ -1,0 +1,184 @@
+{
+  "name": "Act-I-Lanternreach-B17-Embermarket-Civic-Roster-R01.zip",
+  "size": 41330356,
+  "sha256": "9241b924301b1434efa3f53f4be422a028af81bf91d98c5cbed4844e2ea8a646",
+  "mapSize": 113413060,
+  "mapSha256": "ec0f4676283d7037f3964b66dc48aa1fb1a9063008d7b81e98504bea2c080e73",
+  "member": "Act-I-Lanternreach-B17-Embermarket-Civic-Roster-R01.json",
+  "npcRoster": {
+    "Bram": {
+      "name": "Bram-Vaultwarden-R24.model.json",
+      "size": 14735507,
+      "sha256": "98afe9a98acd0230521d206edcdef8e3bf3b2e1d7973eb08d6cca9efa3ce266e",
+      "service": "stash",
+      "anchor": "stash-center",
+      "displayName": "Bram the Vaultwarden",
+      "bones": 24,
+      "triangles": 192378,
+      "clips": [
+        "idle_main",
+        "idle_look"
+      ],
+      "yaw": -2.2399693978255275,
+      "radius": 0.55,
+      "position": [
+        9,
+        0,
+        86.7
+      ]
+    },
+    "Orvath": {
+      "name": "Orvath-Riftkeeper-R03.model.json",
+      "size": 10375709,
+      "sha256": "350430cf46a9c3e1311189b525397bfcef81dcbbd89cba4e142a3b8bc3d8b687",
+      "service": "waypoint",
+      "anchor": "waypoint-center",
+      "displayName": "Orvath the Riftkeeper",
+      "bones": 24,
+      "triangles": 137266,
+      "clips": [
+        "idle_main",
+        "idle_rift_listen",
+        "idle_lantern_check"
+      ],
+      "yaw": 0.982793723247329,
+      "radius": 0.55,
+      "position": [
+        -5,
+        0,
+        76
+      ]
+    },
+    "Draeven": {
+      "name": "Draeven-Ironforged-R04.model.json",
+      "size": 10633938,
+      "sha256": "11903e4e1a3a72d42a5c49e04585555ef63c8df5f578fa7cf00aec269c537510",
+      "service": "blacksmith",
+      "anchor": "blacksmith-inner-perimeter",
+      "displayName": "Draeven the Ironforged",
+      "bones": 24,
+      "triangles": 129677,
+      "clips": [
+        "idle_main",
+        "idle_forge_scan",
+        "idle_shift_wrists"
+      ],
+      "yaw": 1.7393932664043261,
+      "radius": 0.55,
+      "position": [
+        -25.5,
+        0,
+        82
+      ]
+    },
+    "Kaelric": {
+      "name": "Kaelric-Fortunehand-R02.model.json",
+      "size": 9573306,
+      "sha256": "b96cc66e4380d3aeabd135c47daa240eed92079419cd3037d33ed336d5a3d6a8",
+      "service": "gambler",
+      "anchor": "gambler-inner-perimeter",
+      "displayName": "Kaelric the Fortunehand",
+      "bones": 24,
+      "triangles": 118185,
+      "clips": [
+        "idle_main",
+        "idle_room_scan",
+        "idle_shift_wrists"
+      ],
+      "yaw": 2.2655346029916,
+      "radius": 0.55,
+      "position": [
+        -14,
+        0,
+        88
+      ]
+    },
+    "Veyrik": {
+      "name": "Veyrik-FortuneBroker-R03.model.json",
+      "size": 17497379,
+      "sha256": "16fba007a8e94843d3e9123b7bad440692d641265f2c47f131cfc4da3c8fddcc",
+      "service": "merchant",
+      "anchor": "merchant-inner-perimeter",
+      "displayName": "Veyrik \u2014 Fortune Broker",
+      "bones": 24,
+      "triangles": 238597,
+      "clips": [
+        "idle_main",
+        "idle_look"
+      ],
+      "yaw": -1.727398203776912,
+      "radius": 0.55,
+      "position": [
+        17,
+        0,
+        81
+      ]
+    },
+    "Vaelora": {
+      "name": "Vaelora-R01.model.json",
+      "size": 15413729,
+      "sha256": "fe97bb495f00a1222484f5c98f650c9e19ddda61b2d1781eb11fc9f8de492f73",
+      "service": "item-identifier",
+      "anchor": "vaelora-inner-perimeter",
+      "displayName": "Vaelora \u2014 The Veiled Oracle",
+      "bones": 26,
+      "triangles": 223989,
+      "clips": [
+        "idle_main",
+        "idle_look",
+        "idle_service"
+      ],
+      "yaw": -0.3217505543966422,
+      "radius": 0.55,
+      "position": [
+        2,
+        0,
+        66
+      ]
+    },
+    "Sylvara": {
+      "name": "Sylvara-R01.model.json",
+      "size": 15326001,
+      "sha256": "835144c180a0dcee683e8871f8b5e83836e15f7baa5504be8b4e32fea9aad759",
+      "service": "alchemist",
+      "anchor": "sylvara-inner-perimeter",
+      "displayName": "Sylvara \u2014 The Thornbrewer",
+      "bones": 26,
+      "triangles": 223112,
+      "clips": [
+        "idle_main",
+        "idle_look",
+        "idle_service"
+      ],
+      "yaw": 1.2068173702852525,
+      "radius": 0.55,
+      "position": [
+        -23,
+        0,
+        70
+      ]
+    },
+    "Nymera": {
+      "name": "Nymera-R01.model.json",
+      "size": 15136063,
+      "sha256": "336f06122c1af8ec5acbeee081c3ef7b7b307b56ac8785d543aeb3d069f5d63e",
+      "service": "jeweler",
+      "anchor": "nymera-inner-perimeter",
+      "displayName": "Nymera \u2014 The Shardweaver",
+      "bones": 26,
+      "triangles": 220534,
+      "clips": [
+        "idle_main",
+        "idle_look",
+        "idle_service"
+      ],
+      "yaw": -1.1309537439791604,
+      "radius": 0.55,
+      "position": [
+        15,
+        0,
+        70
+      ]
+    }
+  }
+}
