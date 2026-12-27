@@ -1,0 +1,32 @@
+name: Canonical browser private integration review
+on:
+  pull_request:
+    paths:
+      - 'infra/ingress-sso-canonical-browser/**'
+      - '.github/workflows/canonical-browser-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  canonical-browser-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: review
+      - uses: actions/checkout@v4
+        with:
+          ref: 81f4de524842be61a5f3af6bfad5666c2aacbe83
+          path: sealed
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install aiohttp==3.14.5 playwright==1.62.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Real sealed Engine and broker in actual Chromium over private canonical TLS, synthetic backend only
+        working-directory: review/infra/ingress-sso-canonical-browser
+        run: |
+          set -euo pipefail
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path);p.stop()')"
+          python test_canonical_browser.py --sealed-source "$GITHUB_WORKSPACE/sealed" --chromium "$CHROMIUM"
