@@ -1,0 +1,28 @@
+name: Studio active-project and account context R01 review
+on:
+  pull_request:
+    paths:
+      - 'scripts/*studio_context_r01*'
+      - '.github/workflows/studio-context-r01-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build held review and verify exact eight assets
+        run: |
+          set -euo pipefail
+          python3 scripts/build_studio_context_r01_review.py --output "$RUNNER_TEMP/studio-context"
+          python3 scripts/test_studio_context_r01.py .deploy/engine-runtime/payload/overlay "$RUNNER_TEMP/studio-context"
+          node --check "$RUNNER_TEMP/studio-context/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_vr_skill_r08.cjs "$RUNNER_TEMP/studio-context/overlay/assets/models/webxr-touch-v3"
+          node scripts/test_lanternreach_vr_inventory_r09.cjs "$RUNNER_TEMP/studio-context/overlay"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/studio-context/overlay"
+          git diff --exit-code -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
