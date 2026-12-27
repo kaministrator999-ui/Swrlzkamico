@@ -58,8 +58,14 @@ class StrictConnect:
    await asyncio.gather(*jobs,return_exceptions=True)
   except (OSError,UnicodeError,asyncio.TimeoutError,asyncio.IncompleteReadError,asyncio.LimitOverrunError):pass
   finally:
-   if remote:remote.close();await remote.wait_closed()
-   writer.close();await writer.wait_closed();self.tasks.discard(t)
+   if remote:
+    remote.close()
+    try:await remote.wait_closed()
+    except OSError:pass
+   writer.close()
+   try:await writer.wait_closed()
+   except OSError:pass
+   self.tasks.discard(t)
 
 def cert_spki(cert):
  p=subprocess.run(['openssl','x509','-in',str(cert),'-pubkey','-noout'],capture_output=True,check=True,timeout=5)
@@ -77,7 +83,7 @@ async def browser_probe(directory,static,pins,*,chromium,fixture=False):
   else:
    pc.require(os.geteuid()==0,'BROWSER_PROBE_ROOT_REQUIRED');pw=pwd.getpwnam('debian');pc.require(pw.pw_uid!=0,'BROWSER_USER_MUST_BE_UNPRIVILEGED')
    worker_dir=Path(tempfile.mkdtemp(prefix='swrlz-private-browser-',dir='/var/tmp'));os.chown(worker_dir,0,pw.pw_gid);os.chmod(worker_dir,0o710);installed=worker_dir/'browser_worker.py';shutil.copyfile(worker,installed);os.chown(installed,0,pw.pw_gid);os.chmod(installed,0o640);home=worker_dir/'home';home.mkdir(mode=0o700);os.chown(home,pw.pw_uid,pw.pw_gid)
-   cmd=['runuser','-u','debian','--','env','-i','PATH=/usr/sbin:/usr/bin:/sbin:/bin','LANG=C.UTF-8','HOME='+str(home),'python3',str(installed)]
+   cmd=['runuser','-u','debian','--','env','-i','PATH=/usr/sbin:/usr/bin:/sbin:/bin','LANG=C.UTF-8','HOME='+str(home),'nice','-n','10','python3',str(installed)]
   proc=await asyncio.create_subprocess_exec(*cmd,stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,env=env,start_new_session=True)
   stdout,_=await asyncio.wait_for(proc.communicate(json.dumps(cfg).encode()),120)
   if proc.returncode!=0:

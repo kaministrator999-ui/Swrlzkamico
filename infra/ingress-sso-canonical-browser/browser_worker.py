@@ -1,5 +1,5 @@
 """Disposable Chromium CDP pipe worker; synthetic stage credentials only on stdin."""
-import base64, fcntl, json, os, select, shutil, subprocess, sys, tempfile, time
+import base64, fcntl, json, os, select, shutil, signal, subprocess, sys, tempfile, time
 from urllib.parse import urlsplit
 
 ENGINE='https://swrlz-engine.duckdns.org';CHAT='https://swrlz-chat.duckdns.org:8443';LOGIN='https://swrlz-login-stage.test'
@@ -14,20 +14,20 @@ class Browser:
  def __init__(self,config,profile):
   self.c=config;self.pending={};self.sessions={};self.responses=[];self.buf=b'';self.seq=0;self.auth_count=0;self.page=None;self.child_errors=[]
   a,b=os.pipe();r,w=os.pipe();a,b,r,w=map(high,(a,b,r,w));os.dup2(a,3);os.dup2(w,4);os.close(a);os.close(w)
-  flags=['--headless=new','--remote-debugging-pipe','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-sync','--disable-default-apps','--disable-dev-shm-usage','--disable-extensions','--disable-features=MediaRouter','--proxy-server=http://127.0.0.1:'+str(config['proxy_port']),'--proxy-bypass-list=<-loopback>','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--ignore-certificate-errors-spki-list='+config['spki'],'--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','about:blank']
+  flags=['--headless=new','--remote-debugging-pipe','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-quic','--force-webrtc-ip-handling-policy=disable_non_proxied_udp','--disable-component-update','--disable-sync','--disable-default-apps','--disable-dev-shm-usage','--disable-extensions','--disable-features=MediaRouter','--proxy-server=http://127.0.0.1:'+str(config['proxy_port']),'--proxy-bypass-list=<-loopback>','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--ignore-certificate-errors-spki-list='+config['spki'],'--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','about:blank']
   # Pure synthetic CI worker only; real owner worker never disables Chrome sandbox.
   if config.get('fixture'):flags.insert(0,'--no-sandbox')
   exe=config['chromium'];check(os.path.isabs(exe) and os.path.isfile(exe),'BROWSER_EXECUTABLE_MISSING')
-  self.proc=subprocess.Popen([exe]+flags,pass_fds=(3,4),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+  self.proc=subprocess.Popen([exe]+flags,pass_fds=(3,4),stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   os.close(3);os.close(4);self.write=b;self.read=r
  def close(self):
   try:self.send('Browser.close')
   except Exception:pass
   try:self.proc.wait(timeout=3)
   except Exception:
-   try:os.killpg(self.proc.pid,15);self.proc.wait(timeout=3)
+   try:self.proc.terminate();self.proc.wait(timeout=3)
    except Exception:
-    try:os.killpg(self.proc.pid,9)
+    try:self.proc.kill()
     except ProcessLookupError:pass
   for f in (self.write,self.read):
    try:os.close(f)
@@ -124,11 +124,14 @@ def run(config):
    cookies=b.call('Storage.getCookies').get('cookies',[]);scope=[{k:x.get(k) for k in ('name','domain','secure','httpOnly','partitionKey')} for x in cookies if x.get('name','').startswith('__Host-stage-')]
    em=[x for x in scope if x['name']=='__Host-stage-embed'];check(len(em)==1 and em[0]['secure'] and em[0]['httpOnly'] and em[0]['partitionKey'],'CANONICAL_EMBED_PARTITION_SCOPE_MISSING')
    check(not any(x['name']=='__Host-stage-app' and x['domain']=='swrlz-chat.duckdns.org' for x in scope),'UNEXPECTED_TOP_LEVEL_CHAT_SESSION')
+   check(not b.child_errors,'CANONICAL_FRONTEND_UNHANDLED_ERRORS')
    # Browser never sees app/session token values in the receipt. Confirm first-party
    # application account guest state again, and root-level synthetic login count once.
    print(json.dumps({'canonical_browser_engine_guest':True,'canonical_chat_frame_broker':True,'canonical_chat_app_auth_401':True,'canonical_partitioned_embed':True,'top_level_chat_session_absent':True,'proxy_auth_challenges':b.auth_count,'browser_page_errors_observed':len(b.child_errors)}),flush=True)
   finally:b.close()
 
 if __name__=='__main__':
+ def stop(*_):raise SystemExit(1)
+ signal.signal(signal.SIGTERM,stop);signal.signal(signal.SIGINT,stop)
  try:run(json.load(sys.stdin))
  except Exception as e:print('CANONICAL_BROWSER_STOP: '+(str(e) if isinstance(e,RuntimeError) and str(e).isupper() else type(e).__name__),flush=True);raise SystemExit(1)
