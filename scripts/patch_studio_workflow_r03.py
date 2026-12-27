@@ -16,6 +16,10 @@ def patch_js(s):
     # convenience, not part of validation/commit; viewport failure must not report a rejected model.
     s=one(s,'atelierRefPaint();status2("Validated model, poses, attachments and portable reference images imported. Undo restores all model data.")',
       'atelierRefPaint();try{se430ModelCamera2.frame("all",true)}catch{}status2("Validated model, poses, attachments and portable reference images imported. Undo restores all model data.")')
+    # The hidden Rigging select was treated as authoritative after Pose Lab
+    # changed se220Joint. Refresh reflects actual selection, never stale DOM state.
+    s=one(s,'if(joint){const chosen=joint.value;joint.replaceChildren(...rig.bones.map',
+      'if(joint){const chosen=se220Joint;joint.replaceChildren(...rig.bones.map')
     return s
 def build(source,output):
     if output.exists():raise ValueError("Output exists")
