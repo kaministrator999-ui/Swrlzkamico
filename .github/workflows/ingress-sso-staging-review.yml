@@ -1,0 +1,30 @@
+name: Ingress SSO isolated staging review
+on:
+  pull_request:
+    paths:
+      - 'infra/ingress-sso-staging/**'
+      - '.github/workflows/ingress-sso-staging-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: infra/ingress-sso-staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Real local TLS and Chromium review, no deploy
+        env:
+          LOOPBACK_IP: '1'
+        run: |
+          set -euo pipefail
+          export CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path);p.stop()')"
+          python test_gateway.py
