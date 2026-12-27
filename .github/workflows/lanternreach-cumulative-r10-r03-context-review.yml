@@ -1,0 +1,27 @@
+name: Lanternreach R10 R03 studio context cumulative review
+on:
+  pull_request:
+    paths:
+      - 'scripts/*cumulative_review*'
+      - '.github/workflows/lanternreach-cumulative-r10-r03-context-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact isolated cumulative review and prove non-overlap
+        run: |
+          set -euo pipefail
+          python3 scripts/build_lanternreach_cumulative_review.py --output "$RUNNER_TEMP/cumulative-review"
+          node --check "$RUNNER_TEMP/cumulative-review/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_vr_skill_r08.cjs "$RUNNER_TEMP/cumulative-review/overlay/assets/models/webxr-touch-v3"
+          node scripts/test_lanternreach_vr_inventory_r09.cjs "$RUNNER_TEMP/cumulative-review/overlay"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/cumulative-review/overlay"
+          git diff --exit-code -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
