@@ -1,0 +1,20 @@
+name: Aeloria starter R02 source QA
+on:
+  pull_request:
+    paths:
+      - 'scripts/aeloria-starter-r02/**'
+      - '.github/workflows/aeloria-starter-r02-source-qa.yml'
+permissions:
+  contents: read
+jobs:
+  deterministic-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python scripts/aeloria-starter-r02/test_candidate.py
