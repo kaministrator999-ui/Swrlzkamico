@@ -22,4 +22,4 @@ assert.equal(ctx.efAct1ComboStage(k('void-crescent',1)),0);assert.equal(ctx.efAc
 s=state();a=mob(s,'a');strike(s,a,'twin-strike',1,7,c7);strike(s,a,'void-crescent',1,7,c7);assert.equal(hits.at(-1).amount,19);assert.equal(effects.at(-1).stage,3);
 s=state();for(let i=0;i<7;i++)ctx.efAct1SkillFxAdd(s,'game'+i,1,()=>{});ctx.efAct1SkillFxAdd(s,'cosmetic',1,()=>{},true);ctx.efAct1SkillFxAdd(s,'game7',1,()=>{});assert.deepEqual(disposed,['cosmetic']);assert(s.act1.skillFx.every(x=>!x.cosmetic));
 ctx.efAct1SkillFxAdd(s,'cosmetic2',1,()=>{},true);assert.deepEqual(disposed,['cosmetic','cosmetic2']);
-console.log('PASS all 14 skills class-local links, target scope, blocked hit, expiry, zone reset, once per cast, real mark only, utility consumption, rank3/tier4/tier7 accents and cosmetic eviction priority.');
+console.log('PASS all 16 skills class-local links, target scope, blocked hit, expiry, zone reset, once per cast, real mark only, utility consumption, rank3/tier4/tier7 accents and cosmetic eviction priority.');

@@ -17,7 +17,7 @@ function act1LearningOrdered(values,allowed,label){
 function act1LearningSkillRecord(){return {unlocked:false,rank:0,masteryXP:0,lastCastSerial:0,casts:[],tierChoices:{}};}
 function validateProgressionSnapshot(m,raw){
  if(raw==null)return null;
- if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==ACT1_LEARNING_SCHEMA||!(raw.revision===m.revision||m.revision==='R02'&&raw.revision==='R01'||m.revision==='R03'&&['R01','R02'].includes(raw.revision)||m.revision==='R04'&&['R01','R02','R03'].includes(raw.revision))||raw.registrySHA256!==m.registrySHA256)act1LearningFail('unsupported checkpoint');
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==ACT1_LEARNING_SCHEMA||!(raw.revision===m.revision||m.revision==='R02'&&raw.revision==='R01'||m.revision==='R03'&&['R01','R02'].includes(raw.revision)||m.revision==='R04'&&['R01','R02','R03'].includes(raw.revision)||m.revision==='R05'&&['R01','R02','R03','R04'].includes(raw.revision))||raw.registrySHA256!==m.registrySHA256)act1LearningFail('unsupported checkpoint');
  if(!Object.hasOwn(m.skills,raw.hero)||!act1LearningZones(m).includes(raw.zone)||!act1LearningInt(raw.earnedLevel,1,m.masteryPolicy.maxCharacterLevel))act1LearningFail('invalid hero, zone or earned level');
  const zones=act1LearningZones(m),visited=act1LearningOrdered(raw.visited,zones,'visited zones');if(!visited.includes(raw.zone)||!visited.includes(zones[0])||visited.some((v,i)=>v!==zones[i]))act1LearningFail('missing contiguous reached route');
  if(typeof raw.moved!=='boolean')act1LearningFail('invalid movement flag');
@@ -26,7 +26,7 @@ function validateProgressionSnapshot(m,raw){
  if(hit!==null&&(!Object.hasOwn(m.mobs,hit)||!visited.includes(m.mobs[hit].zone)))act1LearningFail('invalid first basic hit');
  const catalog=act1LearningSkills(m,raw.hero),ids=catalog.map(v=>v.id),abilities={};let r=raw.abilities;
  // Only the exact one-skill R01 checkpoint can migrate to the six-skill R02 catalog.
- if(raw.revision!==m.revision){const expected=raw.revision==='R01'?1:raw.revision==='R02'?6:raw.revision==='R03'?(raw.hero==='nyx'?7:6):0;if(!r||!expected||Object.keys(r).length!==expected||ids.slice(0,expected).some(id=>!Object.hasOwn(r,id)))act1LearningFail('invalid legacy skill checkpoint');r={...r};for(const id of ids.slice(expected))r[id]={...act1LearningSkillRecord(),unlocked:mob!==null,rank:mob!==null?1:0};}
+ if(raw.revision!==m.revision){const expected=raw.revision==='R01'?1:raw.revision==='R02'?6:raw.revision==='R03'?(raw.hero==='nyx'?7:6):raw.revision==='R04'?7:0;if(!r||!expected||Object.keys(r).length!==expected||ids.slice(0,expected).some(id=>!Object.hasOwn(r,id)))act1LearningFail('invalid legacy skill checkpoint');r={...r};for(const id of ids.slice(expected))r[id]={...act1LearningSkillRecord(),unlocked:mob!==null,rank:mob!==null?1:0};}
  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==ids.length||Object.keys(r).some(id=>!ids.includes(id)))act1LearningFail('invalid class abilities');
  let spent=0;
  for(const def of catalog){
@@ -66,7 +66,7 @@ function assertProgressionMonotonic(m,prior,next){
  return true;
 }
 function makeAct1Progression(m,raw=null,host={}){
- if(!m||m.schema!=='swyrl-act-i-learning-manifest-v1'||!['R01','R02','R03','R04'].includes(m.revision)||!m.registrySHA256)act1LearningFail('invalid manifest');
+ if(!m||m.schema!=='swyrl-act-i-learning-manifest-v1'||!['R01','R02','R03','R04','R05'].includes(m.revision)||!m.registrySHA256)act1LearningFail('invalid manifest');
  const zones=act1LearningZones(m),providedHero=host.hero||raw?.hero,hero=providedHero,zone=host.zone||raw?.zone||zones[0];
  if(!Object.hasOwn(m.skills,hero)||!zones.includes(zone))act1LearningFail('missing trusted hero/zone');
  const defs=act1LearningSkills(m,hero),ids=defs.map(d=>d.id),legacyDefeated=Array.isArray(host.defeated)?[...new Set(host.defeated.filter(id=>Object.hasOwn(m.mobs,id)))]:[];
