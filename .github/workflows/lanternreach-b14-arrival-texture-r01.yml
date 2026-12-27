@@ -4,6 +4,8 @@ on:
     paths:
       - scripts/patch_lanternreach_b14_arrival_texture_r01.py
       - scripts/test_lanternreach_b14_arrival_texture_r01.py
+      - scripts/patch_lanternreach_b14_arrival_texture_r02.py
+      - scripts/test_lanternreach_b14_arrival_texture_r02.py
       - .github/workflows/lanternreach-b14-arrival-texture-r01.yml
   workflow_dispatch:
 permissions:
@@ -18,3 +20,6 @@ jobs:
           node-version: '22'
       - name: Verify exact sealed R09 source and texture-only contract
         run: python3 scripts/test_lanternreach_b14_arrival_texture_r01.py .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js scripts/patch_lanternreach_b14_arrival_texture_r01.py
+
+      - name: Verify R02 source-only ink-mask contract
+        run: python3 scripts/test_lanternreach_b14_arrival_texture_r02.py .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js scripts/patch_lanternreach_b14_arrival_texture_r02.py
