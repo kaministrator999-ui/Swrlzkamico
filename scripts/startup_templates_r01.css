@@ -1,0 +1,36 @@
+/* Startup only. The actual account/recovery/status controls remain native. */
+#se476StartupGate{background:radial-gradient(ellipse at 6% 0,#234355 0,transparent 42%),radial-gradient(ellipse at 94% 94%,#30244d 0,transparent 42%),#101926;color:#edf5ff}
+#se476StartupCard{width:min(840px,100%);padding:clamp(16px,3.2vw,30px);border:1px solid #576c83;background:linear-gradient(145deg,#1a293b,#141c2c);border-radius:14px;box-shadow:0 20px 70px #0009;scrollbar-color:#63768c #192333}
+#se476StartupCard .seStartupEyebrow{margin:0 0 6px;color:#93d6dc;font:750 11px/1.2 system-ui;letter-spacing:.15em}
+#se476StartupCard h1{font-size:clamp(26px,4.8vw,36px);font-weight:750;letter-spacing:-.025em}
+#se476StartupCard .se476-lead{max-width:660px;margin:0 0 13px;font-size:13px;color:#bfcddd;line-height:1.5}
+#se476StartupCard #seStartupQuickActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 3px}
+#se476StartupCard #seStartupQuickActions button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;min-height:74px;padding:11px 12px;color:#f1f7fb;border:1px solid #71879a;background:linear-gradient(125deg,#263c4b,#1b2b3c);border-radius:10px}
+#se476StartupCard #seStartupQuickActions button:hover:not(:disabled){border-color:#9fdde4;background:#30485a}
+#se476StartupCard #seStartupQuickActions strong{display:block;font:750 14px/1.25 system-ui}
+#se476StartupCard #seStartupQuickActions small{display:block;font:500 11px/1.4 system-ui;color:#b1c6d6;margin-top:4px}
+#se476StartupCard .seStartupQuickIcon{display:grid;place-items:center;width:32px;height:32px;border:1px solid #799ea1;border-radius:8px;color:#a8e1d8;background:#1a303c;font-size:20px}
+#se476StartupCard .seStartupArrow{color:#badcdd;font-size:17px}
+#se476StartupCard .se476-group{background:#121c2a;border-color:#43576a;margin-block:8px;padding:12px;min-width:0}
+#se476StartupCard .se476-section-title{color:#b9dfe1;font-size:11px;letter-spacing:.075em}
+#se476StartupCard #se476StartupStatus{min-height:20px;margin-top:7px}
+#se476StartupCard .se476-primary{background:#3f6880;color:#fff;border-color:#a4d4dc}
+@media(min-width:740px) and (min-height:460px){
+ #se476StartupCard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+ #se476StartupCard>h1,#se476StartupCard>.seStartupEyebrow,#se476StartupCard>.se476-lead,#seStartupQuickActions,#se476StartupStatus,#se476StartupCard>.se476-actions{grid-column:1/-1}
+ #se476StartupCard>.se476-group{align-content:start}
+}
+@media(max-width:600px){
+ #se476StartupCard #seStartupQuickActions{grid-template-columns:1fr}
+ #se476StartupCard #seStartupQuickActions button{min-height:61px;padding:9px 11px}
+ #se476StartupCard .se476-lead{margin-bottom:11px;font-size:12px}
+}
+/* Native starter catalog: no replacement cards, no moved/default checkboxes. */
+#projectHub #seStartupCatalogTools{margin:8px 14px 12px;padding:10px 12px;border:1px solid #415c71;border-radius:10px;background:linear-gradient(130deg,#1a2d3d,#132331);color:#e5f3fa;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+#projectHub #seStartupCatalogTools label{font:750 11px/1.2 system-ui;letter-spacing:.07em;text-transform:uppercase;color:#9bd3d9;grid-column:1/-1}
+#projectHub #seStartupTemplateSearch{box-sizing:border-box;min-width:0;width:100%;padding:9px 11px;min-height:44px;border:1px solid #658295;border-radius:8px;color:#f5f9ff;background:#101d2b;font:500 14px system-ui}
+#projectHub #seStartupTemplateSearch:focus-visible,#projectHub #seStartupClearSearch:focus-visible{outline:2px solid #9fdae1;outline-offset:2px}
+#projectHub #seStartupClearSearch{min-height:44px;color:#eef6ff;padding:8px 14px;border:1px solid #6d8294;border-radius:8px;background:#273c4f}
+#projectHub #seStartupTemplateStatus{grid-column:1/-1;margin:3px 0 0;min-height:17px;font:500 11px/1.35 system-ui;color:#bfd0de}
+#se170-pane-starter [data-se-start-filtered="true"]{display:none!important}
+@media(max-width:600px){#projectHub #seStartupCatalogTools{margin:6px 8px 9px;padding:8px 9px}}
