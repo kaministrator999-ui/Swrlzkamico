@@ -20,9 +20,9 @@ function efAct1State(raw){
  const zone=efAct1Zone(raw?.zone)?.id||'sable-hollow';
  const validPos=Array.isArray(raw?.position)&&raw.position.length===3&&raw.position.every(n=>Number.isFinite(n)&&Math.abs(n)<1000);
  const defeats=Array.isArray(raw?.defeated)?[...new Set(raw.defeated.filter(id=>efAct1MobIds.has(id)))].slice(0,efAct1MobIds.size):[];
- let quests;
+ let quests;const progression=validateProgressionSnapshot(EF_ACT1_LEARNING,raw?.progression??null);
  try{quests=makeHearthcrossQuestSystem(EF_ACT1_QUESTS,raw?.quests||null).snapshot();}catch(e){throw Error('Act I quest checkpoint invalid; no saved data replaced');}
- return {schema:'swyrl-act-i-progress-v1',routeRevision:EF_ACT1_ROUTE.registrySha256,zone,position:validPos?raw.position.slice():null,defeated:defeats,stats:efAct1Stats(raw?.stats),quests,claimIds:Array.isArray(raw?.claimIds)?[...new Set(raw.claimIds.filter(x=>typeof x==='string'&&x.length<120))].slice(0,2):[]};
+ return {schema:'swyrl-act-i-progress-v1',routeRevision:EF_ACT1_ROUTE.registrySha256,zone,position:validPos?raw.position.slice():null,defeated:defeats,stats:efAct1Stats(raw?.stats),quests,progression,claimIds:Array.isArray(raw?.claimIds)?[...new Set(raw.claimIds.filter(x=>typeof x==='string'&&x.length<120))].slice(0,2):[]};
 }
 function efAct1ReadState(raw){
  if(raw!=null&&(raw.schema!=='swyrl-act-i-progress-v1'||raw.routeRevision!==EF_ACT1_ROUTE.registrySha256))throw Error('Unsupported Act I progress revision');
@@ -35,12 +35,12 @@ function efAct1ReadProfile(profile){
 }
 function efAct1SaveData(s,state){
  const p=efAct1ReadState(state),key=efAct1ProfileKey(currentProject?.arpg?.characterProfile);
- if(key){const oldRaw=localStorage.getItem(key);if(oldRaw){const prior=efAct1ReadState(JSON.parse(oldRaw));if(prior.defeated.some(id=>!p.defeated.includes(id))||prior.claimIds.some(id=>!p.claimIds.includes(id)))throw Error('Newer character progress exists; resume it from the character menu');}localStorage.setItem(key,JSON.stringify(p));} // atomic single-record write; do not mutate in-memory on failure.
+ if(key){const oldRaw=localStorage.getItem(key);if(oldRaw){const prior=efAct1ReadState(JSON.parse(oldRaw));if(prior.progression)assertProgressionMonotonic(EF_ACT1_LEARNING,prior.progression,p.progression);if(prior.defeated.some(id=>!p.defeated.includes(id))||prior.claimIds.some(id=>!p.claimIds.includes(id)))throw Error('Newer character progress exists; resume it from the character menu');}localStorage.setItem(key,JSON.stringify(p));} // atomic single-record write; do not mutate in-memory on failure.
  currentProject.arpg={...currentProject.arpg,act1Progress:p};
  s.act1.state=p;return p;
 }
 function efAct1Snapshot(s){
- const a=s.act1;return {...a.state,zone:s.lanternreach.zoneId,position:s.hero.position.toArray(),stats:efAct1Stats(s),quests:a.questSystem.snapshot()};
+ const a=s.act1;return {...a.state,zone:s.lanternreach.zoneId,position:s.hero.position.toArray(),stats:efAct1Stats(s),quests:a.questSystem.snapshot(),progression:a.progression?.snapshot()||a.state.progression};
 }
 function efAct1Save(s){try{efAct1SaveData(s,efAct1Snapshot(s));return true;}catch(e){ef194Status('Could not save Act I progress: '+e.message);return false;}}
 function efAct1Give(stats,xp,gold){
@@ -122,7 +122,7 @@ async function efAct1Prepare(THREE,{variant,onProgress=()=>{},restore=null}={}){
   // In the shared opening map, the watch gate is the logical safe-zone boundary. Never drag mobs across.
   p.copy(next);const speed=dt>0?Math.hypot(p.x-old.x,p.z-old.z)/dt:0;
   if(speed>.025){const yaw=Math.atan2(p.x-old.x,p.z-old.z),delta=yaw-hero.root.rotation.y;hero.root.rotation.y+=Math.max(-4*Math.PI*dt,Math.min(4*Math.PI*dt,Math.atan2(Math.sin(delta),Math.cos(delta))));}
-  if(attack&&starter.hero==='nyx'&&hero.clips[attack])hero.animate(attack,dt,dt);
+  if(attack&&hero.clips[attack])hero.animate(attack,dt,dt);
   else if(speed<.025)hero.animate(idleName,dt,dt);
   else if(speed<1.3)hero.animate(walkName,dt*speed/(starter.hero==='nyx'?1.02:.7172),dt);
   else hero.animate(runName,dt*speed/(starter.hero==='nyx'?2.8:1.7571),dt);
@@ -187,28 +187,33 @@ function efAct1QuestApply(s,command,context){
  if(!result.ok)return result;
  const snapshot=efAct1Snapshot(s);snapshot.quests=trial.snapshot();let stats={...snapshot.stats};
  for(const e of result.effects||[])if(e.type==='quest-reward'&&!snapshot.claimIds.includes(e.claimId)){stats=efAct1Give(stats,e.xp,e.gold);snapshot.claimIds.push(e.claimId);}
- snapshot.stats=stats;
+ const learning=efAct1LearningTrial(s);
+ if(command.type==='talk'&&a.talk?.id)learning.apply({type:'talk',anchorId:a.talk.id},efAct1LearningContext(s,context));
+ efAct1LearningLevel(s,learning,stats);snapshot.stats=stats;snapshot.progression=learning.snapshot();
  try{efAct1SaveData(s,snapshot);}catch(e){return {ok:false,reason:'Could not save quest progress; no reward claimed.'};}
- a.questSystem=trial;Object.assign(s,stats);return result;
+ a.questSystem=trial;a.progression=learning;Object.assign(s,stats);efAct1LearningRefresh(s);return result;
 }
-function efAct1Kill(s,e){
+function efAct1Kill(s,e,source=null){
  if(!e.alive)return false;const a=s.act1,trial=makeHearthcrossQuestSystem(EF_ACT1_QUESTS,a.questSystem.snapshot());
  const res=trial.apply({type:'defeat',mobId:e.id,zone:s.lanternreach.zoneId},{zone:s.lanternreach.zoneId,trusted:true});
  const snap=efAct1Snapshot(s);snap.quests=trial.snapshot();
  if(snap.defeated.includes(e.id))return false;
- snap.defeated.push(e.id);snap.stats=efAct1Give({...snap.stats,kills:snap.defeated.length},e.def.experience,e.def.gold);
+ const learning=efAct1LearningTrial(s),before=efAct1SkillData(s).unlocked,ctx=efAct1LearningContext(s);
+ if(source)learning.apply(source,ctx);
+ const event=learning.apply({type:'defeat',mobId:e.id},ctx);if(!event.ok){e.hp=1;return false;}
+ snap.defeated.push(e.id);snap.stats=efAct1Give({...snap.stats,kills:snap.defeated.length},e.def.experience,e.def.gold);efAct1LearningLevel(s,learning,snap.stats);snap.progression=learning.snapshot();
  try{efAct1SaveData(s,snap);}catch(err){ef194Status('Progress could not be saved; retry attack.');e.hp=1;return false;}
- a.questSystem=trial;Object.assign(s,snap.stats);e.alive=false;e.hp=0;e.windup=null;e.deathTime=e.visual.clips[e.def.clipNames.death].duration||.75;
- efAct1MobClip(e,e.def.clipNames.death,0);ef194Vfx(e.actor.position,0xe8b08b,.18,.3);ef194Status(e.def.displayName+' defeated · +'+e.def.experience+' XP');return true;
+ a.questSystem=trial;a.progression=learning;Object.assign(s,snap.stats);efAct1LearningRefresh(s);e.alive=false;e.hp=0;e.windup=null;e.deathTime=e.visual.clips[e.def.clipNames.death].duration||.75;
+ efAct1MobClip(e,e.def.clipNames.death,0);ef194Vfx(e.actor.position,0xe8b08b,.18,.3);ef194Status(e.def.displayName+' defeated · +'+e.def.experience+' XP'+(!before&&efAct1SkillData(s).unlocked?' · '+efAct1SkillData(s).label+' unlocked!':''));return true;
 }
-function efAct1DamageEnemy(s,e,damage){
+function efAct1DamageEnemy(s,e,damage,source=null){
  if(!e?.alive||s.lanternreach.zone.safe)return false;
  e.hp=Math.max(0,e.hp-damage);ef194Vfx(e.actor.position,0xffb973,.18,.22);
- if(e.hp===0)return efAct1Kill(s,e);
+ if(e.hp===0)return efAct1Kill(s,e,source);if(source)efAct1ProgressionApply(s,source);
  e.aggro=true;e.hitUntil=s.time+.24;e.windup=null;e.attackAt=Math.max(e.attackAt,s.time+.28);efAct1MobClip(e,e.def.clipNames.hit,0);return true;
 }
 function efAct1Basic(s,e=null){
- if(!s?.act1||!s.lanternreach.map||s.dead||s.act1.loading||s.act1.talk||paused||s.lanternreach.zone.safe||s.cooldowns.slash>0)return false;
+ if(!s?.act1||!s.lanternreach.map||s.dead||s.act1.loading||s.act1.talk||paused||s.lanternreach.zone.safe||s.cooldowns.slash>0||s.act1.classCast||s.act1.attack)return false;
  const staff=currentProject?.arpg?.playableHero==='aeloria',range=staff?3.8:2.15;
  const p=s.hero.position,v=e?.alive?e:ef194Nearest(range);
  if(!v||!v.alive||Math.hypot(p.x-v.actor.position.x,p.z-v.actor.position.z)>range||!efAct1Sight(s,p,v.actor.position))return false;
@@ -258,25 +263,25 @@ function efAct1Nearby(s){
  const i=efAct1Index(zone.id);
  if(zone.exit&&i<EF_ACT1_ROUTE.zones.length-1&&dist(zone.exit)<2.4)return {kind:'travel',id:EF_ACT1_ROUTE.zones[i+1].id,back:false,d:dist(zone.exit)};
  if(zone.entry&&i>0&&dist(zone.entry)<2.4)return {kind:'travel',id:EF_ACT1_ROUTE.zones[i-1].id,back:true,d:dist(zone.entry)};
- return null;
+ return efAct1LearningNearby(s);
 }
 async function efAct1Travel(s,id,back=false,logical=false){
  const a=s.act1;if(a.loading||a.talk||s.dead)return false;
  if(!logical){const near=efAct1Nearby(s);if(near?.kind!=='travel'||near.id!==id||near.back!==back)return false;}
- a.loading=true;s.target=null;s.attackTarget=null;ef194.down.clear();ef194.resetStick?.();efAct1Hud(s);
+ const from=s.lanternreach.zoneId;efAct1SkillClear(s);a.attack=null;a.loading=true;s.target=null;s.attackTarget=null;ef194.down.clear();ef194.resetStick?.();efAct1Hud(s);
  try{
   await s.lanternreach.changeZone(id,back,!logical&&efAct1Zone(id).map===s.lanternreach.zone.map?(back?efAct1Zone(id).spawnBack:efAct1Zone(id).spawnForward):null);
   if(ef194.session!==s)return false;
-  a.state.zone=id;efAct1SyncMobs(s);efAct1ApplyAtmosphere(s);s.quest=s.lanternreach.zone.safe?'Safe haven · talk with the locals':'Explore '+s.lanternreach.zone.name;efAct1Save(s);ef194MoveCamera(true);ef194Status('Entering '+s.lanternreach.zone.name);return true;
+  a.state.zone=id;efAct1SyncMobs(s);efAct1ApplyAtmosphere(s);s.quest=s.lanternreach.zone.safe?'Safe haven · talk with the locals':'Explore '+s.lanternreach.zone.name;efAct1ProgressionApply(s,{type:'enter-zone',from,to:id});efAct1Save(s);ef194MoveCamera(true);ef194Status('Entering '+s.lanternreach.zone.name);return true;
  }catch(e){if(s.lanternreach.map)efAct1SyncMobs(s);ef194Status('Area unavailable: '+e.message);return false;}
- finally{a.loading=false;if(ef194.session===s)ef194RefreshHud(true);}
+ finally{a.loading=false;if(ef194.session===s){efAct1LearningRefresh(s);ef194RefreshHud(true);}}
 }
 function efAct1Interact(s){
  if(!s?.act1||s.dead||s.act1.loading)return false;
  if(s.act1.talk){s.act1.talk=null;efAct1Hud(s);return true;}
  const near=efAct1Nearby(s);if(!near)return false;
  if(near.kind==='travel'){void efAct1Travel(s,near.id,near.back);return true;}
- s.target=null;s.attackTarget=null;ef194.down.clear();s.act1.talk=near.target;efAct1Hud(s);return true;
+ s.target=null;s.attackTarget=null;ef194.down.clear();efAct1SkillClear(s);s.act1.attack=null;s.act1.talk=near.target;efAct1Hud(s);return true;
 }
 function efAct1Hud(s){
  const hud=ef194.hud;if(!hud)return;
@@ -286,8 +291,8 @@ function efAct1Hud(s){
  if(!panel){
   panel=document.createElement('section');panel.id='efAct1Panel';panel.setAttribute('aria-label','Act I route and basic combat');
   panel.style.cssText='position:absolute;right:14px;bottom:16px;max-width:min(390px,62vw);z-index:16;pointer-events:auto;color:#f3e4c8;background:#10181eea;border:1px solid #ad9568;border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 18px #0009;font:14px system-ui';
-  panel.innerHTML='<strong id="efAct1Area"></strong><small id="efAct1Progress"></small><div style="display:flex;gap:6px"><button id="efAct1Attack" type="button">Basic attack · Space</button><button id="efAct1Interact" type="button">Interact · E</button><button id="efAct1Potion" type="button">Potion</button><button id="efAct1Retry" type="button" hidden>Retry</button></div><div id="efAct1Talk" hidden></div>';
-  hud.append(panel);
+  panel.innerHTML='<strong id="efAct1Area"></strong><small id="efAct1Progress"></small><div style="display:flex;gap:6px"><button id="efAct1Attack" type="button">Basic attack · Space</button><button id="efAct1Interact" type="button">Interact · E</button><button id="efAct1Potion" type="button">Potion</button><button id="efAct1Retry" type="button" hidden>Retry</button></div><div id="efAct1Learning"></div><button id="efAct1Skill" hidden>Class skill · Q</button><small id="efAct1Mastery"></small><div id="efAct1RankChoices"></div><div id="efAct1Talk" hidden></div>';
+  hud.append(panel);panel.querySelector('#efAct1Skill').onclick=()=>efAct1CastSkill(s);
   panel.querySelector('#efAct1Attack').onclick=()=>efAct1Basic(s);
   panel.querySelector('#efAct1Interact').onclick=()=>efAct1Interact(s);
   panel.querySelector('#efAct1Potion').onclick=()=>{if(ef194Potion())efAct1Save(s);};panel.querySelector('#efAct1Retry').onclick=()=>{stopSession();beginPlay();};
@@ -297,12 +302,18 @@ function efAct1Hud(s){
  const objectives=a.questSystem.objectives();const active=objectives.filter(o=>o.status==='active'||o.status==='ready');
  pr.textContent=a.loading?'Preparing next area…':active.length?active.map(o=>o.title+': '+o.current+'/'+o.total).join(' · '):'Level '+s.level+' · '+s.kills+' foes cleared · '+s.gold+' gold';if(s.attackTarget?.alive)pr.textContent+=' · '+s.attackTarget.def.displayName+' '+s.attackTarget.hp+'/'+s.attackTarget.def.maxHp;
  const pot=panel.querySelector('#efAct1Potion'),retry=panel.querySelector('#efAct1Retry');pot.textContent='Potion ×'+s.potions;pot.disabled=!!(s.dead||a.loading||a.talk||s.hp>=s.maxHp||!s.potions);retry.hidden=!s.dead;attack.hidden=s.lanternreach.zone.safe;attack.disabled=!!(a.loading||a.talk||s.dead||s.cooldowns.slash>0);
+ const k=efAct1SkillData(s),guide=efAct1LearningView(s,'desktop'),btn=panel.querySelector('#efAct1Skill'),rank=panel.querySelector('#efAct1RankChoices');
+ panel.querySelector('#efAct1Learning').textContent=guide?.objective||'';
+ btn.hidden=!k.unlocked||s.lanternreach.zone.safe;btn.disabled=!!(a.loading||a.talk||s.dead||s.cooldowns.bolt>0||s.mana<k.cost||a.classCast||a.attack);
+ btn.textContent=k.label+' · Q · '+k.cost+' mana'+(s.cooldowns.bolt>0?' · '+s.cooldowns.bolt.toFixed(1)+'s':'');
+ panel.querySelector('#efAct1Mastery').textContent=k.unlocked?'Rank '+k.rank+' · Mastery '+k.masteryXP+(k.nextThreshold!=null?'/'+k.nextThreshold:'')+' · '+k.pointsAvailable+' skill points'+(k.extraEnabled?' · '+k.extra.replaceAll('-',' ')+' unlocked':''):'';
+ const rankKey=JSON.stringify([k.rank,k.canUpgrade,k.awaitingTier,k.pointsAvailable]);if(rank.dataset.key!==rankKey){rank.dataset.key=rankKey;rank.replaceChildren();if(k.canUpgrade){const b=document.createElement('button');b.textContent='Advance to rank '+k.nextRank;b.onclick=()=>efAct1TryUpgrade(s);rank.append(b);}if(k.awaitingTier){for(const c of k.choices.find(t=>t.id===k.awaitingTier)?.choices||[]){const b=document.createElement('button');b.textContent=c.label||c.name||c.id;b.title=c.description||'';b.onclick=()=>efAct1TryAdvance(s,k.awaitingTier,c.id);rank.append(b);}}}
  const near=a.loading?null:efAct1Nearby(s);interact.disabled=!!a.loading||s.dead||!near&&!a.talk;
- interact.textContent=a.talk?'Close dialogue':near?.kind==='travel'?'Enter '+efAct1Zone(near.id).name+' · E':near?.kind==='quest'?(near.target.name?'Talk to '+near.target.name:'Inspect supplies')+' · E':'Approach a gate or local';
+ interact.textContent=a.talk?'Close dialogue':near?.kind==='travel'?'Enter '+efAct1Zone(near.id).name+' · E':(near?.kind==='quest'||near?.kind==='learning')?(near.target.name?'Talk to '+near.target.name:'Inspect '+(near.target.label||'supplies'))+' · E':'Approach a gate or local';
  if(a.talk){
-  const context=efAct1QuestContext(s,a.talk),v=a.questSystem.view(a.talk.id,context);talk.hidden=false;
+  const v=efAct1DialogueView(s);talk.hidden=false;
   const key=JSON.stringify(v);if(talk.dataset.key!==key){talk.dataset.key=key;talk.replaceChildren();const h=document.createElement('b'),p=document.createElement('p');h.textContent=v.speaker||a.talk.label;p.textContent=v.text||'';talk.append(h,p);
-   for(const act of v.actions||[]){const b=document.createElement('button');b.type='button';b.textContent=act.label;b.style.marginRight='5px';b.onclick=()=>{const r=efAct1QuestApply(s,act.command,efAct1QuestContext(s,a.talk));if(!r.ok)ef194Status(r.reason);talk.dataset.key='';efAct1Hud(s);};talk.append(b);}
+   for(const act of v.actions||[]){const b=document.createElement('button');b.type='button';b.textContent=act.label;b.style.marginRight='5px';b.onclick=()=>{const r=efAct1DialogueAction(s,act.command);if(!r.ok)ef194Status(r.reason);talk.dataset.key='';efAct1Hud(s);};talk.append(b);}
    const close=document.createElement('button');close.type='button';close.textContent='Leave';close.onclick=()=>{a.talk=null;efAct1Hud(s)};talk.append(close);}
  }else{talk.hidden=true;talk.dataset.key='';talk.replaceChildren();}
 }
@@ -312,29 +323,33 @@ function efAct1InitSession(s){
  if(state.position){try{const p=efAct1FloorPoint(s.lanternreach.collision,state.position);if(Math.abs(p.y-state.position[1])<.75)s.hero.position.copy(p);}catch(_){}}
  Object.assign(s,state.stats);if(s.hp<=0)s.hp=s.maxHp;
  s.act1={state,questSystem:makeHearthcrossQuestSystem(EF_ACT1_QUESTS,state.quests),loading:false,talk:null,attack:null,attackIndex:0,lastSave:0};
- s.pet.visible=false;s.classSkills=[];s.quest=s.lanternreach.zone.safe?'Safe refuge · talk with locals':'Explore '+s.lanternreach.zone.name;
- efAct1SyncMobs(s);efAct1ApplyAtmosphere(s);efAct1Save(s);efAct1Hud(s);
+ s.act1.progression=makeAct1Progression(EF_ACT1_LEARNING,state.progression,{hero:efAct1LearningHero(),zone:state.zone,defeated:state.defeated,level:s.level});s.act1.skillFx=[];s.act1.classCast=null;s.act1.manaTick=0;s.act1.movedAccum=0;
+ s.pet.visible=false;s.quest=s.lanternreach.zone.safe?'Safe refuge · talk with locals':'Explore '+s.lanternreach.zone.name;
+ efAct1SyncMobs(s);efAct1ApplyAtmosphere(s);efAct1LearningRefresh(s);efAct1Save(s);efAct1Hud(s);
 }
 function efAct1Update(s,dt){
  if(paused||ef638InventoryActive()||!s.act1)return;
  const a=s.act1;dt=Math.max(0,Math.min(.05,Number(dt)||0));s.time+=dt;for(const k of Object.keys(s.cooldowns))s.cooldowns[k]=Math.max(0,s.cooldowns[k]-dt);
  if(!a.loading&&s.lanternreach.map&&!s.dead&&!a.talk&&!ef639VRModal(s)){
   const pos=s.hero.position;
+  a.manaTick+=dt;if(a.manaTick>=.45){a.manaTick-=.45;s.mana=Math.min(s.maxMana,s.mana+1);}
   let dx=(ef194.down.has('d')||ef194.down.has('arrowright')?1:0)-(ef194.down.has('a')||ef194.down.has('arrowleft')?1:0),dz=(ef194.down.has('s')||ef194.down.has('arrowdown')?1:0)-(ef194.down.has('w')||ef194.down.has('arrowup')?1:0);
   const stick=ef194StickInput();if(stick){dx=stick.x;dz=stick.z;s.target=null;s.attackTarget=null;}
   if(!dx&&!dz&&s.target){dx=s.target.x-pos.x;dz=s.target.z-pos.z;if(Math.hypot(dx,dz)<.22){s.target=null;dx=dz=0;}}
   if(s.attackTarget?.alive){const t=s.attackTarget,range=currentProject.arpg.playableHero==='aeloria'?3.8:2.15;if(Math.hypot(pos.x-t.actor.position.x,pos.z-t.actor.position.z)<=range&&efAct1Sight(s,pos,t.actor.position)){s.target=null;dx=dz=0;efAct1Basic(s,t);}else{s.target=t.actor.position.clone();}}
   else s.attackTarget=null;
   const m=Math.hypot(dx,dz),att=a.attack;
-  if(att&&s.time>=att.hitAt&&!att.hit){att.hit=true;if(att.target.alive&&Math.hypot(pos.x-att.target.actor.position.x,pos.z-att.target.actor.position.z)<=att.range&&efAct1Sight(s,pos,att.target.actor.position)){if(att.staff)ef194Vfx(att.target.actor.position,0x80b9d8,.32,.3);efAct1DamageEnemy(s,att.target,att.damage);}}
+  if(att&&s.time>=att.hitAt&&!att.hit){att.hit=true;if(att.target.alive&&Math.hypot(pos.x-att.target.actor.position.x,pos.z-att.target.actor.position.z)<=att.range&&efAct1Sight(s,pos,att.target.actor.position)){if(att.staff)ef194Vfx(att.target.actor.position,0x80b9d8,.32,.3);efAct1DamageEnemy(s,att.target,att.damage,{type:"basic-hit",mobId:att.target.id});}}
   if(att&&s.time>=att.endAt)a.attack=null;
-  const stopForAttack=!!a.attack;
-  s.lanternreach.update(m>.001&&!stopForAttack?dx/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,m>.001&&!stopForAttack?dz/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,dt,a.attack?.clip);
+  const stopForAttack=!!a.attack||!!a.classCast;
+  const speed=s.lanternreach.update(m>.001&&!stopForAttack?dx/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,m>.001&&!stopForAttack?dz/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,dt,a.classCast?.skill.clip||a.attack?.clip);
+  efAct1AdvanceClassCast(s,dt);
+  if(s.lanternreach.zoneId==='sable-hollow'&&!a.progression.snapshot().moved){a.movedAccum+=speed*dt;if(a.movedAccum>=1){efAct1ProgressionApply(s,{type:'move',distance:a.movedAccum});a.movedAccum=0;}}
   // Both regions share the authored opening mesh, but safe-town behavior changes at the gate.
   if(s.lanternreach.zoneId==='ashwatch-rise'&&pos.z<=17.7)void efAct1Travel(s,'hearthcross',false,true);
   else if(s.lanternreach.zoneId==='hearthcross'&&pos.z>=18.3)void efAct1Travel(s,'ashwatch-rise',true,true);
   if(!a.loading&&(s.hero.position.z>17.7||s.lanternreach.zoneId!=='ashwatch-rise'))for(const e of s.monsters)efAct1EnemyTick(s,e,dt);
- }else if(!a.loading&&s.lanternreach.map&&!s.dead)s.lanternreach.update(0,0,dt);
+ }else{if(a.classCast||a.skillFx.length)efAct1SkillClear(s);if(!a.loading&&s.lanternreach.map&&!s.dead)s.lanternreach.update(0,0,dt);}
  for(let i=s.vfx.length-1;i>=0;i--){const p=s.vfx[i];p.ttl-=dt;p.mesh.scale.setScalar(Math.max(.03,p.ttl/p.full));if(p.ttl<=0){ef194Dispose(p.mesh);s.vfx.splice(i,1);}}
  s.pet.visible=false;ef194MoveCamera();
  if(s.time-a.lastSave>4&&!a.loading&&!s.dead){a.lastSave=s.time;efAct1Save(s);}
