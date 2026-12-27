@@ -13,6 +13,8 @@ const evidence = path.resolve(process.argv[3] || 'qa/startup-r01/evidence');
 const timeout = 90000;
 const fixture = 'startup-r01-safe-fixture';
 const results = [];
+const stages=[];
+function stage(name){stages.push(name);console.log('[startup R01]',name);fs.writeFileSync(path.join(evidence,'stages.json'),JSON.stringify(stages,null,2));}
 const errors = [];
 const hashes = {};
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.json':'application/json','.wasm':'application/wasm'};
@@ -34,12 +36,13 @@ async function run(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||(fs.existsSync('/tmp/chromium')?'/tmp/chromium':undefined),headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--disable-gpu-rasterization']});
+  let activePage=null;
   try{
     async function fresh(viewport,mobile=false){
       const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
       // Block every external request. No credentials, cloud records or real device storage.
       await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.fulfill({status:404,body:''}));
-      const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+      const p=await context.newPage();activePage=p;p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
       p.setDefaultTimeout(timeout);
       await p.goto(origin+'/index.html',{waitUntil:'domcontentloaded',timeout});
       await wait(p,()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready&&!document.getElementById('se476StartupGate')?.hidden&&!document.getElementById('seStartupBrowseStarters')?.disabled);
@@ -63,8 +66,8 @@ async function run(){
     assert.equal(await p.locator('#se476Projects').count(),1);
     assert.equal(await p.locator('#se476SignIn').count(),1);
     assert.equal(await p.locator('#se476Remember').count(),1);
-    await snapshot(p,'startup-desktop');
-    await choose(p,'seStartupBrowseStarters','se170-tab-starter');
+    await snapshot(p,'startup-desktop');stage('desktop welcome visible');
+    await choose(p,'seStartupBrowseStarters','se170-tab-starter');stage('desktop starter tab open');
     const search=p.locator('#seStartupTemplateSearch');
     await search.waitFor({state:'visible'});
     await search.fill('zz-no-match-r01');
@@ -83,9 +86,9 @@ async function run(){
     results.push('desktop startup, native starter category, search/empty/clear, native model project open');
     await desktop.context.close();
     const mobile=await fresh({width:390,height:844},true);p=mobile.p;
-    await snapshot(p,'startup-mobile');
-    await choose(p,'seStartupBrowseSaved','se170-tab-mine');
-    await p.locator('#se175LocalProjectList').waitFor({state:'attached'});
+    await snapshot(p,'startup-mobile');stage('mobile welcome visible');
+    await choose(p,'seStartupBrowseSaved','se170-tab-mine');stage('mobile saved tab open');
+    await p.locator('#se175LocalProjectList').waitFor({state:'attached'});stage('native local list attached');
     // Create a safe local fixture from the actual clean native workspace, then
     // exercise the real refresh/list/load controls. Never touch production IDB.
     await p.evaluate(async(id)=>{
@@ -93,20 +96,20 @@ async function run(){
       if(!data?.project||!Array.isArray(data.scene?.actors))throw Error('Native scene fixture unavailable');
       data.project.instanceId=id;data.project.name='Startup R01 safe fixture';data.project.projectName='Startup R01 safe fixture';
       const record={id,name:'Startup R01 safe fixture',starterId:'blank-scene',updatedAt:new Date().toISOString(),data};
-      const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('swyrl-engine-projects-v1',2);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects',{keyPath:'id'});if(!req.result.objectStoreNames.contains('metadata'))req.result.createObjectStore('metadata',{keyPath:'id'});}});
+      const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('swyrl-engine-projects-v1',2);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Safe local fixture DB blocked'));req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects',{keyPath:'id'});if(!req.result.objectStoreNames.contains('metadata'))req.result.createObjectStore('metadata',{keyPath:'id'});}});
       try{await new Promise((resolve,reject)=>{const tx=db.transaction(['projects','metadata'],'readwrite');tx.objectStore('projects').put(record);const {data,...metadata}=record;tx.objectStore('metadata').put(metadata);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}
-    },fixture);
+    },fixture);stage('safe local native fixture stored');
     const localTab=p.locator('#seDriveTab-local');if(await localTab.isVisible())await localTab.click();
     // Use the visible native library commands, not hidden legacy list tools.
-    await p.locator('#se529Refresh').click();
+    await p.locator('#se529Refresh').click();stage('native visible refresh clicked');
     const card=p.locator('#se184LocalCards article[data-project-id="'+fixture+'"]');
-    await card.waitFor({state:'visible'});
+    await card.waitFor({state:'visible'});stage('local fixture visible');
     await snapshot(p,'my-projects');
-    await card.getByRole('button',{name:'Open project',exact:true}).click();
+    await card.getByRole('button',{name:'Open project',exact:true}).click();stage('local fixture open clicked');
     await wait(p,id=>window.SWYRL_ENGINE_STARTUP_476?.readLast?.()?.id===id&&!document.getElementById('projectHub')?.classList.contains('show'),fixture);
     results.push('mobile startup, native My Projects route, native local fixture refresh and reopen');
     await mobile.context.close();
     assert.deepEqual(errors,[],'uncaught page errors');
-  } finally {await browser.close();}
+  } catch(error){if(activePage&&!activePage.isClosed()){try{await snapshot(activePage,'failure');const diagnostic=await activePage.evaluate(()=>({startup:window.SWYRL_ENGINE_STARTUP_476?.inspect?.(),hub:document.getElementById('projectHub')?.classList.contains('show'),selected:document.getElementById('se170-tab-mine')?.getAttribute('aria-selected'),storage:document.getElementById('se170-pane-mine')?.dataset.seDriveTab,refreshDisabled:document.getElementById('se529Refresh')?.disabled,localListCount:document.getElementById('se175LocalProjectList')?.options.length,cards:document.getElementById('se184LocalCards')?.children.length,localStatus:document.getElementById('se175LocalStatus')?.textContent}));fs.writeFileSync(path.join(evidence,'diagnostic.json'),JSON.stringify(diagnostic,null,2));}catch{}}throw error;} finally {await browser.close();}
 }
 run().then(()=>{const receipt={passed:true,hashes,results,errors};fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));}).catch(e=>{const receipt={passed:false,hashes,results,errors,failure:e.stack};fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify(receipt,null,2));console.error(e);process.exitCode=1;}).finally(()=>server.close());
