@@ -1,11 +1,11 @@
 {
   "act1-starter-nyx": {
-    "name": "Nyx-Starter-Skills-R01.json",
-    "size": 27663379,
-    "sha256": "dcf9876637cc382df155bbc9d05449cf4e53c27e3d5666061a6e8edaebeac8bc",
+    "name": "Nyx-Rebound-Crescent-R01.json",
+    "size": 27785055,
+    "sha256": "1cd3f0671787e969aaadd93da33dbb58d492604f251869f4e21baad7de49f1e6",
     "bones": 48,
     "triangles": 143080,
-    "clips": 30
+    "clips": 31
   },
   "act1-starter-aeloria": {
     "name": "Aeloria-Ashwayfarer-R08-Starter-Skills.model.json",

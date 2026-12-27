@@ -17,7 +17,7 @@ function act1LearningOrdered(values,allowed,label){
 function act1LearningSkillRecord(){return {unlocked:false,rank:0,masteryXP:0,lastCastSerial:0,casts:[],tierChoices:{}};}
 function validateProgressionSnapshot(m,raw){
  if(raw==null)return null;
- if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==ACT1_LEARNING_SCHEMA||!(raw.revision===m.revision||m.revision==='R02'&&raw.revision==='R01')||raw.registrySHA256!==m.registrySHA256)act1LearningFail('unsupported checkpoint');
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==ACT1_LEARNING_SCHEMA||!(raw.revision===m.revision||m.revision==='R02'&&raw.revision==='R01'||m.revision==='R03'&&['R01','R02'].includes(raw.revision))||raw.registrySHA256!==m.registrySHA256)act1LearningFail('unsupported checkpoint');
  if(!Object.hasOwn(m.skills,raw.hero)||!act1LearningZones(m).includes(raw.zone)||!act1LearningInt(raw.earnedLevel,1,m.masteryPolicy.maxCharacterLevel))act1LearningFail('invalid hero, zone or earned level');
  const zones=act1LearningZones(m),visited=act1LearningOrdered(raw.visited,zones,'visited zones');if(!visited.includes(raw.zone)||!visited.includes(zones[0])||visited.some((v,i)=>v!==zones[i]))act1LearningFail('missing contiguous reached route');
  if(typeof raw.moved!=='boolean')act1LearningFail('invalid movement flag');
@@ -26,14 +26,14 @@ function validateProgressionSnapshot(m,raw){
  if(hit!==null&&(!Object.hasOwn(m.mobs,hit)||!visited.includes(m.mobs[hit].zone)))act1LearningFail('invalid first basic hit');
  const catalog=act1LearningSkills(m,raw.hero),ids=catalog.map(v=>v.id),abilities={};let r=raw.abilities;
  // Only the exact one-skill R01 checkpoint can migrate to the six-skill R02 catalog.
- if(m.revision==='R02'&&raw.revision==='R01'){if(!r||Object.keys(r).length!==1||!Object.hasOwn(r,ids[0]))act1LearningFail('invalid legacy skill checkpoint');r={...r};for(const id of ids.slice(1))r[id]={...act1LearningSkillRecord(),unlocked:mob!==null,rank:mob!==null?1:0};}
+ if(raw.revision!==m.revision){const expected=raw.revision==='R01'?1:raw.revision==='R02'?6:0;if(!r||!expected||Object.keys(r).length!==expected||ids.slice(0,expected).some(id=>!Object.hasOwn(r,id)))act1LearningFail('invalid legacy skill checkpoint');r={...r};for(const id of ids.slice(expected))r[id]={...act1LearningSkillRecord(),unlocked:mob!==null,rank:mob!==null?1:0};}
  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==ids.length||Object.keys(r).some(id=>!ids.includes(id)))act1LearningFail('invalid class abilities');
  let spent=0;
  for(const def of catalog){
   const a=r[def.id];if(!a||typeof a!=='object'||typeof a.unlocked!=='boolean'||!act1LearningInt(a.rank,0,def.maxRank)||!act1LearningInt(a.masteryXP,0,1000000)||!act1LearningInt(a.lastCastSerial,0,1000000)||a.masteryXP>a.lastCastSerial)act1LearningFail('invalid skill record '+def.id);
   if(a.unlocked!==(a.rank>0)||(!a.unlocked&&(a.masteryXP||a.lastCastSerial)))act1LearningFail('locked skill has progress');
   if(a.unlocked&&a.masteryXP<def.masteryThresholds[a.rank-1])act1LearningFail('rank exceeds mastery');
-  if((m.revision==='R02'||def.id===catalog[0].id)&&a.unlocked!==(mob!==null))act1LearningFail('starter unlock lacks defeat evidence');
+  if((m.revision!=='R01'||def.id===catalog[0].id)&&a.unlocked!==(mob!==null))act1LearningFail('starter unlock lacks defeat evidence');
   if(!Array.isArray(a.casts)||a.casts.length>8||a.casts.length!==Math.min(a.lastCastSerial,8))act1LearningFail('invalid cast ledger');
   const casts=[];let counted=0;for(let i=0;i<a.casts.length;i++){const c=a.casts[i],serial=a.lastCastSerial-a.casts.length+i+1;
    if(!c||c.serial!==serial||typeof c.hit!=='boolean')act1LearningFail('invalid cast serial');if(c.hit)counted++;casts.push({serial,hit:c.hit});
@@ -66,7 +66,7 @@ function assertProgressionMonotonic(m,prior,next){
  return true;
 }
 function makeAct1Progression(m,raw=null,host={}){
- if(!m||m.schema!=='swyrl-act-i-learning-manifest-v1'||!['R01','R02'].includes(m.revision)||!m.registrySHA256)act1LearningFail('invalid manifest');
+ if(!m||m.schema!=='swyrl-act-i-learning-manifest-v1'||!['R01','R02','R03'].includes(m.revision)||!m.registrySHA256)act1LearningFail('invalid manifest');
  const zones=act1LearningZones(m),providedHero=host.hero||raw?.hero,hero=providedHero,zone=host.zone||raw?.zone||zones[0];
  if(!Object.hasOwn(m.skills,hero)||!zones.includes(zone))act1LearningFail('missing trusted hero/zone');
  const defs=act1LearningSkills(m,hero),ids=defs.map(d=>d.id),legacyDefeated=Array.isArray(host.defeated)?[...new Set(host.defeated.filter(id=>Object.hasOwn(m.mobs,id)))]:[];
@@ -121,7 +121,7 @@ function makeAct1Progression(m,raw=null,host={}){
     record.lastCastSerial=serial;record.casts.push({serial,hit:false});record.casts=record.casts.slice(-8);break;}
    case 'skill-hit':{if(!record?.unlocked||!['damage',undefined].includes(def.masteryEvidence)||!act1LearningKnown(m,ctx.zone,mobId)||!act1LearningHostile(m,ctx.zone))return fail('Skill locked or unknown hit target.');const serial=knownCast();if(!serial||serial>record.lastCastSerial)return fail('No accepted cast for hit.');const c=record.casts.find(x=>x.serial===serial);if(!c||c.hit)break;c.hit=true;record.masteryXP=Math.min(1000000,record.masteryXP+m.masteryPolicy.xpPerSuccessfulCast);effects.push({type:'skill-mastery',skillId:id,xp:m.masteryPolicy.xpPerSuccessfulCast,total:record.masteryXP});break;}
    case 'skill-use':{
-    if(m.revision!=='R02'||!record?.unlocked||!act1LearningHostile(m,ctx.zone)||ctx.hostileNearby!==true)return fail('No confirmed combat utility use.');
+    if(m.revision==='R01'||!record?.unlocked||!act1LearningHostile(m,ctx.zone)||ctx.hostileNearby!==true)return fail('No confirmed combat utility use.');
     const serial=knownCast();if(!serial||serial>record.lastCastSerial)return fail('No accepted utility cast.');
     const valid=def.masteryEvidence==='distance'&&event.evidence==='distance'&&Number.isFinite(event.amount)&&event.amount>=.8&&event.amount<=8||def.masteryEvidence==='prevented'&&event.evidence==='prevented'&&Number.isFinite(event.amount)&&event.amount>=1&&event.amount<=100;
     if(!valid)return fail('No actual movement or damage prevention.');const c=record.casts.find(x=>x.serial===serial);if(!c||c.hit)break;c.hit=true;record.masteryXP=Math.min(1000000,record.masteryXP+m.masteryPolicy.xpPerSuccessfulCast);effects.push({type:'skill-mastery',skillId:id,xp:m.masteryPolicy.xpPerSuccessfulCast,total:record.masteryXP});break;
