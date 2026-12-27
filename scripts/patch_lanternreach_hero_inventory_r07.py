@@ -52,6 +52,7 @@ CSS='''
 #ef638InventoryScreen #ef638StatsSheet p{font:400 10px/1.3 system-ui;color:#aab8c4;margin:9px 0 0}
 #ef638InventoryScreen[data-view=stats] .ef638-rotate small{visibility:hidden}
 #ef638InventoryScreen[data-view=stats] .ef638-preview-badge{visibility:hidden}
+#ef638InventoryScreen[data-view=stats] #ef638HeroViewport{background:#111923!important}
 @media(max-width:500px){#ef638InventoryScreen #ef638StatsSheet{inset:22px 63px 20px;padding:7px 8px}#ef638InventoryScreen #ef638StatsSheet dl{font-size:10px;gap:5px}}
 '''
 def patch_html(s):
