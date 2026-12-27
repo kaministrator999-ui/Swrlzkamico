@@ -1,0 +1,179 @@
+--- a/.deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
++++ b/.deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js
+@@ -574,14 +574,56 @@
+  const pose=values=>{for(const [id,bone] of bones)bone.rotation.set(...(values?.[id]||[0,0,0]));root.updateMatrixWorld(true);skeleton?.update();};
+  if(rig)pose(rig.pose);
+  let active='',elapsed=0,activeFrames=null,blendFrom=null,blendElapsed=0,transition=null;
++ let nyxRawPose=null,nyxGain=1,nyxBlendGain=1,nyxDrop=0;
++ const nyxPelvisRest=bones.get('pelvis')?.position.clone();
++ function nyxStride(gain){
++  nyxDrop=0;
++  if(!options.nyxMotion||!nyxPelvisRest||gain<=1.00001)return;
++  const pelvis=bones.get('pelvis');root.updateMatrixWorld(true);
++  const legs=[];
++  const localPos=b=>root.worldToLocal(b.getWorldPosition(new THREE.Vector3()));
++  const worldQ=b=>b.getWorldQuaternion(new THREE.Quaternion());
++  for(const side of ['l','r']){
++   const thigh=bones.get('thigh_'+side),shin=bones.get('shin_'+side),foot=bones.get('foot_'+side);
++   if(!thigh||!shin||!foot)return;
++   const h=localPos(thigh),k=localPos(shin),a=localPos(foot),target=a.clone();
++   target.z*=gain;
++   const l1=h.distanceTo(k),l2=k.distanceTo(a),horiz=Math.hypot(target.x-h.x,target.z-h.z);
++   const maxY=Math.sqrt(Math.max(0,(l1+l2-.004)**2-horiz*horiz));
++   nyxDrop=Math.max(nyxDrop,h.y-target.y-maxY);
++   legs.push({thigh,shin,foot,h,k,a,target,l1,l2,tq:worldQ(thigh),sq:worldQ(shin),fq:worldQ(foot)});
++  }
++  const pp=localPos(pelvis);pp.y-=nyxDrop;
++  pelvis.position.copy(pelvis.parent.worldToLocal(root.localToWorld(pp)));
++  root.updateMatrixWorld(true);
++  const direction=(a,b)=>root.localToWorld(b.clone()).sub(root.localToWorld(a.clone())).normalize();
++  const orient=(bone,q)=>bone.quaternion.copy(worldQ(bone.parent).invert().multiply(q));
++  for(const l of legs){
++   const h=localPos(l.thigh),axis=l.target.clone().sub(h),d=Math.max(.001,axis.length());axis.normalize();
++   const projection=(l.l1*l.l1-l.l2*l.l2+d*d)/(2*d);
++   const height=Math.sqrt(Math.max(0,l.l1*l.l1-projection*projection));
++   const pole=l.k.clone().sub(l.h);pole.addScaledVector(axis,-pole.dot(axis));
++   const forward=new THREE.Vector3(0,0,1).addScaledVector(axis,-axis.z);
++   if(pole.lengthSq()<1e-6||pole.dot(forward)<0)pole.copy(forward);
++   pole.normalize();
++   const knee=h.clone().addScaledVector(axis,projection).addScaledVector(pole,height);
++   const tq=new THREE.Quaternion().setFromUnitVectors(direction(l.h,l.k),direction(h,knee)).multiply(l.tq);
++   orient(l.thigh,tq);root.updateMatrixWorld(true);
++   const sq=new THREE.Quaternion().setFromUnitVectors(direction(l.k,l.a),direction(knee,l.target)).multiply(l.sq);
++   orient(l.shin,sq);root.updateMatrixWorld(true);
++   orient(l.foot,l.fq);
++  }
++ }
+  function animate(name,dt,realDt=dt){
+   const clip=rig?.clips?.[name];if(!clip)return false;
+   const frames=clip.timeline;if(!Array.isArray(frames)||!frames.length)return false;
+   // Accept only explicit time/pose keyframes; fail visibly for unknown formats.
+   if(active!==name||activeFrames!==frames){if(frames.length>1024||!frames.every((f,i)=>Number.isFinite(f.time)&&f.pose&&typeof f.pose==='object'&&(i===0||f.time>frames[i-1].time)))return false;const prior=active,priorDuration=rig?.clips?.[prior]?.duration,motion=n=>n==='walk_regal_staff'||n==='run_regal_staff';
++   const nyxCycle=n=>n==='walk_armed_refined_r01'?1.28:n==='run_sprint_armed_refined_r02'?.7:/^run_armed_(refined_r02|scan_l_r03|scan_r_r03|focus_r03)$/.test(n||'')?.86:0;
++   const nyxPrior=nyxCycle(prior),nyxNext=nyxCycle(name),nyxPhase=options.nyxMotion&&nyxPrior&&nyxNext&&prior!==name?(elapsed%nyxPrior)/nyxPrior:0;
+    const phase=options.aeloriaMotion&&motion(prior)&&motion(name)&&prior!==name&&priorDuration>0?(elapsed%priorDuration)/priorDuration:0;
+-   if(options.aeloriaMotion||options.menuMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));blendElapsed=0;transition={from:prior,to:name,phase};}
+-   active=name;activeFrames=frames;elapsed=phase*(Number(clip.duration)||0);}
++   if(options.aeloriaMotion||options.menuMotion||options.nyxMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,(options.nyxMotion&&nyxRawPose?.get(id)||b.quaternion).clone()]));blendElapsed=0;nyxBlendGain=nyxGain;transition={from:prior,to:name,phase};}
++   active=name;activeFrames=frames;elapsed=options.nyxMotion&&nyxNext?nyxPhase*nyxNext:phase*(Number(clip.duration)||0);if(options.nyxMotion&&transition)transition.phase=nyxPhase;}
+   elapsed+=Math.max(0,dt);const duration=Number(clip.duration)||frames[frames.length-1].time;
+   const time=duration>0?(clip.loop?elapsed%duration:Math.min(elapsed,duration)):0;
+   let low=0,right=frames.length-1;while(low<right){const mid=(low+right)>>>1;if(frames[mid].time<time)low=mid+1;else right=mid;}
+@@ -590,6 +632,13 @@
+   if(blendFrom)blendElapsed+=Math.max(0,realDt);
+   const weight=blendFrom?Math.min(1,blendElapsed/.18):1;
+   for(const [id,bone] of bones){ea.set(...(a.pose[id]||[0,0,0]));eb.set(...(b.pose[id]||[0,0,0]));qa.setFromEuler(ea);qb.setFromEuler(eb);qa.slerp(qb,w);bone.quaternion.copy(blendFrom?blendFrom.get(id).clone().slerp(qa,weight):qa);}
++  if(options.nyxMotion){
++   if(nyxPelvisRest)bones.get('pelvis').position.copy(nyxPelvisRest);
++   nyxRawPose=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));
++   const goal=name==='walk_armed_refined_r01'?1.48:name==='run_sprint_armed_refined_r02'?1.92:/^run_armed_(refined_r02|scan_l_r03|scan_r_r03|focus_r03)$/.test(name)?1.73:1;
++   nyxGain=blendFrom?nyxBlendGain+(goal-nyxBlendGain)*weight:goal;
++   nyxStride(nyxGain);
++  }
+   if(weight>=1)blendFrom=null;
+   root.updateMatrixWorld(true);skeleton?.update();return true;
+  }
+@@ -683,8 +732,8 @@
+  return {loaded,failed,cap,estimatedBytes,groupBudget,selectiveGroups,detailMaps:detailMaps?2:0,...(arrivalQuality?{arrivalMetricParts,arrivalStrips,arrivalStripDimensions:[stripW,stripH],arrivalDetailSize:detailSize}:{})};
+  }
+  return {root,pose,animate,loadTextures,clips:rig?.clips||{},dispose,
+-   resetAnimation(name,immediate=false){if(options.aeloriaMotion||options.menuMotion)activeFrames=null;else active='';elapsed=0;return animate(name,0,immediate?.18:0);},
+-   inspectAnimation(){const clip=rig?.clips?.[active];return {clip:active,elapsed,time:clip?.duration?(clip.loop?elapsed%clip.duration:Math.min(elapsed,clip.duration)):0,...(options.aeloriaMotion?{transition,blendRemaining:blendFrom?Math.max(0,.18-blendElapsed):0}:{})};}
++   resetAnimation(name,immediate=false){if(options.aeloriaMotion||options.menuMotion||options.nyxMotion)activeFrames=null;else active='';elapsed=0;return animate(name,0,immediate?.18:0);},
++   inspectAnimation(){const clip=rig?.clips?.[active];return {clip:active,elapsed,time:clip?.duration?(clip.loop?elapsed%clip.duration:Math.min(elapsed,clip.duration)):0,...((options.aeloriaMotion||options.nyxMotion)?{transition,blendRemaining:blendFrom?Math.max(0,.18-blendElapsed):0}:{})};}
+  };
+  }catch(e){dispose();throw e;}
+  function dispose(){disposed=true;root.removeFromParent();root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});skeleton?.dispose();const images=new Set();for(const t of textures.values()){t.dispose();images.add(t.image);}for(const image of images)image?.close?.();textures.clear();}
+@@ -732,12 +781,12 @@
+   for(const v of options){value-=v.weight;if(value<0)return v.clip;}
+   return options.at(-1).clip;
+  }
+- function reset(){active=main;phase=0;wait=resetWait();last=null;count=0;actor.resetAnimation(main);}
+- function advance(dt){
++ function reset(preserve=false){active=main;phase=0;wait=resetWait();last=null;count=0;if(preserve){actor.animate(main,0,0);phase=actor.inspectAnimation().time;}else actor.resetAnimation(main);}
++ function advance(dt,realDt=dt){
+   let remain=Math.max(0,Math.min(.25,Number(dt)||0));
+   while(remain>1e-8){
+    const piece=Math.min(remain,Math.max(0,duration(active)-phase));
+-   if(piece>0){actor.animate(active,piece);phase+=piece;remain-=piece;if(active===main)wait-=piece;}
++   if(piece>0){actor.animate(active,piece,dt>0?piece*realDt/dt:0);phase+=piece;remain-=piece;if(active===main)wait-=piece;}
+    if(phase+1e-8<duration(active))break;
+    phase=0;
+    if(active===main){if(wait<=0){active=choose();last=active;count++;actor.resetAnimation(active);}}
+@@ -795,7 +844,8 @@
+  let character;
+  if(upgraded||aeloriaTest){archive=null;character=await provider.loadGuardianCharacter(starter?.role||(aeloriaTest?'aeloria':'character'),onProgress);}
+  else{character=await archive.readModel('Nyxen-R04-Waist-Flow-Main.json');archive=null;}
+- hero=efNativeActorVisual(THREE,character,{nativeAvatarMaterial:upgraded||aeloriaTest,aeloriaMotion:aeloriaTest});character=null;
++ const nyxMotion=variant==='nyx-b14-starter';
++ hero=efNativeActorVisual(THREE,character,{nativeAvatarMaterial:upgraded||aeloriaTest,aeloriaMotion:aeloriaTest,nyxMotion});character=null;
+  onProgress(aeloriaTest?'Preparing Aeloria textures':'Preparing Nyxen textures');
+  const heroTextures=await hero.loadTextures(32*1024*1024);
+  if((aeloriaTest||nyxSolo)&&(!heroTextures.loaded||heroTextures.failed))throw Error('Selected hero texture validation failed');
+@@ -826,6 +876,9 @@
+  let heroIdle=null,heroRun=null,npcIdle=null,lastMotion='idle';
+  let movementSpeed=0,achievedSpeed=0,movementMode='idle',totalDistance=0,moveSeconds=0;
+  const regal={walk:{clip:'walk_regal_staff',speed:.7172131147540984},run:{clip:'run_regal_staff',speed:1.757105943152455}};
++ // R11 measured world-space sole travel over stance; speed is m/s at authored cadence.
++ // Preserve the exact equipped native rig, skin, clip keyframes and weapon grip.
++ const nyxGait={walk:{clip:efGuardianClips.hero.walk,speed:.84,target:1.02},run:{clip:efGuardianClips.hero.run,speed:2.34,target:2.8},sprint:{clip:efGuardianClips.hero.sprint,speed:3.88,target:4.42}};
+  if(aeloriaTest){if(!Object.values(regal).every(k=>hero.clips[k.clip]?.timeline?.length===65))throw Error('Missing approved Aeloria walk/run');heroIdle=efGuardianIdle(hero,efGuardianClips.guardian);}
+  if(upgraded){
+   if(![efGuardianClips.hero.walk,efGuardianClips.hero.run,efGuardianClips.hero.sprint].every(k=>hero.clips[k]))throw Error('Nyxen approved locomotion clips missing');
+@@ -840,6 +893,22 @@
+  function resetAnimations(){lastMotion='idle';movementSpeed=achievedSpeed=totalDistance=moveSeconds=0;movementMode='idle';if(aeloriaTest)heroIdle.reset();else if(upgraded){heroIdle.reset();npcIdle?.reset();}else hero.resetAnimation('idle');}
+  function update(dx,dz,dt){
+  const p=hero.root.position,old=p.clone();
++ if(nyxMotion){
++  const length=Math.hypot(dx,dz),strength=dt>0?Math.min(1,length/(7*dt)):0;
++  const desired=strength<.025?'idle':strength<.52?'walk':strength<.86?'run':'sprint';movementMode=desired;
++  if(desired==='idle'){movementSpeed=0;dx=dz=0;}
++  else {
++   const yaw=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(yaw-hero.root.rotation.y),Math.cos(yaw-hero.root.rotation.y));
++   const turn=Math.max(-5*Math.PI*dt,Math.min(5*Math.PI*dt,delta));
++   hero.root.rotation.y+=turn;
++   const remaining=delta-turn,headingFactor=Math.max(0,Math.cos(remaining));
++   const target=nyxGait[desired].target*headingFactor;
++   movementSpeed+=Math.max(-7*dt,Math.min(5*dt,target-movementSpeed));
++   // Avoid strafing on reversal; don't overshoot short click-to-move targets.
++   const move=Math.min(length,movementSpeed*dt)*headingFactor;
++   dx=Math.sin(hero.root.rotation.y)*move;dz=Math.cos(hero.root.rotation.y)*move;
++  }
++ }
+  if(aeloriaTest){
+   const length=Math.hypot(dx,dz),strength=dt>0?Math.min(1,length/(7*dt)):0;
+   const desired=strength<.015?'idle':strength<.58?'walk':'run';movementMode=desired;
+@@ -854,13 +923,23 @@
+  const next=guardian?efGuardianMove(collision,local,target.x-local.x,target.z-local.z,guardian.root.position.clone().applyMatrix4(inverse)):collision.move(local,target.x-local.x,target.z-local.z);
+  p.copy(next.applyMatrix4(town.root.matrixWorld));
+  const distance=Math.hypot(p.x-old.x,p.z-old.z),speed=dt>0?distance/dt:0;
+- if(distance>1e-5){const targetYaw=Math.atan2(p.x-old.x,p.z-old.z),delta=targetYaw-hero.root.rotation.y,shortest=Math.atan2(Math.sin(delta),Math.cos(delta)),limit=4*Math.PI*Math.max(0,dt);hero.root.rotation.y+=Math.max(-limit,Math.min(limit,shortest));}
++ if(distance>1e-5&&!nyxMotion){const targetYaw=Math.atan2(p.x-old.x,p.z-old.z),delta=targetYaw-hero.root.rotation.y,shortest=Math.atan2(Math.sin(delta),Math.cos(delta)),limit=4*Math.PI*Math.max(0,dt);hero.root.rotation.y+=Math.max(-limit,Math.min(limit,shortest));}
+  if(aeloriaTest){
+   achievedSpeed=speed;totalDistance+=distance;if(speed>.025)moveSeconds+=dt;
+   const motion=speed<.025?'idle':movementMode==='run'?'run':'walk';
+   if(motion==='idle'){if(lastMotion!=='idle')heroIdle.reset();heroIdle.advance(dt);}
+   else {const clip=regal[motion];hero.animate(clip.clip,dt*speed/clip.speed,dt);}
+   lastMotion=motion;
++ }else if(nyxMotion){
++  achievedSpeed=speed;totalDistance+=distance;if(speed>.025)moveSeconds+=dt;
++  const motion=speed<.025?'idle':speed<1.18?'walk':speed<3.25?'run':'sprint';
++  if(motion==='idle'){if(lastMotion!=='idle')heroIdle.reset();heroIdle.advance(dt);}
++  else {
++   const gait=nyxGait[motion],advance=distance/gait.speed;
++   if(motion==='run'){if(lastMotion!=='run')heroRun.reset(true);heroRun.advance(advance,dt);}
++   else hero.animate(gait.clip,advance,dt);
++  }
++  lastMotion=motion;
+  }else if(upgraded){
+   const motion=speed<.05?'idle':speed<3.5?'walk':speed<6.3?'run':'sprint';
+   if(motion==='idle'){if(lastMotion!=='idle')heroIdle.reset();heroIdle.advance(dt);}
+@@ -871,7 +950,7 @@
+  }else hero.animate(speed<.05?'idle':speed<3.5?'walk':speed<6.3?'run':'run_sprint',dt);
+  return speed;
+  }
+- function inspect(){return {variant,equipmentLoadout:starter?'level-one-starter':null,equipmentRole:starter?.role||null,...(aeloriaTest?{movement:{mode:movementMode,speed:achievedSpeed,target:movementSpeed,totalDistance,moveSeconds,idle:heroIdle.inspect()}}:{}),hero:{position:hero.root.position.toArray(),rotation:hero.root.rotation.y,animation:hero.inspectAnimation(),meshParts:hero.root.children.filter(p=>p.isMesh).length},guardian:guardian?{position:guardian.root.position.toArray(),rotation:guardian.root.rotation.y,animation:guardian.inspectAnimation(),meshParts:guardian.root.children.filter(p=>p.isMesh).length,idle:npcIdle.inspect()}:null,collision:collision.inspect(),textureReport:{hero:heroTextures,town:townTextures,guardian:guardianTextures}};}
++ function inspect(){return {variant,equipmentLoadout:starter?'level-one-starter':null,equipmentRole:starter?.role||null,...((aeloriaTest||nyxMotion)?{movement:{mode:movementMode,...(nyxMotion?{gait:lastMotion}:{}),speed:achievedSpeed,target:movementSpeed,totalDistance,moveSeconds,idle:heroIdle.inspect()}}:{}),hero:{position:hero.root.position.toArray(),rotation:hero.root.rotation.y,animation:hero.inspectAnimation(),meshParts:hero.root.children.filter(p=>p.isMesh).length},guardian:guardian?{position:guardian.root.position.toArray(),rotation:guardian.root.rotation.y,animation:guardian.inspectAnimation(),meshParts:guardian.root.children.filter(p=>p.isMesh).length,idle:npcIdle.inspect()}:null,collision:collision.inspect(),textureReport:{hero:heroTextures,town:townTextures,guardian:guardianTextures}};}
+  return {variant,root,town,hero,guardian,collision,update,resetAnimations,inspect,worldFloor(x,z,y=hero.root.position.y){town.root.updateWorldMatrix(true,false);const local=new THREE.Vector3(x,y,z).applyMatrix4(town.root.matrixWorld.clone().invert());const floor=collision.floor(local.x,local.z,local.y);return floor===null?null:new THREE.Vector3(local.x,floor,local.z).applyMatrix4(town.root.matrixWorld).y;},textureReport:{hero:heroTextures,town:townTextures,guardian:guardianTextures},dispose(){guardian?.dispose();hero.dispose();town.dispose();root.removeFromParent();}};
+  }catch(e){guardian?.dispose();hero?.dispose();town?.dispose();throw e;}
+ }
