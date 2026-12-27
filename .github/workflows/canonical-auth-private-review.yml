@@ -1,0 +1,24 @@
+name: Canonical auth private preflight review
+on:
+  pull_request:
+    paths:
+      - 'infra/ingress-sso-canonical-preflight/**'
+      - '.github/workflows/canonical-auth-private-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unix-tls-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: infra/ingress-sso-canonical-preflight
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'aiohttp==3.14.5'
+      - name: Exact canonical URL TLS private socket fixture; no public network or deploy
+        run: python test_private_canonical.py

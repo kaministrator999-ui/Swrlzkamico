@@ -1,0 +1,54 @@
+{
+  "source": "81f4de524842be61a5f3af6bfad5666c2aacbe83",
+  "liveDeployRun": "52072763739",
+  "target": "/var/www/swrlz-engine",
+  "assets": {
+    "index.html": {
+      "sha256": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+      "bytes": 972990
+    },
+    "modeler.html": {
+      "sha256": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+      "bytes": 972990
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9",
+      "bytes": 10883804
+    },
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "assets/models/webxr-touch-v3/left.json": {
+      "sha256": "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+      "bytes": 852958
+    },
+    "assets/models/webxr-touch-v3/right.json": {
+      "sha256": "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8",
+      "bytes": 847935
+    },
+    "assets/models/webxr-touch-v3/LICENSE.md": {
+      "sha256": "463137f1b5d4ad41c2f04868729771da4487a2fe39f2fe4bb9942f3353256ffe",
+      "bytes": 1485
+    },
+    "scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.json": {
+      "baselineGitBlobSha1": "0cd2d4ac8b5ae6f635ece4d30b5b983e6ce38b78",
+      "sha256": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
+      "bytes": 7617025
+    },
+    "assets/models/clean-topology-humanoid-v11-554-uv-test.png": {
+      "baselineGitBlobSha1": "38c9c8c9c0d966be3f8a48c67f47574295e033c4",
+      "sha256": "10e49f0ed67b3df6201f9998d0f6d9a37b477372e094c087dec30c36fc5bd8f8",
+      "bytes": 4854841
+    },
+    "assets/models/clean-topology-humanoid-v11-554-uv-guide-2048.png": {
+      "baselineGitBlobSha1": "6e7c9188bff7b658b313f8419738dd23cec6d808",
+      "sha256": "d50958f0f5450ab06bb194d1fd9bc84fdbfce99904cf13d1c98942e23b549549",
+      "bytes": 50293
+    }
+  }
+}
