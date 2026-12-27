@@ -91,7 +91,7 @@ function efAct1MobTarget(s,range,preferred=null){
 }
 function efAct1CastSkill(s,id=null,enemy=null){
  if(!s?.act1||!s.lanternreach.map||s.dead||s.act1.loading||s.act1.talk||paused||ef639VRModal(s)||s.lanternreach.zone.safe||s.act1.attack||s.act1.classCast)return false;
- const k=efAct1SkillData(s,id);if(!k.unlocked||id&&id!==k.id||efAct1Cooldown(s,k.id)>0||!s.lanternreach.hero.clips[k.clip]){ef194Status(k.unlocked?'Class animation unavailable.':'Defeat a foe to awaken your first class skill.');return false;}
+ const k=efAct1SkillData(s,id);if(!k.unlocked||id&&id!==k.id||efAct1Cooldown(s,k.id)>0||!s.lanternreach.hero.clips[k.clip]){ef194Status(k.unlocked?'Class animation unavailable.':'Class skill unavailable for this character.');return false;}
  if(k.kind==='offhand'&&efAct1OffhandActive(s)){ef194Status('Emberforged Edge is already active.');return false;}
  if(s.mana<k.cost){ef194Status('Not enough mana for '+k.label);return false;}
  const castId=s.act1.progression?.nextCastId(k.id);if(!castId)return false;
