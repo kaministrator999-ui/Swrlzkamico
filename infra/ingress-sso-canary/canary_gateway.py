@@ -124,11 +124,11 @@ class CanaryGateway(Gateway):
   self.store.db.execute('BEGIN IMMEDIATE')
   try:
    self.store.run('INSERT INTO embed_grants VALUES(?,?,?,?,?,?)',digest(grant),'engine','chat',session['id'],session['root'],until)
-   self.store.run('INSERT INTO bootstrap VALUES(?,?,?,?,?,?,?,0)',digest(nonce),digest(grant),session['root'],session['id'],nxt,None,until);self.store.db.commit()
+   self.store.run('INSERT INTO bootstrap VALUES(?,?,?,?,?,?,?,0,0)',digest(nonce),digest(grant),session['root'],session['id'],nxt,None,until);self.store.db.commit()
   except Exception:self.store.db.rollback();raise
   # Actual production transition: wait until authenticated child cookie verification,
   # not merely a successful Set-Cookie header or a timer, before entering Engine.
-  body='<!doctype html><meta name="viewport" content="width=device-width"><title>Connecting §C</title><h1>Connecting embedded Chat</h1><p id="status">Checking your browser’s isolated Chat session…</p><iframe name="sso-chat-bootstrap" id="bridge" title="Secure Chat connection" hidden></iframe><form id="grant" method="post" action="'+target+'/_sso/embed-accept" target="sso-chat-bootstrap"><input type="hidden" name="grant" value="'+grant+'"><input type="hidden" name="nonce" value="'+nonce+'"></form><section id="fallback" hidden><p>This browser did not confirm its isolated embedded session. No authentication protection has been disabled.</p><p><a href="'+target+'/_sso/start" target="_blank" rel="noopener noreferrer">Open Chat separately using the same server sign-in</a></p><form method="post" action="/_sso/legacy"><input type="hidden" name="return" value="'+html.escape(nxt,quote=True)+'"><button>Return to existing Basic Auth mode</button></form></section><script nonce="'+scriptnonce+'">const f=document.getElementById("bridge"),n='+js(nonce)+',o='+js(target)+',p='+js(source+nxt)+';let done=false;const t=setTimeout(()=>{if(done)return;done=true;document.getElementById("status").textContent="Embedded connection unavailable";document.getElementById("fallback").hidden=false},15000);window.addEventListener("message",e=>{if(done||e.origin!==o||e.source!==f.contentWindow||e.data?.type!=="swrlz-sso-embed-ready"||e.data?.nonce!==n)return;done=true;clearTimeout(t);location.replace(p)});document.getElementById("grant").submit();</script>'
+  body='<!doctype html><meta name="viewport" content="width=device-width"><title>Connecting §C</title><h1>Connecting embedded Chat</h1><p id="status">Checking your browser’s isolated Chat session…</p><iframe name="sso-chat-bootstrap" id="bridge" title="Secure Chat connection" hidden></iframe><form id="grant" method="post" action="'+target+'/_sso/embed-accept" target="sso-chat-bootstrap"><input type="hidden" name="grant" value="'+grant+'"><input type="hidden" name="nonce" value="'+nonce+'"></form><section id="fallback" hidden><p>This browser did not confirm its isolated embedded session. No authentication protection has been disabled.</p><p><a href="'+target+'/_sso/start" target="_blank" rel="noopener noreferrer">Open Chat separately using the same server sign-in</a></p><form method="post" action="/_sso/legacy"><input type="hidden" name="return" value="'+html.escape(nxt,quote=True)+'"><button>Return to existing Basic Auth mode</button></form></section><script nonce="'+scriptnonce+'">const f=document.getElementById("bridge"),n='+js(nonce)+',o='+js(target)+',p='+js(target+'/_sso/partition-check?'+urlencode({'nonce':nonce}))+';let done=false;const t=setTimeout(()=>{if(done)return;done=true;document.getElementById("status").textContent="Embedded connection unavailable";document.getElementById("fallback").hidden=false},15000);window.addEventListener("message",e=>{if(done||e.origin!==o||e.source!==f.contentWindow||e.data?.type!=="swrlz-sso-embed-ready"||e.data?.nonce!==n)return;done=true;clearTimeout(t);location.replace(p)});document.getElementById("grant").submit();</script>'
   r=response(body);r.headers['Referrer-Policy']='strict-origin';r.headers['Content-Security-Policy']="default-src 'none'; script-src 'nonce-"+scriptnonce+"'; form-action 'self' "+target+"; frame-src "+target+"; frame-ancestors 'none'; base-uri 'none'";return r
  async def embed_accept(self,req):
   source=self.apps['engine']['origin'];target=self.apps['chat']['origin']
@@ -147,6 +147,30 @@ class CanaryGateway(Gateway):
   obj=await req.json();raw=req.cookies.get(EMBED);e=self.store.active_embed(raw,'chat');b=self.store.one('SELECT * FROM bootstrap WHERE id=? AND embed_session=? AND expires>?',digest(obj.get('nonce')),digest(raw),self.store.clock())
   if not e or not b or e['root']!=b['root']:return deny()
   self.store.run('UPDATE bootstrap SET verified=1 WHERE id=?',b['id']);audit('EMBED_VERIFIED');return no_store_json({'verified':True})
+ async def partition_check(self,req):
+  # A Set-Cookie header plus a successful third-party request is not enough:
+  # older browsers may ignore Partitioned and create an ordinary SameSite=None
+  # cookie. Verify absence in TOP-LEVEL Chat before allowing Engine navigation.
+  parent=self.apps['engine']['origin'];u=urlsplit(req.headers.get('Referer',''));nonce=req.query.get('nonce')
+  if req.method!='GET' or req.headers.get('Sec-Fetch-Mode')!='navigate' or req.headers.get('Sec-Fetch-Dest')!='document' or u.scheme+'://'+u.netloc!=parent:return deny()
+  b=self.store.one('SELECT b.* FROM bootstrap b JOIN roots r ON r.id=b.root JOIN sessions s ON s.id=b.source_session AND s.root=b.root WHERE b.id=? AND b.expires>? AND b.verified=1 AND b.partition_verified=0 AND r.revoked=0 AND r.expires>? AND s.expires>?',digest(nonce),self.store.clock(),self.store.clock(),self.store.clock())
+  if not b:return deny()
+  supported=not (req.cookies.get(EMBED) or req.cookies.get(EMODE))
+  self.store.run('UPDATE bootstrap SET partition_verified=? WHERE id=? AND partition_verified=0',1 if supported else -1,b['id'])
+  if not supported:self.store.run('DELETE FROM embed_sessions WHERE id=?',b['embed_session'])
+  out=redirect(parent+'/_sso/bootstrap-finish?'+urlencode({'nonce':nonce}))
+  if not supported:
+   for name in (EMBED,EMODE):
+    partition(out,name,'',0);out.headers.add('Set-Cookie',name+'=; Secure; HttpOnly; SameSite=None; Path=/; Max-Age=0')
+  return out
+ async def bootstrap_finish(self,req):
+  if req.method!='GET' or req.headers.get('Sec-Fetch-Dest')!='document':return deny()
+  raw=req.cookies.get(APP);session=self.store.active(raw,'engine');nonce=req.query.get('nonce')
+  b=self.store.one('SELECT * FROM bootstrap WHERE id=? AND source_session=? AND expires>?',digest(nonce),digest(raw),self.store.clock())
+  if not session or not b or b['root']!=session['root'] or b['partition_verified']==0 or not local_return(b['return_path']):return deny()
+  if self.store.run('DELETE FROM bootstrap WHERE id=?',b['id']).rowcount!=1:return deny()
+  if b['partition_verified']==1:audit('EMBED_PARTITION_ISOLATED');return first_party_continue(self.apps['engine']['origin']+b['return_path'])
+  target=self.apps['chat']['origin'];r=response('<!doctype html><title>Embedded Chat unavailable</title><h1>Embedded Chat unavailable</h1><p>Your browser did not isolate the embedded cookie. The canary refused the unpartitioned session.</p><p><a href="'+target+'/_sso/start" target="_blank" rel="noopener noreferrer">Open Chat separately</a></p><form method="post" action="/_sso/legacy"><input type="hidden" name="return" value="'+html.escape(b['return_path'],quote=True)+'"><button>Return to existing Basic Auth mode</button></form>');r.headers['Referrer-Policy']='strict-origin';return r
  async def legacy(self,req,app):
   origin=self.apps[app]['origin']
   if req.method!='POST' or not self.same_origin(req,origin) or req.content_type!='application/x-www-form-urlencoded':return deny()
@@ -168,12 +192,18 @@ class CanaryGateway(Gateway):
   if path=='/_sso/legacy':return await self.legacy(req,app)
   if path=='/_sso/embed-accept' and app=='chat':return await self.embed_accept(req)
   if path=='/_sso/embed-verify' and app=='chat':return await self.embed_verify(req)
+  if path=='/_sso/partition-check' and app=='chat':return await self.partition_check(req)
+  if path=='/_sso/bootstrap-finish' and app=='engine':return await self.bootstrap_finish(req)
   if path=='/_sso/legacy-embed' and app=='chat':return await self.legacy_embed(req)
   if path.startswith('/_sso/'):return deny(404)
   raw=req.cookies.get(APP);session=self.store.active(raw,app);embed_raw=req.cookies.get(EMBED);embedded=self.store.active_embed(embed_raw,app)
   if embedded and (req.cookies.get(EMODE)!='1' or not self.embed_scope(req,self.apps[app],embedded)):embedded=None
-  if not session and embedded:session=embedded;raw=embed_raw
-  else:embedded=None
+  if embedded:session=embedded;raw=embed_raw
+  else:
+   # Do not use a normal top-level app session for an external iframe even if
+   # this browser evaluates the two distinct domain hosts as same-site.
+   if req.headers.get('Sec-Fetch-Dest')=='iframe' and req.headers.get('Sec-Fetch-Site')!='same-origin':session=None
+   embedded=None
   ws=req.headers.get('Upgrade','').lower()=='websocket'
   if not session:
    if req.method=='GET' and not ws and req.headers.get('Sec-Fetch-Mode')=='navigate' and req.headers.get('Sec-Fetch-Dest')=='document':return self.auth_start(req,app,req.rel_url.raw_path_qs)

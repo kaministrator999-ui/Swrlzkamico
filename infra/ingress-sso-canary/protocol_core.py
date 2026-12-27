@@ -53,7 +53,7 @@ class Store:
   CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,app TEXT NOT NULL,root TEXT NOT NULL,expires REAL NOT NULL);
   CREATE TABLE IF NOT EXISTS embed_grants(id TEXT PRIMARY KEY,source TEXT NOT NULL,target TEXT NOT NULL,source_session TEXT NOT NULL,root TEXT NOT NULL,expires REAL NOT NULL);
   CREATE TABLE IF NOT EXISTS embed_sessions(id TEXT PRIMARY KEY,source TEXT NOT NULL,target TEXT NOT NULL,root TEXT NOT NULL,expires REAL NOT NULL);
-  CREATE TABLE IF NOT EXISTS bootstrap(id TEXT PRIMARY KEY,grant_id TEXT NOT NULL,root TEXT NOT NULL,source_session TEXT NOT NULL,return_path TEXT NOT NULL,embed_session TEXT,expires REAL NOT NULL,verified INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS bootstrap(id TEXT PRIMARY KEY,grant_id TEXT NOT NULL,root TEXT NOT NULL,source_session TEXT NOT NULL,return_path TEXT NOT NULL,embed_session TEXT,expires REAL NOT NULL,verified INTEGER NOT NULL DEFAULT 0,partition_verified INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS rate(key TEXT PRIMARY KEY,attempts INTEGER NOT NULL,expires REAL NOT NULL);''')
  def one(self,q,*params):return self.db.execute(q,params).fetchone()
