@@ -30,4 +30,5 @@ jobs:
           python scripts/build_act1_route_review.py "$RUNNER_TEMP/b17-overlay" "$RUNNER_TEMP/act1-overlay"
           node --check "$RUNNER_TEMP/act1-overlay/swrlz-engine-v11.552.js"
           node scripts/test_act1_route_source.cjs "$RUNNER_TEMP/b17-overlay" "$RUNNER_TEMP/act1-overlay"
+          node scripts/act1-route/test_combo_evolution.cjs
           echo 'Source review only. No owner media, stage or deployment.'

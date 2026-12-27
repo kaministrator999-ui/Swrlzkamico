@@ -2,6 +2,64 @@
  * The progression journal owns unlock/rank/XP/points; the session owns the
  * animation, cost, cooldown, targeting, particles and transient projectiles. */
 const EF_ACT1_CLASS_SKILLS=Object.freeze({"void-crescent":{"id":"void-crescent","hero":"nyx","label":"Void Crescent","clip":"skill_void_crescent_r01","duration":0.78,"release":0.25,"cost":12,"cooldown":3.2,"range":2.4,"radius":2.4,"damage":14,"color":10115069,"extra":"void-ripple","kind":"arc"},"twin-strike":{"id":"twin-strike","hero":"nyx","label":"Twin Strike","clip":"skill_twin_strike_r01","duration":0.7,"release":0.22,"cost":8,"cooldown":2.1,"range":2.3,"radius":2.3,"damage":9,"color":11434746,"extra":"third-echo","kind":"twin"},"shadowstep":{"id":"shadowstep","hero":"nyx","label":"Shadowstep","clip":"skill_shadowstep_r01","duration":0.55,"release":0.16,"cost":10,"cooldown":5.0,"range":3.3,"radius":0.5,"damage":0,"color":8937676,"extra":"shadow-reach","kind":"dash"},"veilguard":{"id":"veilguard","hero":"nyx","label":"Veilguard","clip":"skill_veilguard_r01","duration":0.72,"release":0.22,"cost":11,"cooldown":6.4,"range":0,"radius":1.1,"damage":0,"color":7624393,"extra":"veil-reinforce","kind":"ward","guard":12,"wardDuration":2.1},"dusk-fan":{"id":"dusk-fan","hero":"nyx","label":"Dusk Fan","clip":"skill_dusk_fan_r01","duration":0.76,"release":0.26,"cost":13,"cooldown":3.4,"range":5.7,"radius":0.32,"damage":9,"color":11632383,"extra":"dusk-spark","kind":"fan"},"nightbind":{"id":"nightbind","hero":"nyx","label":"Nightbind","clip":"skill_nightbind_r01","duration":0.88,"release":0.34,"cost":14,"cooldown":5.0,"range":4.2,"radius":1.8,"damage":9,"color":7821000,"extra":"binding-echo","kind":"bind"},"ember-whelp":{"id":"ember-whelp","hero":"aeloria","label":"Ember Whelp","clip":"skill_ember_whelp_r01","duration":0.9,"release":0.32,"cost":15,"cooldown":3.6,"range":6.3,"radius":0.9,"damage":16,"color":16746819,"extra":"ember-burst","kind":"dragon"},"cinder-lance":{"id":"cinder-lance","hero":"aeloria","label":"Cinder Lance","clip":"skill_cinder_lance_r01","duration":1.05,"release":0.38,"cost":11,"cooldown":2.8,"range":6.7,"radius":0.38,"damage":13,"color":16757838,"extra":"cinder-spark","kind":"lance"},"drakeward":{"id":"drakeward","hero":"aeloria","label":"Drakeward","clip":"skill_drakeward_r01","duration":1.0,"release":0.34,"cost":12,"cooldown":6.5,"range":0,"radius":1.15,"damage":0,"color":15903056,"extra":"drake-reinforce","kind":"ward","guard":17,"wardDuration":2.7},"ashen-step":{"id":"ashen-step","hero":"aeloria","label":"Ashen Step","clip":"skill_ashen_step_r01","duration":0.72,"release":0.22,"cost":10,"cooldown":5.5,"range":3.1,"radius":0.5,"damage":0,"color":13327671,"extra":"ashen-reach","kind":"dash"},"ember-ring":{"id":"ember-ring","hero":"aeloria","label":"Ember Ring","clip":"skill_ember_ring_r01","duration":1.1,"release":0.4,"cost":14,"cooldown":4.8,"range":2.8,"radius":2.8,"damage":12,"color":16745272,"extra":"ring-echo","kind":"ring"},"searing-mark":{"id":"searing-mark","hero":"aeloria","label":"Searing Mark","clip":"skill_searing_mark_r01","duration":0.86,"release":0.31,"cost":10,"cooldown":4.5,"range":5.5,"radius":0.65,"damage":7,"color":16751434,"extra":"mark-burst","kind":"mark"},"rebound-crescent":{"id":"rebound-crescent","hero":"nyx","label":"Rebound Crescent","clip":"skill_rebound_crescent_r01","duration":1.08,"release":0.34,"cost":16,"cooldown":4.7,"range":3,"radius":2.05,"damage":18,"color":10115069,"extra":"rebound-echo","kind":"rebound","sweepTheta":1.68}});
+/* Chaining is earned by real combat evidence, never by a button press.
+ * One setup per target (or one utility setup); one proc per follow-up cast.
+ * These transient windows are deliberately not saved across zones or reloads. */
+const EF_ACT1_COMBO_LINKS=Object.freeze({
+ 'void-crescent':['twin-strike','dusk-fan'],
+ 'twin-strike':['void-crescent','rebound-crescent'],
+ 'shadowstep':['twin-strike','rebound-crescent'],
+ 'veilguard':['void-crescent','nightbind'],
+ 'dusk-fan':['nightbind','rebound-crescent'],
+ 'nightbind':['dusk-fan','twin-strike'],
+ 'rebound-crescent':['nightbind','void-crescent'],
+ 'ember-whelp':['cinder-lance','ember-ring'],
+ 'cinder-lance':['searing-mark','ember-whelp'],
+ 'drakeward':['ember-ring','cinder-lance'],
+ 'ashen-step':['ember-ring','ember-whelp'],
+ 'ember-ring':['ember-whelp','searing-mark'],
+ 'searing-mark':['ember-whelp','cinder-lance']
+});
+function efAct1ComboStage(k){
+ const choices=Array.isArray(k?.choices)?k.choices:[];
+ return k?.rank>=7&&choices.some(x=>x.rank===7&&x.choiceId)?3:k?.rank>=4&&choices.some(x=>x.rank===4&&x.choiceId)?2:k?.rank>=3?1:0;
+}
+function efAct1ComboBook(s){
+ const a=s.act1,b=a.comboBook;
+ if(!b||b.zone!==s.lanternreach.zoneId)a.comboBook={zone:s.lanternreach.zoneId,targets:new Map(),utility:null,used:new Map()};
+ const c=a.comboBook;for(const [id,t] of c.targets)if(t.until<=s.time)c.targets.delete(id);
+ if(c.utility?.until<=s.time)c.utility=null;
+ for(const [id,until] of c.used)if(until<=s.time)c.used.delete(id);
+ return c;
+}
+function efAct1ComboPrepare(s,k,castId,target=null){
+ if(!s?.act1||!k||!castId||!EF_ACT1_COMBO_LINKS[k.id]||s.dead||s.lanternreach.zone.safe)return;
+ const c=efAct1ComboBook(s),t={id:k.id,castId,hero:k.hero,until:s.time+3.8,stage:efAct1ComboStage(k),time:s.time};
+ if(target){if(!target.alive)return;const prior=c.targets.get(target.id);if(prior?.castId===castId)return;c.targets.set(target.id,t);}else{if(c.utility?.castId===castId)return;c.utility=t;}
+}
+function efAct1ComboCandidate(s,k,castId,target){
+ if(!s?.act1||!castId||!target?.alive||s.dead||s.lanternreach.zone.safe)return null;
+ const c=efAct1ComboBook(s);if(c.used.has(castId))return null;
+ const valid=x=>x&&x.castId!==castId&&x.id!==k.id&&x.hero===k.hero&&EF_ACT1_COMBO_LINKS[x.id]?.includes(k.id)&&x.until>s.time;
+ const mark=c.targets.get(target.id),utility=c.utility;
+ // Actual mark consumption already supplies its existing damage; don't double it.
+ const t=valid(mark)&&(mark.id!=='searing-mark'||target.act1Mark?.castId===mark.castId&&target.act1Mark.until>s.time)?mark:valid(utility)?utility:null;if(!t)return null;
+ return {setup:t,kind:t===mark?'target':'utility',stage:Math.min(3,Math.max(t.stage,efAct1ComboStage(k))),bonus:t.id==='searing-mark'?0:Math.max(2,Math.round((k.damage||0)*(.18+.055*Math.max(t.stage,efAct1ComboStage(k)))))};
+}
+function efAct1ComboCommit(s,k,castId,target,combo){
+ if(!combo)return;
+ const c=efAct1ComboBook(s);if(c.used.has(castId))return;c.used.set(castId,s.time+12);
+ if(combo.kind==='target'&&c.targets.get(target.id)===combo.setup)c.targets.delete(target.id);
+ if(combo.kind==='utility'&&c.utility===combo.setup)c.utility=null;
+ c.last={from:combo.setup.id,to:k.id,stage:combo.stage,until:s.time+2.4};
+ efAct1ComboImpact(s,target.actor.position,k,combo.stage);
+}
+function efAct1ComboHint(s,k){
+ if(!k?.unlocked)return '';
+ const c=efAct1ComboBook(s),last=c.last;if(last?.until>s.time)return 'Chain: '+EF_ACT1_CLASS_SKILLS[last.from].label+' → '+EF_ACT1_CLASS_SKILLS[last.to].label;
+ const current=[...c.targets.values(),c.utility].filter(t=>t?.until>s.time&&t.hero===k.hero).sort((a,b)=>b.time-a.time)[0];
+ return current?'Chain ready: '+EF_ACT1_COMBO_LINKS[current.id].map(id=>EF_ACT1_CLASS_SKILLS[id].label).join(' / '):'Chain into '+(EF_ACT1_COMBO_LINKS[k.id]||[]).map(id=>EF_ACT1_CLASS_SKILLS[id].label).join(' / ');
+}
 function efAct1SkillData(s,id=null){
  const hero=currentProject?.arpg?.playableHero==='aeloria'?'aeloria':'nyx',first=hero==='nyx'?'void-crescent':'ember-whelp',chosen=EF_ACT1_CLASS_SKILLS[id||s?.act1?.selectedSkill||first],def=chosen?.hero===hero?chosen:EF_ACT1_CLASS_SKILLS[first];
  const info=s?.act1?.progression?.skill(def.id)||{id:def.id,label:def.label,unlocked:false,rank:1,masteryXP:0,modifiers:{},unlockedEffects:[]};
@@ -44,11 +102,11 @@ function efAct1CastSkill(s,id=null,enemy=null){
  if(k.kind==='rebound'){const dist=Math.hypot(enemyTarget.actor.position.x-p.x,enemyTarget.actor.position.z-p.z);s.act1.classCast.rebound={forwardGoal:Math.min(2,Math.max(0,dist-1.02)),forwardPlanned:0,forwardActual:0,backPlanned:0,backActual:0,kickHit:false,swipe:false,echo:false,origin:p.toArray()};}s.lanternreach.hero.resetAnimation(k.clip,true);
  ef194Status(k.label+' · '+k.cost+' mana');return true;
 }
-function efAct1SkillFxAdd(s,mesh,life,tick){
- s.act1.skillFx=s.act1.skillFx||[];if(s.act1.skillFx.length>=8){const prev=s.act1.skillFx.shift();ef194Dispose(prev.mesh);}
- s.group.add(mesh);s.act1.skillFx.push({mesh,life,age:0,tick});
+function efAct1SkillFxAdd(s,mesh,life,tick,cosmetic=false){
+ s.act1.skillFx=s.act1.skillFx||[];if(s.act1.skillFx.length>=8){if(cosmetic){ef194Dispose(mesh);return;}const i=s.act1.skillFx.findIndex(f=>f.cosmetic);const [prev]=s.act1.skillFx.splice(i<0?0:i,1);ef194Dispose(prev.mesh);}
+ s.group.add(mesh);s.act1.skillFx.push({mesh,life,age:0,tick,cosmetic});
 }
-function efAct1SkillClear(s){if(!s?.act1)return;for(const f of s.act1.skillFx||[])ef194Dispose(f.mesh);s.act1.skillFx=[];s.act1.classCast=null;s.act1.dash=null;s.act1.ward=null;}
+function efAct1SkillClear(s){if(!s?.act1)return;for(const f of s.act1.skillFx||[])ef194Dispose(f.mesh);s.act1.skillFx=[];s.act1.classCast=null;s.act1.dash=null;s.act1.ward=null;s.act1.comboBook=null;}
 function efAct1SkillFxTick(s,dt){
  const list=s.act1.skillFx||[];
  for(let i=list.length-1;i>=0;i--){const f=list[i];f.age+=dt;let active=true;try{active=f.tick?.(f,dt)!==false;}catch(e){console.warn('Act I skill effect cleanup',e);active=false;}
@@ -65,7 +123,10 @@ function efAct1StaffTip(s){
 }
 function efAct1SkillStrike(s,enemy,k,castId,damage=k.damage){
  if(!enemy?.alive||!s.monsters.includes(enemy))return false;
- return efAct1DamageEnemy(s,enemy,damage,{type:'skill-hit',skillId:k.id,castId,mobId:enemy.id});
+ const combo=efAct1ComboCandidate(s,k,castId,enemy);
+ const ok=efAct1DamageEnemy(s,enemy,damage+(combo?.bonus||0),{type:'skill-hit',skillId:k.id,castId,mobId:enemy.id});
+ if(ok){efAct1ComboCommit(s,k,castId,enemy,combo);efAct1ComboPrepare(s,k,castId,enemy);}
+ return ok;
 }
 function efAct1CrescentHit(s,cast){
  const k=cast.skill,p=s.hero.position;efAct1ArcVfx(s,cast);
@@ -99,7 +160,7 @@ function efAct1EmberLaunch(s,cast){
  });
 }
 function efAct1AdvanceClassCast(s,dt){
- const a=s.act1,cast=a.classCast;if(cast?.skill.kind==='rebound')efAct1ReboundMovement(s,cast);if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);}
+ const a=s.act1,cast=a.classCast;if(cast?.skill.kind==='rebound')efAct1ReboundMovement(s,cast);if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);if(efAct1ComboStage(cast.skill)>0)efAct1MasteryAccent(s,cast);}
  if(cast?.skill.kind==='twin'&&!cast.second&&s.time>=cast.start+.41){cast.second=true;efAct1Twin(s,cast,true);}
  if(cast?.skill.kind==='twin'&&cast.skill.extraEnabled&&!cast.third&&s.time>=cast.start+.59){cast.third=true;efAct1Twin(s,cast,true,true);}
  if(cast?.skill.kind==='rebound'&&s.time>=cast.start+.66&&!cast.rebound.swipe){cast.rebound.swipe=true;efAct1ReboundSwipe(s,cast,false);}if(cast?.skill.kind==='rebound'&&cast.skill.extraEnabled&&s.time>=cast.start+.88&&!cast.rebound.echo){cast.rebound.echo=true;efAct1ReboundSwipe(s,cast,true);}if(cast&&s.time>=cast.endAt)a.classCast=null;
@@ -278,6 +339,26 @@ function efAct1RuneRing(T,r,color,opaque=.7){
  for(let i=0;i<8;i++){const a=i*Math.PI/4,shape=new T.Mesh(new T.PlaneGeometry(.065,r*.20),efAct1RingMaterial(T,color,.75));shape.rotation.set(-Math.PI/2,0,-a);shape.position.set(Math.sin(a)*r*.76,.02,Math.cos(a)*r*.76);g.add(shape);}
  return g;
 }
+function efAct1ComboAccent(s,p,k,stage,impact=false,dir=null){
+ if((s.act1.skillFx||[]).length>=8)return;const T=THREE,g=new T.Group(),fire=k.hero==='aeloria',r=impact?.48:.62;
+ const color=fire?0xf6a14d:0x9e76e4,bright=fire?0xffe0a0:0xe4c7ff;
+ g.name=(impact?'Chain impact':'Mastery release')+' · '+k.label+' · '+stage;
+ g.position.copy(p);g.position.y+=impact?.32:.04;
+ const parts=[],add=(mesh,op)=>{g.add(mesh);parts.push({mesh,op});return mesh;};
+ // Distinct heraldry: four ember-scale points, or two opposed crescent rows.
+ const count=stage===0?2:stage===1?4:stage===2?6:8;
+ for(let i=0;i<count;i++){
+  const a=2*Math.PI*i/count,geometry=fire?new T.ConeGeometry(.09+.015*stage,.26+.045*stage,4):new T.RingGeometry(.13,.18,12,1,-.8,1.8);
+  const shard=add(new T.Mesh(geometry,efAct1RingMaterial(T,i%2?bright:color,.8)),.8);
+  shard.position.set(Math.sin(a)*r,.12+stage*.055,Math.cos(a)*r);shard.rotation.set(fire?.45:-Math.PI/2,a,a);
+ }
+ if(stage>=1){const rim=add(new T.Mesh(new T.RingGeometry(r*.88,r*.94,48),efAct1RingMaterial(T,color,.52)),.52);rim.rotation.x=-Math.PI/2;}
+ if(stage>=2){const inner=add(new T.Mesh(new T.RingGeometry(r*.52,r*.56,32),efAct1RingMaterial(T,bright,.66)),.66);inner.rotation.x=-Math.PI/2;inner.position.y=.08;}
+ if(dir)g.rotation.y=Math.atan2(dir.x,dir.z);
+ efAct1SkillFxAdd(s,g,impact?.42:.52,(f)=>{const u=Math.min(1,f.age/f.life),fade=(1-u)**1.4;g.scale.setScalar(.72+u*.42);g.rotation.y+=(fire?1:-1)*.035;for(const {mesh,op} of parts)mesh.material.opacity=op*fade;},true);
+}
+function efAct1ComboImpact(s,p,k,stage){efAct1ComboAccent(s,p,k,stage,true);}
+function efAct1MasteryAccent(s,cast){efAct1ComboAccent(s,s.hero.position,cast.skill,efAct1ComboStage(cast.skill),false,cast.dir);}
 function efAct1TwistedBolt(T,k,kind){
  const g=new T.Group(),size=kind==='lance'?.38:.17;
  const core=new T.Mesh(new T.ConeGeometry(size,kind==='lance'?1.4:.72,9),efAct1RingMaterial(T,k.color,.96));core.rotation.x=Math.PI/2;core.position.z=.25;g.add(core);
@@ -325,7 +406,7 @@ function efAct1DashTick(s,dt){
  const moved=efB17CivicMove(s.lanternreach.collision,p,cast.dir.x*amount,cast.dir.z*amount,circles);
  if(s.lanternreach.zoneId==='ashwatch-rise'&&moved.z<=18){s.act1.dash=null;return;}
  p.copy(moved);const dist=Math.hypot(p.x-old.x,p.z-old.z);d.actual+=dist;d.remaining-=amount;
- if(d.remaining<=.0001||dist<amount*.18){s.act1.dash=null;if(d.actual>=.8&&cast.hostileNearby)efAct1ProgressionApply(s,{type:'skill-use',skillId:cast.skill.id,castId:cast.id,evidence:'distance',amount:d.actual},{hostileNearby:true});}
+ if(d.remaining<=.0001||dist<amount*.18){s.act1.dash=null;if(d.actual>=.8&&cast.hostileNearby){const evidence=efAct1ProgressionApply(s,{type:'skill-use',skillId:cast.skill.id,castId:cast.id,evidence:'distance',amount:d.actual},{hostileNearby:true});if(evidence?.ok)efAct1ComboPrepare(s,cast.skill,cast.id);}}
 }
 function efAct1WardStart(s,cast){
  const k=cast.skill,amount=k.guard+(k.extraEnabled?5:0);s.act1.ward={cast,remaining:amount,until:s.time+k.wardDuration};
@@ -336,7 +417,7 @@ function efAct1WardStart(s,cast){
 }
 function efAct1IncomingDamage(s,enemy,damage){
  const ward=s.act1.ward;
- if(ward&&ward.until>s.time&&ward.remaining>0){const blocked=Math.min(damage,ward.remaining);ward.remaining-=blocked;damage-=blocked;efAct1CombatImpact(s,s.hero.position,ward.cast.skill.color,.8);efAct1ProgressionApply(s,{type:'skill-use',skillId:ward.cast.skill.id,castId:ward.cast.id,evidence:'prevented',amount:blocked},{hostileNearby:true});if(ward.remaining<=0)s.act1.ward=null;}
+ if(ward&&ward.until>s.time&&ward.remaining>0){const blocked=Math.min(damage,ward.remaining);ward.remaining-=blocked;damage-=blocked;efAct1CombatImpact(s,s.hero.position,ward.cast.skill.color,.8);const evidence=efAct1ProgressionApply(s,{type:'skill-use',skillId:ward.cast.skill.id,castId:ward.cast.id,evidence:'prevented',amount:blocked},{hostileNearby:true});if(evidence?.ok&&evidence.changed)efAct1ComboPrepare(s,ward.cast.skill,ward.cast.id);if(ward.remaining<=0)s.act1.ward=null;}
  return Math.max(0,damage);
 }
 function efAct1Wave(s,cast,origin,kind,echo=false){
