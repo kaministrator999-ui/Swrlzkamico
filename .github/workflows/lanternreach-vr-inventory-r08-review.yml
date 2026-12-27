@@ -1,0 +1,40 @@
+name: Lanternreach combined VR inventory R08 review
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_vr_inventory_r08_review.py'
+      - 'scripts/patch_lanternreach_vr_spatial_r08.py'
+      - 'scripts/lanternreach_vr_spatial_r08.js'
+      - 'scripts/test_lanternreach_vr_skill_r08.cjs'
+      - '.github/workflows/lanternreach-vr-inventory-r08-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact review overlay without staging or promotion
+        run: |
+          set -euo pipefail
+          python3 scripts/build_lanternreach_vr_inventory_r08_review.py --output "$RUNNER_TEMP/vr-r08"
+          node scripts/test_lanternreach_vr_skill_r08.cjs "$RUNNER_TEMP/vr-r08/overlay/assets/models/webxr-touch-v3"
+          node --check "$RUNNER_TEMP/vr-r08/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/vr-r08/overlay"
+          python3 - "$RUNNER_TEMP/vr-r08" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1]);m=json.loads((r/'manifest.json').read_text())
+          assert m['qaOnly'] is True and m['vrInventoryR08']['deploymentApproved'] is False
+          assert len(m['assets'])==8
+          for p,h in m['assets'].items():
+              b=(r/'overlay'/p).read_bytes();assert hashlib.sha256(b).hexdigest()==h['sha256'] and len(b)==h['bytes']
+          print('REVIEW_ONLY_EXACT_EIGHT_HASHES_R08')
+          PY
+      - name: Confirm production payload untouched
+        run: git diff --exit-code -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
