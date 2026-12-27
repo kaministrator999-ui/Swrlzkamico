@@ -1,0 +1,425 @@
+{
+  "schema": "lanternreach-r10-native-camera-receipt-v1",
+  "production": false,
+  "physicalHeadsetVerified": false,
+  "baseCommit": "901959472dd48d561062dac7f5117db59a7e7de8",
+  "baseRuntimeSha256": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482",
+  "reviewRuntimeSha256": "f32ede479852c7d9dc57e02fdf300f7ed612c1e685343321019869b4e2949a71",
+  "distanceComparison": {
+    "baselineMeasured": 5.33473262310305,
+    "formerDistanceCalculated": 6.668415778878819,
+    "selectedMeasured": 7.735362303499431,
+    "baselineBodySpan": 0.09932393138882163,
+    "selectedBodySpan": 0.06815418891932905,
+    "sameViewOrientation": [
+      -0.4303278094486088,
+      0.2870173526170619,
+      0.14647991023695522,
+      0.8431978721562505
+    ],
+    "comparisonNote": "Former 6.67 m considered analytically; actual before/after captures at 5.33 and 7.74 m only."
+  },
+  "menuPanelMaxNDCBoundaryDifference": 7.549516567451064e-15,
+  "openRects": {
+    "skills": [
+      {
+        "left": -0.8774300100198187,
+        "right": -0.018139114305414126,
+        "bottom": -0.30625386443304736,
+        "top": 0.4098218819956215
+      },
+      {
+        "left": -0.8941126994807497,
+        "right": -0.034821803766345104,
+        "bottom": -0.30625386443304736,
+        "top": 0.4098218819956215
+      }
+    ],
+    "inventory": [
+      {
+        "left": 0.0328136329535146,
+        "right": 0.9750514850835678,
+        "bottom": -0.3489769822747524,
+        "top": 0.34897698227475127
+      },
+      {
+        "left": 0.017093032943197774,
+        "right": 0.9593308850732509,
+        "bottom": -0.3489769822747524,
+        "top": 0.34897698227475127
+      }
+    ]
+  },
+  "actualNyxFullControls": {
+    "viewport": [
+      1280,
+      720
+    ],
+    "holds": [
+      "menu 2 1",
+      "menu 0 2",
+      "x-button 2 3",
+      "x-button 0 4"
+    ],
+    "rays": [
+      "open-inventory",
+      "open-skills",
+      "skill-dir-up",
+      "close-skills",
+      "close-inventory"
+    ],
+    "modalMovementSuppressed": true,
+    "rightStickNoFalseMovementOrCast": true,
+    "instanceCrashAfterRecenterAction": "Browser renderer crashed during release after observing recenter input; fresh focused native passes below completed."
+  },
+  "cameraSpecificBothNative": [
+    {
+      "hero": "nyx",
+      "variant": "nyx-b14-starter",
+      "viewport": [
+        960,
+        540
+      ],
+      "simulatedQuestStereo": true,
+      "mediaReadsCount": 3,
+      "townTextureGroups": 103,
+      "collisionParts": 119,
+      "initial": {
+        "distance": 7.735362303499431,
+        "hero": [
+          0,
+          0,
+          150
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.004581233454825204,
+              1.837128521927548e-15,
+              0.9874036308485468
+            ],
+            "bodySpan": 0.06815418891932905,
+            "viewOrientation": [
+              -0.43032780944860843,
+              0.2870173526170611,
+              0.14647991023695445,
+              0.8431978721562512
+            ]
+          },
+          {
+            "centerNDC": [
+              -0.004581233454823137,
+              1.837128521927548e-15,
+              0.9874036308485468
+            ],
+            "bodySpan": 0.06815418891932905,
+            "viewOrientation": [
+              -0.43032780944860843,
+              0.2870173526170611,
+              0.14647991023695445,
+              0.8431978721562512
+            ]
+          }
+        ]
+      },
+      "headLook": {
+        "distance": 7.735362303499431,
+        "hero": [
+          0,
+          0,
+          150
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.5346915543001269,
+              0,
+              0.9860424384689359
+            ],
+            "bodySpan": 0.07532916303233017,
+            "viewOrientation": [
+              -0.45192206140859964,
+              0.46411022759322507,
+              0.049039109046533275,
+              0.7602389716683996
+            ]
+          },
+          {
+            "centerNDC": [
+              0.5245645030287318,
+              0,
+              0.9860424384672536
+            ],
+            "bodySpan": 0.07532916304126105,
+            "viewOrientation": [
+              -0.45192206140859964,
+              0.46411022759322507,
+              0.049039109046533275,
+              0.7602389716683996
+            ]
+          }
+        ]
+      },
+      "recentered": {
+        "distance": 7.735362303499431,
+        "hero": [
+          0,
+          0,
+          150
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.004581197339759965,
+              -3.33595904429185e-08,
+              0.9874036314361533
+            ],
+            "bodySpan": 0.06815418699778295,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          },
+          {
+            "centerNDC": [
+              -0.004581269235474284,
+              -3.335959044647125e-08,
+              0.9874036314347765
+            ],
+            "bodySpan": 0.06815418700509364,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          }
+        ]
+      },
+      "moved": {
+        "distance": 7.735362303499431,
+        "hero": [
+          -0.6405,
+          0,
+          149.16840000000002
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.004581197339759965,
+              -3.33595904429185e-08,
+              0.9874036314361533
+            ],
+            "bodySpan": 0.06815418699778295,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          },
+          {
+            "centerNDC": [
+              -0.004581269235476351,
+              -3.335959044647125e-08,
+              0.9874036314347765
+            ],
+            "bodySpan": 0.06815418700509364,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          }
+        ]
+      },
+      "openMenus": [
+        "skills",
+        "inventory"
+      ],
+      "controllerHashes": [
+        "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+        "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8"
+      ],
+      "noPageErrors": true,
+      "browserGameplayActiveAfterXRExit": true
+    },
+    {
+      "hero": "aeloria",
+      "variant": "aeloria-b14-starter",
+      "viewport": [
+        960,
+        540
+      ],
+      "simulatedQuestStereo": true,
+      "mediaReadsCount": 3,
+      "townTextureGroups": 103,
+      "collisionParts": 119,
+      "initial": {
+        "distance": 7.735362303499431,
+        "hero": [
+          0,
+          0,
+          150
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.004581233454825204,
+              1.837128521927548e-15,
+              0.9874036308485468
+            ],
+            "bodySpan": 0.06815418891932905,
+            "viewOrientation": [
+              -0.43032780944860843,
+              0.2870173526170611,
+              0.14647991023695445,
+              0.8431978721562512
+            ]
+          },
+          {
+            "centerNDC": [
+              -0.004581233454823137,
+              1.837128521927548e-15,
+              0.9874036308485468
+            ],
+            "bodySpan": 0.06815418891932905,
+            "viewOrientation": [
+              -0.43032780944860843,
+              0.2870173526170611,
+              0.14647991023695445,
+              0.8431978721562512
+            ]
+          }
+        ]
+      },
+      "headLook": {
+        "distance": 7.735362303499431,
+        "hero": [
+          0,
+          0,
+          150
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.5346915543001269,
+              0,
+              0.9860424384689359
+            ],
+            "bodySpan": 0.07532916303233017,
+            "viewOrientation": [
+              -0.45192206140859964,
+              0.46411022759322507,
+              0.049039109046533275,
+              0.7602389716683996
+            ]
+          },
+          {
+            "centerNDC": [
+              0.5245645030287318,
+              0,
+              0.9860424384672536
+            ],
+            "bodySpan": 0.07532916304126105,
+            "viewOrientation": [
+              -0.45192206140859964,
+              0.46411022759322507,
+              0.049039109046533275,
+              0.7602389716683996
+            ]
+          }
+        ]
+      },
+      "recentered": {
+        "distance": 7.735362303499431,
+        "hero": [
+          0,
+          0,
+          150
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.004581197339759965,
+              -3.33595904429185e-08,
+              0.9874036314361533
+            ],
+            "bodySpan": 0.06815418699778295,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          },
+          {
+            "centerNDC": [
+              -0.004581269235474284,
+              -3.335959044647125e-08,
+              0.9874036314347765
+            ],
+            "bodySpan": 0.06815418700509364,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          }
+        ]
+      },
+      "moved": {
+        "distance": 7.735362303499431,
+        "hero": [
+          -0.41529279957592896,
+          0,
+          149.46080016841944
+        ],
+        "eyes": [
+          {
+            "centerNDC": [
+              0.004581197339759982,
+              -3.335959228004706e-08,
+              0.9874036314361533
+            ],
+            "bodySpan": 0.06815418699778389,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          },
+          {
+            "centerNDC": [
+              -0.004581269235478418,
+              -3.3359592283599685e-08,
+              0.9874036314347765
+            ],
+            "bodySpan": 0.06815418700509435,
+            "viewOrientation": [
+              -0.4303277825694436,
+              0.2870173333290972,
+              0.1464799088253614,
+              0.8431978763768024
+            ]
+          }
+        ]
+      },
+      "openMenus": [
+        "skills",
+        "inventory"
+      ],
+      "controllerHashes": [
+        "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+        "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8"
+      ],
+      "noPageErrors": true,
+      "browserGameplayActiveAfterXRExit": true
+    }
+  ]
+}
