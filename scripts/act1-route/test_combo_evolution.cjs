@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const src=fs.readFileSync(path.join(__dirname,'act1_class_skills.js'),'utf8');
+let hits=[],effects=[],disposed=[];
+const ctx={efAct1DamageEnemy:(s,e,amount,event)=>{if(!e.alive||e.reject)return false;hits.push({target:e.id,amount,event});return true;},ef194Dispose:m=>disposed.push(m),Math,Number};
+vm.createContext(ctx);vm.runInContext(src+'\nglobalThis.defs=EF_ACT1_CLASS_SKILLS;globalThis.links=EF_ACT1_COMBO_LINKS;',ctx);
+ctx.efAct1ComboImpact=(s,p,k,stage)=>effects.push({skill:k.id,stage});
+const defs=ctx.defs,links=ctx.links, k=(id,rank=1,choices=[])=>({...defs[id],rank,choices,unlocked:true});
+const state=()=>({time:1,act1:{},lanternreach:{zone:{safe:false},zoneId:'sable-hollow'},monsters:[],group:{add(){}}});
+const mob=(s,id)=>{const e={alive:true,id,actor:{position:{}}};s.monsters.push(e);return e;};
+const strike=(s,e,id,serial,rank=1,choices=[])=>ctx.efAct1SkillStrike(s,e,k(id,rank,choices),id+':'+serial);
+assert.deepEqual(Object.keys(links).sort(),Object.keys(defs).sort());for(const [id,to] of Object.entries(links))for(const dst of to){assert.notEqual(id,dst);assert.equal(defs[id].hero,defs[dst].hero);}
+let s=state(),a=mob(s,'a'),b=mob(s,'b');
+strike(s,a,'twin-strike',1);strike(s,b,'void-crescent',1);assert.equal(hits.at(-1).amount,14,'target isolation');strike(s,a,'void-crescent',2);assert.equal(hits.at(-1).amount,17);assert.equal(effects.length,1);strike(s,a,'void-crescent',2);assert.equal(hits.at(-1).amount,14,'one proc per cast');assert.equal(effects.length,1);
+s=state();a=mob(s,'a');b=mob(s,'b');ctx.efAct1ComboPrepare(s,k('shadowstep'), 'shadowstep:1');strike(s,a,'rebound-crescent',1);assert.equal(hits.at(-1).amount,21);strike(s,b,'rebound-crescent',1);assert.equal(hits.at(-1).amount,18);assert.equal(s.act1.comboBook.utility,null);
+s=state();a=mob(s,'a');strike(s,a,'nightbind',1);s.time+=3.81;strike(s,a,'dusk-fan',1);assert.equal(hits.at(-1).amount,9);
+s=state();a=mob(s,'a');strike(s,a,'nightbind',1);s.lanternreach.zoneId='alder-pass';strike(s,a,'dusk-fan',1);assert.equal(hits.at(-1).amount,9);
+s=state();a=mob(s,'a');a.reject=true;assert(!strike(s,a,'twin-strike',1));a.reject=false;strike(s,a,'void-crescent',1);assert.equal(hits.at(-1).amount,14);
+s=state();a=mob(s,'a');strike(s,a,'searing-mark',1);a.act1Mark={castId:'searing-mark:1',until:5};strike(s,a,'ember-whelp',1);assert.equal(hits.at(-1).amount,16,'mark bonus only existing damage path');assert.equal(effects.at(-1).skill,'ember-whelp');
+s=state();a=mob(s,'a');strike(s,a,'searing-mark',1);const n=effects.length;strike(s,a,'ember-whelp',1);assert.equal(effects.length,n,'already consumed mark cannot animate a false chain');
+const c4=[{rank:4,choiceId:'one'}],c7=[...c4,{rank:7,choiceId:'two'}];
+assert.equal(ctx.efAct1ComboStage(k('void-crescent',1)),0);assert.equal(ctx.efAct1ComboStage(k('void-crescent',3)),1);assert.equal(ctx.efAct1ComboStage(k('void-crescent',4)),1);assert.equal(ctx.efAct1ComboStage(k('void-crescent',4,c4)),2);assert.equal(ctx.efAct1ComboStage(k('void-crescent',7,c7)),3);
+s=state();a=mob(s,'a');strike(s,a,'twin-strike',1,7,c7);strike(s,a,'void-crescent',1,7,c7);assert.equal(hits.at(-1).amount,19);assert.equal(effects.at(-1).stage,3);
+s=state();for(let i=0;i<7;i++)ctx.efAct1SkillFxAdd(s,'game'+i,1,()=>{});ctx.efAct1SkillFxAdd(s,'cosmetic',1,()=>{},true);ctx.efAct1SkillFxAdd(s,'game7',1,()=>{});assert.deepEqual(disposed,['cosmetic']);assert(s.act1.skillFx.every(x=>!x.cosmetic));
+ctx.efAct1SkillFxAdd(s,'cosmetic2',1,()=>{},true);assert.deepEqual(disposed,['cosmetic','cosmetic2']);
+console.log('PASS all 13 skills class-local links, target scope, blocked hit, expiry, zone reset, once per cast, real mark only, utility consumption, rank3/tier4/tier7 accents and cosmetic eviction priority.');
