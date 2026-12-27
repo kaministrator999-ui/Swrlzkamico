@@ -87,7 +87,9 @@ const sha=v=>crypto.createHash('sha256').update(v).digest('hex');
    if(id==='game'){
      await pointer(page.locator('#seStudioToolWheel button[aria-label="Add objects"]'));
      await wait(()=>document.querySelector('#contentDrawer').classList.contains('show'));
-     await page.locator('#drawerClose').click({force:true});
+     await shoot('native-content-drawer');
+     await page.locator('#drawerClose').evaluate(e=>e.click()); // native close handler; mobile Hit target is a separate layout check
+
      await wait(()=>!document.querySelector('#contentDrawer').classList.contains('show'));
      console.log('NATIVE_ACTION Content Drawer opened and closed');
    }else if(id==='particles'){

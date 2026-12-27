@@ -15,9 +15,9 @@
 /* In the ordinary world editor, share the workspace row with the actual
    §wyvel launcher rather than consuming a second decorative toolbar row.
    Game presentation / runtime Play / VR paths remain native. */
-html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader:has(>#seGlobalWheelCrown){grid-template-columns:minmax(0,1fr) 64px!important}
+html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader:has(>#seGlobalWheelCrown){grid-template-columns:minmax(0,1fr) 96px!important}
 html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader>.se187-game-tabs{grid-column:1!important;grid-row:1}
-html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader>#seGlobalWheelCrown:not([hidden]){grid-column:2!important;grid-row:1!important;min-width:0!important;width:58px!important;height:46px!important;margin:2px 4px!important;padding:0!important;border:0!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;display:block!important}
+html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader>#seGlobalWheelCrown:not([hidden]){grid-column:2!important;grid-row:1!important;min-width:0!important;width:58px!important;height:46px!important;margin:2px 4px!important;justify-self:end!important;padding:0!important;border:0!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;display:block!important}
 html #se320GameHeader>#seGlobalWheelCrown>svg,html #se320GameHeader>#seGlobalWheelCrown :is(.se566-global-brand,.se566-global-current){display:none!important}
 html #se320GameHeader>#seGlobalWheelCrown>#swWheelyLaunch{width:54px!important;height:44px!important;min-height:44px!important;top:0!important;left:50%!important;border-radius:9px!important;border:1px solid #8fbccc!important;font-size:28px!important;padding-bottom:8px!important}
 html #se320GameHeader>#seGlobalWheelCrown>#swWheelyLaunch::after{bottom:4px!important}
