@@ -67,13 +67,13 @@ function efAct1RoofCutaway(THREE,doc,visual){
  return {update,inspect:()=>({active:saved.size,roofGroups:roofs.size}),restore(){for(const o of [...saved.keys()])restore(o);}};
 }
 async function efAct1BuildMap(THREE,zone,onProgress){
- const provider=window.SWYRL_ENGINE_LANTERNREACH_ASSETS;let visual,civic=[],collision,texture,layout,cutaway=null;
+ const provider=window.SWYRL_ENGINE_LANTERNREACH_ASSETS;let visual,civic=[],collision,texture,layout,cutaway=null,groundDetail=null;
  try{
  if(zone.map==='lanternreach'){
-  const doc=await provider.loadB17Town(onProgress);layout=doc.gameplayLayout;
-  visual=efNativeActorVisual(THREE,doc,{mapQuality:true,arrivalTextureQuality:true,detailTextureUris:doc.materialRevision?.detailTextures});
+  const doc=await provider.loadAct1CityVisual(onProgress);layout=doc.gameplayLayout;
+  visual=efNativeActorVisual(THREE,doc,{mapQuality:true,arrivalTextureQuality:true,detailTextureUris:doc.materialRevision?.detailTextures,act1SculptNativeCanopyIds:EF_ACT1_NATIVE_CANOPIES,act1SceneryTextureBudget:true});
   texture=await visual.loadTextures(176*1024*1024);
-  if(texture.failed||texture.loaded!==104)throw Error('B17 town texture validation failed');
+  if(texture.failed||texture.loaded!==EF_ACT1_CITY_PIN.textureGroups)throw Error('Act I city texture validation failed');
   collision=efBuildCollision(THREE,await provider.loadCollision('1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl',onProgress,'990148b5a6d7fa4032b708196886f6264bf55028c890e3036ca26da9e4f25715'));
   if(layout.npcRoster?.schema!=='swyrl-lanternreach-npc-roster-v1'||JSON.stringify(layout.npcRoster.assets)!==JSON.stringify(efB17CivicPins))throw Error('Wrong B17 civic model pins');
   for(const [role,pin] of Object.entries(efB17CivicPins)){
@@ -82,8 +82,8 @@ async function efAct1BuildMap(THREE,zone,onProgress){
   }
  }else{
   let doc=await provider.loadAct1Asset(zone.map,onProgress);layout=doc.gameplayLayout;
-  visual=efNativeActorVisual(THREE,doc,{});cutaway=efAct1RoofCutaway(THREE,doc,visual);doc=null;
-  texture=await visual.loadTextures(100*1024*1024);if(texture.failed||!texture.loaded)throw Error('Act I required zone texture decode failed: '+zone.id);
+  visual=efNativeActorVisual(THREE,doc,{act1SceneryTextureBudget:true});cutaway=efAct1RoofCutaway(THREE,doc,visual);doc=null;
+  texture=await visual.loadTextures(100*1024*1024);if(texture.failed||!texture.loaded)throw Error('Act I required zone texture decode failed: '+zone.id);if(EF_ACT1_DETAIL_IDS[zone.map]&&texture.estimatedBytes+1398102<=100*1024*1024){groundDetail=efAct1ApplyMetricGroundDetail(THREE,visual,zone.map);if(groundDetail)texture={...texture,estimatedBytes:texture.estimatedBytes+groundDetail.bytes,metricGroundDetail:groundDetail.partIds};}
   collision=efAct1Collision(THREE,await provider.loadAct1Asset(zone.map+'-collision',onProgress),zone.map);
   // Exact source bytes and native geometry validation are authoritative.
  }
@@ -92,8 +92,8 @@ async function efAct1BuildMap(THREE,zone,onProgress){
  const authored=(layout?.artDirection?.lightPlacement||layout?.wardLights||[]).filter(x=>Array.isArray(x.position)&&x.position.length===3&&x.position.every(Number.isFinite));
  if(zone.map!=='lanternreach')for(let i=0;i<Math.min(4,authored.length);i++){const l=new THREE.PointLight(0xffb16d,12,7,2);visual.root.add(l);lights.push(l);}
  function lightUpdate(p){if(!lights.length)return;const close=[...authored].sort((a,b)=>Math.hypot(a.position[0]-p.x,a.position[2]-p.z)-Math.hypot(b.position[0]-p.x,b.position[2]-p.z));lights.forEach((l,i)=>{l.position.fromArray(close[i].position);l.visible=l.position.distanceTo(p)<18;});}
- return {visual,collision,texture,civic,layout,lightUpdate,cutaway,dispose(){cutaway?.restore();for(const n of civic)n.actor.dispose();visual.dispose();}};
- }catch(e){for(const n of civic)n.actor.dispose();visual?.dispose();throw e;}
+ return {visual,collision,texture,civic,layout,lightUpdate,cutaway,dispose(){cutaway?.restore();groundDetail?.dispose();for(const n of civic)n.actor.dispose();visual.dispose();}};
+ }catch(e){groundDetail?.dispose();for(const n of civic)n.actor.dispose();visual?.dispose();throw e;}
 }
 async function efAct1Prepare(THREE,{variant,onProgress=()=>{},restore=null}={}){
  const starter=efStarterSpec(variant);if(starter?.map!=='act1')throw Error('Not an Act I starter');

@@ -215,10 +215,10 @@
   "maps": {
     "sable-hollow": {
       "visual": {
-        "size": 72181702,
-        "sha256": "64989289049661f9fe41c1e210c8cb750bdc9aaa488fdbea2f2f716bb0a14714",
-        "parts": 160,
-        "name": "Act-I-Sable-Hollow-Gothic-Prelude-R03.json"
+        "name": "Act-I-Sable-Hollow-DungeonAged-R02.json",
+        "size": 69888145,
+        "sha256": "67e2cc7ea2a486a75fdb1ebbae05c57f7c7653a89d7caa330cb413f27b9eea47",
+        "parts": 160
       },
       "collision": {
         "size": 1106408,
@@ -246,10 +246,10 @@
     },
     "alder-pass": {
       "visual": {
-        "size": 73872950,
-        "sha256": "ad0220d1188965a48c899dbca527904c8fee878332a533bba6bdf5f861b3ff51",
-        "parts": 164,
-        "name": "Act-I-Alder-Pass-Gothic-Prelude-R03.json"
+        "name": "Act-I-Alder-Pass-DungeonAged-R02.json",
+        "size": 71440493,
+        "sha256": "33bd42edb0c8f9c3b23d5138efcddaf5a36cacb797bc59fcec0f7e649b01701a",
+        "parts": 164
       },
       "collision": {
         "size": 1115720,
@@ -277,9 +277,9 @@
     },
     "ashwatch-rise": {
       "visual": {
-        "name": "Act-I-Ashwatch-Hearthcross-R08-NPC-Sculpt-Review.json",
-        "size": 101773399,
-        "sha256": "dc6589a3645979d6e01a60a04a310e8368c5a2a448d149d6b240acdbd14cd95e",
+        "name": "Act-I-Ashwatch-Hearthcross-DungeonAged-R02.json",
+        "size": 101288062,
+        "sha256": "31bc912c75c49693116a6520f2d2899a1a800c00c7627a45b7aeb844c2d31e08",
         "parts": 499
       },
       "collision": {
@@ -295,10 +295,10 @@
     },
     "ashgrain-fields": {
       "visual": {
-        "size": 39094952,
-        "sha256": "98025c729eb27e05778b99c3fb4fcffe11e41f2f59907dfda8476e9400fe8365",
-        "parts": 251,
-        "name": "Act-I-Ashgrain-Fields-R03-Gothic-R02.json"
+        "name": "Act-I-Ashgrain-Fields-DungeonAged-R02.json",
+        "size": 36612266,
+        "sha256": "4ff79f91d38157ba5d8966be20f971bbe1fd12ea3bfdc6c94063ca0e41a88e59",
+        "parts": 251
       },
       "collision": {
         "size": 1737227,
@@ -313,10 +313,10 @@
     },
     "millrace-outworks": {
       "visual": {
-        "size": 59492907,
-        "sha256": "1252ca7b0e176e7e5ffb855b8a1a256e8c79a5d4fe234f4701858d182b0b0437",
-        "parts": 383,
-        "name": "Act-I-Millrace-Outworks-R02-Gothic-R02.json"
+        "name": "Act-I-Millrace-Outworks-DungeonAged-R02.json",
+        "size": 57827604,
+        "sha256": "67f595d6e0f0346d8bec802a813dbad5ac5d3516f5ff14e1848041ffd812f8b0",
+        "parts": 383
       },
       "collision": {
         "size": 2174853,
@@ -332,10 +332,10 @@
     },
     "last-furrow": {
       "visual": {
-        "size": 44821579,
-        "sha256": "cd89829673277fc99490d088490901f7aab66739bf01181b655f257cc2a2de8e",
-        "parts": 236,
-        "name": "Act-I-Last-Furrow-R01-Gothic-R03.json"
+        "name": "Act-I-Last-Furrow-DungeonAged-R02.json",
+        "size": 42736999,
+        "sha256": "6da08226a4654677f72178114e5ce05da0240866bdfdbebd69cb039d53132df3",
+        "parts": 236
       },
       "collision": {
         "size": 2905116,
@@ -351,10 +351,10 @@
     },
     "cinderwood-verge": {
       "visual": {
-        "size": 78180918,
-        "sha256": "82e37c73b4b50beea5ae4b42a32bbbbadd6cf4431ceacdf9ce7e25fbf1b819f0",
-        "parts": 227,
-        "name": "Act-I-Cinderwood-Verge-Gothic-R05.json"
+        "name": "Act-I-Cinderwood-Verge-DungeonAged-R02.json",
+        "size": 81624743,
+        "sha256": "8857c48e20dc45ac6982d08c1b5f6770741e4fac6b29d3ac0fc891dde8559d94",
+        "parts": 227
       },
       "collision": {
         "size": 1886056,

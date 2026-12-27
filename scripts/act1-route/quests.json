@@ -3,7 +3,7 @@
   "revision": "R01",
   "title": "Hearthcross — Two small road quests",
   "source": {
-    "nativeSHA256": "dc6589a3645979d6e01a60a04a310e8368c5a2a448d149d6b240acdbd14cd95e",
+    "nativeSHA256": "31bc912c75c49693116a6520f2d2899a1a800c00c7627a45b7aeb844c2d31e08",
     "collisionSHA256": "5a4b663791185f8983dd1523cefe9fd7b479c11f783b098ca8335d18b7fd3a7b",
     "runtimeReviewSHA256": "7958e4a0652573fab25a7e0830536d11fad6a70049d2dfd22633137f12a982ce",
     "geometryModified": true,
