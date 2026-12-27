@@ -110,11 +110,22 @@ class PrivateCanonicalGateway(Gateway):
   # separate staged backend operation, fixture-only route tests remain in #626.
   return deny(403)
 
+class TLSUnixConnector(UnixConnector):
+ # aiohttp 3.14.5's standard UnixConnector does NOT pass TLS parameters to
+ # create_unix_connection; use an explicit verified SSL context and canonical SNI.
+ # Pinned dependency and independent CI cover this version-specific adapter.
+ def __init__(self,path,context,host):
+  super().__init__(path=str(path));self.verified_context=context;self.verified_host=host
+ async def _create_connection(self,req,traces,timeout):
+  require(req.is_ssl() and req.url.host==self.verified_host,'PRIVATE_TLS_ORIGIN_MISMATCH')
+  _,proto=await asyncio.wait_for(self._loop.create_unix_connection(self._factory,self._path,ssl=self.verified_context,server_hostname=self.verified_host),timeout=timeout.sock_connect or 10)
+  return proto
+
 class PrivateClient:
  def __init__(self,paths,cert):
   self.paths=paths;self.jar=CookieJar();self.sessions={};self.context=ssl.create_default_context(cafile=str(cert));self.context.minimum_version=ssl.TLSVersion.TLSv1_2
  async def start(self):
-  for origin,path in self.paths.items():self.sessions[origin]=ClientSession(connector=UnixConnector(path=str(path)),cookie_jar=self.jar,trust_env=False,timeout=ClientTimeout(total=10))
+  for origin,path in self.paths.items():self.sessions[origin]=ClientSession(connector=TLSUnixConnector(path,self.context,urlsplit(origin).hostname),cookie_jar=self.jar,trust_env=False,timeout=ClientTimeout(total=10))
  async def close(self):
   for session in self.sessions.values():await session.close()
  async def request(self,url,method='GET',headers=None,data=None):
