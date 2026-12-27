@@ -1,18 +1,18 @@
 {
   "act1-starter-nyx": {
-    "name": "nyx-face-lod-shoulder-R06.json",
-    "size": 27193831,
-    "sha256": "c920f3e9a595b06a2e142ce314a467f60f14b319106f51559609fcec309c1d15",
+    "name": "Nyx-Void-Crescent-R01.json",
+    "size": 27289754,
+    "sha256": "cf1e0bca3a5b03c00528d4c48d60cd5cf677fe4b2cf21d3f752e751c21385310",
     "bones": 48,
     "triangles": 143080,
-    "clips": 24
+    "clips": 25
   },
   "act1-starter-aeloria": {
-    "name": "aeloria-starter-grip-R05.json",
-    "size": 25603043,
-    "sha256": "f24cded56a87fc69f39c4d4f802abfe70363224037051ac121dd8e3138aadc40",
+    "name": "Aeloria-Ashwayfarer-R07-Gothic-Starter.model.json",
+    "size": 29201333,
+    "sha256": "a0f3e44e84f93bf4e3fd531ad44c653cbc93936c7d67d7232245aaef95a10246",
     "bones": 37,
-    "triangles": 174519,
-    "clips": 7
+    "triangles": 176823,
+    "clips": 8
   }
 }

@@ -1,0 +1,845 @@
+{
+  "schema": "swyrl-act-i-learning-manifest-v1",
+  "revision": "R01",
+  "registrySHA256": "0259fe308d466cec2be0660b96e59635d8008dd71fdab980bff79b2ebac0f15b",
+  "source": {
+    "routeSHA256": "565aaf70df4d57e93659da67bd84cad55afe137c63dce297164986f19e81a6a1",
+    "encountersSHA256": "a4b7c3c19480e351fd4b58ae3eb195e8f08a00cfd427028078a4add8d573994e",
+    "hearthcrossQuestsSHA256": "8b4b85edf0ac628619d7a0b6d1bc9abb37635584713ad226989d2f74442f340f",
+    "runtimeSHA256": "a93dac8a714d4aaac675af91de68df54d75ed93f4a51438a3f4f7535e2f7cc4b",
+    "visuals": {
+      "sable-hollow": {
+        "name": "Act-I-Sable-Hollow-DungeonAged-R02.json",
+        "sha256": "67e2cc7ea2a486a75fdb1ebbae05c57f7c7653a89d7caa330cb413f27b9eea47",
+        "size": 69888145
+      },
+      "alder-pass": {
+        "name": "Act-I-Alder-Pass-DungeonAged-R02.json",
+        "sha256": "33bd42edb0c8f9c3b23d5138efcddaf5a36cacb797bc59fcec0f7e649b01701a",
+        "size": 71440493
+      },
+      "ashwatch-rise": {
+        "name": "Act-I-Ashwatch-Hearthcross-DungeonAged-R02.json",
+        "sha256": "31bc912c75c49693116a6520f2d2899a1a800c00c7627a45b7aeb844c2d31e08",
+        "size": 101288062
+      },
+      "ashgrain-fields": {
+        "name": "Act-I-Ashgrain-Fields-DungeonAged-R02.json",
+        "sha256": "4ff79f91d38157ba5d8966be20f971bbe1fd12ea3bfdc6c94063ca0e41a88e59",
+        "size": 36612266
+      },
+      "millrace-outworks": {
+        "name": "Act-I-Millrace-Outworks-DungeonAged-R02.json",
+        "sha256": "67f595d6e0f0346d8bec802a813dbad5ac5d3516f5ff14e1848041ffd812f8b0",
+        "size": 57827604
+      },
+      "last-furrow": {
+        "name": "Act-I-Last-Furrow-DungeonAged-R02.json",
+        "sha256": "6da08226a4654677f72178114e5ce05da0240866bdfdbebd69cb039d53132df3",
+        "size": 42736999
+      },
+      "cinderwood-verge": {
+        "name": "Act-I-Cinderwood-Verge-DungeonAged-R02.json",
+        "sha256": "8857c48e20dc45ac6982d08c1b5f6770741e4fac6b29d3ac0fc891dde8559d94",
+        "size": 81624743
+      },
+      "lanternreach": {
+        "name": "Act-I-Lanternreach-DungeonAged-R02.json",
+        "sha256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+        "size": 118095906
+      }
+    }
+  },
+  "zones": [
+    {
+      "id": "sable-hollow",
+      "name": "Sable Hollow",
+      "safe": false,
+      "entry": [
+        0,
+        -0.0125,
+        38
+      ],
+      "exit": [
+        0,
+        -0.4875,
+        -38
+      ],
+      "spawnForward": [
+        0,
+        36
+      ],
+      "spawnBack": [
+        0,
+        -36
+      ]
+    },
+    {
+      "id": "alder-pass",
+      "name": "Alder Pass",
+      "safe": false,
+      "entry": [
+        0,
+        -0.52345,
+        38
+      ],
+      "exit": [
+        0,
+        -1.41455,
+        -38
+      ],
+      "spawnForward": [
+        0,
+        36
+      ],
+      "spawnBack": [
+        0,
+        -36
+      ]
+    },
+    {
+      "id": "ashwatch-rise",
+      "name": "Ashwatch Rise",
+      "safe": false,
+      "entry": [
+        -0.33,
+        -1.438,
+        55.1
+      ],
+      "exit": [
+        0,
+        0,
+        18
+      ],
+      "spawnForward": [
+        -0.64,
+        53.7
+      ],
+      "spawnBack": [
+        0,
+        19.5
+      ]
+    },
+    {
+      "id": "hearthcross",
+      "name": "Hearthcross",
+      "safe": true,
+      "entry": [
+        0,
+        0,
+        18
+      ],
+      "exit": [
+        0,
+        0,
+        -18
+      ],
+      "spawnForward": [
+        0,
+        16.5
+      ],
+      "spawnBack": [
+        0,
+        -16.5
+      ]
+    },
+    {
+      "id": "ashgrain-fields",
+      "name": "Ashgrain Fields",
+      "safe": false,
+      "entry": [
+        0,
+        0,
+        -19.3
+      ],
+      "exit": [
+        0,
+        -0.0035,
+        -220.66
+      ],
+      "spawnForward": [
+        0,
+        -20.5
+      ],
+      "spawnBack": [
+        0,
+        -219
+      ]
+    },
+    {
+      "id": "millrace-outworks",
+      "name": "Millrace Outworks",
+      "safe": false,
+      "entry": [
+        0,
+        0,
+        -63.2
+      ],
+      "exit": [
+        -2.5,
+        -2.1549,
+        -291.66
+      ],
+      "spawnForward": [
+        0,
+        -64.5
+      ],
+      "spawnBack": [
+        -2.5,
+        -290.2
+      ]
+    },
+    {
+      "id": "last-furrow",
+      "name": "Last Furrow",
+      "safe": false,
+      "entry": [
+        -2.5,
+        -2.1505,
+        94.7
+      ],
+      "exit": [
+        2,
+        -4.1797,
+        -188.7
+      ],
+      "spawnForward": [
+        -2.5,
+        93.4
+      ],
+      "spawnBack": [
+        2,
+        -187.4
+      ]
+    },
+    {
+      "id": "cinderwood-verge",
+      "name": "Cinderwood Verge",
+      "safe": false,
+      "entry": [
+        2,
+        -4.18,
+        88.4
+      ],
+      "exit": [
+        0,
+        0,
+        -88.4
+      ],
+      "spawnForward": [
+        2,
+        86.8
+      ],
+      "spawnBack": [
+        0,
+        -86.8
+      ]
+    },
+    {
+      "id": "lanternreach",
+      "name": "Lanternreach",
+      "safe": true,
+      "entry": [
+        0,
+        0,
+        155
+      ],
+      "exit": null,
+      "spawnForward": [
+        0,
+        153
+      ],
+      "spawnBack": null
+    }
+  ],
+  "mobs": {
+    "sable-hollow-g01-m01": {
+      "zone": "sable-hollow",
+      "archetype": "ash-rat"
+    },
+    "sable-hollow-g02-m01": {
+      "zone": "sable-hollow",
+      "archetype": "ash-rat"
+    },
+    "sable-hollow-g02-m02": {
+      "zone": "sable-hollow",
+      "archetype": "ash-rat"
+    },
+    "alder-pass-g01-m01": {
+      "zone": "alder-pass",
+      "archetype": "ash-rat"
+    },
+    "alder-pass-g01-m02": {
+      "zone": "alder-pass",
+      "archetype": "ash-rat"
+    },
+    "alder-pass-g02-m01": {
+      "zone": "alder-pass",
+      "archetype": "hollow-hound"
+    },
+    "ashwatch-rise-g01-m01": {
+      "zone": "ashwatch-rise",
+      "archetype": "ash-rat"
+    },
+    "ashwatch-rise-g01-m02": {
+      "zone": "ashwatch-rise",
+      "archetype": "ash-rat"
+    },
+    "ashgrain-fields-g01-m01": {
+      "zone": "ashgrain-fields",
+      "archetype": "ash-rat"
+    },
+    "ashgrain-fields-g01-m02": {
+      "zone": "ashgrain-fields",
+      "archetype": "ash-rat"
+    },
+    "ashgrain-fields-g02-m01": {
+      "zone": "ashgrain-fields",
+      "archetype": "hollow-hound"
+    },
+    "ashgrain-fields-g03-m01": {
+      "zone": "ashgrain-fields",
+      "archetype": "ash-rat"
+    },
+    "ashgrain-fields-g03-m02": {
+      "zone": "ashgrain-fields",
+      "archetype": "ash-rat"
+    },
+    "millrace-outworks-g01-m01": {
+      "zone": "millrace-outworks",
+      "archetype": "ash-rat"
+    },
+    "millrace-outworks-g02-m01": {
+      "zone": "millrace-outworks",
+      "archetype": "hollow-hound"
+    },
+    "millrace-outworks-g03-m01": {
+      "zone": "millrace-outworks",
+      "archetype": "ash-rat"
+    },
+    "last-furrow-g01-m01": {
+      "zone": "last-furrow",
+      "archetype": "ash-rat"
+    },
+    "last-furrow-g02-m01": {
+      "zone": "last-furrow",
+      "archetype": "hollow-hound"
+    },
+    "last-furrow-g03-m01": {
+      "zone": "last-furrow",
+      "archetype": "ash-rat"
+    },
+    "last-furrow-g03-m02": {
+      "zone": "last-furrow",
+      "archetype": "ash-rat"
+    },
+    "cinderwood-verge-g01-m01": {
+      "zone": "cinderwood-verge",
+      "archetype": "ash-rat"
+    },
+    "cinderwood-verge-g01-m02": {
+      "zone": "cinderwood-verge",
+      "archetype": "ash-rat"
+    },
+    "cinderwood-verge-g02-m01": {
+      "zone": "cinderwood-verge",
+      "archetype": "hollow-hound"
+    },
+    "cinderwood-verge-g03-m01": {
+      "zone": "cinderwood-verge",
+      "archetype": "ash-rat"
+    }
+  },
+  "skills": {
+    "nyx": {
+      "id": "void-crescent",
+      "label": "Void Crescent",
+      "resource": "mana",
+      "classLabel": "Void Duelist",
+      "summary": "A quick violet crescent from Nyx’s dual blades; a simple close-range sweep.",
+      "masteryThresholds": [
+        0,
+        3,
+        8,
+        15,
+        25,
+        40,
+        55
+      ],
+      "maxRank": 7,
+      "rankModifiers": {
+        "damagePerRank": 2
+      },
+      "unlockPolicy": "first-confirmed-defeat",
+      "milestones": [
+        {
+          "rank": 3,
+          "effectId": "void-ripple",
+          "label": "Void Ripple",
+          "description": "A small secondary ripple from the crescent."
+        }
+      ],
+      "tiers": [
+        {
+          "id": "crescent-tier-1",
+          "rank": 4,
+          "choices": [
+            {
+              "id": "wide-crescent",
+              "label": "Wide Crescent",
+              "description": "Wider reach and a broader sweep.",
+              "modifiers": {
+                "rangeBonus": 0.3,
+                "radiusBonus": 0.4
+              }
+            },
+            {
+              "id": "piercing-crescent",
+              "label": "Piercing Crescent",
+              "description": "More damage at a small additional mana cost.",
+              "modifiers": {
+                "damageBonus": 3,
+                "costDelta": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "crescent-tier-2",
+          "rank": 7,
+          "choices": [
+            {
+              "id": "echoing-void",
+              "label": "Echoing Void",
+              "description": "A stronger echo at a slightly longer cooldown.",
+              "modifiers": {
+                "damageBonus": 4,
+                "cooldownFactor": 1.08
+              }
+            },
+            {
+              "id": "silent-edge",
+              "label": "Silent Edge",
+              "description": "Quicker precision casts that cost slightly less mana.",
+              "modifiers": {
+                "cooldownFactor": 0.82,
+                "costDelta": -1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "aeloria": {
+      "id": "ember-whelp",
+      "label": "Ember Whelp",
+      "resource": "mana",
+      "classLabel": "Dragon Battle",
+      "summary": "A small ember-drake spirit released from Aeloria’s staff; a simple magical strike.",
+      "masteryThresholds": [
+        0,
+        3,
+        8,
+        15,
+        25,
+        40,
+        55
+      ],
+      "maxRank": 7,
+      "rankModifiers": {
+        "damagePerRank": 2
+      },
+      "unlockPolicy": "first-confirmed-defeat",
+      "milestones": [
+        {
+          "rank": 3,
+          "effectId": "ember-burst",
+          "label": "Ember Burst",
+          "description": "A small additional ember burst on impact."
+        }
+      ],
+      "tiers": [
+        {
+          "id": "whelp-tier-1",
+          "rank": 4,
+          "choices": [
+            {
+              "id": "flame-whelp",
+              "label": "Flame Whelp",
+              "description": "A stronger ember impact with slightly wider reach.",
+              "modifiers": {
+                "damageBonus": 3,
+                "radiusBonus": 0.15
+              }
+            },
+            {
+              "id": "quick-whelp",
+              "label": "Quick Whelp",
+              "description": "Faster, less costly ember casts.",
+              "modifiers": {
+                "costDelta": -2,
+                "cooldownFactor": 0.9
+              }
+            }
+          ]
+        },
+        {
+          "id": "whelp-tier-2",
+          "rank": 7,
+          "choices": [
+            {
+              "id": "elder-ember",
+              "label": "Elder Ember",
+              "description": "A stronger, wider ember impact for a little more mana.",
+              "modifiers": {
+                "damageBonus": 4,
+                "radiusBonus": 0.25,
+                "costDelta": 1
+              }
+            },
+            {
+              "id": "cinder-wing",
+              "label": "Cinder Wing",
+              "description": "Longer ember reach and faster recovery.",
+              "modifiers": {
+                "rangeBonus": 0.8,
+                "cooldownFactor": 0.85
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "masteryPolicy": {
+    "xpPerSuccessfulCast": 1,
+    "characterPointPerLevel": 1,
+    "maxCharacterLevel": 30,
+    "rankCost": 1,
+    "tierChoiceCost": 0,
+    "futureEquipmentModifierLayer": {
+      "schema": "swyrl-act-i-skill-modifiers-v1",
+      "status": "reserved-not-implemented"
+    },
+    "tierChoiceStatus": "provisional-numeric-modifiers-host-applies-no-additional-ability-mechanics"
+  },
+  "hearthcrossIntroductions": [
+    {
+      "id": "quartermaster",
+      "zone": "hearthcross",
+      "position": [
+        -12.53,
+        0.183,
+        1.96
+      ],
+      "verifiedApproach": [
+        -12,
+        0,
+        1.25
+      ],
+      "name": "Iven Quill",
+      "kind": "existing-quest-giver",
+      "questId": "hc-warm-welcome-r01"
+    },
+    {
+      "id": "watch-captain",
+      "zone": "hearthcross",
+      "position": [
+        11.84,
+        0.183,
+        -7.59
+      ],
+      "verifiedApproach": [
+        11,
+        0,
+        -7.75
+      ],
+      "name": "Captain Maera Voss",
+      "kind": "existing-quest-giver",
+      "questId": "hc-clear-harvest-road-r01"
+    }
+  ],
+  "survey": {
+    "id": "road-survey",
+    "title": "A Record of the Road",
+    "optional": true,
+    "reward": {
+      "xp": 5,
+      "gold": 2
+    },
+    "claimId": "act1-learning:R01:road-survey:reward",
+    "claimAnchor": "waypoint-center",
+    "anchors": [
+      {
+        "id": "millrace-boundary",
+        "zone": "ashgrain-fields",
+        "label": "Harvest road milestone",
+        "position": [
+          0,
+          0,
+          -60.45
+        ],
+        "sourceAnchor": {
+          "id": "millrace-boundary",
+          "label": "Haywright Gate",
+          "type": "junction",
+          "zone": "Ashgrain Fields",
+          "position": [
+            0,
+            0,
+            -60.45
+          ],
+          "heading": 0,
+          "action": "Continue into the northern half of Ashgrain Fields.",
+          "assetGroup": "03 Ashgrain Fields / Haywright Gate"
+        },
+        "sourceVisualSHA256": "4ff79f91d38157ba5d8966be20f971bbe1fd12ea3bfdc6c94063ca0e41a88e59",
+        "text": "The road beyond the harvested fields bends toward the old mills. Note the split and follow the worn track.",
+        "kind": "survey",
+        "verifiedApproach": [
+          0,
+          0,
+          -59.2
+        ]
+      },
+      {
+        "id": "three-lantern-fork",
+        "zone": "millrace-outworks",
+        "label": "Three Lantern Fork",
+        "position": [
+          0,
+          -0.257,
+          -74.3
+        ],
+        "sourceAnchor": {
+          "id": "three-lantern-fork",
+          "label": "Three-Lantern Fork",
+          "type": "junction",
+          "zone": "Millrace Outworks",
+          "position": [
+            0,
+            -0.257,
+            -74.3
+          ],
+          "heading": 0,
+          "action": "Choose the Mill Quay road or the Lantern Ridge path.",
+          "assetGroup": "04 Millrace Outworks / Three Lantern Fork"
+        },
+        "sourceVisualSHA256": "67f595d6e0f0346d8bec802a813dbad5ac5d3516f5ff14e1848041ffd812f8b0",
+        "text": "The quay and ridge routes join again ahead. Mark this fork before continuing toward the lower works.",
+        "kind": "survey",
+        "verifiedApproach": [
+          0,
+          -0.23353,
+          -73.05
+        ]
+      },
+      {
+        "id": "junction-0",
+        "zone": "last-furrow",
+        "label": "Floodcut Approach",
+        "position": [
+          -6.7,
+          -3.08,
+          53
+        ],
+        "sourceAnchor": {
+          "id": "junction-0",
+          "label": "Spillway Fork",
+          "type": "junction",
+          "zone": "Last Furrow",
+          "position": [
+            -6.7,
+            -3.08,
+            53
+          ],
+          "heading": 0,
+          "action": ""
+        },
+        "sourceVisualSHA256": "6da08226a4654677f72178114e5ce05da0240866bdfdbebd69cb039d53132df3",
+        "text": "The first junction of the Floodcut Approach still gives a clear way toward the Cinderwood road.",
+        "kind": "survey",
+        "verifiedApproach": [
+          -6.7,
+          -3.07517,
+          54.25
+        ]
+      }
+    ]
+  },
+  "cityServices": [
+    {
+      "id": "stash-center",
+      "actorRole": "Bram",
+      "name": "Bram the Vaultwarden",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "stash",
+      "label": "Stash",
+      "position": [
+        9,
+        0,
+        86.7
+      ],
+      "sourceModelSHA256": "98afe9a98acd0230521d206edcdef8e3bf3b2e1d7973eb08d6cca9efa3ce266e",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "You made it to Lanternreach. The vault is where travelers keep spare gear and keepsakes. Storage itself will be available when the stash service is connected.",
+      "implemented": false,
+      "verifiedApproach": [
+        9,
+        0,
+        88.45
+      ]
+    },
+    {
+      "id": "waypoint-center",
+      "actorRole": "Orvath",
+      "name": "Orvath the Riftkeeper",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "waypoint",
+      "label": "Waypoint",
+      "position": [
+        -5,
+        0,
+        76
+      ],
+      "sourceModelSHA256": "350430cf46a9c3e1311189b525397bfcef81dcbbd89cba4e142a3b8bc3d8b687",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "Welcome to Lanternreach. This waypoint marks a safe place to return. Waypoint travel is not connected in this opening review.",
+      "implemented": false,
+      "verifiedApproach": [
+        -5,
+        0,
+        77.75
+      ]
+    },
+    {
+      "id": "blacksmith-inner-perimeter",
+      "actorRole": "Draeven",
+      "name": "Draeven the Ironforged",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "blacksmith",
+      "label": "Blacksmith",
+      "position": [
+        -25.5,
+        0,
+        82
+      ],
+      "sourceModelSHA256": "11903e4e1a3a72d42a5c49e04585555ef63c8df5f578fa7cf00aec269c537510",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "Your gear has seen the road. The forge is for repairs and improvements. Actual repairing and crafting are not connected yet.",
+      "implemented": false,
+      "verifiedApproach": [
+        -24.8303,
+        0,
+        83.61679
+      ]
+    },
+    {
+      "id": "merchant-inner-perimeter",
+      "actorRole": "Veyrik",
+      "name": "Veyrik — Fortune Broker",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "merchant",
+      "label": "Merchant",
+      "position": [
+        17,
+        0,
+        81
+      ],
+      "sourceModelSHA256": "16fba007a8e94843d3e9123b7bad440692d641265f2c47f131cfc4da3c8fddcc",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "The market is a place to trade what you find. Buying and selling are not connected yet.",
+      "implemented": false,
+      "verifiedApproach": [
+        16.3303,
+        0,
+        82.61679
+      ]
+    },
+    {
+      "id": "vaelora-inner-perimeter",
+      "actorRole": "Vaelora",
+      "name": "Vaelora — The Veiled Oracle",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "item-identifier",
+      "label": "Identifier",
+      "position": [
+        2,
+        0,
+        66
+      ],
+      "sourceModelSHA256": "fe97bb495f00a1222484f5c98f650c9e19ddda61b2d1781eb11fc9f8de492f73",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "Unfamiliar relics may reveal their purpose here. Item identification is not connected yet.",
+      "implemented": false,
+      "verifiedApproach": [
+        2,
+        0,
+        67.75
+      ]
+    },
+    {
+      "id": "sylvara-inner-perimeter",
+      "actorRole": "Sylvara",
+      "name": "Sylvara — The Thornbrewer",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "alchemist",
+      "label": "Alchemist",
+      "position": [
+        -23,
+        0,
+        70
+      ],
+      "sourceModelSHA256": "0dc13f891aaa857d578b0a69ab3919a78a98febd2fc36782a5db38d4c47fed4c",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "I work with herbs, oils and potions. Use your existing field potions when needed; brewing and purchasing are not connected yet.",
+      "implemented": false,
+      "verifiedApproach": [
+        -22.3303,
+        0,
+        71.61679
+      ]
+    },
+    {
+      "id": "nymera-inner-perimeter",
+      "actorRole": "Nymera",
+      "name": "Nymera — The Shardweaver",
+      "kind": "service",
+      "zone": "lanternreach",
+      "service": "jeweler",
+      "label": "Jeweler",
+      "position": [
+        15,
+        0,
+        70
+      ],
+      "sourceModelSHA256": "336f06122c1af8ec5acbeee081c3ef7b7b307b56ac8785d543aeb3d069f5d63e",
+      "sourceVisualSHA256": "06f3eb02f8ab47674c04c64a3b570e7fca72a45420688bc57cd780f30cdb6256",
+      "text": "This bench is where gems and settings belong. Socketing and jewelry crafting are not connected yet.",
+      "implemented": false,
+      "verifiedApproach": [
+        15,
+        0,
+        71.75
+      ]
+    }
+  ],
+  "interaction": {
+    "range": 2,
+    "verticalTolerance": 0.75,
+    "lineOfSightRequired": true
+  },
+  "policies": {
+    "unlock": "first confirmed defeat in any hostile route zone or proven legacy defeat",
+    "travelNeverLocked": true,
+    "existingHearthcrossUnchanged": true,
+    "tutorialNoRewards": true,
+    "surveyExplicitClaimOnly": true
+  }
+}

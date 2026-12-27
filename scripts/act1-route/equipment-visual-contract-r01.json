@@ -1,0 +1,35 @@
+{
+  "schema": "swyrl-equipment-visual-contract-v1",
+  "revision": "R01",
+  "status": "design contract; not runtime gear swapping",
+  "scope": "Project-agnostic anatomical slot semantics; individual characters and projects supply their own compatible mesh variants.",
+  "regions": {
+    "chest": {"coverage": "torso including chest, back and waist transition", "separate": ["shoulders","gloves","pants","helm"], "join": "continuous fitted underlayer at shoulder/armpit, waist and neck"},
+    "pants": {"coverage": "waist, pelvis, thighs to knee", "join": "continuous closed garment and overlap with boot cuffs"},
+    "boots": {"coverage": "feet, ankle, shin through knee", "join": "foot and ankle continuity, articulated knee edge with pants overlap"},
+    "gloves": {"coverage": "hands, fingers, wrists and forearms", "join": "rigged finger joints and wrist/bracer overlap, grip retained"},
+    "shoulders": {"coverage": "left and right shoulder armor over fitted underlayer", "join": "pauldrons track shoulders with arm clearance; no exposed unintended skin or clipping"},
+    "helm": {"coverage": "whole head and upper neck as appropriate to style", "join": "preserve face identity and head rig, suppress only conflicting hair, fit cowl/collar"}
+  },
+  "rarities": {
+    "common-white": {"visualChange": "minimal", "direction": "subtle cloth, simple leather or trim swaps; preserve basic silhouette"},
+    "magic": {"visualChange": "small", "direction": "subtle material/color variation and restrained details"},
+    "rare": {"visualChange": "noticeable", "direction": "distinct sculpted contours, layered plates, richer patterns and hardware"},
+    "legendary": {"visualChange": "dramatic", "direction": "strong class-specific silhouette, bespoke sculpted armor, detailed textures and coherent effects"}
+  },
+  "compatibility": ["no unintended seams or holes", "no intersecting plates or distorted cloth", "preserve rig, animation, grip and locomotion", "validate static and moving joints", "shared boundary contracts, project-specific assets"],
+  "aeloriaR07NativeReference": {
+    "asset": "Aeloria-Ashwayfarer-R07-Gothic-Starter.model.json",
+    "sha256": "a0f3e44e84f93bf4e3fd531ad44c653cbc93936c7d67d7232245aaef95a10246",
+    "partId": "aeloria_r32_rigged",
+    "indexing": "zero-based half-open vertex ranges for authoring reference only; not yet independently swappable",
+    "ranges": {
+      "chestUnderlayer": [[41388,45490]], "pants": [[45490,49392]], "bootsLeft": [[40132,40548]], "bootsRight": [[40548,40964]],
+      "glovesLeft": [[0,22247],[49392,49776]], "glovesRight": [[22247,26861],[49776,50160]],
+      "upperNeck": [[27063,27185]], "faceKeep": [[50160,79760]], "hair": [[79760,104838]], "cowl": [[38567,39940]], "cape": [[27185,38567]],
+      "belt": [[39940,40132],[104838,105126]], "chestFasteners": [[105126,105990]], "staff": [[40964,41388]]
+    },
+    "shoulders": "dedicated plates not present on starter; use existing shoulder joints and continuous underlayer",
+    "helm": "starter has no helmet; future fitted pieces must preserve identity and mask only intersecting hair"
+  }
+}
