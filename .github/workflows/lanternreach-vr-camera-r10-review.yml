@@ -1,0 +1,28 @@
+name: Lanternreach native VR camera R10 review
+on:
+  pull_request:
+    paths:
+      - 'scripts/*lanternreach_vr_camera_r10*'
+      - '.github/workflows/lanternreach-vr-camera-r10-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build review only; preserve exact seven other runtime files
+        run: |
+          set -euo pipefail
+          python3 scripts/build_lanternreach_vr_camera_r10_review.py --output "$RUNNER_TEMP/vr-r10"
+          python3 scripts/test_lanternreach_vr_camera_r10.py .deploy/engine-runtime/payload/overlay "$RUNNER_TEMP/vr-r10"
+          node --check "$RUNNER_TEMP/vr-r10/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_lanternreach_vr_skill_r08.cjs "$RUNNER_TEMP/vr-r10/overlay/assets/models/webxr-touch-v3"
+          node scripts/test_lanternreach_vr_inventory_r09.cjs "$RUNNER_TEMP/vr-r10/overlay"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/vr-r10/overlay"
+          git diff --exit-code -- .deploy/engine-runtime/payload .deploy/engine-uv/payload
