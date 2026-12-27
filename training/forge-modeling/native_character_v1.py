@@ -825,6 +825,7 @@ def _plate_components(by,style,width,scale,cloth,edge,leather_boot):
         accent=style.get("shoulder")
         layers=2 if accent=="layered" or (accent=="asymmetric" and sign<0) else 1
         wing=(.05 if star else .022) if layers==2 else .008
+        if style.get("rim")=="swept":wing=.061
         shoulder=width*.202
         lames=[];rims=[]
         for course in range(layers+1):
@@ -842,6 +843,12 @@ def _plate_components(by,style,width,scale,cloth,edge,leather_boot):
                     y=1.347+.044*(2-layers+course)+.066*t+.049*max(0,-out)*(1-t)
                     y+=lift-.018*abs(sin(angle))**8*(1-t)
                     x=sign*(shoulder+.025-.014*course+radius*out+lift*.69)
+                    if cap and style.get("rim")=="high":
+                        # Lift only the lateral lip, preserving the seated
+                        # inner edge and the opening over the upper arm.
+                        peak=max(0,out)**4*sin(pi*t)
+                        y+=.078*peak
+                        x+=sign*.021*peak
                     ring.append((x,y*scale,1.10*radius*sin(angle)))
                 rings.append(ring)
             # Cap only the exposed crown rather than placing a disk through the arm.
@@ -1049,7 +1056,22 @@ def _sheet_layers(parts,style,width,cloth,edge,panel,fur,scale,surface,armored):
                          [(.019,1.077),(.031,1.162),(.059,1.255)]):
                 bead([(x*sign*width,y*scale,surface(x*sign*width,y*scale)+.002)
                       for x,y in detail.spline(path,4)],.0036)
-    if "heart-gem" in by and motif in ("celestial","heraldic"):
+    if metal and style.get("crest")=="radial" and style.get("relief")!="none":
+        # Trace the flutes on the fitted front surface. Leave an open bezel
+        # around the socket and taper the ends into the plate.
+        def seat_ray(a,r,rise):
+            x=width*r*cos(a)
+            y=(1.319+.80*r*sin(a))*scale
+            return x,y,surface(x,y)+rise
+        for i in range(20):
+            a=i*math.tau/20
+            radius=.091 if i%2==0 else .068
+            def flute(u,v):
+                return seat_ray(a+(.10-.065*v)*(2*u-1),.033+(radius-.033)*v,
+                                .001+.007*sin(pi*u)*(1-.83*v))
+            patch(trim,"flute",edge,2,4,flute,True)
+        bead([seat_ray(i*math.tau/40,.033,.005) for i in range(41)],.004)
+    elif "heart-gem" in by and motif in ("celestial","heraldic"):
         # The front filigree radius follows the fitted torso rather than a
         # plane through the outermost chest point.
         def ridge(points):
@@ -1078,6 +1100,8 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
     choices,kind,cut,jaw=design(prompt,values,seed)
     style=reference_style or {}
     palette=style.get("palette",{})
+    if style.get("frame") in OPTIONS[0]:
+        choices[0]=style["frame"]
     if style.get("hair"):
         kind={"braided_ponytail":"ponytail","braided":"braid"}.get(style["hair"],style["hair"])
         choices[2]={"wavy":"long","braid":"ponytail"}.get(kind,kind)
@@ -1426,7 +1450,9 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
         for p in parts:
             if p["id"].startswith("lames-"):p["material"]="matte"
     if palette:_sheet_palette(parts,palette)
-    if hd and style:detail.reference_finishes(parts,style,edge)
+    if hd and style:
+        _standing_pose(parts,style.get("stance"),scale)
+        detail.reference_finishes(parts,style,edge)
     # Keep paired textures and mirrored vertex runs within one deflate window.
     parts.sort(key=lambda p:re.sub(r"-(left|right)$","",p["id"]))
     name=re.search(r"\b(?:named|called)\s+([\w-]{1,36})",prompt,re.I)
@@ -1434,7 +1460,103 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
             "ops":[{"op":"fitted","part":p} for p in parts]}
 
 
-def fit_revision(doc,review):
+def _ease(t):
+    t=min(1.,max(0.,t))
+    return t*t*(3-2*t)
+
+
+def _standing_pose(parts,stance,scale):
+    """A bounded rest stance, keeping both sole planes and limb seams intact."""
+    if stance not in ("planted","staggered"):return
+    for p in parts:
+        if not p["id"].startswith(("thigh-","greave-","boot-","knee-","piping-")):continue
+        sign=-1 if p["id"].endswith("-left") else 1
+        a=p["topologyMesh"]["positions"]
+        for k in range(0,len(a),3):
+            t=_ease((.867-a[k+1]/scale)/.70)
+            if not t:continue
+            a[k]=round(a[k]+sign*t*(.046 if stance=="planted" else .018),5)
+            if stance=="staggered":a[k+2]=round(a[k+2]+sign*.059*t,5)
+
+
+def _garment_warp(by,top,spread=0.,depth=0.,length=0.,scope="drape"):
+    """Use the same motion for outer cloth, turned edges and their relief.
+
+    Pin belt and shoulder seams. Preserve the lower centerline when
+    spreading a skirt. The banner hem and its batched trim move as one.
+    """
+    changed=False
+    for key,p in by.items():
+        cape=key.startswith("mantle-")
+        if scope=="cape" and not cape:continue
+        if scope=="tabard":
+            if key not in ("tabard","heraldry"):continue
+        elif not cape and not key.startswith(("panel-","binding-")) and key not in ("hip-plates","heraldry"):
+            continue
+        a=p["topologyMesh"]["positions"]
+        for k in range(0,len(a),3):
+            x,y,z=a[k:k+3];h=y/top
+            if h>.6:continue
+            if scope=="tabard":
+                fall=_ease((.542-h)/.235)*(1-_ease((abs(x)/top-.043)/.009))
+            else:
+                fall=_ease((.469-h)/.175)
+                x+=spread*math.copysign(fall*_ease((abs(x)/top-.047)/.09),x)
+                if cape:z-=depth*_ease((.596-h)/.335)
+            y-=length*fall
+            row=[round(v,5) for v in (x,y,z)]
+            if row!=a[k:k+3]:
+                changed=True
+                a[k:k+3]=row
+    return changed
+
+
+def fit_drape_width(parts,width):
+    """Fit a trusted front span only. Never infer sagittal depth from it."""
+    if type(width) not in (int,float) or not .17<width<.55:return False
+    by={p["id"]:p for p in parts}
+    if "face" not in by:return False
+    top=max(by.get("hair-crown",by["face"])["topologyMesh"]["positions"][1::3])
+    if not 1.4<top<2.4:return False
+    xs=[]
+    for key,p in by.items():
+        if key.startswith(("panel-","mantle-")):
+            a=p["topologyMesh"]["positions"]
+            xs.extend(a[k] for k in range(0,len(a),3) if .28<=a[k+1]/top<=.41)
+    if not xs or min(xs)>=0 or max(xs)<=0:return False
+    delta=width*top-(max(xs)-min(xs))
+    if abs(delta)<.006*top:return False
+    return _garment_warp(by,top,max(-.008*top,min(.036*top,.42*delta)))
+
+
+def _reviewed_garment(by,text,strength):
+    # A directed correction. Mixed or negative requests stay with the planner.
+    if "face" not in by or re.search(r"\b(?:avoid|never|without|not|no|don't|leave|preserve|maintain|unchanged|neck|face|head|boots?|shoulders?|armou?r|arms?|waist|torso|bracers?|greaves?|knees?|legs?)\b",text):
+        return False
+    cloak=bool(re.search(r"\b(?:cloak|cape|mantle)\b",text))
+    skirt=bool(re.search(r"\b(?:skirt|side panels?|side cloth|drape|drapes)\b",text))
+    banner=bool(re.search(r"\b(?:tabard|front banner)\b",text))
+    if sum((cloak,skirt,banner))!=1:return False
+    if cloak and not {"mantle-left","mantle-right"}<=by.keys():return False
+    if skirt and not {"panel-left","panel-right"}<=by.keys():return False
+    if banner and "tabard" not in by:return False
+    top=max(by.get("hair-crown",by["face"])["topologyMesh"]["positions"][1::3])
+    if not 1.4<top<2.4:return False
+    flare=bool(re.search(r"\b(?:widen\w*|wider|too (?:tight|narrow)|more (?:flare|width)|spread out)\b",text))
+    pinch=bool(re.search(r"\b(?:narrower|too (?:wide|flared)|less flare)\b",text))
+    air=cloak and bool(re.search(r"\b(?:too flat|more depth|more clearance|further back|farther back)\b",text))
+    drop=bool(re.search(r"\b(?:lengthen\w*|longer|too short)\b",text))
+    lift=bool(re.search(r"\b(?:shorten\w*|shorter|too long|drags on the ground)\b",text))
+    if sum((flare,pinch,air,drop,lift))!=1:return False
+    if (banner and not (drop or lift)) or (skirt and (drop or lift)):return False
+    key="tabard" if banner else "mantle-left"
+    step=min(.041,.017*top*strength)
+    if drop and min(by[key]["topologyMesh"]["positions"][1::3])<step+.035:return False
+    return _garment_warp(by,top,step*(flare-.6*pinch),step*air,step*(drop-lift),
+                         "tabard" if banner else "cape" if cloak else "drape")
+
+
+def fit_revision(doc,review,*,garment_only=False):
     """Move connected groups together, without replacing UVs or creating parts."""
     import copy
     new=copy.deepcopy(doc)
@@ -1445,7 +1567,9 @@ def fit_revision(doc,review):
     def bounds(key,axis):
         a=by[key]["topologyMesh"]["positions"][axis::3]
         return min(a),max(a)
-    if re.search(r"head|neck|proportion",text):
+    if _reviewed_garment(by,text,strength):return new
+    if garment_only:return
+    if re.search(r"\b(?:head|neck|skull)\b",text):
         lo,hi=bounds("face",1)
         factor=1
         if re.search(r"large|big|oversiz|reduce|shrink|smaller",text) and (hi-lo)/hi>.137:

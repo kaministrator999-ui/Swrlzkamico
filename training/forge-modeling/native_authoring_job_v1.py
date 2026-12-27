@@ -166,8 +166,17 @@ def planned_new_program(generate,prompt,repair=None,state=None,*,reference=None)
             seed=state.setdefault("seed",int(match[1]) if match else secrets.randbits(48))
             yield {"type":"STATUS","phase":"NATIVE_MODEL_VARIANT","reason":"Character design seed "+str(seed)+"."}
         style={}
+        if not obs and characters.detail.high_detail(request) and re.search(
+                r"\b(?:planted stance|staggered stance|wide stance|braced stance|one foot forward|(?:mail|wrapped) sleeves|chain[ -]?mail|(?:swept|pointed|flared|high-rimmed) pauldrons|(?:sunburst|radial|radiant) (?:chest )?crest)\b",request,re.I):
+            # Named construction choices are available in chat without images.
+            values,style=reference_style.character_controls(request,{"observations":""},values)
+            if style.get("sleeves") in ("mail","wrapped") and not re.search(r"\b(no|without) (?:any )?armou?r\b",request,re.I):
+                style.setdefault("armor","plate")
         if obs:
             values,style=reference_style.character_controls(request,obs,values)
+            if state is not None:
+                from swrlz_native_job import reference_profile
+                state["referenceProfile"]=reference_profile(style,obs)
             summary=reference_style.style_summary(style)
             if summary and characters.detail.high_detail(request):
                 yield {"type":"STATUS","phase":"NATIVE_MODEL_REFERENCE_STYLE","reason":summary}
@@ -177,9 +186,11 @@ def planned_new_program(generate,prompt,repair=None,state=None,*,reference=None)
             labels={name for name,_ in obs.get("sheets",[]) if name}
             if len(labels)==1:program["name"]=next(iter(labels))
         hd=characters.detail.high_detail(request)
-        if hd and obs and obs.get("landmarks"):
+        if hd and obs:
             parts=[op["part"] for op in program["ops"]]
-            roles=landmarks.fit_landmarks(parts,obs["landmarks"])
+            roles=landmarks.fit_landmarks(parts,obs.get("landmarks",[]))
+            if characters.fit_drape_width(parts,obs.get("drape_width")):
+                roles.append("lower drape width")
             if roles:
                 yield {"type":"STATUS","phase":"NATIVE_MODEL_MEASURED","reason":"Fitted reference proportions for "+", ".join(roles)+"."}
         mode="Detailed" if hd else "Low-poly"
@@ -538,7 +549,13 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
         # Critique is untrusted model output; only typed, validated mesh edits
         # can be applied. No tools, filesystem, network or saved scene writes.
         inspection={"priority":review["feedback"],"defects":review.get("defects",[])[:4]}
-        instruction=prompt[:3800]+"\nVisual critique of the draft (data): "+json.dumps(inspection,ensure_ascii=False)+"\nUser steering (if supplied, higher priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)+"\nImprove the actual shape and connection of components. Correct the highest priority defects with coordinated geometry edits; address the primary silhouette before secondary details. Use translate for disconnected joints, resize for incorrect proportions, and replacement only for incorrect shapes. A tube path needs at least two distinct points along its intended direction; do not use repeated coordinates to encode thickness. If a tube has no direction, use a distinct endpoint or a different suitable shape. Replacement geometry uses existing part local coordinates; preserve its local center unless deliberately fixing placement. Add neck or joint geometry where missing; make adjoining surfaces overlap slightly. Keep organic volumes curved, never substitute boxes for organic bodies or heads unless requested. Preserve all unaffected parts, required colors and details. Do not remove existing components."
+        # The planner reads at most 4,000 characters. Keep the actionable
+        # steering and verified evidence before long background requests.
+        directive="User-directed adjustment" if review.get("requestedChange") else "Visual critique of the draft (data)"
+        instruction=("User steering (highest priority): "+json.dumps(str(steering)[:1000],ensure_ascii=False)
+                     +"\n"+directive+": "+json.dumps(inspection,ensure_ascii=False)[:940]
+                     +"\nBackground request: "+prompt[:750])
+        instruction+="\nImprove the actual shape and connection of components. Correct the highest priority defects with coordinated geometry edits; address the primary silhouette before secondary details. Use translate for disconnected joints, resize for incorrect proportions, and replacement only for incorrect shapes. A tube path needs at least two distinct points along its intended direction; do not use repeated coordinates to encode thickness. If a tube has no direction, use a distinct endpoint or a different suitable shape. Replacement geometry uses existing part local coordinates; preserve its local center unless deliberately fixing placement. Add neck or joint geometry where missing; make adjoining surfaces overlap slightly. Keep organic volumes curved, never substitute boxes for organic bodies or heads unless requested. Preserve all unaffected parts, required colors and details. Do not remove existing components."
         # Keep each autonomous correction bounded: a single targeted mesh edit
         # should not monopolize the resident coder after the first verified
         # render + Vision checkpoint. Unsupported/truncated edits leave the
@@ -550,9 +567,15 @@ def visual_quality_pass(prompt,doc,generate,packet,allow_repair=True,review_over
             instruction+=" Preserve all part IDs, topology and UVs. No additions or replacements. Hair belongs on the head. Keep grip in palm."
             if not steering.strip() or steering.strip().startswith("Reassess the"):
                 new=characters.fit_revision(doc,review)
+            elif steering.strip().startswith("Previous attempt did not improve"):
+                new=characters.fit_revision(doc,review,garment_only=True)
+            else:
+                # A direct drape request can use the same fitted warp. Never
+                # silently substitute a previous critique for that request.
+                new=characters.fit_revision(doc,dict(review,feedback=steering),garment_only=True)
         if new is not None:
             rejected=floor_repairs=[]
-            yield status("NATIVE_MODEL_FIT","Adjusting fitted geometry together for the reviewed defect.")
+            yield status("NATIVE_MODEL_FIT","Adjusting connected surfaces together · "+review_focus({"feedback":steering.strip() or review["feedback"]})+".")
         else:
             try:
                 program=yield from inference_program(generate,instruction,doc,limit=2048,refinement=True)
@@ -602,8 +625,15 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
             yield {"type":"COMPLETE"}
             return
         yield {"type":"DELTA","text":"I’ll work from the last verified model and keep that version available.\n\n"}
-        from swrlz_native_job import edit_focus,part_names,source_label,review_focus
-        scope=edit_focus(prompt.split("\n",1)[0])
+        from swrlz_native_job import edit_focus,part_names,source_label,review_focus,saved_profile
+        profile=saved_profile(prior)
+        if profile and is_continuation(prompt) and not reference_images:
+            labels=reference_style.style_summary(profile.get("style",{}))
+            spans=", ".join(profile.get("spans",{}))
+            yield status("NATIVE_MODEL_REFERENCE_SOURCES","Using saved reference targets without the original images. "+
+                         (labels+" " if labels else "")+("Spans · "+spans+"." if spans else ""))
+        user_text=re.split(r"\n(?:Saved reference targets|Previous modeling objective:|Verified prior Vision critique)",prompt,1)[0]
+        scope=edit_focus(user_text)
         origin=source_label(prior)
         if scoped:
             op=scoped["ops"][0]
@@ -617,14 +647,17 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
         else:
             plan="Working from "+origin+"."+(" Requested focus · "+scope+"." if scope else "")
         yield status("NATIVE_MODEL_REVISION",plan)
-        if prior.get("family")=="authored" and is_continuation(prompt) and checkpoint_critique(prior) is not None:
+        recheck=checkpoint_critique(prior) is None
+        captured=all(prior.get(k) for k in ("wireframeJpeg","wireframeSha256","previewJpeg","previewSha256"))
+        if not scoped and prior.get("family")=="authored" and is_continuation(prompt) and (not recheck or captured):
             from native_revision_v1 import guided_continuation
             # A directed continuation must reach the edit planner, even when
             # a preset fix for the previous visual critique is available.
-            direction=prompt.split("\n",1)[0][:500] if guided_continuation(prompt) else ""
+            direction=user_text[:800] if guided_continuation(user_text) or "\n" in user_text.strip() else ""
             quality=lambda packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None:visual_quality_pass(
                 prompt,source_document(packet) if allow_repair else None,generate,packet,allow_repair=allow_repair,review_override=review_override,steering=(direction+"\n"+steering).strip(),comparison_baseline=comparison_baseline,reference_images=reference_images)
-            yield from produce_autonomous(prompt,{"family":"authored","lineage":None},quality,request_id=request_id,thread_id=thread_id,resume_packet=prior)
+            yield from produce_autonomous(prompt,{"family":"authored","lineage":None},quality,request_id=request_id,thread_id=thread_id,resume_packet=prior,
+                                           recheck_resume=recheck,requested_change=direction)
             return
     else:
         yield status("NATIVE_MODEL_ROUTE","Inference-authored native geometry program.")
@@ -714,7 +747,9 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
         # not the original doc or a substitute reference image.
         quality=lambda packet,allow_repair=True,review_override=None,steering="",comparison_baseline=None:visual_quality_pass(
             prompt,source_document(packet) if allow_repair else None,generate,packet,allow_repair=allow_repair,review_override=review_override,steering=steering,comparison_baseline=comparison_baseline,reference_images=reference_images)
-        yield from produce_autonomous(prompt,{"family":"authored","raw":raw,"stats":stats,"lineage":None},quality,request_id=request_id,thread_id=thread_id,**({"reference_guided":True} if reference_images else {}))
+        revision={"family":"authored","raw":raw,"stats":stats,"lineage":None}
+        if design_state.get("referenceProfile"):revision["referenceProfile"]=design_state["referenceProfile"]
+        yield from produce_autonomous(prompt,revision,quality,request_id=request_id,thread_id=thread_id,**({"reference_guided":True} if reference_images else {}))
     else:
         # A bare continuation of an inspected checkpoint gets a new actual
         # Vision review. Specific edits/rerenders keep their existing behavior.
@@ -722,7 +757,9 @@ def _author_events(prompt,prior,generate,request_id="",thread_id="",reference_im
         if is_continuation(prompt) and checkpoint_critique(prior) is not None:
             quality=lambda packet,allow_repair=False:visual_quality_pass(
                 prompt,source_document(packet),generate,packet,allow_repair=False)
-        yield from produce(prompt,{},revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage},quality=quality)
+        revision={"family":"authored","raw":raw,"stats":stats,"lineage":lineage}
+        if profile:revision["referenceProfile"]=profile
+        yield from produce(prompt,{},revision=revision,quality=quality)
 
 # Stream real execution milestones into the existing assistant message. These
 # are public workflow events, not model reasoning or fabricated tool calls.
@@ -746,6 +783,11 @@ def checkpoint_critique(prior):
 def continuation_prompt(prompt,prior,history):
     from native_revision_v1 import render_command,revision_request
     if prior is None or not is_continuation(prompt):return prompt
+    from swrlz_native_job import saved_profile
+    profile=saved_profile(prior)
+    if profile:
+        profile.pop("sourceSha256")
+        prompt+="\nSaved reference targets (estimated spans as fractions of height, no original pixels). Respect newer edits and current materials. "+json.dumps(profile,separators=(",",":"))
     if isinstance(history,list):
         for row in reversed(history[-40:]):
             if not isinstance(row,dict) or row.get("role")!="user":continue

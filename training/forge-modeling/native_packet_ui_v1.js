@@ -41,6 +41,16 @@ nativeStyle.textContent=`
 .swrlz-native-packet-card button:focus-visible,[data-native-lightbox] button:focus-visible {outline:2px solid #82dff9;outline-offset:2px}
 .swrlz-native-packet-card button:disabled {opacity:.5;cursor:default}
 .swrlz-native-packet-card .native-texture-warning {color:#ffc6ac;white-space:normal}
+[data-native-packet] .native-gallery {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px;align-items:start}
+[data-native-packet] .native-frame,[data-native-lightbox] .native-frame {border-radius:9px;position:relative;overflow:hidden;min-width:0;background:#141827}
+[data-native-packet] .native-frame:focus-within {outline:2px solid #9aeee3}
+[data-native-version]::after {content:attr(data-native-version);position:absolute;bottom:6px;right:6px;pointer-events:none;
+ color:#f2efff;background:#111629de;border-radius:7px;padding:4px 8px;font-size:12px}
+[data-native-packet] [data-native-view-picker] {display:flex;gap:5px;flex-wrap:wrap}
+[data-native-packet] [data-native-view-picker] button {flex:auto;padding:6px 9px;min-height:36px}
+[data-native-packet] [data-native-view-picker] button[aria-pressed=true] {color:#c3fffa;background:#19424e;border-color:#87dfda}
+[data-native-packet] [data-native-control-result][data-state=queued] {color:#a6eee1}
+[data-native-packet] [data-native-control-result]:is([data-state=error],[data-state=unknown]) {color:#ffd0a6}
 .swrlz-native-packet-card canvas {max-width:100%;height:auto;display:block;cursor:grab;outline:1px solid #9181cb44}
 .swrlz-native-packet-card input {box-sizing:border-box;max-width:100%;font:inherit;font-size:16px;min-height:40px}
 
@@ -76,6 +86,13 @@ nativeStyle.textContent=`
 .native-activity-views .done {border-color:#74dcd7;color:#99f5ed}
 .native-render-update .native-focus:not(:empty) {margin:7px 0 10px;padding:7px 10px;
  border-left:2px solid #ae97ff;border-radius:0 7px 7px 0;background:#a488fa15;color:#e0d5ff;font-size:13px}
+.native-render-update .native-mesh:not(:empty),.native-render-update .native-confirmed:not(:empty) {
+ margin-top:5px;font-size:12px;color:#c5cce4;line-height:1.45;font-variant-numeric:tabular-nums}
+.native-render-update .native-evidence {margin:10px 0 0;font-size:13px;line-height:1.5;color:#d5d8ec}
+.native-render-update .native-evidence summary {cursor:pointer;color:#9eeae4;padding:5px 0}
+.native-render-update .native-evidence summary:focus-visible {outline:2px solid #9eeae4;border-radius:3px}
+.native-render-update .native-evidence ul {padding-left:18px;margin:5px 0;overflow-wrap:anywhere}
+.native-render-update .native-evidence li+li {margin-top:5px}
 .native-render-update .native-report {margin-top:11px;padding-top:9px;border-top:1px solid #aa9ae238}
 .native-render-update .native-update-time {color:#9fe4dc;font:500 12px/1.5 system-ui;font-variant-numeric:tabular-nums}
 .native-render-update .native-worker-detail:not(:empty) {color:#e7eafa;margin-top:3px;font-size:14px;line-height:1.45}
@@ -162,6 +179,7 @@ function openNativeLightbox(source){
    background:"rgba(2,5,12,.97)",display:"flex",flexDirection:"column",
    alignItems:"stretch",justifyContent:"center",padding:"12px",gap:"8px"});
  const toolbar=el("div");Object.assign(toolbar.style,{display:"flex",gap:"10px",justifyContent:"space-between",alignItems:"center"});
+ toolbar.style.color="#f0edff";
  const title=el("strong",source.dataset.nativeView==="wireframe"?"Native §E wireframe":"Native §E material views");
  const close=el("button","Close ×");close.type="button";close.setAttribute("aria-label","Close enlarged render");
  toolbar.append(title,close);
@@ -172,11 +190,21 @@ function openNativeLightbox(source){
  const big=el("img");big.src=source.src;big.alt=source.alt;
  Object.assign(big.style,{display:"block",maxWidth:"100%",maxHeight:"100%",width:"auto",
    height:"auto",objectFit:"contain",transformOrigin:"center center",userSelect:"none",pointerEvents:"none"});
- stage.append(big);overlay.append(toolbar,stage);
+ let target=big;
+ const angle=source.parentNode.dataset.nativeFrame;
+ if(viewAngles.includes(angle)){
+   title.textContent=(source.dataset.nativeView==="previous"?"Previous · ":"§E · ")+viewNames[viewAngles.indexOf(angle)];
+   target=el("div");target.className="native-frame";target.append(big);
+   stage.append(target);
+   target.style.width="min(100%, calc((100dvh - 98px) * 384 / 332))";
+   const crop=()=>cropCapture(target,big,angle);
+   if(big.naturalWidth)crop();else big.addEventListener("load",crop,{once:true});
+ }else stage.append(big);
+ overlay.append(toolbar,stage);
  let zoom=1,offsetX=0,offsetY=0,lastPinch=null;
  const pointers=new Map();
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
- const paint=()=>{big.style.transform="translate("+offsetX+"px,"+offsetY+"px) scale("+zoom+")";};
+ const paint=()=>{target.style.transform="translate("+offsetX+"px,"+offsetY+"px) scale("+zoom+")";};
  const shiftZoom=ratio=>{const next=clamp(zoom*ratio,1,8);zoom=next;
    if(next===1){offsetX=0;offsetY=0;}paint();};
  const distance=()=>{const a=Array.from(pointers.values());return a.length>=2?Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y):null;};
@@ -198,7 +226,7 @@ function openNativeLightbox(source){
  stage.addEventListener("pointerup",release);stage.addEventListener("pointercancel",release);
  stage.addEventListener("wheel",e=>{e.preventDefault();shiftZoom(e.deltaY<0?1.15:1/1.15);},{passive:false});
  stage.addEventListener("dblclick",()=>shiftZoom(zoom>1?1/zoom:2));
- const onKey=e=>{if(e.key==="Escape")dismiss();else if(e.key==="+"||e.key==="=")shiftZoom(1.2);else if(e.key==="-")shiftZoom(1/1.2);};
+ const onKey=e=>{if(e.key==="Tab"){e.preventDefault();close.focus();}else if(e.key==="Escape")dismiss();else if(e.key==="+"||e.key==="=")shiftZoom(1.2);else if(e.key==="-")shiftZoom(1/1.2);};
  const dismiss=()=>{document.removeEventListener("keydown",onKey);overlay.remove();
    document.body.style.overflow=previousOverflow;previousFocus?.focus?.();};
  close.onclick=dismiss;
@@ -320,6 +348,50 @@ function presentActivity(list){
    }
  }
 }
+// Keep using the exact verified image. A tile is a clipped viewport onto
+// swrlz_native_worker.render's 384 × 332 cell grid, never a new image.
+const viewAngles=["front","side","rear","three","face","profile"];
+const viewNames=["Front","Side","Rear","Three-quarter","Face","Profile detail"];
+function captureCount(img){
+ return img.naturalWidth===768&&[664,996].includes(img.naturalHeight)?img.naturalHeight/166:0;
+}
+function cropCapture(frame,img,angle){
+ const n=viewAngles.indexOf(angle);
+ const crop=n>=0&&n<captureCount(img);
+ frame.dataset.nativeFrame=crop?angle:"all";
+ frame.style.aspectRatio=crop?"384 / 332":"auto";
+ Object.assign(img.style,{position:crop?"absolute":"static",maxWidth:"none",maxHeight:"none",
+   width:crop?"200%":"100%",height:"auto",display:"block",borderRadius:"0",
+   left:crop&&n%2?"-100%":"0",top:crop?(-100*Math.floor(n/2))+"%":"0"});
+ img.setAttribute("aria-label","Enlarge "+(img.dataset.nativeView==="previous"?"previous ":"")+
+   (crop?viewNames[n].toLowerCase()+" view":"material views"));
+}
+function enableNativePicker(panel,img,finishLabel){
+ const gallery=el("div"),frame=el("div"),picker=el("div");
+ picker.dataset.nativeViewPicker="true";picker.setAttribute("role","group");
+ picker.setAttribute("aria-label","Choose a captured view");
+ gallery.className="native-gallery";frame.className="native-frame";
+ img.before(picker,gallery);gallery.append(frame);frame.append(img);
+ const init=()=>{
+   const count=captureCount(img);
+   if(!count){picker.remove();return;}
+   const select=angle=>{
+     for(const button of picker.children)button.setAttribute("aria-pressed",String(button.dataset.nativeAngle===angle));
+     const prior=gallery.querySelector('img[data-native-view="previous"]');
+     cropCapture(frame,img,angle);
+     if(prior)cropCapture(prior.parentNode,prior,angle);
+     finishLabel.textContent=angle==="all"?"Material views":"Material views · "+viewNames[viewAngles.indexOf(angle)];
+   };
+   for(let i=-1;i<count;i++){
+     const angle=viewAngles[i]||"all",button=el("button",viewNames[i]||"All views");
+     button.type="button";button.dataset.nativeAngle=angle;button.onclick=()=>select(angle);
+     picker.append(button);
+   }
+   select("all");
+ };
+ if(img.naturalWidth)init();else img.addEventListener("load",init,{once:true});
+ return gallery;
+}
 function compareParent(panel,p,img){
  const parent=p.lineage?.parentSha256;
  if(!/^[a-f0-9]{64}$/.test(parent)||parent===p.geometry.sha256)return;
@@ -330,19 +402,28 @@ function compareParent(panel,p,img){
  const previous=original?.querySelector('img[data-native-view="material"]');
  if(!previous||panel.dataset.compareReady)return;
  panel.dataset.compareReady="true";
- const button=el("button","Compare with previous render"),view=el("div");
+ const gallery=img.closest(".native-gallery"),button=el("button","Compare with previous render");
+ const view=el("div"),current=img.parentNode;
+ view.className="native-frame";
  button.type="button";button.setAttribute("aria-expanded","false");
  button.onclick=()=>{
-   if(view.childElementCount){view.replaceChildren();button.setAttribute("aria-expanded","false");button.textContent="Compare with previous render";return;}
-   const before=el("img");before.alt="Previous version · material views";before.src=previous.src;
-   before.style.cssText="width:100%;height:auto;border-radius:8px";
-   enableNativeZoom(before);
-   view.append(el("strong","Previous version"),before,el("strong","This revision"));
-   button.setAttribute("aria-expanded","true");button.textContent="Hide previous render";
+   const opened=view.isConnected;
+   if(opened){
+     view.remove();view.replaceChildren();delete current.dataset.nativeVersion;
+   }else{
+     const before=el("img");before.alt="Previous version · material views";before.dataset.nativeView="previous";
+     view.dataset.nativeVersion="Previous version";current.dataset.nativeVersion="This revision";
+     view.append(before);gallery.prepend(view);
+     enableNativeZoom(before);
+     const sync=()=>cropCapture(view,before,current.dataset.nativeFrame);
+     before.addEventListener("load",sync,{once:true});before.src=previous.src;
+     if(before.naturalWidth)sync();
+   }
+   button.setAttribute("aria-expanded",String(!opened));
+   button.textContent=opened?"Compare with previous render":"Hide previous render";
  };
- img.before(button,view);
+ gallery.before(button);
 }
-
 function render(code){
  if(seen.has(code))return;
  const raw=code.textContent.trim();
@@ -414,29 +495,50 @@ function render(code){
      result.style.flexBasis="100%";
      const endpoint="/api/lalm_station/native-model-control";
      let busy=false;
+     const report=(state,text)=>{result.dataset.state=state;result.textContent=text;};
+     const update=()=>{
+       controls.setAttribute("aria-busy",String(busy));
+       for(const button of [pause,stop,clear])button.disabled=busy;
+       sendSteer.disabled=busy||!steer.value.trim();
+     };
      const submit=async(mode,instruction="")=>{
        if(busy)return;
-       busy=true;
-       for(const button of [pause,stop,clear,sendSteer])button.disabled=true;
-       result.textContent="Submitting checkpoint control…";
+       busy=true;update();
+       report("sending",mode==="steer"?"Sending your direction…":"Sending checkpoint control…");
+       const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),15000);
        try{
          const res=await fetch(endpoint,{method:"POST",credentials:"same-origin",cache:"no-store",
-           headers:{"Content-Type":"application/json"},
+           signal:abort.signal,headers:{"Content-Type":"application/json"},
            body:JSON.stringify({requestId:cp.requestId,threadId:cp.threadId,mode,instruction})});
-         const body=await res.json().catch(()=>({}));
-         if(!res.ok||body.ok!==true)throw Error(String(body.code||"CONTROL_REJECTED")+" ("+res.status+")");
-         result.textContent=mode==="steer"?"Direction queued for the next safe revision.":
+         const body=await res.json().catch(()=>null);
+         if(body?.ok===false){
+           const messages={
+             NOT_ACTIVE_OWNER_JOB:"This job is no longer active here. Send a new chat message to continue.",
+             STEERING_QUEUE_FULL:"The direction queue is full. Wait for the next checkpoint.",
+             BODY_TOO_LARGE:"Shorten your direction and try again.",
+             INVALID_STEERING:"Enter a shorter direction and try again.",
+             OWNER_SYNC_UNAVAILABLE:"Couldn’t verify the running job. Try again in a moment."
+           };
+           report("error","No control was applied. "+(messages[body.code]||"Check the active job and try again."));
+           return;
+         }
+         // A lost response cannot tell us whether the worker received this.
+         if(!res.ok||body?.ok!==true||body.requestId!==cp.requestId||body.threadId!==cp.threadId||
+            (mode==="steer"?!(Number.isSafeInteger(body.steeringQueued)&&body.steeringQueued>0):
+             body.mode!==(mode==="clear"?"":mode)))throw Error("Unconfirmed checkpoint receipt");
+         report("queued",mode==="steer"?"Queued for the next revision · "+instruction:
            mode==="clear"?"Scheduled checkpoint action cleared.":
-           (mode==="pause_next"?"Pause":"Stop")+" scheduled after the next full render and Vision inspection.";
-         if(mode==="steer")steer.value="";
-       }catch(e){result.textContent="No control was applied: "+String(e.message||e)+". For an ended job, continue in a new chat turn.";}
-       finally{busy=false;for(const button of [pause,stop,clear,sendSteer])button.disabled=false;}
+           (mode==="pause_next"?"Pause":"Stop")+" scheduled after the next full render and visual inspection.");
+         if(mode==="steer"&&steer.value.trim()===instruction)steer.value="";
+       }catch{report("unknown","Couldn’t confirm delivery. Check the next worker update before trying again.");}
+       finally{clearTimeout(timer);busy=false;update();}
      };
+     steer.addEventListener("input",update);update();
      pause.onclick=()=>submit("pause_next");
      stop.onclick=()=>submit("stop_next");
      clear.onclick=()=>submit("clear");
      sendSteer.onclick=()=>{if(steer.value.trim())submit("steer",steer.value.trim());};
-     steer.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendSteer.click();}});
+     steer.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();sendSteer.click();}});
      const help=el("strong","Adjust the next revision");
      help.style.flexBasis="100%";
      controls.append(help,steer,sendSteer,result,pause,stop,clear);panel.append(controls);
@@ -455,7 +557,8 @@ function render(code){
   img.src="data:image/jpeg;base64,"+p.previewJpeg;download.disabled=false;preview.disabled=false;
   if(wire)enableNativeZoom(wireImg);
   enableNativeZoom(img);
-  addViewport(img,()=>verifyPacket(raw,p,jpg,wire),name);
+  const gallery=enableNativePicker(panel,img,finishLabel);
+  addViewport(gallery,()=>verifyPacket(raw,p,jpg,wire),name);
   const q=p.qualityReview;
   const quality=q?.correction==="captured"?"initial draft reviewed; refinement captured (not re-reviewed)":q?.verdict==="revise"?"Vision recommends further refinement":q?.verdict==="acceptable"?"first-pass Vision review completed":q?.verdict==="unavailable"?"Vision review unavailable":"visual quality review pending";
   state.textContent=(wire?"Verified JSON and views · "+p.textureReceipt.parts+" textured parts":"Verified JSON and preview")+(q&&!cp?" · "+quality:"");

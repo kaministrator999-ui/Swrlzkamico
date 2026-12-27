@@ -137,22 +137,40 @@ const message=String(g.text||"").trim()?"Writing the response":"Starting";'''
           renderFeed();
         }""")
         assert live.locator('[role=status]').inner_text()=='Waiting for another worker update'
+        assert 'Last confirmed · Front view captured.' in live.inner_text()
         assert '10m 57s ago' in age.inner_text() and 'elapsed 12 seconds.' in detail.inner_text()
         assert history.locator('li').count()==count and history.locator('ol').is_visible()
         page.evaluate("update('VIEW','Side view captured.')")
         assert live.locator('.done').count()==2
         assert 'just now' in age.inner_text() and 'elapsed 12 seconds.' in history.locator('li').first.inner_text()
         history.locator('summary').click()
-        page.evaluate("update('BUILD','')")
+        page.evaluate("""()=>{
+          update('REFERENCE_SOURCES','Using image(s) 1, 2. Geometry only from 2. Sampled armor, belt from color pixels.');
+          update('REFERENCE_SOURCES','Measured darker and lighter surface tones for belt.');
+          update('MEASURED','Fitted reference proportions for shoulders.');
+          update('MESH','Checked 60 parts and 135,484 triangles.');
+          update('BUILD','');
+          renderFeed();
+        }""")
+        evidence=live.locator('.native-evidence')
+        assert '2 images · 2 sampled colors' in evidence.inner_text()
+        evidence.locator('summary').click()
+        assert evidence.locator('li').count()==3 and 'Geometry only from 2' in evidence.inner_text()
+        assert '60 parts · 135,484 triangles' in live.inner_text()
+        evidence.locator('summary').click()
         assert live.locator('.done').count()==0
         page.evaluate("""()=>{
           update('RETRY','Checkpoint 3, attempt 2. Review focus · shoulder width. Your directions · keep the cape.');
           update('AUTONOMOUS_CONTINUE','Rendering a candidate for checkpoint 3. Review focus · shoulder width.');
+          update('VIEW','Front view captured.');
           update('CANDIDATE_DIFF','Candidate only · Updated the left pauldron.');
           update('VISION_COMPARE','Comparing the proposed render against the retained checkpoint.');
         }""")
         assert all(t in live.inner_text() for t in ('shoulder width','keep the cape','Candidate only','Comparing the proposed'))
+        assert live.locator('.done').count()==1
         page.evaluate("update('REGRESSION_REJECTED','Keeping checkpoint 3.')")
+        assert not live.locator('.native-mesh').inner_text() and not live.locator('.done').count()
+        assert '2 sampled colors' in evidence.inner_text()
         assert 'Candidate only' not in live.inner_text() and 'Keeping checkpoint 3' in detail.inner_text()
         # Numbered receipts can repeat the same text. A replay with an older
         # cursor, or events belonging to another request, cannot replace one.
@@ -175,7 +193,22 @@ const message=String(g.text||"").trim()?"Writing the response":"Starting";'''
         assert 'Review 108 <img src=x>' in detail.inner_text() and not live.locator('img').count()
         assert history.locator('li').count()==39
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.evaluate("""()=>{
+          function addControl(){
+            const div=document.createElement("div");
+            div.dataset.nativePacket="true";div.dataset.verified="true";
+            div.innerHTML='<div data-native-checkpoint-controls data-request="job" data-thread="a" hidden><input></div>';
+            messageList.querySelector("article").append(div);renderFeed();
+          }
+          addControl();messageList.querySelector("input").value="keep this draft";addControl();
+        }""")
+        controls=page.locator('[data-native-checkpoint-controls]')
+        assert controls.first.is_visible() and controls.last.is_hidden()
+        page.evaluate('document.querySelector("input").value="";renderFeed()')
+        assert controls.first.is_hidden() and controls.last.is_visible()
         page.evaluate("stationGeneration.cancelRequested=true;renderFeed()")
+        assert controls.last.is_hidden()
+        controls.evaluate_all("nodes=>nodes.forEach(n=>n.parentNode.remove())")
         assert 'Stop requested' in live.inner_text()
         page.evaluate("activeThreadId='b';renderFeed()")
         assert not live.count()
@@ -206,6 +239,80 @@ const message=String(g.text||"").trim()?"Writing the response":"Starting";'''
         assert "<img src=x>" in page.locator('.native-log').inner_text()
         print("SWRLZ_MODEL_STREAM_QA_OK",flush=True)
     finally:page.close()
+
+
+def check_picker(page):
+    """The selected tile and zoom buffer must use the verified JPEG."""
+    panel=page.locator("[data-native-packet][data-verified=true]")
+    picker=panel.locator("[data-native-view-picker]")
+    image=panel.locator("img[data-native-view=material]")
+    width,height=image.evaluate("n=>[n.naturalWidth,n.naturalHeight]")
+    assert width==768 and height in (664,996)
+    keys=["front","side","rear","three"]+(["face","profile"] if height==996 else [])
+    assert picker.locator("button").count()==len(keys)+1
+    cell="""(frame,n)=>{
+      const f=frame.getBoundingClientRect(),img=frame.querySelector('img'),i=img.getBoundingClientRect();
+      return f.width>0 && Math.abs(i.width-2*f.width)<.5 && Math.abs(i.height-f.height*img.naturalHeight/332)<1 &&
+        Math.abs(f.left-i.left-(n%2)*f.width)<.5 && Math.abs(f.top-i.top-Math.floor(n/2)*f.height)<.5;
+    }"""
+    for index,key in enumerate(keys):
+        picker.locator("[data-native-angle="+key+"]").click(timeout=3000)
+        assert picker.locator("[aria-pressed=true]").get_attribute("data-native-angle")==key
+        assert panel.locator("[data-native-frame="+key+"]").evaluate(cell,index)
+    image.focus();page.keyboard.press("Enter")
+    detail=page.locator("[data-native-lightbox] [data-native-frame="+keys[-1]+"]")
+    detail.wait_for(timeout=3000)
+    assert detail.evaluate(cell,len(keys)-1)
+    assert detail.locator("img").get_attribute("src")==image.get_attribute("src")
+    page.keyboard.press("+")
+    assert "scale(1.2)" in detail.evaluate("frame=>frame.style.transform")
+    page.keyboard.press("Escape")
+    assert not page.locator("[data-native-lightbox]").count()
+    assert image.evaluate("n=>document.activeElement===n")
+    picker.locator("[data-native-angle=all]").click()
+    print("SWRLZ_NATIVE_VIEW_PICKER_QA_OK",flush=True)
+
+
+def check_steering(page):
+    """Simulate delayed replies and stale receipts without posting a live action."""
+    controls=page.locator("[data-native-checkpoint-controls]")
+    field=controls.locator("input")
+    send=controls.get_by_role("button",name="Queue steering")
+    result=controls.locator("[data-native-control-result]")
+    assert send.is_disabled()
+    page.evaluate("""()=>{
+      window.originalFetch=window.fetch;
+      window.pending=[];
+      window.fetch=(url,options)=>new Promise(resolve=>{
+        const data=JSON.parse(options.body);
+        window.pending.push(mode=>resolve({ok:mode!=='rejected',json:async()=>mode==='rejected'?
+          {ok:false,code:'STEERING_QUEUE_FULL'}:
+          {...data,requestId:mode==='stale'?'another':data.requestId,ok:true,steeringQueued:1}}));
+      });
+    }""")
+    def reply(mode):
+        page.evaluate("mode=>window.pending.shift()(mode)",mode)
+        page.wait_for_function("document.querySelector('[data-native-checkpoint-controls]').getAttribute('aria-busy')==='false'",timeout=2500)
+    try:
+        field.fill("Increase the cloak clearance")
+        field.evaluate("el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true}))")
+        assert page.evaluate("pending.length===0")
+        field.press("Enter")
+        assert send.is_disabled()
+        field.fill("Keep the crest")
+        reply("sent")
+        assert field.input_value()=="Keep the crest" and 'Increase the cloak clearance' in result.inner_text()
+        send.click()
+        reply("stale")
+        assert result.get_attribute("data-state")=="unknown" and field.input_value()=="Keep the crest"
+        send.click()
+        reply("rejected")
+        assert "No control was applied" in result.inner_text() and field.input_value()=="Keep the crest"
+        send.click()
+        reply("sent")
+        assert result.get_attribute("data-state")=="queued" and not field.input_value() and send.is_disabled()
+        print("SWRLZ_NATIVE_STEERING_QA_OK",flush=True)
+    finally:page.evaluate("()=>{window.fetch=window.originalFetch;}")
 
 
 def main():
@@ -241,6 +348,7 @@ def main():
             assert packet.get("wireframeJpeg"), "Live worker must supply actual wireframe"
             page.wait_for_function("document.querySelector('[data-native-packet] img[data-native-view=wireframe]')?.naturalWidth>0")
             assert page.locator("[data-native-packet] img").count()==2
+            check_picker(page)
             # Every image enlarges from the exact SHA-verified capture.
             page.locator("[data-native-packet] img[data-native-view=material]").click()
             assert page.locator("[data-native-lightbox=true][role=dialog]").count()==1
@@ -257,8 +365,9 @@ def main():
             assert page.locator("[data-native-lightbox]").count()==0
             assert page.locator("[data-native-checkpoint-controls] button").count()==4
             assert page.locator("[data-native-checkpoint-controls] input[aria-label='Steer the next model revision']").count()==1
+            check_steering(page)
             page.get_by_role("button",name="Pause at next checkpoint").click()
-            page.wait_for_function("""()=>document.querySelector('[data-native-control-result]')?.textContent.includes('No control was applied')""")
+            page.wait_for_function("""()=>document.querySelector('[data-native-control-result]')?.dataset.state==='unknown'""")
             assert page.locator("[data-native-packet][data-verified='true']").count()==1
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             with page.expect_download(timeout=15000) as wire_event:

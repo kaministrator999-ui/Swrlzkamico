@@ -27,6 +27,11 @@ def render_command(prompt):
 def guided_continuation(prompt):
     if not isinstance(prompt,str) or len(prompt)>16000:return False
     first=prompt.split("\n",1)[0]
+    if UNRELATED.search(first) or NEW.search(first):return False
+    # Require a named modeling task. Generic requests beginning with
+    # "continue" must not redirect unrelated conversations into authoring.
+    if re.match(r"^\s*(?:please\s+)?(?:continue|keep going)[, :—-]+(?:focus(?:ing)? on|refin(?:e|ing)|improv(?:e|ing)|adjust(?:ing)?|fix(?:ing)?|work(?:ing)? on|widen(?:ing)?|lengthen(?:ing)?|shorten(?:ing)?)\s+(?:(?:her|his|the|its|both|my|this|that|our|their|front|lower|upper|side|left|right|back)\s+){0,3}(?:cape|cloak|drape|tabard|cloth|shoulders?|pauldrons?|armou?r|gauntlets?|boots?|greaves?|neck|face|hair|silhouette|proportions?|mesh|geometry|model|hip plates?|tassets?|bracers?)\b",first,re.I):
+        return True
     return bool(re.match(r"^\s*(?:please\s+)?(?:continue\s+(?:refining|editing|improving|working\s+on)|refine|improve|revise)\s+(?:the\s+)?(?:existing|previous|current|same)\b[^.!?\n]{0,140}\b(?:model|geometry|mesh|asset)\b",first,re.I)) and not UNRELATED.search(first)
 
 def modeling_continuation(prompt):

@@ -217,6 +217,31 @@ def _runs(frame):
     return groups.values()
 
 
+def _drape_span(rows,center,size,w):
+    """Measure only the lower front outline between relaxed hands and calves.
+
+    Require bilateral support and a stable centered envelope. A stray sword,
+    hand, neighboring portrait or stage border must not inflate the garment.
+    Spans are in units of stature, independent of padding on the image.
+    """
+    band=rows[round(.59*size):round(.72*size)]
+    widths=[]
+    for row in band:
+        left,right=row[0][0],row[-1][1]
+        if left==0 or right==w or abs((left+right)/2-center)>.028*size:continue
+        if not .255*size<=right-left<=.47*size:continue
+        # Look for fabric or folded panels on each side beyond the legs.
+        margin=.091*size
+        if not all(sum(max(0,min(r,b)-max(l,a)) for l,r in row)>=.016*size
+                   for a,b in ((left,center-margin),(center+margin,right))):continue
+        widths.append((right-left)/size)
+    if len(widths)<.80*len(band):return None
+    widths.sort()
+    ignore=int(.1*len(widths))
+    if widths[-1-ignore]-widths[ignore]>.071:return None
+    return median(widths)
+
+
 def _measure(segments,w,h,*,hint=False):
     """Require upright posture, a narrower head and separated legs or boots."""
     top=segments[0][0]
@@ -285,6 +310,8 @@ def _measure(segments,w,h,*,hint=False):
                 waist.append((r-l)/size)
     if len(waist)>=.5*len(trunk) and max(waist)-min(waist)<.046:
         widths["waist"]=median(waist)
+    drape=_drape_span(rows,center,size,w)
+    if drape is not None:widths["drape_width"]=drape
     return (center-radius,top,center+radius,bottom),widths
 
 
@@ -439,7 +466,12 @@ def supplement_from_silhouette(observation,images):
     old=observation.get("landmarks",[])
     stations={"shoulders":1-1.422/1.819,"waist":1-1.12/1.819}
     for row in old:stations.pop(row[2],None)
-    if not stations:return []
+    style=observation.get("style",{})
+    draped=style.get("cape")=="long" or style.get("skirt") in ("long","split")
+    need_drape=draped and "drape_width" not in observation
+    if not stations and not need_drape:return []
+    sheets=observation.get("sheets",[])
+    drapes=[]
     added=[]
     for i,image in enumerate(images,1):
         views=[v for v in observation.get("views",[]) if v["image"]==i]
@@ -447,6 +479,9 @@ def supplement_from_silhouette(observation,images):
         if views and not boxes:continue
         result=_front(image,boxes)
         if not result:continue
+        if need_drape:
+            geometry=i<=len(sheets) and sheets[i-1][1]=="geometry"
+            drapes.append((result[1].get("drape_width"),geometry))
         for role,width in result[1].items():
             if role not in stations:continue
             y=stations[role]
@@ -457,7 +492,12 @@ def supplement_from_silhouette(observation,images):
     if len(rows)<len(added) and not any(label for label,_ in observation.get("sheets",[])):return []
     rows=rows[:10-len(old)]
     if rows:observation["landmarks"]=old+rows
-    return sorted({row[2] for row in rows})
+    names=sorted({row[2] for row in rows})
+    widths=[v for v,_ in drapes if v is not None]
+    if widths and len(widths)==len(drapes) and max(widths)-min(widths)<=.04:
+        observation["drape_width"]=round(median([v for v,g in drapes if g] or widths),5)
+        names.append("lower drape width")
+    return names
 
 
 def _silhouette_tests():
@@ -465,7 +505,7 @@ def _silhouette_tests():
         from PIL import Image, ImageDraw
     except ImportError:return
     import base64,io
-    def sheet(centers,*,broad=False,masked=False,posed=False,background="#18171E",coat="#CAB090",offset=0,front=None):
+    def sheet(centers,*,broad=False,masked=False,posed=False,background="#18171E",coat="#CAB090",offset=0,front=None,flare=0):
         canvas=Image.new("RGB",(630,400),background)
         pen=ImageDraw.Draw(canvas)
         for slot,x in enumerate(centers):
@@ -482,6 +522,8 @@ def _silhouette_tests():
                 pen.rectangle((arm-5,110+offset,arm+5,221+offset),fill=coat)
                 leg=x+sign*21+(28 if posed else 0)
                 pen.rectangle((leg-9,198+offset,leg+9,362+offset),fill=coat)
+            if flare:
+                pen.rectangle((x-flare,203,x+flare,281),fill=coat)
             if masked:pen.rectangle((x-d,100,x+d,290),fill=coat)
         buf=io.BytesIO()
         canvas.save(buf,format="PNG")
@@ -513,6 +555,22 @@ def _silhouette_tests():
     assert not supplement_from_silhouette({"subject":"other"},[normal])
     assert not supplement_from_silhouette({"subject":"humanoid","views":[{"image":1,"view":"side"}]},[normal])
     assert not supplement_from_silhouette({"subject":"humanoid","sheets":[["A","color"],["B","geometry"]]},[normal,broad])
+    def clothed():return {"subject":"humanoid","style":{"skirt":"split"}}
+    plate=sheet([319],flare=58,background="#EEEDEF",coat="#454545")
+    one=clothed()
+    assert "lower drape width" in supplement_from_silhouette(one,[plate])
+    pair=dict(clothed(),sheets=[["A","color"],["A","geometry"]])
+    assert "lower drape width" in supplement_from_silhouette(pair,[sheet([319],flare=55),plate])
+    assert .32<pair["drape_width"]<.36 and pair["drape_width"]==one["drape_width"]
+    assert not supplement_from_silhouette(pair,[plate])
+    for batch in ([normal],[sheet([319],flare=58,posed=True)],[plate,normal],
+                  [plate,sheet([319],flare=76)]):
+        candidate=clothed()
+        supplement_from_silhouette(candidate,batch)
+        assert "drape_width" not in candidate
+    bare={"subject":"humanoid"}
+    supplement_from_silhouette(bare,[plate])
+    assert "drape_width" not in bare
     centers=[90,240,390,540]
     assert not front_bounds(sheet(centers))
     for slot in (0,2):

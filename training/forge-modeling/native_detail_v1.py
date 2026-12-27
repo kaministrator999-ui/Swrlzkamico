@@ -594,6 +594,63 @@ def _tonal_code(part,kind,tones):
                        for tone in (low,high) for x,b in zip(tone,center))
 
 
+def _sleeve_uv(mesh):
+    """Space the turns of the wrap by arm travel, including the elbow bend."""
+    from native_limb_v1 import _rings
+    distance=0.
+    stations=[]
+    for start,row in _rings(mesh):
+        # Drop the duplicate U seam when measuring the center of each ring.
+        count=len(row)//3
+        center=tuple(sum(row[k:-3:3])/(count-1) for k in range(3))
+        if stations:distance+=math.dist(center,previous)
+        stations.append((start//3,count,distance))
+        previous=center
+    if not distance:return
+    for first,count,d in stations:
+        mesh["uvs"][2*first+1:2*(first+count):2]=[round(d/distance,6)]*count
+
+
+@lru_cache(maxsize=24)
+def _sleeve_map(rgb,mail,left):
+    """Tiled linked rings or a spiral textile edge, on the fitted arm itself."""
+    w,h=145,216
+    # The same sampled dye can sit in a recess or along a worn ring lip.
+    palette=[tuple(c*(.24+i*.022)+max(0,i-31)*(.96 if mail else .25) for c in rgb)
+             for i in range(64)]
+    raw=bytearray()
+    for j in range(h):
+        raw.append(0)
+        v=1-(j+.5)/h
+        for i in range(w):
+            # The left limb has the same angular UV cut but faces the other way.
+            column=(w-1)//2-i if left else i
+            u=(column%(w-1))/(w-1)
+            if mail:
+                # Alternating rows interlock. Resolve the nearer link over the
+                # return arc before shading the rolled edge of each ring.
+                y=v*25
+                shade=3
+                for level in (int(y),int(y)+1):
+                    dy=(y-level)/.70
+                    dx=((u*12+.5*(level%2))%1-.5)/.465
+                    rim=math.hypot(dx,dy)
+                    if .55<rim<1.15:
+                        crest=1-abs((rim-.85)/.30)
+                        shade=11+crest*(31+14*dy-5*dx)
+                shade+=2*sin(math.tau*(u*3+v*2))
+            else:
+                angle=math.tau*u
+                turn=(10*v+u+.085*cos(3*angle))%1
+                overlap=exp(-((turn-.10)/.08)**2)
+                stitch=.105<turn<.155 and (u*33)%1<.61
+                fibers=cos(49*angle)*cos(v*304)
+                shade=34+3*sin(math.tau*turn)+2*fibers-17*overlap+11*stitch
+                shade+=7*exp(-((turn-.89)/.07)**2)
+            raw.append(max(0,min(63,round(shade))))
+    return _indexed_texture(w,h,palette,raw)
+
+
 def reference_finishes(parts,style,edge):
     """Assign new surfaces only when the character builder has reference data."""
     if not style:return
@@ -608,7 +665,16 @@ def reference_finishes(parts,style,edge):
     accent=edge.upper()
     for p in parts:
         ident=p["id"];key=ident.split("-")[0]
-        if ident=="face" and mark in ("slash","star"):
+        if ident in ("arm-left","arm-right") and style.get("armor")=="plate" and style.get("sleeves") in ("mail","wrapped"):
+            # Sleeves share the existing articulated surface, leaving no
+            # duplicate skin shell to protrude at the bracer or upper cuff.
+            mail=style["sleeves"]=="mail"
+            recipe="Sleeve "+style["sleeves"]
+            p["material"]="metal" if mail else "matte"
+            dye=style.get("palette",{}).get("underlayer")
+            p["color"]=dye if isinstance(dye,str) and re.fullmatch(r"#[0-9a-fA-F]{6}",dye) else ("#555662" if mail else "#382D36")
+            _sleeve_uv(p["topologyMesh"])
+        elif ident=="face" and mark in ("slash","star"):
             recipe="Skin "+mark
         elif key=="eye":
             recipe="Iris"
@@ -648,6 +714,8 @@ def _reference_paint(p,recipe):
     # recipes so the existing custom-paint comparison remains authoritative.
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}",color):return None
     rgb=tuple(bytes.fromhex(color[1:]))
+    if ident in ("arm-left","arm-right") and recipe in ("Sleeve mail","Sleeve wrapped"):
+        return _sleeve_map(rgb,recipe=="Sleeve mail",ident=="arm-left").copy()
     if ident=="face" and recipe in ("Skin star","Skin slash"):
         return skin_png(rgb,mark=recipe.split()[-1]).copy()
     if ident in ("eye-left","eye-right") and recipe=="Iris":

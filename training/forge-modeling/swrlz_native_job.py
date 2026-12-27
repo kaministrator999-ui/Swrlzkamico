@@ -34,6 +34,55 @@ def supported_family(prompt,match):
         return "sword"
     return None
 
+def _profile_fields(profile):
+    """Only controlled labels and bounded spans. No image data, names or prompts."""
+    if not isinstance(profile,dict):return {}
+    from native_reference_v1 import OPTIONS
+    from native_landmarks_v1 import _LIMITS
+    raw=profile.get("style")
+    style={k:raw[k] for k,opts in OPTIONS.items() if raw.get(k) in opts} if isinstance(raw,dict) else {}
+    raw=profile.get("spans")
+    spans={}
+    if isinstance(raw,dict):
+        ranges={view+" "+role:limits[i] for role,limits in _LIMITS.items()
+                for i,view in enumerate(("front","side"),1)}
+        ranges["front drape"]=(.255,.47)
+        for key,(lo,hi) in ranges.items():
+            x=raw.get(key)
+            if type(x) in (int,float) and lo<=x<=hi:spans[key]=round(x,5)
+    return {k:v for k,v in (("style",style),("spans",spans)) if v}
+
+def reference_profile(style,observation):
+    """Summarize the selected subject after explicit user overrides."""
+    from statistics import median
+    from native_landmarks_v1 import validated_landmarks
+    groups={}
+    for _,view,role,left,_,right,_ in validated_landmarks(observation.get("landmarks"),4):
+        groups.setdefault(view+" "+role,[]).append(right-left)
+    spans={k:median(v) for k,v in groups.items()}
+    spans["front drape"]=observation.get("drape_width")
+    return _profile_fields({"style":style,"spans":spans})
+
+def saved_profile(packet):
+    """Use only the same owner-selected revision as the geometry."""
+    if not isinstance(packet,dict) or packet.get("family")!="authored":return {}
+    profile=packet.get("referenceProfile")
+    if not isinstance(profile,dict):return {}
+    digest=profile.get("sourceSha256")
+    if (not isinstance(digest,str) or not re.fullmatch("[a-f0-9]{64}",digest)
+            or digest!=(packet.get("geometry") or {}).get("sha256")):return {}
+    fields=_profile_fields(profile)
+    return dict(fields,sourceSha256=digest) if fields else {}
+
+def _attach_profile(packet,profile):
+    if not isinstance(profile,dict) or packet.get("family")!="authored":return
+    lineage=packet.get("lineage")
+    if lineage:
+        if not profile.get("sourceSha256") or profile["sourceSha256"]!=lineage.get("parentSha256"):return
+    elif "sourceSha256" in profile:return
+    fields=_profile_fields(profile)
+    if fields:packet["referenceProfile"]=dict(fields,sourceSha256=packet["geometry"]["sha256"])
+
 def packet_from_output(raw):
     if len(raw)>MAX_PACKET+1024:
         raise ValueError("Native worker output exceeds budget")
@@ -78,6 +127,10 @@ def packet_from_output(raw):
             digest=quality.get("reviewedWireframeSha256","")
             if not re.fullmatch("[a-f0-9]{64}",digest) or (correction!="captured" and digest!=packet.get("wireframeSha256")):
                 raise ValueError("Quality review source mismatch")
+    if "referenceProfile" in packet:
+        profile=saved_profile(packet)
+        if profile:packet["referenceProfile"]=profile
+        else:packet.pop("referenceProfile")
     return packet
 
 def acquire_worker():
@@ -322,6 +375,7 @@ def produce(prompt,match,*,revision=None,quality=None):
                     yield status("NATIVE_MODEL_VISION_REPAIR_SKIPPED","Refinement could not be rendered; keeping the initial verified draft.")
             packet["qualityReview"]=review
             packet["visualReview"]="vision-"+review["verdict"]
+        if revision is not None:_attach_profile(packet,revision.get("referenceProfile"))
         g=packet["geometry"]
         if len(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())>MAX_PACKET:raise ValueError("Native packet budget")
         yield status("NATIVE_MODEL_READY","Native source, wireframe and four material captures verified; "+str(g["parts"])+" editable parts.")
@@ -476,17 +530,32 @@ def refinement_improved(review,comparison,baseline,candidate):
             and comparison.get("candidatePreviewSha256")==candidate.get("previewSha256")
             and bool(baseline.get("previewSha256")) and bool(candidate.get("previewSha256")))
 
-def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume_packet=None,reference_guided=False):
+def _review_targets(review):
+    """Priority first, then every distinct defect in its original order."""
+    defects=review.get("defects")
+    notes=[review.get("feedback")]+(defects[:4] if isinstance(defects,list) else [])
+    return list(dict.fromkeys(note.strip()[:220] for note in notes
+                              if isinstance(note,str) and note.strip())) or [""]
+
+def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume_packet=None,reference_guided=False,*,
+                       recheck_resume=False,requested_change=""):
     """Publish only independently reviewed, non-regressing checkpoints.
 
     Candidate captures are disposable until Vision verifies improvement against
     the last retained render. Stop/pause remain request-owned safe boundaries.
     """
-    if not callable(quality) or revision.get("family")!="authored" or revision.get("lineage") is not None:
+    if (not callable(quality) or revision.get("family")!="authored" or revision.get("lineage") is not None
+            or (recheck_resume and (not isinstance(resume_packet,dict) or resume_packet.get("family")!="authored"))):
         raise ValueError("AUTONOMOUS_SCOPE_INVALID")
     from native_job_controls_v1 import checkpoint_control,job_finished
     def inspect(packet):
-        try:return (yield from quality(packet,allow_repair=False))[0]
+        try:
+            result=(yield from quality(packet,allow_repair=False))[0]
+            if (recheck_resume and result.get("verdict")!="unavailable" and
+                    (result.get("verdict") not in ("acceptable","revise") or
+                     result.get("reviewedWireframeSha256")!=packet.get("wireframeSha256"))):
+                raise ValueError("REVIEW_SOURCE_MISMATCH")
+            return result
         except Exception:
             yield status("NATIVE_MODEL_VISION_UNAVAILABLE","Quality review failed; retaining unreviewed geometry.")
             return {"verdict":"unavailable","feedback":"","correction":"not-applied","reason":"INSPECTION_EXCEPTION"}
@@ -497,20 +566,36 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                 from native_revision_v1 import source_document
                 source_document(resume_packet)
                 packet=copy.deepcopy(resume_packet)
-                yield status("NATIVE_MODEL_RESUME","Restored "+source_label(packet)+". Review focus · "+review_focus(packet["qualityReview"])+".")
-            else:packet=yield from capture_native_packet("authored",revision)
+                if recheck_resume:
+                    # A direct edit can have fresh pixels but no current critique.
+                    # Verify both stored images and source before asking Vision.
+                    for key in ("qualityReview","visualReview"):
+                        packet.pop(key,None)
+                    packet=packet_from_output(json.dumps(packet,ensure_ascii=False,separators=(",",":")).encode())
+                    if not packet.get("wireframeJpeg"):raise ValueError("MISSING_RESUME_WIREFRAME")
+                    yield status("NATIVE_MODEL_RESUME","Restored "+source_label(packet)+". Rechecking the saved wireframe and material views before proposing edits.")
+                else:
+                    yield status("NATIVE_MODEL_RESUME","Restored "+source_label(packet)+". Review focus · "+review_focus(packet["qualityReview"])+".")
+            else:
+                packet=yield from capture_native_packet("authored",revision)
+                _attach_profile(packet,revision.get("referenceProfile"))
         except Exception:
-            yield status("NATIVE_MODEL_FAILED","Initial native render did not produce verified geometry.")
-            yield {"type":"DELTA","text":"Native rendering failed before a verified checkpoint; no render is claimed."}
+            if resume_packet is not None:
+                yield status("NATIVE_MODEL_FAILED","Could not verify the saved checkpoint.")
+                yield {"type":"DELTA","text":"I could not verify the saved model and its captures. I left the earlier version unchanged."}
+            else:
+                yield status("NATIVE_MODEL_FAILED","Initial native render did not produce verified geometry.")
+                yield {"type":"DELTA","text":"Native rendering failed before a verified checkpoint. No render is claimed."}
             yield {"type":"COMPLETE"}
             return
-        review=(dict(packet["qualityReview"]) if resume_packet is not None else (yield from inspect(packet)))
+        review=(dict(packet["qualityReview"]) if resume_packet is not None and not recheck_resume else (yield from inspect(packet)))
         start_number=(packet.get("checkpoint") or {}).get("number",1) if resume_packet is not None else 1
         if type(start_number) is not int or not 1<=start_number<=10000:start_number=1
         number=start_number
         halted=False
         while not halted:
             restored=resume_packet is not None and number==start_number
+            request=requested_change.strip()[:600] if restored and isinstance(requested_change,str) else ""
             max_checkpoints=number
             packet["qualityReview"]=review
             packet["visualReview"]="vision-"+review["verdict"]
@@ -529,17 +614,17 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                              "Completed checkpoint "+str(number)+" saved with feedback; subsequent revisions halted.")
                 break
             steering="\n".join(decision.get("steer",[]))[:1000]
-            if review["verdict"]=="acceptable":
+            if review["verdict"]=="acceptable" and not request:
                 if steering:yield status("NATIVE_MODEL_STEERING","The checkpoint passed review before another edit. Queued changes have not been applied.")
                 yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The retained rendered checkpoint passed Vision inspection.")
                 break
             if steering:yield status("NATIVE_MODEL_STEERING","Received directions for the next proposal · "+(edit_focus(steering) or "your queued changes")+".")
-            attempts=0
+            attempts=target_index=unavailable=0
             retry_hint=""
             tried=set()
             while not halted:
-                if (attempts and attempts%REVIEW_BATCH==0) or review["verdict"]!="revise":
-                    wait=min(60,2**min(6,1+attempts//REVIEW_BATCH))
+                if (attempts and attempts%REVIEW_BATCH==0) or review["verdict"]=="unavailable":
+                    wait=min(60,2**min(6,1+attempts//REVIEW_BATCH+unavailable))
                     why="Review unavailable." if review["verdict"]!="revise" else "Review focus · "+review_focus(review)+"."
                     yield status("NATIVE_MODEL_RETRY",f"Keeping checkpoint {number}. {why} Rechecking the saved render in {wait} seconds.")
                     for elapsed in range(wait):
@@ -560,22 +645,37 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         packet["visualReview"]="vision-acceptable"
                         packet["checkpoint"].update(state="accepted",refinementPending=False)
                         yield {"type":"DELTA","text":"The retained checkpoint passed reinspection. Its geometry is unchanged.\n\n"}
-                        yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The retained render passed reinspection.")
-                        halted=True
-                        break
-                    if review["verdict"]!="revise":
-                        attempts+=REVIEW_BATCH
+                        if not request or attempts:
+                            yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The retained render passed reinspection.")
+                            halted=True
+                            break
                         continue
+                    if review["verdict"]!="revise":
+                        unavailable+=1
+                        continue
+                    unavailable=0
+                    if _review_targets(review)!=_review_targets(packet["qualityReview"]):
+                        target_index=0
+                    packet["qualityReview"]=review
+                    packet["visualReview"]="vision-revise"
+                    packet["checkpoint"].update(state="refining",refinementPending=True)
                     retry_hint="Reassess the visible defects from a different angle."
                 attempts+=1
                 deadline=time.monotonic()+MAX_AUTONOMOUS_REFINE_SECONDS
-                defects=review.get("defects",[])
-                target=defects[(attempts-1)%len(defects)] if defects else review.get("feedback","")
-                proposal=dict(review,attempt=attempts)
-                if attempts>1:proposal["feedback"]=str(target)[:220]
-                focus=review_focus(proposal)
-                directions=(" Your directions · "+(edit_focus(steering) or "queued changes")+".") if steering else ""
-                yield status("NATIVE_MODEL_RETRY",f"Checkpoint {number}, attempt {attempts}. Review focus · {focus}."+directions)
+                directed=review["verdict"]=="acceptable" and bool(request)
+                if directed:
+                    # A user-directed proposal does not alter the verdict on A.
+                    proposal={"verdict":"revise","attempt":attempts,"feedback":request[:220],
+                              "defects":[],"requestedChange":True}
+                    focus="Requested change · "+(edit_focus(request) or "your modeling instructions")
+                else:
+                    targets=_review_targets(review)
+                    proposal=dict(review,attempt=attempts,feedback=targets[target_index%len(targets)])
+                    target_index+=1
+                    focus="Review focus · "+review_focus(proposal)
+                directions=steering if directed else (request+"\n"+steering).strip()
+                scope=(" Your directions · "+(edit_focus(directions) or "queued changes")+".") if directions else ""
+                yield status("NATIVE_MODEL_RETRY",f"Checkpoint {number}, attempt {attempts}. {focus}."+scope)
                 replacement=fingerprint=None
                 try:
                     _,replacement=yield from quality(packet,allow_repair=True,review_override=proposal,steering=(steering+"\n"+retry_hint)[:1000])
@@ -586,7 +686,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         if fingerprint in tried or fingerprint==packet["geometry"]["sha256"]:raise ValueError("DUPLICATE_CANDIDATE")
                         if len(tried)>=128:tried.clear()
                         tried.add(fingerprint)
-                    yield status("NATIVE_MODEL_AUTONOMOUS_CONTINUE",f"Rendering a candidate for checkpoint {number}. Review focus · {focus}.")
+                    yield status("NATIVE_MODEL_AUTONOMOUS_CONTINUE",f"Rendering a candidate for checkpoint {number}. {focus}.")
                     latest=yield from capture_native_packet("authored",replacement)
                     require_refinement_time(deadline)
                     if latest["geometry"]["sha256"]==packet["geometry"]["sha256"]:raise ValueError("AUTO_REFINEMENT_NO_PROGRESS")
@@ -607,7 +707,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                     if candidate_review.get("verdict")=="unavailable":raise ValueError("CANDIDATE_REVIEW_UNAVAILABLE")
                     comparison,_=yield from quality(latest,allow_repair=False,comparison_baseline=packet)
                     require_refinement_time(deadline)
-                    if not refinement_improved(candidate_review,comparison,packet,latest):
+                    if (directed and candidate_review.get("verdict")!="acceptable") or not refinement_improved(candidate_review,comparison,packet,latest):
                         outcome={"unchanged":"No visible improvement","regressed":"The candidate looked worse",
                                  "uncertain":"The comparison was inconclusive"}.get(comparison.get("comparison"),"Improvement could not be verified")
                         yield status("NATIVE_MODEL_COMPARISON_RESULT",f"{outcome}. Keeping checkpoint {number}.")
@@ -616,6 +716,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                     yield status("NATIVE_MODEL_COMPARISON_RESULT",f"Visual comparison found an improvement over checkpoint {number}. Checking the delivery size.")
                     latest["lineage"]={"revision":packet.get("lineage",{}).get("revision",number)+1,"parentSha256":packet["geometry"]["sha256"],
                         "operation":{"op":"vision-guided-targeted-revision"},**diff}
+                    _attach_profile(latest,saved_profile(packet))
                     latest["comparisonReview"]=comparison
                     # Do not promote a packet that cannot be delivered with receipts.
                     latest["qualityReview"]=candidate_review
@@ -647,6 +748,11 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         break
                     extra="\n".join(decision.get("steer",[]))
                     if extra:steering=(steering+"\n"+extra)[-1000:]
+                    elif directed:
+                        # Once the saved model passed, a rejected discretionary
+                        # change must not become a loop of speculative retries.
+                        halted=True
+                        break
     finally:
         job_finished(request_id,thread_id)
     yield {"type":"COMPLETE"}

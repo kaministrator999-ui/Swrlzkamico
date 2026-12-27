@@ -164,6 +164,9 @@ const renderFeed=(()=>{
     const views=element("div","native-activity-views"),focus=element("div","native-focus");
     const report=element("div","native-report"),age=element("div","native-update-time");
     const detail=element("div","native-worker-detail");
+    const confirmed=element("div","native-confirmed"),mesh=element("div","native-mesh");
+    const refs=element("details","native-evidence"),sources=element("summary",""),facts=element("ul","");
+    refs.hidden=true;refs.append(sources,facts);
     const history=element("details","native-updates"),summary=element("summary",""),list=element("ol","");
     list.setAttribute("aria-label","Earlier worker reports, most recent first");
     list.reversed=true;
@@ -171,9 +174,9 @@ const renderFeed=(()=>{
     detail.setAttribute("aria-live","polite");
     status.setAttribute("role","status");status.setAttribute("aria-atomic","true");
     timer.setAttribute("aria-label","Time observed in this chat");
-    bar.append(title,timer);box.append(bar,focus,status,info,views,report,history);
+    bar.append(title,timer);box.append(bar,focus,status,confirmed,info,mesh,views,refs,report,history);
     row.append(box);
-    return {box,title,timer,status,focus,info,views,report,age,detail,history,summary,list};
+    return {box,title,timer,status,focus,info,views,refs,sources,facts,mesh,confirmed,report,age,detail,history,summary,list};
   }
   const put=(node,text)=>{if(node.textContent!==text)node.textContent=text};
   let session;
@@ -209,6 +212,27 @@ const renderFeed=(()=>{
       session.last=now;
       session.window.push(item);
       if(session.window.length>256)session.window.shift();
+      // Keep actual sample and mesh receipts through capture and comparison.
+      // A new attempt invalidates only facts about the outgoing candidate.
+      if(["RETRY","REGRESSION_REJECTED","RENDER_REJECTED","CANDIDATE_REJECTED","VISION_REPAIR_SKIPPED"].includes(key)){
+        session.mesh="";session.angles=null;
+      }
+      if(key==="REFERENCE_CHOICE"){
+        session.evidence.clear();session.sheets=0;session.swatches=0;
+      }
+      if(reason&&["REFERENCE_SOURCES","REFERENCE_VIEWS","REFERENCE_STYLE","MEASURED"].includes(key)){
+        const sheets=key==="REFERENCE_SOURCES"&&reason.match(/^Using image\(s\) ([1-4](?:, [1-4])*)\./);
+        if(sheets){
+          session.sheets=sheets[1].split(", ").length;
+          const roles=reason.match(/Sampled ([a-z]+(?:, [a-z]+)*) from color pixels\./);
+          session.swatches=roles?roles[1].split(", ").length:0;
+        }
+        session.evidence.set(key==="REFERENCE_SOURCES"&&reason.startsWith("Measured ")?"TONES":key,reason);
+      }
+      if(key==="MESH"){
+        const stats=reason.match(/^Checked (\d+ parts and [\d,]+ triangles)\.$/);
+        session.mesh=stats?stats[1].replace(" and "," · "):"";
+      }
       if(key==="BUILD"||key==="MATERIAL_VIEWS")session.angles=new Set();
       if(key==="VIEW"){
         const label=angles.find(v=>reason===v+" view captured.");
@@ -231,12 +255,14 @@ const renderFeed=(()=>{
       if(key==="VIEW"&&reason)label=reason;
       if(key==="MESH")label="Mesh checked";
       if(key==="VARIANT")label="Character design selected";
-      if(key==="VISION_REVIEW"&&reason.includes("uploaded reference"))label="Reading the reference images";
+      if(key==="VISION_REVIEW"&&/^(Reading|Inspecting) uploaded reference/i.test(reason))label="Reading the reference images";
       if(key==="VISION_REVIEW"&&reason.startsWith("Comparing the candidate"))label=stages.VISION_COMPARE;
       if(key==="RETRY")label="Preparing another attempt";
       // A renderer heartbeat reports elapsed time, not a new wireframe pass.
       if(key==="RENDER"&&reason.includes("elapsed "))label=session.latest?.label||"Rendering in §E";
       session.latest={label:label||"Modeling update",reason};
+      if(label&&!(key==="RENDER"&&reason.includes("elapsed "))&&
+         !(key==="VISION_REVIEW"&&reason.includes("s elapsed.")))session.confirmed=label;
       const message=reason||session.latest.label;
       if(session.log.at(-1)!==message){
         session.log.push(message);
@@ -255,21 +281,26 @@ const renderFeed=(()=>{
     const now=Date.now();
     if(session?.id!==g.requestId||session?.thread!==g.threadId||!session){
       session?.ui?.box.remove();
-      session={id:g.requestId,thread:g.threadId,start:now,window:[],seq:0,cursor:0,log:[],version:0};
+      session={id:g.requestId,thread:g.threadId,start:now,window:[],seq:0,cursor:0,log:[],version:0,evidence:new Map()};
     }
     receive(g,now);
-    if(!session.latest){session.start=now;return}
     // Checkpoint controls are useful only on the live request, and only
     // once its packet has verified. Historical copies remain downloadable.
     row.dataset.nativeRequest=g.requestId;
     row.dataset.nativeThread=g.threadId;
-    for(const node of row.querySelectorAll("[data-native-checkpoint-controls]")){
-      node.hidden=node.dataset.request!==g.requestId||node.dataset.thread!==g.threadId;
-    }
+    const controls=Array.from(row.querySelectorAll("[data-native-checkpoint-controls]"));
+    const eligible=controls.filter(node=>node.dataset.request===g.requestId&&node.dataset.thread===g.threadId&&
+      node.closest("[data-native-packet]")?.dataset.verified==="true");
+    // Controls target the active request. Avoid dropping a draft or focus
+    // while the next verified packet arrives.
+    const active=eligible.find(node=>!node.hidden&&(node.contains(document.activeElement)||
+      node.getAttribute("aria-busy")==="true"||node.querySelector("input")?.value))||eligible.at(-1);
+    for(const node of controls)node.hidden=!!g.cancelRequested||node!==active;
+    if(!session.latest){session.start=now;return}
     if(session.ui?.box.parentElement!==row){
-      const open=session.ui?.history.open;
+      const open=session.ui?.history.open,evidenceOpen=session.ui?.refs.open;
       session.ui=makePanel(row);
-      session.ui.history.open=!!open;
+      session.ui.history.open=!!open;session.ui.refs.open=!!evidenceOpen;
     }
     const ui=session.ui;
     const elapsed=Math.max(0,Math.floor((now-session.start)/1000));
@@ -281,6 +312,18 @@ const renderFeed=(()=>{
       age>=25?"Waiting for another worker update":label;
     put(ui.status,note);
     const latest=reason||label;
+    put(ui.confirmed,age>=25&&session.confirmed&&session.confirmed!==latest?
+      "Last confirmed · "+session.confirmed:"");
+    put(ui.mesh,session.mesh&&label!=="Mesh checked"?session.mesh:"");
+    const evidence=Array.from(session.evidence.values());
+    const stamp=evidence.join("\n");
+    if(stamp!==ui.stamp){
+      ui.stamp=stamp;ui.refs.hidden=!evidence.length;
+      const n=session.sheets, k=session.swatches;
+      put(ui.sources,"Reference"+(n?" · "+n+(n===1?" image":" images"):"")+
+        (k?" · "+k+(k===1?" sampled color":" sampled colors"):""));
+      ui.facts.replaceChildren(...evidence.map(text=>element("li","",text)));
+    }
     put(ui.focus,session.focus&&session.focus!==latest?session.focus:"");
     put(ui.info,session.change&&session.change!==latest&&session.change!==session.focus?session.change:"");
     ui.box.classList.toggle("native-waiting",age>=25||!!g.cancelRequested);
