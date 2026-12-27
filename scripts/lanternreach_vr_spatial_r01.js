@@ -37,12 +37,12 @@ function ef639CanvasBox(c,x,y,w,h,fill,stroke='#685642',radius=12){
 function ef639CanvasText(c,text,x,y,size=26,color='#eee6d6',maxWidth=900,bold=false,align='left'){
  c.fillStyle=color;c.font=(bold?'600 ':'')+size+'px system-ui,sans-serif';c.textAlign=align;c.textBaseline='alphabetic';c.fillText(String(text),x,y,maxWidth);
 }
-function ef639SpatialButton(state,id){if(id==='close'){ef639SetOpen(state,false);return true;}if(id==='exit'){ef639SetOpen(state,false);void se181XRExit();return true;}if(EF639_TABS.includes(id)){state.tab=id;state.lastAction='selected '+id;state.dirty=true;return true;}return false;}
+function ef639SpatialButton(state,id){if(id==='open'){ef639SetOpen(state,true);return true;}if(id==='close'){ef639SetOpen(state,false);return true;}if(id==='exit'){ef639SetOpen(state,false);void se181XRExit();return true;}if(EF639_TABS.includes(id)){state.tab=id;state.lastAction='selected '+id;state.dirty=true;return true;}return false;}
 function ef639DrawHint(v,data){
  const {ctx:c,canvas:k,texture}=v.hint;
  c.clearRect(0,0,k.width,k.height);ef639CanvasBox(c,2,2,k.width-4,k.height-4,'rgba(15,22,28,.94)','#93744c',22);
  ef639CanvasText(c,data.name+'  ·  '+data.mode,26,46,32,'#f0e5cb',580,true);
- ef639CanvasText(c,'X  Character menu      Y  Recenter',26,92,27,'#c5aa7e',580,false);
+ ef639CanvasText(c,'X / Aim + trigger · Menu      Y · Recenter',26,92,27,'#c5aa7e',580,false);
  texture.needsUpdate=true;
 }
 function ef639DrawPanel(v,data){
@@ -92,19 +92,26 @@ function ef639DrawPanel(v,data){
 function ef639MakeSpatial(s){
  if(typeof ef638Inventory!=='undefined'&&ef638Inventory.session)ef638CloseInventory(false);
  const v={session:s,open:false,tab:'inventory',hover:null,dirty:true,lastKey:'',lastHint:'',frames:0,clicks:0,lastAction:'closed',inputs:new Map(),controllerParents:new Map(),hint:ef639CanvasPlane('Lanternreach XR · Character menu hint',640,116,2.12,.38425,10021),panel:ef639CanvasPlane('Lanternreach XR · Character panel',1024,720,EF639_CANVAS.width,EF639_CANVAS.height,10022)};
- v.panel.mesh.visible=false;s.ef639Spatial=v;return v;
+ v.panel.mesh.visible=false;
+ if(s.pet?.name==='Wayfarer Lantern · companion'&&s.pet.userData?.ef194Runtime){v.pet=s.pet;v.petPriorVisible=Object.prototype.hasOwnProperty.call(s,'ef634PetPriorVisible')?s.ef634PetPriorVisible:s.pet.visible;}
+ s.ef639Spatial=v;return v;
 }
 function ef639SetOpen(v,open){
  if(!v||v.open===open)return;
  v.open=open;v.hover=null;v.dirty=true;v.lastAction=open?'menu opened':'menu closed';
  if(open){ef194.down.clear();ef194.resetStick?.();v.session.target=null;v.session.attackTarget=null;}
 }
+function ef639XRInputSource(record){
+ const list=Array.from(renderer.xr.getSession()?.inputSources||[]),hand=record?.input?.handedness;return (hand&&list.find(i=>i.handedness===hand))||list[record?.index]||record?.input||null;
+}
 function ef639SpatialHit(v,record){
- if(!v?.open||!v.panel.mesh.visible||!record?.input||record.controller?.parent!==v.session.xrRig)return null;
- record.controller.updateWorldMatrix(true,false);v.panel.mesh.updateWorldMatrix(true,false);
+ if(!v||!ef639XRInputSource(record)||record.controller?.parent!==v.session.xrRig)return null;
+ const mesh=v.open?v.panel.mesh:v.hint.mesh;if(!mesh.visible)return null;
+ record.controller.updateWorldMatrix(true,false);mesh.updateWorldMatrix(true,false);
  const origin=record.controller.getWorldPosition(new THREE.Vector3()),direction=new THREE.Vector3(0,0,-1).transformDirection(record.controller.matrixWorld).normalize();
- const hit=new THREE.Raycaster(origin,direction,.025,18).intersectObject(v.panel.mesh,false)[0];
- if(!hit?.uv)return null;const x=hit.uv.x*1024,y=(1-hit.uv.y)*720;
+ const hit=new THREE.Raycaster(origin,direction,.025,18).intersectObject(mesh,false)[0];
+ if(!hit?.uv)return null;if(!v.open)return {id:'open',distance:hit.distance};
+ const x=hit.uv.x*1024,y=(1-hit.uv.y)*720;
  const b=[...EF639_BUTTONS.tabs,EF639_BUTTONS.close,EF639_BUTTONS.exit].find(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);
  return {id:b?.id||null,distance:hit.distance};
 }
@@ -115,7 +122,7 @@ function ef639SpatialSelect(s,record){
 }
 function ef639XRFrame(s){
  if(!ef639LanternreachXR(s)||!s.xrRig)return false;
- const v=s.ef639Spatial||ef639MakeSpatial(s),f=ef639VRBasics(s);v.frames++;
+ const v=s.ef639Spatial||ef639MakeSpatial(s),f=ef639VRBasics(s);v.frames++;if(v.pet)v.pet.visible=false;
  const side=new THREE.Vector3(1,0,0).applyQuaternion(f.q),up=new THREE.Vector3(0,1,0).applyQuaternion(f.q),front=new THREE.Vector3(0,0,1).applyQuaternion(f.q);
  v.hint.mesh.position.copy(f.focus).addScaledVector(up,-.83).addScaledVector(front,1.58);v.hint.mesh.quaternion.copy(f.q);v.hint.mesh.visible=!v.open;
  v.panel.mesh.position.copy(f.focus).addScaledVector(side,1.78).addScaledVector(front,2.42);v.panel.mesh.quaternion.copy(f.q);v.panel.mesh.visible=v.open;
@@ -125,13 +132,15 @@ function ef639XRFrame(s){
  let hover=null;
  for(const record of se181XR.controllers){
   const cont=record.controller;if(!v.controllerParents.has(record)){v.controllerParents.set(record,cont.parent||scene);s.xrRig.add(cont);}
-  const gamepad=record.input?.gamepad,hand=record.input?.handedness;
-  const a=!!gamepad?.buttons?.[4]?.pressed,b=!!gamepad?.buttons?.[5]?.pressed,prior=v.inputs.get(record)||{a:false,b:false};
+  const input=ef639XRInputSource(record),gamepad=input?.gamepad,hand=input?.handedness;
+  const pressed=i=>!!gamepad?.buttons?.[i]?.pressed||Number(gamepad?.buttons?.[i]?.value||0)>.5;
+  const a=pressed(4),b=pressed(5),prior=v.inputs.get(record)||{a:false,b:false};
+  if(a!==prior.a||b!==prior.b)v.lastInputEdge={frame:v.frames,hand,a,b,prior};
   if(a&&!prior.a){if(hand==='left')ef639SetOpen(v,!v.open);else if(hand==='right'&&v.open)ef639SpatialButton(v,EF639_TABS[(EF639_TABS.indexOf(v.tab)+1)%EF639_TABS.length]);}
   if(b&&!prior.b){if(hand==='right')ef639SetOpen(v,false);else if(hand==='left'){s.xrRestPose=null;v.lastAction='recentered';}}
   v.inputs.set(record,{a,b});
   if(record.se192?.beam)record.se192.beam.visible=false;if(record.se192?.dot)record.se192.dot.visible=false;
-  if(record.ray){const hit=ef639SpatialHit(v,record);record.ray.visible=v.open&&!!record.input;record.ray.scale.z=hit?.distance||6;record.ray.material.color.setHex(hit?.id?0xf9d486:record.index===0?0x65f1bc:0xffd97e);if(hit?.id)hover=hit.id;}
+  if(record.ray){const hit=ef639SpatialHit(v,record);record.ray.visible=!!input&&(v.open||!!hit?.id);record.ray.scale.z=hit?.distance||6;record.ray.material.color.setHex(hit?.id?0xf9d486:record.index===0?0x65f1bc:0xffd97e);if(hit?.id)hover=hit.id;}
  }
  if(v.hover!==hover){v.hover=hover;v.dirty=true;}
  v.hint.mesh.visible=!v.open;v.panel.mesh.visible=v.open;
@@ -141,13 +150,13 @@ function ef639XRFrame(s){
 function ef639ReleaseSpatial(s){
  const v=s?.ef639Spatial;if(!v)return;
  for(const [record,parent] of v.controllerParents){if(record.controller?.parent===s.xrRig)(parent||scene).add(record.controller);if(record.ray){record.ray.visible=true;record.ray.scale.z=10;record.ray.material.color.setHex(record.index===0?6682876:16766843);}}
- v.panel.dispose();v.hint.dispose();v.controllerParents.clear();v.inputs.clear();delete s.ef639Spatial;
+ if(v.pet)v.pet.visible=v.petPriorVisible;v.panel.dispose();v.hint.dispose();v.controllerParents.clear();v.inputs.clear();delete s.ef639Spatial;
 }
 window.SWYRL_ENGINE_LANTERNREACH_VR=Object.freeze({status:()=>{
  const s=ef194.session,v=s?.ef639Spatial;if(!ef639LanternreachXR(s)||!v)return {active:false};
- const f=ef639VRBasics(s);const xrCamera=renderer.xr.getCamera();const eyes=(xrCamera?.cameras||[]).map(c=>{const root=f.p.clone().project(c),head=f.p.clone().add(new THREE.Vector3(0,1.8,0)).project(c),center=f.focus.clone().project(c);return {centerNDC:center.toArray(),bodySpan:Math.abs(head.y-root.y)/2};});
+ const f=ef639VRBasics(s);const xrCamera=renderer.xr.getCamera();const eyes=(xrCamera?.cameras||[]).map(c=>{const root=f.p.clone().project(c),head=f.p.clone().add(new THREE.Vector3(0,1.8,0)).project(c),center=f.focus.clone().project(c);return {centerNDC:center.toArray(),bodySpan:Math.abs(head.y-root.y)/2,viewOrientation:new THREE.Quaternion().setFromRotationMatrix(c.matrixWorldInverse.clone().invert()).toArray()};});
  const panel=v.panel.mesh;panel.updateWorldMatrix(true,false);s.xrRig.updateWorldMatrix(true,false);
  const toTracking=s.xrRig.matrixWorld.clone().invert();
- const targets={};for(const b of [...EF639_BUTTONS.tabs,EF639_BUTTONS.close,EF639_BUTTONS.exit])targets[b.id]=new THREE.Vector3(((b.x+b.w/2)/1024-.5)*EF639_CANVAS.width,(.5-(b.y+b.h/2)/720)*EF639_CANVAS.height,0).applyMatrix4(panel.matrixWorld).applyMatrix4(toTracking).toArray();
- return {active:true,menuOpen:v.open,tab:v.tab,hover:v.hover,lastAction:v.lastAction,clicks:v.clicks,frames:v.frames,fit:{distance:f.eye.distanceTo(f.focus),hero:f.p.toArray(),eyes},panelVisible:panel.visible,hintVisible:v.hint.mesh.visible,controllerCount:v.controllerParents.size,targets};
+ v.hint.mesh.updateWorldMatrix(true,false);const targets={open:new THREE.Vector3().applyMatrix4(v.hint.mesh.matrixWorld).applyMatrix4(toTracking).toArray()};for(const b of [...EF639_BUTTONS.tabs,EF639_BUTTONS.close,EF639_BUTTONS.exit])targets[b.id]=new THREE.Vector3(((b.x+b.w/2)/1024-.5)*EF639_CANVAS.width,(.5-(b.y+b.h/2)/720)*EF639_CANVAS.height,0).applyMatrix4(panel.matrixWorld).applyMatrix4(toTracking).toArray();
+ return {active:true,menuOpen:v.open,tab:v.tab,hover:v.hover,lastAction:v.lastAction,clicks:v.clicks,frames:v.frames,fit:{distance:f.eye.distanceTo(f.focus),hero:f.p.toArray(),eyes},panelVisible:panel.visible,hintVisible:v.hint.mesh.visible,controllerCount:v.controllerParents.size,lastInputEdge:v.lastInputEdge||null,inputs:[...v.controllerParents].map(([r])=>{const i=ef639XRInputSource(r),g=i?.gamepad;return {hand:i?.handedness||null,sampled:v.inputs.get(r)||null,buttons:Array.from(g?.buttons||[],b=>({pressed:!!b?.pressed,value:Number(b?.value||0)})),axes:Array.from(g?.axes||[])};}),targets};
 }});
