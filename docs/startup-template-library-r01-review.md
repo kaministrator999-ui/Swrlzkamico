@@ -10,8 +10,8 @@
 - [x] Exact anchor and output verification on SE636, #603 and provisional integrated overlay; original engine JS unchanged.
 - [x] Script syntax smoke check.
 - [x] Supply isolated Chromium harness.
-- [ ] Execute Chromium desktop/mobile with native project open and screenshots on writable isolated workspace; no production data.
-- [ ] Review integrated studio patch and hand off to root for approval and separate deployment process.
+- [x] Execute Chromium desktop/mobile with native project open and screenshots on writable isolated workspace; no production data (on exact integrated #608 candidate, not the standalone overlay).
+- [x] Review integrated startup composition and hand off to root for approval and separate deployment process.
 
 ## Design rationale
 
@@ -39,4 +39,18 @@ The script requires Python 3, Node, Playwright and a supported Chromium. The bro
 | Previous provisional integrated R01 | 033524e2df38b4bb36dd2ae1e1b00323c068459a259c67585b9cb7e19d498da5 | unchanged |
 
 Exact #603 base 6b386d025e541364f89ad709cb83d7fce51592fd. A new integrated output hash is expected after other agents' independently authorized source changes. Browser behavior is not certified by source checks alone.
+
+## Integrated candidate Chromium receipt — PASS
+
+Verified on the exact locally composed #608 integration (not the standalone #607 patched HTML hash):
+
+- Engine JS SHA256: `ee84b5c1eb0242de9ef56f7c3ccc7da505417753fa88748b7cfcae97697f8f61`
+- Identical index/modeler HTML SHA256: `ce47e77f083f376e4f94d608cbc9a7f9a8c941a968e2a0f2f4a94c99c546bb93`
+- Desktop: actual welcome page after splash fade; native starter catalog; empty-search and clear behavior; real new blank model project opened.
+- Mobile: actual welcome page after splash fade; native My Projects; local safe fixture refreshed and opened.
+- Uncaught page errors: 0.
+- Intercepted canonical-origin static requests: 2 (index.html and engine JS); loopback static requests: 2; blocked HTTP requests: 3; WebSockets: 0. No live account, Drive or production request.
+- Actual desktop and mobile captures inspected by the integration owner. No private screenshot links or account contents are included here.
+
+The #607 application source remains unchanged by this receipt. Only the test harness was revised to observe the real splash fade and use the native authorized-origin UI in a fully isolated, static-intercepted browser context. #607 is draft, unmerged, and undeployed; integration and deployment authority remain separate.
 
