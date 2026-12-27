@@ -25,7 +25,7 @@ jobs:
           python3 scripts/build_lanternreach_vr_inventory_r08_review.py --output "$RUNNER_TEMP/vr-r08"
           node scripts/test_lanternreach_vr_skill_r08.cjs "$RUNNER_TEMP/vr-r08/overlay/assets/models/webxr-touch-v3"
           node --check "$RUNNER_TEMP/vr-r08/overlay/swrlz-engine-v11.552.js"
-          node scripts/test_emberfall_inventory_r08_source.cjs "$RUNNER_TEMP/vr-r08/overlay"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/vr-r08/overlay"
           python3 - "$RUNNER_TEMP/vr-r08" <<'PY'
           import hashlib,json,sys
           from pathlib import Path
