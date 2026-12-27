@@ -1,0 +1,10 @@
+'use strict';
+// Review-only source/markup contract. Native private gameplay and touch proof are separate.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=path.resolve(process.argv[2]),src=fs.readFileSync(path.join(root,'swrlz-engine-v11.552.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+assert.equal(html,fs.readFileSync(path.join(root,'modeler.html'),'utf8'));
+const start=src.indexOf('const ef637SlotShapes='),end=src.indexOf('function ef637PanelMarkup(',start),a=src.indexOf('function ef638InventoryMarkup(){'),b=src.indexOf('function ef638SetStats(',a);assert(start>=0&&end>start&&a>=0&&b>a);
+const markup=vm.runInNewContext(src.slice(start,end)+src.slice(a,b)+'\nef638InventoryMarkup()');
+assert.equal((markup.match(/data-empty="true"/g)||[]).length,10);assert.equal((markup.match(/<i><\/i>/g)||[]).length,60);assert.equal((markup.match(/data-rotate=/g)||[]).length,0);assert.match(markup,/id="ef638Close" aria-label="Close inventory" title="Close inventory">×<\/button>/);assert.match(markup,/id="ef638StatsToggle" aria-label="Show character stats" aria-pressed="false"/);assert.match(markup,/id="ef638StatsSheet" aria-label="Character stats" hidden/);
+assert(src.includes("v.stats)return true;"));assert(src.includes("v.stats=false")||src.includes("stats:false"));assert(src.includes("ef638SetStats(false);r.dataset.previewError"));assert(src.includes("ef638SetStats(false);v.root.hidden=true"));assert(src.includes("num(s.hp)+' / '+num(s.maxHp)"));assert(src.includes("num(s.mana)+' / '+num(s.maxMana)"));assert(src.includes("preview.children.push(v.hero)"));assert(src.includes("!ef638Inventory.stats&&['ArrowLeft','ArrowRight','Home']"));assert(html.includes('#ef638InventoryScreen[data-view=stats] #ef638HeroViewport{background:#111923!important}'));
+console.log('PASS R07 source contract: 10 unassigned slot silhouettes, 60 cells, icon controls, native stats, drag/keyboard rotation, render pause and restore');
