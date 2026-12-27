@@ -44,8 +44,9 @@ async function run(){
       await p.goto(origin+'/index.html',{waitUntil:'domcontentloaded',timeout});
       await wait(p,()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready&&!document.getElementById('se476StartupGate')?.hidden&&!document.getElementById('seStartupBrowseStarters')?.disabled);
       await p.locator('#seStartupBrowseStarters').waitFor({state:'visible'});
-      // Startup readiness can precede disposal of the native loading splash. A
-      // trial click waits for actual hit testing and does not invoke the action.
+      // Native splash is pointer-events:none; hit testing alone can pass while
+      // it is still visually covering the welcome. Observe the real CSS fade.
+      await wait(p,()=>{const splash=document.getElementById('se185Init');if(!splash)return true;const style=getComputedStyle(splash);return style.visibility==='hidden'||style.display==='none'||Number(style.opacity)<=0.001;});
       await p.locator('#seStartupBrowseStarters').click({trial:true,timeout});
       return {context,p};
     }
