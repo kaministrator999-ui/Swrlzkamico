@@ -77,14 +77,14 @@ async def browser_probe(directory,static,pins,*,chromium,fixture=False):
  try:
   await g.start();relay=StrictConnect(g.paths,proxy_password);port=await relay.start()
   cfg={'chromium':chromium,'proxy_port':port,'proxy_password':proxy_password,'spki':cert_spki(cert),'password':password,'fixture':fixture}
-  worker=HERE/'browser_worker.py';env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LANG':'C.UTF-8'}
+  worker=HERE/'browser_worker.py';child_cwd=str(HERE);env={'PATH':'/usr/sbin:/usr/bin:/sbin:/bin','LANG':'C.UTF-8'}
   if fixture:
    cmd=['python3',str(worker)];env={**os.environ,'PYTHONPATH':''}
   else:
    pc.require(os.geteuid()==0,'BROWSER_PROBE_ROOT_REQUIRED');pw=pwd.getpwnam('debian');pc.require(pw.pw_uid!=0,'BROWSER_USER_MUST_BE_UNPRIVILEGED')
    worker_dir=Path(tempfile.mkdtemp(prefix='swrlz-private-browser-',dir='/var/tmp'));os.chown(worker_dir,0,pw.pw_gid);os.chmod(worker_dir,0o710);installed=worker_dir/'browser_worker.py';shutil.copyfile(worker,installed);os.chown(installed,0,pw.pw_gid);os.chmod(installed,0o640);home=worker_dir/'home';home.mkdir(mode=0o700);os.chown(home,pw.pw_uid,pw.pw_gid)
-   cmd=['runuser','-u','debian','--','env','-i','PATH=/usr/sbin:/usr/bin:/sbin:/bin','LANG=C.UTF-8','HOME='+str(home),'nice','-n','10','python3',str(installed)]
-  proc=await asyncio.create_subprocess_exec(*cmd,stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,env=env,start_new_session=True)
+   child_cwd=str(home);cmd=['runuser','-u','debian','--','env','-i','PATH=/usr/sbin:/usr/bin:/sbin:/bin','LANG=C.UTF-8','HOME='+str(home),'nice','-n','10','python3',str(installed)]
+  proc=await asyncio.create_subprocess_exec(*cmd,stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,env=env,cwd=child_cwd,start_new_session=True)
   stdout,_=await asyncio.wait_for(proc.communicate(json.dumps(cfg).encode()),120)
   if proc.returncode!=0:
    safe=stdout.decode(errors='replace').strip();pc.require(re.fullmatch(r'CANONICAL_BROWSER_STOP: [A-Za-z0-9_]+',safe) is not None,'CANONICAL_BROWSER_WORKER_FAILED');raise pc.GateError(safe)
