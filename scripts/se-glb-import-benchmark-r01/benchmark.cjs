@@ -1,0 +1,42 @@
+const fs=require('fs'),path=require('path'),http=require('http'),crypto=require('crypto');
+const {chromium}=require('playwright');const assert=require('node:assert/strict');
+const cfg=JSON.parse(fs.readFileSync(process.argv[2],'utf8')); const prototype=cfg.prototype!==false;const overlay=path.resolve(cfg.overlay),dir=path.resolve(cfg.fixtureDir),out=path.resolve(cfg.out);fs.mkdirSync(out,{recursive:true});
+const files=Object.fromEntries(['index.html','modeler.html','swrlz-engine-v11.552.js'].map(n=>[n,fs.readFileSync(path.join(overlay,n))]));
+assert.equal(crypto.createHash('sha256').update(files['swrlz-engine-v11.552.js']).digest('hex'),'c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9');if(prototype){let src=files['swrlz-engine-v11.552.js'].toString();src=src.replace('async function importJSON(file){',fs.readFileSync(path.join(__dirname,'glb-adapter.js'),'utf8')+'\nasync function importJSON(file){');src=src.replace('const raw=JSON.parse(await file.text()),source=raw?.schema===','const raw=file.name.toLowerCase().endsWith(".glb")?await glbEditablePrototype(file):JSON.parse(await file.text()),source=raw?.schema===');src=src.replace('Import validated model JSON<input id="modelAtelierImportFile" type="file" accept=".json,application/json">','Import JSON or GLB (prototype)<input id="modelAtelierImportFile" type="file" accept=".json,application/json,.glb,model/gltf-binary">');files['swrlz-engine-v11.552.js']=Buffer.from(src)}
+(async()=>{
+const server=http.createServer((req,res)=>{let k=new URL(req.url,'http://127.0.0.1').pathname.slice(1)||'index.html';let d=files[k];if(!d&&k.startsWith('assets/')&&fs.existsSync(path.join(overlay,k)))d=fs.readFileSync(path.join(overlay,k));if(!d){res.writeHead(404).end();return}res.setHeader('Content-Type',k.endsWith('.html')?'text/html':k.endsWith('.json')?'application/json':k.endsWith('.png')?'image/png':'text/javascript');res.end(d)});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const b=await chromium.launch({headless:true,executablePath:cfg.chromium,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});let results=[];
+try {
+for(const [i,ext] of (prototype?['glb','model.json','glb','model.json','glb','model.json']:['glb','model.json','model.json','model.json']).entries()) {
+ const ctx=await b.newContext({viewport:{width:1100,height:760},serviceWorkers:'block',reducedMotion:'reduce'}),p=await ctx.newPage(),errors=[];
+ p.on('pageerror',e=>errors.push(String(e)));p.on('dialog',d=>void d.accept());
+ await p.route('**/*',r=>(new URL(r.request().url()).origin===origin||r.request().url().startsWith('data:'))?r.continue():r.fulfill({status:404}));
+ await p.addInitScript(()=>localStorage.setItem('swyrl.engine.performance.v1',JSON.stringify({preset:'custom',renderScale:.45,shadows:false,shadowSize:512,maxFps:24})));
+ await p.goto(origin+'/modeler.html?studio=modeler',{waitUntil:'domcontentloaded',timeout:90000});
+ await p.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready&&document.getElementById('se476StartupGate'),null,{timeout:90000});
+ await p.waitForFunction(()=>window.SWYRL_ENGINE_STARTUP_476.inspect().finished||document.getElementById('se476ContinueLocal')?.getClientRects().length>0||document.getElementById('se476OfflineContinue')?.getClientRects().length>0);
+ if(!await p.evaluate(()=>window.SWYRL_ENGINE_STARTUP_476.inspect().finished)){let sel=await p.locator('#se476ContinueLocal').isVisible()?'#se476ContinueLocal':'#se476OfflineContinue';await p.locator(sel).click()}
+ await p.waitForFunction(()=>document.getElementById('se476StartupGate')?.hidden===true&&document.documentElement.classList.contains('se127-editor-ready'),null,{timeout:90000});if(await p.locator('#seReleaseNotesDialog[open]').count())await p.locator('#seReleaseNotesClose').click();
+ await p.waitForFunction(()=>!!window.SWYRL_ENGINE_MODEL_RIG_ACCESS_518,null,{timeout:90000});
+ if(!await p.locator('#modelAtelierImportFile').count()){await p.locator('#swWheelyLaunch').click();await p.waitForFunction(()=>document.querySelector('#swWheely')?.classList.contains('sw-open'));await p.locator('#swWheely [data-studio-id="modeler"]').click()}
+ if(await p.locator('#se455ViewButton').isVisible()){await p.locator('#se455ViewButton').click();const el=p.getByRole('button',{name:'Material',exact:true});if(await el.isVisible())await el.click()}
+ console.log('workspace',await p.evaluate(()=>({gate:document.getElementById('se476StartupGate').hidden,view:document.querySelector('#modelAtelierViewport')?.getBoundingClientRect().toJSON(),active:document.querySelector('#se455ViewButton')?.textContent})));
+ assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(dir,cfg.files[ext].name))).digest('hex'),cfg.files[ext].sha256);let accept=await p.locator('#modelAtelierImportFile').getAttribute('accept');
+ await p.evaluate(()=>{window.bench={};document.addEventListener('change',e=>{if(e.target.id==='modelAtelierImportFile')window.bench.t0=performance.now()},true)});
+ console.log('starting',ext);await p.locator('#modelAtelierImportFile').setInputFiles(path.join(dir,cfg.files[ext].name));
+ if(ext==='glb'&&!prototype){
+ await p.waitForFunction(()=>document.querySelector('#modelAtelierStatus')?.textContent?.includes('Import rejected'),null,{timeout:30000});
+ results.push({ext,accept,status:await p.locator('#modelAtelierStatus').textContent(),errors});
+ await p.screenshot({path:path.join(out,'direct-glb-rejected.png')});
+ }else{
+ await p.waitForFunction(id=>document.querySelector('#modelAtelierStatus')?.textContent?.includes('Import rejected')||window.SWYRL_ENGINE_MODEL_RIG_ACCESS_518?.available()&&[id,'glb-imported-actor'].includes(window.SWYRL_ENGINE_MODEL_RIG_ACCESS_518.rig()?.targetPartId),cfg.nativeTargetPartId,{timeout:30000});
+ if((await p.locator('#modelAtelierStatus').textContent()).includes('Import rejected'))throw Error(await p.locator('#modelAtelierStatus').textContent());const state=await p.evaluate(async()=>{const a=window.SWYRL_ENGINE_MODEL_RIG_ACCESS_518,r=a.rig(),part=a.part(r.targetPartId);const rigMs=performance.now()-bench.t0;await new Promise(res=>requestAnimationFrame(()=>requestAnimationFrame(res)));return {rigMs,frameMs:performance.now()-bench.t0,partName:part.name,triangles:part.topologyMesh.indices.length/3,vertices:part.topologyMesh.positions.length/3,bones:r.bones.length,clips:Object.keys(r.clips),hasTexture:!!part.uvPaintPNG,textureDims:[part.uvPaintSourceW,part.uvPaintSourceH],rigReady:a.available(),status:document.getElementById('modelAtelierStatus')?.textContent}});
+ const pose=await p.evaluate(()=>{const a=window.SWYRL_ENGINE_MODEL_RIG_ACCESS_518,r=a.rig(),b=a.bones.head;let before=b.rotation.y;let sample=r.clips.idle_look.timeline.reduce((a,b)=>Math.abs(a.time-1)<Math.abs(b.time-1)?a:b).pose;a.pose(sample);let after=b.rotation.y;a.pose(r.clips.idle_main.timeline[0].pose);return {before,after,restored:b.rotation.y,expected:sample.head[1]}});
+ assert.equal(state.triangles,cfg.expect.triangles);assert.equal(state.vertices,cfg.expect.vertices);assert.equal(state.bones,cfg.expect.bones);assert.deepEqual([...state.clips].sort(),[...cfg.expect.clips].sort());assert.deepEqual(state.textureDims,cfg.expect.textureDims);assert.equal(state.hasTexture,true);assert.equal(state.rigReady,true);assert.deepEqual(errors,[]);assert(Math.abs(pose.after-pose.expected)<1e-6);assert(Math.abs(pose.restored-pose.before)<1e-6);results.push({ext,accept,state,pose,errors});console.log('imported',JSON.stringify(results.at(-1)));
+ await p.waitForFunction(()=>{const q=window.SWYRL_ENGINE_TEXTURE_QUEUE?.inspect();return q&&q.ready>0&&q.queued===0&&q.decoding===0&&q.failed===0},null,{timeout:15000});const texture=await p.evaluate(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));return {textureFrameMs:performance.now()-bench.t0,queue:window.SWYRL_ENGINE_TEXTURE_QUEUE.inspect()}});results.at(-1).texture=texture;if(i<2)await p.screenshot({path:path.join(out,prototype?ext+'-prototype-visible.png':'native-json-visible.png')});
+ }
+ console.log(JSON.stringify(results.at(-1)));fs.writeFileSync(path.join(out,prototype?'prototype.json':'baseline-texture.json'),JSON.stringify(results,null,2));await ctx.close();
+}
+}finally{await b.close();server.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
