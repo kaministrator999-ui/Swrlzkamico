@@ -3,25 +3,25 @@
   "target": "/var/www/swrlz-engine",
   "sealedSourceSha256": "3ab3f87c48cd50779c60cdf0028b1b5c4b38da8ddc6aca3fa0aaf05f0d54bff8",
   "assets": {
-    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
-      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
-      "bytes": 10091
+    "index.html": {
+      "sha256": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+      "bytes": 972990
+    },
+    "modeler.html": {
+      "sha256": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+      "bytes": 972990
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9",
+      "bytes": 10883804
     },
     "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
       "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
       "bytes": 7710
     },
-    "modeler.html": {
-      "sha256": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
-      "bytes": 972632
-    },
-    "index.html": {
-      "sha256": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
-      "bytes": 972632
-    },
-    "swrlz-engine-v11.552.js": {
-      "sha256": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482",
-      "bytes": 10872811
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
     },
     "assets/models/webxr-touch-v3/left.json": {
       "sha256": "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
@@ -67,11 +67,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.9054 s / 2.00 s",
+        "playbackTime": "0.8938 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
-          "swrlz-engine-v11.552.js": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482"
+          "modeler.html": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "swrlz-engine-v11.552.js": "c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -79,8 +79,8 @@
       }
     }
   },
-  "sourceCommit": "28894aef943d48b110d84acb669dabc42b7e3f5a",
-  "browserRun": 52065203612,
+  "sourceCommit": "595112aa6dbc825b96f22a47987370579f06ec10",
+  "browserRun": 52072222651,
   "qaOnly": false,
   "priorBrowserReceipt": {
     "realStarterCard": true,
@@ -96,11 +96,11 @@
         "clips": 128,
         "keys": 1024,
         "selected": "clip_127",
-        "playbackTime": "0.8420 s / 2.00 s",
+        "playbackTime": "0.9054 s / 2.00 s",
         "errors": [],
         "served": {
-          "modeler.html": "fdf0120d24f24e7d39b4e1acbf0569c4bab9502c87ab314f4292c2c951ded139",
-          "swrlz-engine-v11.552.js": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349"
+          "modeler.html": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+          "swrlz-engine-v11.552.js": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482"
         },
         "realStarterCard": true,
         "hash": "7ab6e4cc63cc54c284ea6df1e59ee6f60ee1a65103be5bd8f53836496f885e74",
@@ -6513,6 +6513,174 @@
         "swrlz-engine-v11.552.js": {
           "sha256": "ea627cb6c4f2043daa81a8e464800cef161db877f6947573991c4e18eeb69349",
           "bytes": 10798709
+        }
+      }
+    }
+  },
+  "deploymentApproved": true,
+  "lanternreachCumulativeR10R03Context": {
+    "deploymentApproved": true,
+    "reviewCommit": "c7d5ef1ed82ebf5aa05bc3792a1747c8d1290777",
+    "stageOnly": true,
+    "privateNativeQA": {
+      "sourceReviewCommit": "c7d5ef1ed82ebf5aa05bc3792a1747c8d1290777",
+      "sourceCIRun": 52071037280,
+      "assets": {
+        "index.html": {
+          "sha256": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "bytes": 972990
+        },
+        "modeler.html": {
+          "sha256": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "bytes": 972990
+        },
+        "swrlz-engine-v11.552.js": {
+          "sha256": "c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9",
+          "bytes": 10883804
+        },
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        },
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        },
+        "assets/models/webxr-touch-v3/left.json": {
+          "sha256": "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+          "bytes": 852958
+        },
+        "assets/models/webxr-touch-v3/right.json": {
+          "sha256": "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8",
+          "bytes": 847935
+        },
+        "assets/models/webxr-touch-v3/LICENSE.md": {
+          "sha256": "463137f1b5d4ad41c2f04868729771da4487a2fe39f2fe4bb9942f3353256ffe",
+          "bytes": 1485
+        }
+      },
+      "scope": "Attestation of actual prior network-isolated Chromium exact cumulative build; private raw logs and media not checked in. PR #625 final body records same assertions. Independent previous R10 both heroes and #623 native menu QA apply via byte-identical commutative composition.",
+      "physicalHeadsetVerified": false,
+      "realGoogleLoginVerified": false,
+      "production": false,
+      "nativeVR": {
+        "nativeMediaReads": 3,
+        "townGroups": 103,
+        "townFailures": 0,
+        "arrivalMetricParts": 4,
+        "arrivalStrips": 2,
+        "collisionParts": 119,
+        "cameraDistance": 7.735362303499429,
+        "viewport": [
+          960,
+          540
+        ],
+        "bothMenusFit": true,
+        "controllerGripAndRays": true,
+        "inventoryCells": 60,
+        "holdToggle": true,
+        "movement": true,
+        "xrExit": true,
+        "errors": []
+      },
+      "studio": {
+        "pairings": 1,
+        "googleCalls": 0,
+        "existingIdentityReads": 1,
+        "cloudReads": 1,
+        "logout": true,
+        "forgedEventRejected": true,
+        "dragonDenActors": 170,
+        "dragonDenMenuDisabled": true,
+        "errors": []
+      }
+    },
+    "publicMenuQA": [
+      {
+        "mobile": true,
+        "hashes": {
+          "index.html": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "modeler.html": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "swrlz-engine-v11.552.js": "c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9"
+        },
+        "activeGenericDisabled": true,
+        "explicitStarterMenu": true,
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "explicitEarlierFallback": true,
+        "profileStorageUntouched": true,
+        "heldCivicAbsent": true,
+        "defaultB14": true,
+        "b14DisconnectedSafeFailure": true,
+        "errors": []
+      },
+      {
+        "mobile": false,
+        "hashes": {
+          "index.html": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "modeler.html": "90eb21024d453cdafbc31d88b4c82a9ac542330f9a251c388a62215b453711b3",
+          "swrlz-engine-v11.552.js": "c8b9a21db4654c900bb79795f5cf935387b445426f996bf9ab63a8d94f0090a9"
+        },
+        "activeGenericDisabled": true,
+        "explicitStarterMenu": true,
+        "mainSinglePlayer": true,
+        "createdTwo": true,
+        "duplicateRejected": true,
+        "invalidNameRejected": true,
+        "reloadSelection": true,
+        "disconnectedSafeFailure": true,
+        "priorEditorIntact": true,
+        "oldCards": 4,
+        "corruptStoragePreserved": true,
+        "explicitEarlierFallback": true,
+        "profileStorageUntouched": true,
+        "heldCivicAbsent": true,
+        "defaultB14": true,
+        "b14DisconnectedSafeFailure": true,
+        "errors": []
+      }
+    ],
+    "rollback": {
+      "sealedStageCommit": "901959472dd48d561062dac7f5117db59a7e7de8",
+      "assets": {
+        "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+          "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+          "bytes": 7710
+        },
+        "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+          "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+          "bytes": 10091
+        },
+        "index.html": {
+          "sha256": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+          "bytes": 972632
+        },
+        "modeler.html": {
+          "sha256": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+          "bytes": 972632
+        },
+        "swrlz-engine-v11.552.js": {
+          "sha256": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482",
+          "bytes": 10872811
+        },
+        "assets/models/webxr-touch-v3/left.json": {
+          "sha256": "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+          "bytes": 852958
+        },
+        "assets/models/webxr-touch-v3/right.json": {
+          "sha256": "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8",
+          "bytes": 847935
+        },
+        "assets/models/webxr-touch-v3/LICENSE.md": {
+          "sha256": "463137f1b5d4ad41c2f04868729771da4487a2fe39f2fe4bb9942f3353256ffe",
+          "bytes": 1485
         }
       }
     }

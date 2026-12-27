@@ -3684,6 +3684,7 @@ html #ef628GameMenu .ef628-frame{width:min(100%,1190px)}
 html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media(min-width:700px){html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(6,minmax(88px,156px))}}
 html #se320GameHeader #se351GameQuickBar #ef628LaunchMenu{background:#60472e!important;border-color:#e1bd7a!important;color:#ffe7b9!important}
+html #se320GameHeader #se351GameQuickBar #ef628LaunchMenu:disabled{background:#252235!important;border-color:#4c4656!important;color:#aaa1b5!important;opacity:.75;cursor:not-allowed!important}
 html .app.runtime-play #ef628LaunchMenu,html .app.runtime-sim #ef628LaunchMenu{display:none!important}
 html body.ef628-game-session #app{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;min-height:0!important;padding:0!important;display:grid!important;grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr)!important}
 html body.ef628-game-session #app>.workspace{grid-row:1!important;grid-column:1!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;position:relative!important;min-height:0!important;min-width:0!important}
@@ -10582,10 +10583,11 @@ html body:not(.ef628-game-session) .app[data-se320-ui][data-se-studio-topbar-emp
    <button type="button" id="seStartupBrowseStarters" disabled><span class="seStartupQuickIcon" aria-hidden="true">✦</span><span><strong>Browse starter projects</strong><small>Worlds, models and particle effects</small></span><span class="seStartupArrow" aria-hidden="true">→</span></button>
    <button type="button" id="seStartupBrowseSaved" disabled><span class="seStartupQuickIcon" aria-hidden="true">▤</span><span><strong>Browse my projects</strong><small>On-device, account and Drive library</small></span><span class="seStartupArrow" aria-hidden="true">→</span></button>
   </section>
-  <div class="se476-group" aria-label="Account sign in">
+  <div class="se476-group" aria-label="Account connection">
    <strong class="se476-section-title">Account</strong>
-   <span id="se476AccountLabel">Checking Google account…</span>
-   <button id="se476SignIn" type="button" class="se476-primary">Sign in with Google</button>
+   <span id="se476AccountLabel" role="status">Checking §C account link…</span>
+   <p class="se476-note" id="se476AccountHelp">Checking the existing account link before requesting any action.</p>
+   <button id="se476SignIn" type="button" class="se476-primary" disabled>Checking account…</button>
    <div id="se536LoginProof" hidden role="group" aria-label="Google account connection code">
      <label class="se476-section-title" for="se536RecoveryCode">One-time connection code</label>
      <input id="se536RecoveryCode" type="text" readonly autocomplete="off" spellcheck="false" aria-label="One-time Google connection code">
@@ -10670,7 +10672,7 @@ html body:not(.ef628-game-session) .app[data-se320-ui][data-se-studio-topbar-emp
     <button id="ungroupBtn" title="Ungroup selected group (Ctrl+Shift+G)">Ungroup</button>
     <div class="spacer"></div>
     <button id="mobileToolsBtn">☰ Tools</button>
-    <button id="projectBtn">◫ Projects</button><button id="ef628LaunchMenu" type="button" title="Open the Emberfall main menu">Game Menu</button>
+    <button id="projectBtn">◫ Projects</button><button id="ef628LaunchMenu" type="button" disabled title="This project has no game menu configured">Game Menu</button>
     <button id="buildBtn">🔨 Build</button>
     <button id="bakeBtn" class="good">🔥 Bake Ghosts</button>
     <button id="simulateBtn">◉ Simulate</button>
