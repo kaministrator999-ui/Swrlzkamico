@@ -1,7 +1,7 @@
 /* Act I original starter class skills. Gameplay-only, no external assets.
  * The progression journal owns unlock/rank/XP/points; the session owns the
  * animation, cost, cooldown, targeting, particles and transient projectiles. */
-const EF_ACT1_CLASS_SKILLS=Object.freeze({"void-crescent":{"id":"void-crescent","hero":"nyx","label":"Void Crescent","clip":"skill_void_crescent_r01","duration":0.78,"release":0.25,"cost":12,"cooldown":3.2,"range":3.7,"radius":3.7,"damage":14,"color":10115069,"extra":"void-ripple","kind":"arc"},"twin-strike":{"id":"twin-strike","hero":"nyx","label":"Twin Strike","clip":"skill_twin_strike_r01","duration":0.7,"release":0.22,"cost":8,"cooldown":2.1,"range":2.3,"radius":2.3,"damage":9,"color":11434746,"extra":"third-echo","kind":"twin"},"shadowstep":{"id":"shadowstep","hero":"nyx","label":"Shadowstep","clip":"skill_shadowstep_r01","duration":0.55,"release":0.16,"cost":10,"cooldown":5.0,"range":3.3,"radius":0.5,"damage":0,"color":8937676,"extra":"shadow-reach","kind":"dash"},"veilguard":{"id":"veilguard","hero":"nyx","label":"Veilguard","clip":"skill_veilguard_r01","duration":0.72,"release":0.22,"cost":11,"cooldown":6.4,"range":0,"radius":1.1,"damage":0,"color":7624393,"extra":"veil-reinforce","kind":"ward","guard":12,"wardDuration":2.1},"dusk-fan":{"id":"dusk-fan","hero":"nyx","label":"Dusk Fan","clip":"skill_dusk_fan_r01","duration":0.76,"release":0.26,"cost":13,"cooldown":3.4,"range":5.7,"radius":0.32,"damage":9,"color":11632383,"extra":"dusk-spark","kind":"fan"},"nightbind":{"id":"nightbind","hero":"nyx","label":"Nightbind","clip":"skill_nightbind_r01","duration":0.88,"release":0.34,"cost":14,"cooldown":5.0,"range":4.2,"radius":1.8,"damage":9,"color":7821000,"extra":"binding-echo","kind":"bind"},"ember-whelp":{"id":"ember-whelp","hero":"aeloria","label":"Ember Whelp","clip":"skill_ember_whelp_r01","duration":0.9,"release":0.32,"cost":15,"cooldown":3.6,"range":6.3,"radius":0.9,"damage":16,"color":16746819,"extra":"ember-burst","kind":"dragon"},"cinder-lance":{"id":"cinder-lance","hero":"aeloria","label":"Cinder Lance","clip":"skill_cinder_lance_r01","duration":1.05,"release":0.38,"cost":11,"cooldown":2.8,"range":6.7,"radius":0.38,"damage":13,"color":16757838,"extra":"cinder-spark","kind":"lance"},"drakeward":{"id":"drakeward","hero":"aeloria","label":"Drakeward","clip":"skill_drakeward_r01","duration":1.0,"release":0.34,"cost":12,"cooldown":6.5,"range":0,"radius":1.15,"damage":0,"color":15903056,"extra":"drake-reinforce","kind":"ward","guard":17,"wardDuration":2.7},"ashen-step":{"id":"ashen-step","hero":"aeloria","label":"Ashen Step","clip":"skill_ashen_step_r01","duration":0.72,"release":0.22,"cost":10,"cooldown":5.5,"range":3.1,"radius":0.5,"damage":0,"color":13327671,"extra":"ashen-reach","kind":"dash"},"ember-ring":{"id":"ember-ring","hero":"aeloria","label":"Ember Ring","clip":"skill_ember_ring_r01","duration":1.1,"release":0.4,"cost":14,"cooldown":4.8,"range":2.8,"radius":2.8,"damage":12,"color":16745272,"extra":"ring-echo","kind":"ring"},"searing-mark":{"id":"searing-mark","hero":"aeloria","label":"Searing Mark","clip":"skill_searing_mark_r01","duration":0.86,"release":0.31,"cost":10,"cooldown":4.5,"range":5.5,"radius":0.65,"damage":7,"color":16751434,"extra":"mark-burst","kind":"mark"}});
+const EF_ACT1_CLASS_SKILLS=Object.freeze({"void-crescent":{"id":"void-crescent","hero":"nyx","label":"Void Crescent","clip":"skill_void_crescent_r01","duration":0.78,"release":0.25,"cost":12,"cooldown":3.2,"range":2.4,"radius":2.4,"damage":14,"color":10115069,"extra":"void-ripple","kind":"arc"},"twin-strike":{"id":"twin-strike","hero":"nyx","label":"Twin Strike","clip":"skill_twin_strike_r01","duration":0.7,"release":0.22,"cost":8,"cooldown":2.1,"range":2.3,"radius":2.3,"damage":9,"color":11434746,"extra":"third-echo","kind":"twin"},"shadowstep":{"id":"shadowstep","hero":"nyx","label":"Shadowstep","clip":"skill_shadowstep_r01","duration":0.55,"release":0.16,"cost":10,"cooldown":5.0,"range":3.3,"radius":0.5,"damage":0,"color":8937676,"extra":"shadow-reach","kind":"dash"},"veilguard":{"id":"veilguard","hero":"nyx","label":"Veilguard","clip":"skill_veilguard_r01","duration":0.72,"release":0.22,"cost":11,"cooldown":6.4,"range":0,"radius":1.1,"damage":0,"color":7624393,"extra":"veil-reinforce","kind":"ward","guard":12,"wardDuration":2.1},"dusk-fan":{"id":"dusk-fan","hero":"nyx","label":"Dusk Fan","clip":"skill_dusk_fan_r01","duration":0.76,"release":0.26,"cost":13,"cooldown":3.4,"range":5.7,"radius":0.32,"damage":9,"color":11632383,"extra":"dusk-spark","kind":"fan"},"nightbind":{"id":"nightbind","hero":"nyx","label":"Nightbind","clip":"skill_nightbind_r01","duration":0.88,"release":0.34,"cost":14,"cooldown":5.0,"range":4.2,"radius":1.8,"damage":9,"color":7821000,"extra":"binding-echo","kind":"bind"},"ember-whelp":{"id":"ember-whelp","hero":"aeloria","label":"Ember Whelp","clip":"skill_ember_whelp_r01","duration":0.9,"release":0.32,"cost":15,"cooldown":3.6,"range":6.3,"radius":0.9,"damage":16,"color":16746819,"extra":"ember-burst","kind":"dragon"},"cinder-lance":{"id":"cinder-lance","hero":"aeloria","label":"Cinder Lance","clip":"skill_cinder_lance_r01","duration":1.05,"release":0.38,"cost":11,"cooldown":2.8,"range":6.7,"radius":0.38,"damage":13,"color":16757838,"extra":"cinder-spark","kind":"lance"},"drakeward":{"id":"drakeward","hero":"aeloria","label":"Drakeward","clip":"skill_drakeward_r01","duration":1.0,"release":0.34,"cost":12,"cooldown":6.5,"range":0,"radius":1.15,"damage":0,"color":15903056,"extra":"drake-reinforce","kind":"ward","guard":17,"wardDuration":2.7},"ashen-step":{"id":"ashen-step","hero":"aeloria","label":"Ashen Step","clip":"skill_ashen_step_r01","duration":0.72,"release":0.22,"cost":10,"cooldown":5.5,"range":3.1,"radius":0.5,"damage":0,"color":13327671,"extra":"ashen-reach","kind":"dash"},"ember-ring":{"id":"ember-ring","hero":"aeloria","label":"Ember Ring","clip":"skill_ember_ring_r01","duration":1.1,"release":0.4,"cost":14,"cooldown":4.8,"range":2.8,"radius":2.8,"damage":12,"color":16745272,"extra":"ring-echo","kind":"ring"},"searing-mark":{"id":"searing-mark","hero":"aeloria","label":"Searing Mark","clip":"skill_searing_mark_r01","duration":0.86,"release":0.31,"cost":10,"cooldown":4.5,"range":5.5,"radius":0.65,"damage":7,"color":16751434,"extra":"mark-burst","kind":"mark"},"rebound-crescent":{"id":"rebound-crescent","hero":"nyx","label":"Rebound Crescent","clip":"skill_rebound_crescent_r01","duration":1.08,"release":0.34,"cost":16,"cooldown":4.7,"range":3,"radius":2.05,"damage":18,"color":10115069,"extra":"rebound-echo","kind":"rebound","sweepTheta":1.68}});
 function efAct1SkillData(s,id=null){
  const hero=currentProject?.arpg?.playableHero==='aeloria'?'aeloria':'nyx',first=hero==='nyx'?'void-crescent':'ember-whelp',chosen=EF_ACT1_CLASS_SKILLS[id||s?.act1?.selectedSkill||first],def=chosen?.hero===hero?chosen:EF_ACT1_CLASS_SKILLS[first];
  const info=s?.act1?.progression?.skill(def.id)||{id:def.id,label:def.label,unlocked:false,rank:1,masteryXP:0,modifiers:{},unlockedEffects:[]};
@@ -34,14 +34,14 @@ function efAct1CastSkill(s,id=null,enemy=null){
  if(s.mana<k.cost){ef194Status('Not enough mana for '+k.label);return false;}
  const castId=s.act1.progression?.nextCastId(k.id);if(!castId)return false;
  const p=s.hero.position,enemyTarget=['ward','dash','ring'].includes(k.kind)?null:efAct1MobTarget(s,k.range,enemy),look=enemyTarget?enemyTarget.actor.position.clone().sub(p).setY(0):new THREE.Vector3(Math.sin(s.hero.rotation.y),0,Math.cos(s.hero.rotation.y));
- if(look.lengthSq()<1e-7)look.set(0,0,-1);look.normalize();
+ if(k.kind==='rebound'&&!enemyTarget){ef194Status('Rebound Crescent requires a nearby enemy.');return false;}if(look.lengthSq()<1e-7)look.set(0,0,-1);look.normalize();
  // Persist mana cost and accepted cast serial in the same progression record.
  // If the record cannot be saved, the effect, animation and cooldown never start.
  const accepted=efAct1ProgressionApply(s,{type:'skill-cast',skillId:k.id,castId},{},stats=>({...stats,mana:stats.mana-k.cost}));
  if(!accepted?.ok||!accepted.changed)return false;
  s.target=null;s.attackTarget=null;s.hero.rotation.y=Math.atan2(look.x,look.z);s.look.copy(look);s.act1.skillCooldowns[k.id]=k.cooldown;s.cooldowns.bolt=k.cooldown;
  s.act1.classCast={id:castId,skill:k,dir:look.clone(),targetId:enemyTarget?.id||null,zone:s.lanternreach.zoneId,start:s.time,releaseAt:s.time+k.release,endAt:s.time+k.duration,released:false,second:false,third:false,hostileNearby:!!efAct1MobTarget(s,6)};
- s.lanternreach.hero.resetAnimation(k.clip,true);
+ if(k.kind==='rebound'){const dist=Math.hypot(enemyTarget.actor.position.x-p.x,enemyTarget.actor.position.z-p.z);s.act1.classCast.rebound={forwardGoal:Math.min(2,Math.max(0,dist-1.02)),forwardPlanned:0,forwardActual:0,backPlanned:0,backActual:0,kickHit:false,swipe:false,echo:false,origin:p.toArray()};}s.lanternreach.hero.resetAnimation(k.clip,true);
  ef194Status(k.label+' · '+k.cost+' mana');return true;
 }
 function efAct1SkillFxAdd(s,mesh,life,tick){
@@ -69,13 +69,13 @@ function efAct1SkillStrike(s,enemy,k,castId,damage=k.damage){
 }
 function efAct1CrescentHit(s,cast){
  const k=cast.skill,p=s.hero.position;efAct1ArcVfx(s,cast);
- const hit=s.monsters.filter(e=>{if(!e.alive)return false;const v=e.actor.position.clone().sub(p).setY(0),d=v.length();return d>0&&d<=k.radius+.15&&v.normalize().dot(cast.dir)>=Math.cos(1.20)&&efAct1Sight(s,p,e.actor.position)}).sort((a,b)=>a.actor.position.distanceToSquared(p)-b.actor.position.distanceToSquared(p)||a.id.localeCompare(b.id)).slice(0,3);
+ const hit=s.monsters.filter(e=>{if(!e.alive)return false;const v=e.actor.position.clone().sub(p).setY(0),d=v.length();return d>0&&d<=k.radius&&v.normalize().dot(cast.dir)>=Math.cos(1.20)&&efAct1Sight(s,p,e.actor.position)}).sort((a,b)=>a.actor.position.distanceToSquared(p)-b.actor.position.distanceToSquared(p)||a.id.localeCompare(b.id)).slice(0,3);
  for(const e of hit)efAct1SkillStrike(s,e,k,cast.id);
  if(k.extraEnabled){
   // Automatic rank milestone: one short delayed ripple, same cast ID (no
   // extra mastery XP), only enemies remaining in reach and line of sight.
   const T=THREE,o=new T.Group();o.name='Void mastery delay';o.position.copy(p);const origin=p.clone();let done=false;
-  efAct1SkillFxAdd(s,o,.52,(f)=>{if(!done&&f.age>=.23){done=true;efAct1ArcVfx(s,cast,true);for(const e of hit){if(e.alive&&e.actor.position.distanceTo(origin)<=k.radius+.35&&efAct1Sight(s,origin,e.actor.position))efAct1SkillStrike(s,e,k,cast.id,Math.max(2,Math.round(k.damage*.24)));}}});
+  efAct1SkillFxAdd(s,o,.52,(f)=>{if(!done&&f.age>=.23){done=true;efAct1ArcVfx(s,cast,true);for(const e of hit){if(e.alive&&Math.hypot(e.actor.position.x-origin.x,e.actor.position.z-origin.z)<=k.radius*.72&&efAct1Sight(s,origin,e.actor.position))efAct1SkillStrike(s,e,k,cast.id,Math.max(2,Math.round(k.damage*.24)));}}});
  }
 }
 function efAct1EmberLaunch(s,cast){
@@ -99,10 +99,10 @@ function efAct1EmberLaunch(s,cast){
  });
 }
 function efAct1AdvanceClassCast(s,dt){
- const a=s.act1,cast=a.classCast;if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);}
+ const a=s.act1,cast=a.classCast;if(cast?.skill.kind==='rebound')efAct1ReboundMovement(s,cast);if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);}
  if(cast?.skill.kind==='twin'&&!cast.second&&s.time>=cast.start+.41){cast.second=true;efAct1Twin(s,cast,true);}
  if(cast?.skill.kind==='twin'&&cast.skill.extraEnabled&&!cast.third&&s.time>=cast.start+.59){cast.third=true;efAct1Twin(s,cast,true,true);}
- if(cast&&s.time>=cast.endAt)a.classCast=null;
+ if(cast?.skill.kind==='rebound'&&s.time>=cast.start+.66&&!cast.rebound.swipe){cast.rebound.swipe=true;efAct1ReboundSwipe(s,cast,false);}if(cast?.skill.kind==='rebound'&&cast.skill.extraEnabled&&s.time>=cast.start+.88&&!cast.rebound.echo){cast.rebound.echo=true;efAct1ReboundSwipe(s,cast,true);}if(cast&&s.time>=cast.endAt)a.classCast=null;
  efAct1DashTick(s,dt);if(a.ward&&a.ward.until<=s.time)a.ward=null;efAct1SkillFxTick(s,dt);
 }
 
@@ -152,10 +152,10 @@ function efAct1FirstFxSparkSet(o,i,x,y,z,dx,dz,dy,l,w){
  p[k+9]=x-ux;p[k+10]=y-w*.40;p[k+11]=z-uz;
 }
 function efAct1ArcVfx(s,cast,ripple=false){
- const T=THREE,g=new T.Group(),r=cast.skill.radius*(ripple?.72:1);
+ const T=THREE,g=new T.Group(),r=cast.skill.radius*(ripple?.72:1),angleScale=(cast.skill.sweepTheta||1.20)/1.20;
  g.name=ripple?'Void ripple · mastery':'Void Crescent · paired blade wakes';g.position.copy(s.hero.position);g.rotation.y=Math.atan2(cast.dir.x,cast.dir.z);
  const layers=[];
- const layer=(rad,theta,inner,y,col,op,rot=0)=>{const q=efAct1ArcMesh(T,rad,theta,inner,y,col,op);q.rotation.y=rot;g.add(q);layers.push({q,op,rot});};
+ const layer=(rad,theta,inner,y,col,op,rot=0)=>{const q=efAct1ArcMesh(T,rad,theta*angleScale,inner,y,col,op);q.rotation.y=rot;g.add(q);layers.push({q,op,rot});};
  // Low, subtle ground air disturbance and two independent narrow elevated blade wakes.
  layer(r*.99,1.18,.87,.045,0x4c307c,.34);
  layer(r*.96,1.10,.81,.78,0x7440df,.68,-.055);
@@ -170,7 +170,7 @@ function efAct1ArcVfx(s,cast,ripple=false){
   g.scale.set(1+t*.10,1,1+t*.10);
   for(let j=0;j<layers.length;j++){const x=layers[j];x.q.material.opacity=x.op*fall*release*(j===0?.8:1);x.q.rotation.y=x.rot+(j===1||j===2?-.10:.07)*t;}
   light.intensity=(ripple?3.8:2.7)*fall;
-  for(let i=0;i<sparks.s.length;i++){const q=sparks.s[i],a=(q.u*2-1)*1.16,rr=r*(.73+.20*q.v)+t*(.25+.65*q.w),y=.25+q.v*.9+t*(.35+.52*q.w)-t*t*.30;efAct1FirstFxSparkSet(sparks,i,Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a)*.50+Math.cos(a)*.60,Math.cos(a)*.5-Math.sin(a)*.6,.30,.14*(1-.55*t),sparks.width*(1-.7*t));}
+  for(let i=0;i<sparks.s.length;i++){const q=sparks.s[i],a=(q.u*2-1)*1.16*angleScale,rr=r*(.73+.20*q.v)+t*(.25+.65*q.w),y=.25+q.v*.9+t*(.35+.52*q.w)-t*t*.30;efAct1FirstFxSparkSet(sparks,i,Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a)*.50+Math.cos(a)*.60,Math.cos(a)*.5-Math.sin(a)*.6,.30,.14*(1-.55*t),sparks.width*(1-.7*t));}
   sparks.mesh.material.opacity=fall;sparks.mesh.geometry.attributes.position.needsUpdate=true;
  };
  update({age:0,life:ripple?.48:.43});
@@ -356,6 +356,7 @@ function efAct1ReleaseExpanded(s,cast){
  const k=cast.skill;
  switch(k.kind){
   case 'arc':return efAct1CrescentHit(s,cast);
+  case 'rebound':return efAct1ReboundKick(s,cast);
   case 'dragon':return efAct1EmberLaunch(s,cast);
   case 'twin':return efAct1Twin(s,cast);
   case 'dash':return efAct1DashStart(s,cast);
@@ -368,3 +369,33 @@ function efAct1ReleaseExpanded(s,cast){
  }
 }
 
+
+/* Rebound Crescent: one accepted cast; collision-limited forward movement,
+ * one real contact kick, then recoil and a separate short AoE swipe marker.
+ * The clip owns root-relative airborne leg pose; gameplay owns XZ travel. */
+function efAct1ReboundMove(s,cast,amount){
+ if(!Number.isFinite(amount)||Math.abs(amount)<1e-6||s.dead||s.lanternreach.zoneId!==cast.zone||s.lanternreach.zone.safe)return 0;
+ const p=s.hero.position,old=p.clone(),circles=s.monsters.filter(e=>e.alive).map(e=>({actor:{root:e.actor},pin:{radius:e.def.radius}}));
+ const next=efB17CivicMove(s.lanternreach.collision,p,cast.dir.x*amount,cast.dir.z*amount,circles);
+ if(s.lanternreach.zoneId==='ashwatch-rise'&&next.z<=18)return 0;
+ p.copy(next);return Math.max(0,(p.x-old.x)*cast.dir.x*Math.sign(amount)+(p.z-old.z)*cast.dir.z*Math.sign(amount));
+}
+function efAct1ReboundMovement(s,cast){
+ const t=Math.max(0,s.time-cast.start),q=cast.rebound;
+ if(t>=.15&&!cast.released){const progress=Math.min(1,(t-.15)/.19),plan=q.forwardGoal*progress,step=Math.max(0,plan-q.forwardPlanned);q.forwardPlanned=plan;q.forwardActual+=efAct1ReboundMove(s,cast,step);}
+ if(t>=.35&&q.kickHit&&!q.swipe){const progress=Math.min(1,(t-.35)/.30),plan=1.0*progress,step=Math.max(0,plan-q.backPlanned);q.backPlanned=plan;q.backActual+=efAct1ReboundMove(s,cast,-step);}
+}
+function efAct1ReboundKick(s,cast){
+ const k=cast.skill,q=cast.rebound,p=s.hero.position,t=s.monsters.find(e=>e.id===cast.targetId&&e.alive);
+ if(!t)return false;
+ const rel=t.actor.position.clone().sub(p).setY(0),distance=rel.length();
+ if(distance<=0||distance>1.35||rel.normalize().dot(cast.dir)<.66||!efAct1Sight(s,p,t.actor.position))return false;
+ q.kickHit=efAct1SkillStrike(s,t,k,cast.id,Math.ceil(k.damage*.56));
+ if(q.kickHit){efAct1CombatImpact(s,t.actor.position,k.color,1.4);const T=THREE,g=new T.Group(),sparks=efAct1ColorPoints(T,12,0xe0c9ff,.078),a=sparks.userData.positions;g.position.copy(p).addScaledVector(cast.dir,.85);g.position.y+=.66;g.add(sparks);efAct1SkillFxAdd(s,g,.28,(f)=>{const u=f.age/f.life;for(let i=0;i<a.length/3;i++){const w=i*2.39996;a[3*i]=Math.sin(w)*u*.62;a[3*i+1]=Math.cos(w)*u*.55;a[3*i+2]=cast.dir.z*u*.34;}sparks.geometry.attributes.position.needsUpdate=true;sparks.material.opacity=1-u;});}
+ return q.kickHit;
+}
+function efAct1ReboundSwipe(s,cast,echo=false){
+ const k=cast.skill,p=s.hero.position,reach=k.radius*(echo?.72:1),hit=efAct1NearbyHostiles(s,p,reach).filter(e=>e.actor.position.clone().sub(p).setY(0).normalize().dot(cast.dir)>=Math.cos(k.sweepTheta||1.2)).slice(0,3);
+ efAct1ArcVfx(s,cast,echo);
+ for(const e of hit)efAct1SkillStrike(s,e,k,cast.id,echo?Math.max(2,Math.round(k.damage*.16)):Math.max(1,Math.floor(k.damage*.44)));
+}
