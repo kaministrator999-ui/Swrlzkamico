@@ -1,0 +1,38 @@
+# REVIEW TEMPLATE ONLY — do not install until administrator approves exact policy.
+[Unit]
+Description=SWYRLZ opt-in ingress canary
+After=network.target
+
+[Service]
+Type=simple
+User=swrlz-sso
+Group=swrlz-sso
+SupplementaryGroups=www-data
+UMask=0077
+RuntimeDirectory=swrlz-sso-canary
+RuntimeDirectoryMode=0750
+StateDirectory=swrlz-sso-canary
+StateDirectoryMode=0700
+ExecStartPre=+/usr/bin/chgrp www-data /run/swrlz-sso-canary
+ExecStartPre=+/usr/bin/chmod 2750 /run/swrlz-sso-canary
+ExecStart=/opt/swrlz-sso-canary/venv/bin/python /opt/swrlz-sso-canary/canary_gateway.py --config /etc/swrlz-sso-canary/config.json
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadOnlyPaths=/var/www/swrlz-engine /opt/swrlz-sso-canary /etc/swrlz-sso-canary
+ReadWritePaths=/var/lib/swrlz-sso-canary /run/swrlz-sso-canary
+
+[Install]
+WantedBy=multi-user.target

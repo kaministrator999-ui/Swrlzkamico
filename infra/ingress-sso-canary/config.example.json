@@ -1,0 +1,13 @@
+{
+  "mode": "opt-in-canary",
+  "owner_username": "REPLACE_WITH_ADMIN_VERIFIED_EXISTING_OWNER_USERNAME",
+  "login_origin": "https://swrlz-login.duckdns.org",
+  "apps": {
+    "engine": {"origin": "https://swrlz-engine.duckdns.org"},
+    "chat": {"origin": "https://swrlz-chat.duckdns.org:8443", "upstream": "http://127.0.0.1:8766"}
+  },
+  "engine_docroot": "/var/www/swrlz-engine",
+  "state_dir": "/var/lib/swrlz-sso-canary",
+  "socket_dir": "/run/swrlz-sso-canary",
+  "ttl": {"root": 28800, "app": 28800, "attempt": 180, "code": 30, "login": 120, "mode": 2592000}
+}
