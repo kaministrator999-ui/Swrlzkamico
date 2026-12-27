@@ -8,13 +8,13 @@ from __future__ import annotations
 import argparse,asyncio,html,json,os,re,signal,stat
 from pathlib import Path
 from urllib.parse import urlencode,urlsplit,unquote,parse_qsl
-from aiohttp import web
+from aiohttp import ClientSession,ClientTimeout,DummyCookieJar,UnixConnector,web
 from protocol_core import Gateway,Store,ROOT,ATTEMPT,APP,LOGIN,CSRF,EMBED,MODE,EMODE,INTERNAL_COOKIES,token,digest,equal,response,redirect,deny,setcookie,clearcookie,canonical_host,fail_closed,SAFE_METHODS
 
 ENGINE='https://swrlz-engine.duckdns.org';CHAT='https://swrlz-chat.duckdns.org:8443';LOGIN_ORIGIN='https://swrlz-login.duckdns.org'
 STATIC_EXT={'.html','.js','.mjs','.json','.css','.png','.jpg','.jpeg','.webp','.svg','.ico','.wasm','.glb','.gltf','.bin','.txt','.md','.woff','.woff2','.zip','.ktx2','.dds','.tga','.obj','.mtl','.fbx','.wav','.mp3','.ogg','.mp4','.webm'}
 SENSITIVE={'code','state','token','access_token','refresh_token','id_token','credential','password','authorization','session','secret','key'}
-HDR_PROTO='X-Swrlz-Ingress-Proto';HDR_ROUTE='X-Swrlz-Ingress-Route';HDR_USER='X-Swrlz-Ingress-Verified-User'
+HDR_PROTO='X-Swrlz-Ingress-Proto';HDR_ROUTE='X-Swrlz-Ingress-Route';HDR_USER='X-Swrlz-Ingress-Verified-User';HDR_TRUST='X-Swrlz-Ingress-Trust'
 
 def require(ok,label):
  if not ok:raise ValueError(label)
@@ -28,13 +28,15 @@ def local_return(path):
 
 def js(v):return json.dumps(v,separators=(',',':')).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
 def partition(r,name,value,age):r.headers.add('Set-Cookie',f'{name}={value}; Secure; HttpOnly; SameSite=None; Partitioned; Path=/; Max-Age={age}')
+def audit(event):print('SWRLZ_CANARY_'+event,flush=True)
 def no_store_json(payload,status=200):return web.json_response(payload,status=status,headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
 def first_party_continue(url):
  u=html.escape(url,quote=True);return response('<!doctype html><title>Server sign in complete</title><meta http-equiv="refresh" content="0;url='+u+'"><p>Signed in. <a href="'+u+'">Continue</a></p>')
 
 class CanaryGateway(Gateway):
  def __init__(self,config,store,*,fixture=False):
-  self.config=config;self.store=store;self.fixture=fixture;self.apps=config['apps'];self.login_origin=config['login_origin'];self.owner=config['owner_username'];self.ttl=config.get('ttl',{'root':28800,'app':28800,'attempt':180,'code':30,'login':120,'mode':2592000})
+  self.config=config;self.store=store;self.fixture=fixture;self.apps=config['apps'];self.login_origin=config['login_origin'];self.owner=config['owner_username'];self.nginx_trust=config['nginx_trust'];self.read_timeout=int(config.get('upstream_read_timeout',3600));self.ttl=config.get('ttl',{'root':28800,'app':28800,'attempt':180,'code':30,'login':120,'mode':2592000})
+  require(re.fullmatch(r'[A-Za-z0-9_-]{43}',self.nginx_trust) and 30<=self.read_timeout<=86400,'private Nginx trust token and reviewed upstream timeout required')
   require(re.fullmatch(r'[A-Za-z0-9_.@-]{1,128}',self.owner),'owner username must be explicitly configured')
   require(set(self.apps)=={'engine','chat'},'exactly two named apps in canary')
   require(config.get('mode')==('fixture' if fixture else 'opt-in-canary'),'mode mismatch')
@@ -59,7 +61,12 @@ class CanaryGateway(Gateway):
   self.store.run('INSERT OR IGNORE INTO meta VALUES(?,?)','owner_subject',self.owner)
  def host_ok(self,req,origin):
   route='login' if origin==self.login_origin else next((k for k,v in self.apps.items() if v['origin']==origin),'')
-  return req.host.lower()==canonical_host(origin) and equal(req.headers.get(HDR_PROTO),'https') and equal(req.headers.get(HDR_ROUTE),route)
+  return req.host.lower()==canonical_host(origin) and equal(req.headers.get(HDR_PROTO),'https') and equal(req.headers.get(HDR_ROUTE),route) and equal(req.headers.get(HDR_TRUST),self.nginx_trust)
+ async def init(self):
+  # Preserve long-running application streams; no blanket 30s fixture timeout.
+  # Root/session checks still interrupt the connection on explicit revoke/expiry.
+  self.http=ClientSession(timeout=ClientTimeout(total=None,connect=10,sock_connect=10,sock_read=self.read_timeout),auto_decompress=False,trust_env=False,raise_for_status=False,cookie_jar=DummyCookieJar())
+  self.private_base='http://localhost';self.private=ClientSession(connector=UnixConnector(path=self.private_socket),timeout=ClientTimeout(total=3),trust_env=False,cookie_jar=DummyCookieJar())
  def auth_start(self,req,app,path):
   if not local_return(path):return deny(400)
   state=token();self.store.run('INSERT INTO attempts VALUES(?,?,?,?)',digest(state),app,path,self.store.clock()+self.ttl['attempt']);out=redirect(self.auth_url(app,state));setcookie(out,ATTEMPT,state,self.ttl['attempt']);return out
@@ -88,7 +95,7 @@ class CanaryGateway(Gateway):
     if old:self.store.run('UPDATE roots SET revoked=1 WHERE id=?',old['id'])
     raw,csrf=token(),token();self.store.run('INSERT INTO roots VALUES(?,?,?,0)',digest(raw),self.store.clock()+self.ttl['root'],digest(csrf));self.store.db.commit()
    except Exception:self.store.db.rollback();raise
-   out=first_party_continue(self.auth_url(a['app'],c['state']));setcookie(out,ROOT,raw,self.ttl['root']);setcookie(out,CSRF,csrf,self.ttl['root']);clearcookie(out,LOGIN);return out
+   audit('ROOT_LOGIN_VERIFIED');out=first_party_continue(self.auth_url(a['app'],c['state']));setcookie(out,ROOT,raw,self.ttl['root']);setcookie(out,CSRF,csrf,self.ttl['root']);clearcookie(out,LOGIN);return out
   if req.path=='/_sso/logout' and req.method=='GET':
    root=self.store.root(req.cookies.get(ROOT));csrf=req.cookies.get(CSRF)
    if not root or not equal(digest(csrf),root['csrf']):return response('No active server login. Your browser may retain its saved Basic credential.')
@@ -97,7 +104,7 @@ class CanaryGateway(Gateway):
    if not self.same_origin(req,self.login_origin) or req.content_type!='application/x-www-form-urlencoded':return deny()
    root=self.store.root(req.cookies.get(ROOT));csrf=(await req.post()).get('csrf')
    if not root or not equal(csrf,req.cookies.get(CSRF)) or not equal(digest(csrf),root['csrf']):return deny()
-   self.store.run('UPDATE roots SET revoked=1 WHERE id=?',root['id']);r=response('Signed out of server sessions. Your browser may retain its saved Basic credential; sign in again only when you choose.');clearcookie(r,ROOT);clearcookie(r,CSRF);return r
+   self.store.run('UPDATE roots SET revoked=1 WHERE id=?',root['id']);audit('ROOT_REVOKED');r=response('Signed out of server sessions. Your browser may retain its saved Basic credential; sign in again only when you choose.');clearcookie(r,ROOT);clearcookie(r,CSRF);return r
   return deny(404)
  async def callback(self,req,app):
   origin=self.apps[app]['origin'];state=req.query.get('state');code=req.query.get('code')
@@ -139,7 +146,7 @@ class CanaryGateway(Gateway):
   if req.method!='POST' or not self.same_origin(req,target) or req.content_type!='application/json' or req.headers.get('Sec-Fetch-Site')!='same-origin' or req.cookies.get(EMODE)!='1':return deny()
   obj=await req.json();raw=req.cookies.get(EMBED);e=self.store.active_embed(raw,'chat');b=self.store.one('SELECT * FROM bootstrap WHERE id=? AND embed_session=? AND expires>?',digest(obj.get('nonce')),digest(raw),self.store.clock())
   if not e or not b or e['root']!=b['root']:return deny()
-  self.store.run('UPDATE bootstrap SET verified=1 WHERE id=?',b['id']);return no_store_json({'verified':True})
+  self.store.run('UPDATE bootstrap SET verified=1 WHERE id=?',b['id']);audit('EMBED_VERIFIED');return no_store_json({'verified':True})
  async def legacy(self,req,app):
   origin=self.apps[app]['origin']
   if req.method!='POST' or not self.same_origin(req,origin) or req.content_type!='application/x-www-form-urlencoded':return deny()
@@ -188,7 +195,7 @@ class CanaryGateway(Gateway):
   h=super().request_headers(req);h={k:v for k,v in h.items() if not k.lower().startswith('x-swrlz-ingress-')}
   chat=self.apps['chat']['origin'];h['Host']=canonical_host(chat);h['X-Forwarded-Host']=canonical_host(chat);h['X-Forwarded-Proto']='https';h['X-Forwarded-Port']=str(urlsplit(chat).port or 443);return h
  async def start(self):
-  await self.init();self.runners=[];self.cleanup_task=asyncio.create_task(self.periodic_cleanup());os.umask(0o117)
+  await self.init();self.runners=[];self.cleanup_task=asyncio.create_task(self.periodic_cleanup());os.umask(0o077)
   async def serve(path,handler,mode):
    require(not path.exists(),'socket path already exists; admin cleanup required')
    a=web.Application(client_max_size=1024*1024,middlewares=[fail_closed]);a.router.add_route('*','/{tail:.*}',handler);r=web.AppRunner(a,access_log=None,shutdown_timeout=5);await r.setup();self.runners.append(r);await web.UnixSite(r,str(path)).start();os.chmod(path,mode)

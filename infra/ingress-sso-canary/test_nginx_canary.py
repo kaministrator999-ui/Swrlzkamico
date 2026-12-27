@@ -29,9 +29,9 @@ async def main():
   cert=d/'cert.pem';key=d/'key.pem';subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.3','-addext','subjectAltName=IP:127.0.0.1,IP:127.0.0.2,IP:127.0.0.3,IP:127.0.0.4','-keyout',str(key),'-out',str(cert)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
   # Native Nginx verifies this synthetic crypt hash, service never opens this file.
   crypt=subprocess.run(['openssl','passwd','-6','-stdin'],input=(PASSWORD+'\n').encode(),capture_output=True,check=True).stdout.decode().strip();ht=d/'fixture.htpasswd';ht.write_text(OWNER+':'+crypt+'\n');os.chmod(ht,0o600)
-  cfg={'mode':'fixture','login_origin':LOGIN,'owner_username':OWNER,'state_dir':str(state),'socket_dir':str(sock),'engine_docroot':str(root),'apps':{'engine':{'origin':ENGINE},'chat':{'origin':CHAT,'upstream':'http://127.0.0.1:18776'}},'ttl':{'root':600,'app':300,'attempt':90,'code':30,'login':60,'mode':1200}}
+  cfg={'mode':'fixture','login_origin':LOGIN,'owner_username':OWNER,'nginx_trust':token(),'upstream_read_timeout':600,'state_dir':str(state),'socket_dir':str(sock),'engine_docroot':str(root),'apps':{'engine':{'origin':ENGINE},'chat':{'origin':CHAT,'upstream':'http://127.0.0.1:18776'}},'ttl':{'root':600,'app':300,'attempt':90,'code':30,'login':60,'mode':1200}}
   s=Store(str(state/'sessions.db'));g=CanaryGateway(cfg,s,fixture=True);a=web.Application();a.router.add_route('*','/{tail:.*}',upstream);runner=web.AppRunner(a,access_log=None);await runner.setup();await web.TCPSite(runner,'127.0.0.1',18776).start();await g.start()
-  conf=d/'nginx.conf';legacy=fixture_config(d,(ENGINE,CHAT,LOGIN),cert,key,ht,root,'http://127.0.0.1:18776',False);candidate=fixture_config(d,(ENGINE,CHAT,LOGIN),cert,key,ht,root,'http://127.0.0.1:18776',True)
+  conf=d/'nginx.conf';legacy=fixture_config(d,(ENGINE,CHAT,LOGIN),cert,key,ht,root,'http://127.0.0.1:18776',False,cfg['nginx_trust']);candidate=fixture_config(d,(ENGINE,CHAT,LOGIN),cert,key,ht,root,'http://127.0.0.1:18776',True,cfg['nginx_trust'])
   conf.write_text(legacy)
   nginx=os.environ.get('NGINX','/usr/sbin/nginx')
   def test_config():return subprocess.run([nginx,'-p',str(d),'-c',str(conf),'-t'],capture_output=True,timeout=10).returncode==0

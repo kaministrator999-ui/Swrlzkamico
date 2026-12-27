@@ -1,5 +1,7 @@
 {
   "mode": "opt-in-canary",
+  "nginx_trust": "GENERATE_PRIVATELY_WITH_ADMIN_PROVISION_TOOL",
+  "upstream_read_timeout": 3600,
   "owner_username": "REPLACE_WITH_ADMIN_VERIFIED_EXISTING_OWNER_USERNAME",
   "login_origin": "https://swrlz-login.duckdns.org",
   "apps": {
