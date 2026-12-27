@@ -38,13 +38,30 @@ async function run(){
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||(fs.existsSync('/tmp/chromium')?'/tmp/chromium':undefined),headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--disable-gpu-rasterization']});
   let activePage=null;
   try{
-    async function fresh(viewport,mobile=false){
+    async function fresh(viewport,mobile=false,nativeHost=false){
       const context=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
-      // Block every external request. No credentials, cloud records or real device storage.
-      await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.fulfill({status:404,body:''}));
+      // The real local project library is intentionally mounted only on the
+      // engine's canonical origin. For the native saved-project test, emulate
+      // that document origin using wholly intercepted local static files.
+      // Never issue a production request; no cookie/account/Drive fixture data.
+      const pageOrigin=nativeHost?'https://swrlz-engine.duckdns.org':origin;
+      await context.route('**/*',async r=>{
+        const req=r.request(),url=new URL(req.url());
+        if(url.origin!==pageOrigin||req.method()!=='GET')return r.fulfill({status:404,body:''});
+        if(!nativeHost)return r.continue();
+        let filename;
+        try{filename=path.resolve(overlay,'.'+decodeURIComponent(url.pathname));}catch{return r.fulfill({status:400,body:''});}
+        if(filename===overlay)filename=path.join(overlay,'index.html');
+        if(!filename.startsWith(overlay+path.sep)||!fs.existsSync(filename)||!fs.statSync(filename).isFile())return r.fulfill({status:404,body:''});
+        const real=fs.realpathSync(filename);
+        if(!real.startsWith(fs.realpathSync(overlay)+path.sep))return r.fulfill({status:403,body:''});
+        return r.fulfill({status:200,path:real,contentType:mime[path.extname(filename)]||'application/octet-stream'});
+      });
+      if(typeof context.routeWebSocket!=='function')throw Error('Playwright routeWebSocket is required to isolate all network access');
+      await context.routeWebSocket('**/*',ws=>ws.close());
       const p=await context.newPage();activePage=p;p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
       p.setDefaultTimeout(timeout);
-      await p.goto(origin+'/index.html',{waitUntil:'domcontentloaded',timeout});
+      await p.goto(pageOrigin+'/index.html',{waitUntil:'domcontentloaded',timeout});
       await wait(p,()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.()?.ready&&!document.getElementById('se476StartupGate')?.hidden&&!document.getElementById('seStartupBrowseStarters')?.disabled);
       await p.locator('#seStartupBrowseStarters').waitFor({state:'visible'});
       // Native splash is pointer-events:none; hit testing alone can pass while
@@ -85,10 +102,10 @@ async function run(){
     await wait(p,()=>!document.getElementById('projectHub')?.classList.contains('show')&&window.SWYRL_ENGINE_WORKSPACES?.active?.()==='modeler');
     results.push('desktop startup, native starter category, search/empty/clear, native model project open');
     await desktop.context.close();
-    const mobile=await fresh({width:390,height:844},true);p=mobile.p;
+    const mobile=await fresh({width:390,height:844},true,true);p=mobile.p;
     await snapshot(p,'startup-mobile');stage('mobile welcome visible');
     await choose(p,'seStartupBrowseSaved','se170-tab-mine');stage('mobile saved tab open');
-    await p.locator('#se175LocalProjectList').waitFor({state:'attached'});stage('native local list attached');
+    await p.locator('#se184LocalCards').waitFor({state:'attached'});await p.locator('#se529Refresh').waitFor({state:'visible'});stage('native saved library attached in fully intercepted canonical-origin context');
     // Create a safe local fixture from the actual clean native workspace, then
     // exercise the real refresh/list/load controls. Never touch production IDB.
     await p.evaluate(async(id)=>{
