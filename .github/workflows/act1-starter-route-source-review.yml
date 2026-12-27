@@ -1,0 +1,33 @@
+name: Act I starter route source review
+on:
+  pull_request:
+    branches: [main, review/lanternreach-b17-civic-r01]
+    paths:
+      - 'scripts/act1-route/**'
+      - 'scripts/build_act1_route_review.py'
+      - 'scripts/test_act1_route_source.cjs'
+      - '.github/workflows/act1-starter-route-source-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            .deploy/engine-runtime/payload/overlay
+      - name: Build exact private-asset route source only
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_town_texture_review.py --output "$RUNNER_TEMP/sharp-b14"
+          python scripts/build_lanternreach_gothic_review.py --base "$RUNNER_TEMP/sharp-b14/overlay" --output "$RUNNER_TEMP/gothic-r03"
+          python scripts/build_b17_civic_review.py "$RUNNER_TEMP/gothic-r03/overlay" "$RUNNER_TEMP/b17-overlay"
+          python scripts/build_act1_route_review.py "$RUNNER_TEMP/b17-overlay" "$RUNNER_TEMP/act1-overlay"
+          node --check "$RUNNER_TEMP/act1-overlay/swrlz-engine-v11.552.js"
+          node scripts/test_act1_route_source.cjs "$RUNNER_TEMP/b17-overlay" "$RUNNER_TEMP/act1-overlay"
+          echo 'Source review only. No owner media, stage or deployment.'
