@@ -1,0 +1,66 @@
+/* SE-STUDIO-SHELL-R01: original §E editor chrome, no gameplay changes. */
+#swWheely[data-se-studio-view="directory"]{backdrop-filter:blur(5px);background:#080c16d9;padding:12px;box-sizing:border-box}
+#swWheely[data-se-studio-view="directory"] .se-wyvel-caption{display:none!important}
+#swWheely .se-studio-directory[hidden],#swWheely .se-studio-orbit-toggle[hidden]{display:none!important}
+#swWheely .se-studio-directory{width:min(860px,100%);max-height:calc(100dvh - 26px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:none;background:#131b2c;color:#e6edf9;border:1px solid #52667f;border-radius:16px;box-shadow:0 16px 60px #0009;padding:clamp(12px,2.5vw,24px);display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 system-ui}
+#swWheely .se-studio-directory-head{display:flex;gap:12px;align-items:start;justify-content:space-between;border-bottom:1px solid #32445a;padding-bottom:12px}
+#swWheely .se-studio-directory-title{min-width:0}
+#swWheely .se-studio-directory-title small{font-size:11px;letter-spacing:.1em;color:#91a8c4}
+#swWheely .se-studio-directory-title h2{margin:0;font:700 27px/1.15 system-ui;letter-spacing:-.025em;color:#f4f8ff}
+#swWheely .se-studio-active{display:inline-block;font:600 11px/1.35 system-ui;color:#91e4d9;margin-top:5px}
+#swWheely .se-studio-directory-controls{display:flex;gap:6px;flex-shrink:0}
+#swWheely .se-studio-directory button,#swWheely .se-studio-orbit-toggle{box-sizing:border-box;min-height:44px;border:1px solid #496078;border-radius:8px;background:#202c40;color:#eaf1fc;font:650 12px/1.2 system-ui;cursor:pointer;touch-action:manipulation}
+#swWheely .se-studio-directory button:hover,#swWheely .se-studio-orbit-toggle:hover{border-color:#a8c9df;background:#2a3b50}
+#swWheely .se-studio-directory button:focus-visible,#swWheely .se-studio-orbit-toggle:focus-visible,#swWheely .se-studio-search:focus-visible{outline:2px solid #90ead9;outline-offset:2px}
+#swWheely .se-studio-mode-btn{padding:0 13px}
+#swWheely .se-studio-close{width:44px;font-size:24px!important}
+#swWheely .se-studio-search-wrap{display:flex;gap:8px;align-items:center;color:#b0bed3;font-size:12px}
+#swWheely .se-studio-search-wrap>span{white-space:nowrap}
+#swWheely .se-studio-search{width:100%;height:42px;box-sizing:border-box;min-width:0;padding:9px 12px;border:1px solid #465f77;border-radius:8px;background:#0c1525;color:#fff;font:500 14px/1.15 system-ui}
+#swWheely .se-studio-directory-status{color:#95a9c0;min-height:15px;font-size:11px}
+#swWheely .se-studio-directory-cards{display:grid;gap:9px}
+#swWheely .se-studio-directory-group h3{margin:0 0 6px;color:#a6bad0;text-transform:uppercase;font:700 10px/1.2 system-ui;letter-spacing:.09em}
+#swWheely .se-studio-directory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:7px}
+#swWheely .se-studio-directory-card{min-height:65px;padding:10px;display:flex;gap:9px;align-items:center;text-align:left;min-width:0}
+#swWheely .se-studio-directory-card[aria-current=true]{border-color:#8de7d3;background:#1c423f;box-shadow:inset 3px 0 #8de7d3}
+#swWheely .se-studio-card-glyph{font-size:20px;display:grid;place-items:center;flex:0 0 31px;height:31px;border-radius:7px;background:#101a2d;color:#bbdfe5}
+#swWheely .se-studio-card-copy{display:flex;flex-direction:column;min-width:0;flex:1;gap:4px}
+#swWheely .se-studio-card-copy strong{font-size:13px;color:#f1f6ff;line-height:1.2}
+#swWheely .se-studio-card-copy small{font-size:11px;font-weight:450;line-height:1.3;color:#aebfd3;overflow-wrap:anywhere}
+#swWheely .se-studio-card-arrow{color:#afe6db;flex:0 0 12px;font-size:14px}
+#swWheely .se-studio-utilities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:8px;border-top:1px solid #32465b}
+#swWheely .se-studio-orbit-toggle{position:absolute;left:max(10px,env(safe-area-inset-left,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));z-index:8;padding:10px 13px}
+@media(max-width:460px){
+ #swWheely .se-studio-directory-grid{grid-template-columns:1fr}
+ #swWheely .se-studio-directory-title h2{font-size:24px}
+ #swWheely .se-studio-directory-card{min-height:58px;padding:6px 9px}
+ #swWheely .se-studio-directory{gap:7px}
+}
+@media(max-height:480px) and (min-width:461px){
+ #swWheely .se-studio-directory{padding:10px 14px;gap:6px}
+ #swWheely .se-studio-directory-title h2{font-size:20px}
+ #swWheely .se-studio-directory-head{padding-bottom:6px}
+ #swWheely .se-studio-directory-card{min-height:54px;padding:6px}
+ #swWheely .se-studio-directory-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* All existing crown/launcher DOM and geometry stay owned by the native runtime.
+   Harmonized visual hierarchy; keep the § badge, clear status, and touch controls. */
+html :is(#seGlobalWheelCrown,#seModelWheelCrown){border-color:#526a83!important;background:linear-gradient(115deg,#152437,#192335)!important;box-shadow:0 3px 10px #050a1466!important}
+html :is(#seGlobalWheelCrown,#seModelWheelCrown)>svg{opacity:.35!important}
+html :is(#seGlobalWheelCrown,#seModelWheelCrown)>#swWheelyLaunch{background:linear-gradient(160deg,#304758,#182b3f)!important;border-color:#92c5ce!important;box-shadow:0 3px 9px #0b1220!important;color:#daeffb!important}
+html #seGlobalWheelCrown .se566-global-brand{color:#abc1d8}
+html #seGlobalWheelCrown .se566-global-current{color:#e3edf9;font-weight:700}
+html .se187-workspace-tabs,html #modelAtelierPanel #se496ModeTabs{border-color:#445a73!important;background:#111b2a!important;box-shadow:none!important}
+html .se187-workspace-tabs :is([aria-selected=true],.active),html #modelAtelierPanel #se496ModeTabs button[aria-pressed=true]{background:#224a47!important;border-color:#80d8c7!important;color:#f1ffff!important;box-shadow:inset 0 -2px #8de7d3!important}
+html #modelAtelierPanel #se496ModeTabs button{background:#213045!important;color:#caddf0!important}
+html #modelAtelierPanel #se496ModeTabs button[aria-pressed=true]{background:#224a47!important}
+/* Keep the native per-studio action targets; give their existing dialog a scannable,
+   scrollable command grid instead of overlapping radial hit areas on short screens. */
+#seStudioToolWheel .se566-context-ring{width:min(610px,94vw)!important;max-height:calc(100dvh - 24px);aspect-ratio:auto!important;box-sizing:border-box;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto;border:1px solid #52677e;border-radius:14px;background:#142033;box-shadow:0 12px 40px #000b}
+#seStudioToolWheel .se566-context-title{position:static!important;display:block!important;text-align:left!important;color:#e8f2ff;font-weight:700;font-size:17px}
+#seStudioToolWheel .se566-context-cards{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px;pointer-events:auto}
+#seStudioToolWheel .se566-context-tool{position:static!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;min-height:64px;border:1px solid #526c83;border-radius:9px;background:#213247;box-shadow:none;padding:8px;gap:4px;font:650 12px/1.15 system-ui;text-align:center}
+#seStudioToolWheel .se566-context-tool:enabled:hover{border-color:#94e5d3;background:#28483f}
+#seStudioToolWheel .se566-context-tool:focus-visible,#seStudioToolWheel .se566-context-hub:focus-visible{outline:2px solid #90ead9;outline-offset:2px}
+#seStudioToolWheel .se566-context-hub{position:static!important;transform:none!important;width:44px!important;height:44px!important;aspect-ratio:auto!important;align-self:end;border:1px solid #6b879e;border-radius:8px;background:#25364b;font-size:26px;box-shadow:none}
+@media(max-height:480px){#seStudioToolWheel .se566-context-ring{gap:7px;padding:9px}#seStudioToolWheel .se566-context-tool{min-height:50px;padding:5px}}

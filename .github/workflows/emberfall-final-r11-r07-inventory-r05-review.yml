@@ -1,0 +1,72 @@
+name: Emberfall exact R11 R07 and inventory R05 review only
+on:
+  pull_request:
+    paths:
+      - 'scripts/patch_emberfall_equipment_role_split_b14.py'
+      - 'scripts/test_emberfall_equipment_role_split_b14.cjs'
+      - 'scripts/lanternreach_hero_panels*'
+      - 'scripts/lanternreach_hero_inventory_r*.css'
+      - 'scripts/patch_lanternreach_hero_inventory_r*.py'
+      - 'scripts/test_emberfall_hero_inventory_r05_browser.cjs'
+      - 'scripts/*lanternreach_hero_panels*.py'
+      - 'scripts/*lanternreach_hero_panels*.cjs'
+      - 'scripts/build_emberfall_equipment_panels_b14_review.py'
+      - 'scripts/emberfall_equipment_panels_b14_pins_review.json'
+      - 'scripts/test_lanternreach_roofs_refs_b14_compat.cjs'
+      - 'scripts/test_emberfall_equipment_panels_b14_menu_browser.cjs'
+      - 'scripts/verify_and_stage_emberfall_equipment_panels_b14.py'
+      - 'scripts/se637-private-combined-receipts.json'
+      - '.github/workflows/ovh-se637-equipment-panels-stage-only.yml'
+      - '.github/workflows/emberfall-final-r11-r07-inventory-r05-review.yml'
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source-only review build and runtime contracts
+        run: |
+          set -euo pipefail
+          python scripts/build_emberfall_equipment_panels_b14_review.py --output "$RUNNER_TEMP/combined-review"
+          node --check "$RUNNER_TEMP/combined-review/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_equipment_role_split_b14.cjs "$RUNNER_TEMP/combined-review/overlay"
+          node scripts/test_emberfall_preview_stream_se632.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_lanternreach_landscape_hud.cjs
+          node scripts/test_lanternreach_play_camera.cjs
+          node scripts/test_lanternreach_skybox.cjs
+          node scripts/test_lanternreach_roofs_refs_b14_compat.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_aeloria_movement_refs.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_lanternreach_b09.mjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_lanternreach_guardian.cjs "$RUNNER_TEMP/combined-review"
+          node scripts/test_animation_capacity_se621.cjs "$RUNNER_TEMP/combined-review"
+      - name: Install isolated DOM test browser
+        run: npm install --prefix "$RUNNER_TEMP/dom-qa" playwright@1.62.1 && "$RUNNER_TEMP/dom-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser panel contract (synthetic only)
+        run: NODE_PATH="$RUNNER_TEMP/dom-qa/node_modules" node scripts/test_emberfall_hero_inventory_r05_browser.cjs "$RUNNER_TEMP/combined-review"
+      - name: Actual public browser regression (review only)
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/dom-qa/node_modules"
+          node scripts/test_emberfall_menu_visual_browser_se632.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-visual-qa"
+          node scripts/test_emberfall_equipment_panels_b14_menu_browser.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-menu-qa"
+          node scripts/test_animation_capacity_browser_se621.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-browser-qa" .deploy/engine-uv/payload/overlay
+          node scripts/test_wyvel_chat_se624_browser.cjs "$RUNNER_TEMP/combined-review" "$RUNNER_TEMP/se637-chat-qa"
+      - name: Preserve QA-only overlay, never a deployable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: equipment-panels-b14-review-only
+          path: |
+            ${{ runner.temp }}/combined-review
+            ${{ runner.temp }}/se637-visual-qa
+            ${{ runner.temp }}/se637-menu-qa
+            ${{ runner.temp }}/se637-browser-qa
+            ${{ runner.temp }}/se637-chat-qa
+          retention-days: 7

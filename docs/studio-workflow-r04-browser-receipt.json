@@ -1,0 +1,312 @@
+{
+  "result": "PASS",
+  "full": {
+    "viewport": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "canvas": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-viewport"
+    },
+    "pose": null,
+    "rig": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "bottom": 0,
+      "right": 0,
+      "visible": false,
+      "display": "none",
+      "parent": "atelier-scene"
+    },
+    "controls": {
+      "x": 10,
+      "y": 687.3125,
+      "width": 370,
+      "height": 102,
+      "bottom": 789.3125,
+      "right": 380,
+      "visible": true,
+      "display": "flex",
+      "parent": "atelier-scene"
+    },
+    "scene": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-body"
+    },
+    "aspect": 0.5500705218617772
+  },
+  "pose": {
+    "viewport": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 307.21875,
+      "bottom": 399.21875,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "canvas": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 307.21875,
+      "bottom": 399.21875,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-viewport"
+    },
+    "pose": {
+      "x": 8,
+      "y": 409.234375,
+      "width": 374,
+      "height": 270.078125,
+      "bottom": 679.3125,
+      "right": 382,
+      "visible": true,
+      "display": "flex",
+      "parent": "atelier-scene"
+    },
+    "rig": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "bottom": 0,
+      "right": 0,
+      "visible": false,
+      "display": "none",
+      "parent": "atelier-scene"
+    },
+    "controls": {
+      "x": 10,
+      "y": 687.3125,
+      "width": 370,
+      "height": 102,
+      "bottom": 789.3125,
+      "right": 380,
+      "visible": true,
+      "display": "flex",
+      "parent": "atelier-scene"
+    },
+    "scene": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-body"
+    },
+    "aspect": 1.270358306188925
+  },
+  "restored": {
+    "viewport": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "canvas": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-viewport"
+    },
+    "pose": null,
+    "rig": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "bottom": 0,
+      "right": 0,
+      "visible": false,
+      "display": "none",
+      "parent": "atelier-scene"
+    },
+    "controls": {
+      "x": 10,
+      "y": 687.3125,
+      "width": 370,
+      "height": 102,
+      "bottom": 789.3125,
+      "right": 380,
+      "visible": true,
+      "display": "flex",
+      "parent": "atelier-scene"
+    },
+    "scene": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-body"
+    },
+    "aspect": 0.5500705218617772
+  },
+  "rig": {
+    "viewport": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 307.21875,
+      "bottom": 399.21875,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "canvas": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 307.21875,
+      "bottom": 399.21875,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-viewport"
+    },
+    "pose": null,
+    "rig": {
+      "x": 8,
+      "y": 409.234375,
+      "width": 374,
+      "height": 270.078125,
+      "bottom": 679.3125,
+      "right": 382,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "controls": {
+      "x": 10,
+      "y": 687.3125,
+      "width": 370,
+      "height": 102,
+      "bottom": 789.3125,
+      "right": 380,
+      "visible": true,
+      "display": "flex",
+      "parent": "atelier-scene"
+    },
+    "scene": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-body"
+    },
+    "aspect": 1.270358306188925
+  },
+  "anim": {
+    "viewport": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 307.21875,
+      "bottom": 399.21875,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "canvas": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 307.21875,
+      "bottom": 399.21875,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-viewport"
+    },
+    "pose": null,
+    "rig": {
+      "x": 8,
+      "y": 409.234375,
+      "width": 374,
+      "height": 270.078125,
+      "bottom": 679.3125,
+      "right": 382,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-scene"
+    },
+    "controls": {
+      "x": 10,
+      "y": 687.3125,
+      "width": 370,
+      "height": 102,
+      "bottom": 789.3125,
+      "right": 380,
+      "visible": true,
+      "display": "flex",
+      "parent": "atelier-scene"
+    },
+    "scene": {
+      "x": 0,
+      "y": 92,
+      "width": 390,
+      "height": 709.3125,
+      "bottom": 801.3125,
+      "right": 390,
+      "visible": true,
+      "display": "block",
+      "parent": "atelier-body"
+    },
+    "aspect": 1.270358306188925
+  },
+  "html": "ce218aa5352f502ce978dd90f0851107cbf79154784eebd356ee797b47127763",
+  "runtime": "c2efaf81111a0b86236b450a9cc0f62da7bdf0d2e008921a2cda91b8a11d9144",
+  "isolated": true,
+  "pageErrors": []
+}

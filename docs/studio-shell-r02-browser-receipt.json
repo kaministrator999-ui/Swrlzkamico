@@ -1,0 +1,440 @@
+{
+  "result": "PASS",
+  "worldLayout": {
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 844,
+      "height": 142
+    },
+    "workspace": {
+      "x": 0,
+      "y": 142,
+      "width": 844,
+      "height": 216
+    },
+    "viewport": {
+      "x": 235,
+      "y": 142,
+      "width": 309,
+      "height": 216
+    },
+    "topbar": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "compact": "true",
+    "quick": [
+      {
+        "id": "projectBtn",
+        "top": 94,
+        "height": 44
+      },
+      {
+        "id": "ef628LaunchMenu",
+        "top": 94,
+        "height": 44
+      },
+      {
+        "id": "playBtn",
+        "top": 94,
+        "height": 44
+      },
+      {
+        "id": "stopBtn",
+        "top": 94,
+        "height": 44
+      },
+      {
+        "id": "st141NextLevel",
+        "top": 94,
+        "height": 44
+      },
+      {
+        "id": "se181EnterVR",
+        "top": 94,
+        "height": 44
+      },
+      {
+        "id": "se320GameMore",
+        "top": 94,
+        "height": 44
+      }
+    ],
+    "literal": []
+  },
+  "nativeActions": [
+    "Content Drawer",
+    "Create emitter",
+    "Create material",
+    "Pose to Rigging"
+  ],
+  "rigAvailability": true,
+  "html": "94dbe9c7226c01cfaf2f38dda44d4270eace5a72bb3211c19baf0ae58cc57854",
+  "runtime": "6a34ff19d64924f17804f5a056b5ea889afc534d5d678ae0c7334d1760bf22a9",
+  "fixture": "all requests locally fulfilled or denied; no live server, no production/auth state",
+  "states": [
+    {
+      "id": "game",
+      "state": {
+        "mounted": true,
+        "workspace": "game",
+        "studio": "game",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "nativeToolBindings": [
+        {
+          "label": "Add objects",
+          "disabled": false,
+          "target": "#drawerBtn"
+        },
+        {
+          "label": "Move",
+          "disabled": false,
+          "target": "#moveBtn"
+        },
+        {
+          "label": "Rotate",
+          "disabled": false,
+          "target": "#rotateBtn"
+        },
+        {
+          "label": "Scale",
+          "disabled": false,
+          "target": "#scaleBtn"
+        },
+        {
+          "label": "Undo",
+          "disabled": true,
+          "target": "#undoBtn"
+        },
+        {
+          "label": "Redo",
+          "disabled": true,
+          "target": "#redoBtn"
+        },
+        {
+          "label": "Simulate",
+          "disabled": false,
+          "target": "#simulateBtn"
+        },
+        {
+          "label": "Play",
+          "disabled": false,
+          "target": "#playBtn"
+        }
+      ]
+    },
+    {
+      "id": "particles",
+      "state": {
+        "mounted": true,
+        "workspace": "particles",
+        "studio": "particles",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "nativeToolBindings": [
+        {
+          "label": "Create emitter",
+          "disabled": false,
+          "target": "#se223Create"
+        },
+        {
+          "label": "Duplicate emitter",
+          "disabled": true,
+          "target": "#se223Duplicate"
+        },
+        {
+          "label": "Preview all",
+          "disabled": false,
+          "target": "#se223Preview"
+        },
+        {
+          "label": "Burst now",
+          "disabled": true,
+          "target": "#se223Burst"
+        },
+        {
+          "label": "Import VFX JSON",
+          "disabled": false,
+          "target": "#se223Import"
+        },
+        {
+          "label": "Export VFX JSON",
+          "disabled": false,
+          "target": "#se223Export"
+        }
+      ]
+    },
+    {
+      "id": "materials",
+      "state": {
+        "mounted": true,
+        "workspace": "materials",
+        "studio": "materials",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "nativeToolBindings": [
+        {
+          "label": "Create material",
+          "disabled": false,
+          "target": "#se225MCreate"
+        },
+        {
+          "label": "Duplicate material",
+          "disabled": true,
+          "target": "#se225MDuplicate"
+        },
+        {
+          "label": "Apply material",
+          "disabled": true,
+          "target": "#se225MAssign"
+        },
+        {
+          "label": "Restore original",
+          "disabled": true,
+          "target": "#se225MUnassign"
+        },
+        {
+          "label": "Import library",
+          "disabled": false,
+          "target": "#se225MImportLibrary"
+        },
+        {
+          "label": "Export library",
+          "disabled": false,
+          "target": "#se225MExportLibrary"
+        }
+      ]
+    },
+    {
+      "id": "modeler",
+      "state": {
+        "mounted": true,
+        "workspace": "modeler",
+        "studio": "modeler",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "modelTools": true
+    },
+    {
+      "id": "rig",
+      "state": {
+        "mounted": true,
+        "workspace": "modeler",
+        "studio": "rig",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "nativeToolBindings": [
+        {
+          "label": "Lab controls",
+          "disabled": false,
+          "target": "#seLabControls"
+        },
+        {
+          "label": "Create rig",
+          "disabled": false,
+          "target": "#se496CreateRig"
+        },
+        {
+          "label": "Add child bone",
+          "disabled": true,
+          "target": "#se496AddBone"
+        },
+        {
+          "label": "Show skeleton",
+          "disabled": true,
+          "target": "#modelAtelierRigShowBones"
+        },
+        {
+          "label": "Pose Lab",
+          "disabled": true,
+          "target": "#sePoseLabOpen"
+        },
+        {
+          "label": "Open pose",
+          "disabled": true,
+          "target": "#modelAtelierRigOpen"
+        },
+        {
+          "label": "Fist pose",
+          "disabled": true,
+          "target": "#modelAtelierRigFist"
+        },
+        {
+          "label": "Undo pose",
+          "disabled": true,
+          "target": "#modelAtelierRigUndo"
+        }
+      ]
+    },
+    {
+      "id": "pose",
+      "state": {
+        "mounted": true,
+        "workspace": "modeler",
+        "studio": "pose",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "nativeToolBindings": [
+        {
+          "label": "Open Rigging",
+          "disabled": false,
+          "target": "#se496GoRig"
+        },
+        {
+          "label": "Pose controls",
+          "disabled": true,
+          "target": "#sePoseLabOpen"
+        },
+        {
+          "label": "Save pose",
+          "disabled": true,
+          "target": "#sePoseLab [data-pl=save]"
+        },
+        {
+          "label": "Neutral",
+          "disabled": true,
+          "target": "#sePoseLab [data-pl=neutral]"
+        },
+        {
+          "label": "Mirror",
+          "disabled": true,
+          "target": "#sePoseLab [data-pl=mirror]"
+        },
+        {
+          "label": "Undo",
+          "disabled": true,
+          "target": "#sePoseLab [data-pl=undo]"
+        }
+      ]
+    },
+    {
+      "id": "animate",
+      "state": {
+        "mounted": true,
+        "workspace": "modeler",
+        "studio": "animate",
+        "navigation": [
+          "game",
+          "modeler",
+          "rig",
+          "pose",
+          "animate",
+          "particles",
+          "materials"
+        ],
+        "contextOpen": false
+      },
+      "nativeToolBindings": [
+        {
+          "label": "Open Rigging",
+          "disabled": false,
+          "target": "#se496GoRig"
+        },
+        {
+          "label": "Lab controls",
+          "disabled": false,
+          "target": "#seLabControls"
+        },
+        {
+          "label": "Delete key",
+          "disabled": true,
+          "target": "#modelAtelierRigDeleteKey"
+        },
+        {
+          "label": "Save key",
+          "disabled": true,
+          "target": "#modelAtelierRigKey"
+        },
+        {
+          "label": "Play clip",
+          "disabled": true,
+          "target": "#modelAtelierRigPlay"
+        },
+        {
+          "label": "Stop clip",
+          "disabled": true,
+          "target": "#modelAtelierRigStop"
+        },
+        {
+          "label": "Pose Lab",
+          "disabled": true,
+          "target": "#sePoseLabOpen"
+        },
+        {
+          "label": "Loop",
+          "disabled": true,
+          "target": "#modelAtelierRigLoop"
+        },
+        {
+          "label": "Undo pose",
+          "disabled": true,
+          "target": "#modelAtelierRigUndo"
+        }
+      ]
+    }
+  ],
+  "portrait": true,
+  "landscape": true,
+  "desktop": true,
+  "originalOrbitSearch": true,
+  "directorySearch": true,
+  "pageErrors": []
+}
