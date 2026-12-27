@@ -17,13 +17,16 @@ const stages=[];
 function stage(name){stages.push(name);console.log('[startup R01]',name);fs.writeFileSync(path.join(evidence,'stages.json'),JSON.stringify(stages,null,2));}
 const errors = [];
 const hashes = {};
+const intercepted={canonicalStatic:0,loopbackStatic:0,blocked:0,websocketBlocked:0,paths:{}};
+const staticAllowlist=new Set(['index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs']);
+function allowedPath(pathname){const normalized=pathname==='/'?'index.html':pathname.slice(1);return staticAllowlist.has(normalized)?normalized:null;}
 const mime = {'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.json':'application/json','.wasm':'application/wasm'};
 fs.mkdirSync(evidence,{recursive:true});
 for(const file of fs.readdirSync(overlay).filter(f=>f.endsWith('.html')||f.endsWith('.js'))) hashes[file]=crypto.createHash('sha256').update(fs.readFileSync(path.join(overlay,file))).digest('hex');
 assert.equal(hashes['index.html'],hashes['modeler.html']);
 const server=http.createServer((req,res)=>{
   let filename;
-  try {filename=path.resolve(overlay,'.'+decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname));}catch{res.writeHead(400);return res.end();}
+  try {const approved=allowedPath(new URL(req.url,'http://127.0.0.1').pathname);if(!approved){res.writeHead(404);return res.end();}filename=path.resolve(overlay,approved);}catch{res.writeHead(400);return res.end();}
   if(filename===overlay)filename=path.join(overlay,'index.html');
   if(!filename.startsWith(overlay+path.sep)||!fs.existsSync(filename)||!fs.statSync(filename).isFile()){res.writeHead(404);return res.end();}
   const real=fs.realpathSync(filename);if(!real.startsWith(fs.realpathSync(overlay)+path.sep)){res.writeHead(403);return res.end();}
@@ -47,18 +50,18 @@ async function run(){
       const pageOrigin=nativeHost?'https://swrlz-engine.duckdns.org':origin;
       await context.route('**/*',async r=>{
         const req=r.request(),url=new URL(req.url());
-        if(url.origin!==pageOrigin||req.method()!=='GET')return r.fulfill({status:404,body:''});
-        if(!nativeHost)return r.continue();
-        let filename;
-        try{filename=path.resolve(overlay,'.'+decodeURIComponent(url.pathname));}catch{return r.fulfill({status:400,body:''});}
-        if(filename===overlay)filename=path.join(overlay,'index.html');
+        const approved=allowedPath(url.pathname);
+        if(url.origin!==pageOrigin||req.method()!=='GET'||!approved){intercepted.blocked++;return r.fulfill({status:404,body:''});}
+        if(!nativeHost){intercepted.loopbackStatic++;return r.continue();}
+        const filename=path.resolve(overlay,approved);
         if(!filename.startsWith(overlay+path.sep)||!fs.existsSync(filename)||!fs.statSync(filename).isFile())return r.fulfill({status:404,body:''});
         const real=fs.realpathSync(filename);
         if(!real.startsWith(fs.realpathSync(overlay)+path.sep))return r.fulfill({status:403,body:''});
+        intercepted.canonicalStatic++;intercepted.paths[approved]=(intercepted.paths[approved]||0)+1;
         return r.fulfill({status:200,path:real,contentType:mime[path.extname(filename)]||'application/octet-stream'});
       });
       if(typeof context.routeWebSocket!=='function')throw Error('Playwright routeWebSocket is required to isolate all network access');
-      await context.routeWebSocket('**/*',ws=>ws.close());
+      await context.routeWebSocket('**/*',ws=>{intercepted.websocketBlocked++;ws.close();});
       const p=await context.newPage();activePage=p;p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
       p.setDefaultTimeout(timeout);
       await p.goto(pageOrigin+'/index.html',{waitUntil:'domcontentloaded',timeout});
@@ -129,4 +132,4 @@ async function run(){
     assert.deepEqual(errors,[],'uncaught page errors');
   } catch(error){if(activePage&&!activePage.isClosed()){try{await snapshot(activePage,'failure');const diagnostic=await activePage.evaluate(()=>({startup:window.SWYRL_ENGINE_STARTUP_476?.inspect?.(),hub:document.getElementById('projectHub')?.classList.contains('show'),selected:document.getElementById('se170-tab-mine')?.getAttribute('aria-selected'),storage:document.getElementById('se170-pane-mine')?.dataset.seDriveTab,refreshDisabled:document.getElementById('se529Refresh')?.disabled,localListCount:document.getElementById('se175LocalProjectList')?.options.length,cards:document.getElementById('se184LocalCards')?.children.length,localStatus:document.getElementById('se175LocalStatus')?.textContent}));fs.writeFileSync(path.join(evidence,'diagnostic.json'),JSON.stringify(diagnostic,null,2));}catch{}}throw error;} finally {await browser.close();}
 }
-run().then(()=>{const receipt={passed:true,hashes,results,errors};fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));}).catch(e=>{const receipt={passed:false,hashes,results,errors,failure:e.stack};fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify(receipt,null,2));console.error(e);process.exitCode=1;}).finally(()=>server.close());
+run().then(()=>{const receipt={passed:true,hashes,results,errors,intercepted,stages};fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));}).catch(e=>{const receipt={passed:false,hashes,results,errors,intercepted,stages,failure:e.stack};fs.writeFileSync(path.join(evidence,'receipt.json'),JSON.stringify(receipt,null,2));console.error(e);process.exitCode=1;}).finally(()=>server.close());
