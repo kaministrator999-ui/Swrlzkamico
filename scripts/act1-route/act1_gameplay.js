@@ -208,7 +208,7 @@ function efAct1Kill(s,e,source=null){
 }
 function efAct1DamageEnemy(s,e,damage,source=null){
  if(!e?.alive||s.lanternreach.zone.safe)return false;
- e.hp=Math.max(0,e.hp-damage);ef194Vfx(e.actor.position,0xffb973,.18,.22);
+ if(e.act1Mark&&e.act1Mark.until>s.time&&source?.castId!==e.act1Mark.castId){damage+=e.act1Mark.bonus;efAct1CombatImpact(s,e.actor.position,e.act1Mark.color,1.25);e.act1Mark=null;}e.hp=Math.max(0,e.hp-damage);ef194Vfx(e.actor.position,0xffb973,.18,.22);
  if(e.hp===0)return efAct1Kill(s,e,source);if(source)efAct1ProgressionApply(s,source);
  e.aggro=true;e.hitUntil=s.time+.24;e.windup=null;e.attackAt=Math.max(e.attackAt,s.time+.28);efAct1MobClip(e,e.def.clipNames.hit,0);return true;
 }
@@ -235,7 +235,7 @@ function efAct1EnemyTick(s,e,dt){
  if(e.hitUntil>s.time){efAct1MobClip(e,def.clipNames.hit,dt);return;}
  if(e.windup){
   efAct1MobClip(e,def.clipNames.attack,dt);
-  if(!e.windup.hit&&s.time>=e.windup.hitAt){e.windup.hit=true;if(dist<=def.attackRange+.25&&efAct1Sight(s,p,h)){s.hp=Math.max(0,s.hp-def.damage);ef194Vfx(h,0xc94e62,.16,.24);s.lastDamage=s.time;if(s.hp<=0){s.dead=true;s.quest='Fallen · Restart to return to the route';efAct1Save(s);}}}
+  if(!e.windup.hit&&s.time>=e.windup.hitAt){e.windup.hit=true;if(dist<=def.attackRange+.25&&efAct1Sight(s,p,h)){s.hp=Math.max(0,s.hp-efAct1IncomingDamage(s,e,def.damage));ef194Vfx(h,0xc94e62,.16,.24);s.lastDamage=s.time;if(s.hp<=0){s.dead=true;s.quest='Fallen · Restart to return to the route';efAct1Save(s);}}}
   if(s.time>=e.windup.endAt)e.windup=null;return;
  }
  if(e.aggro&&dist<=def.attackRange&&s.time>=e.attackAt&&efAct1Sight(s,p,h)){
@@ -244,7 +244,7 @@ function efAct1EnemyTick(s,e,dt){
  }
  const goal=e.aggro?h:e.spawn,dx=goal.x-p.x,dz=goal.z-p.z,d=Math.hypot(dx,dz);
  if(d>(e.aggro?def.attackRange*.8:.15)){
-  const amount=Math.min(d,def.speed*dt),next=s.lanternreach.collision.move(p,dx/d*amount,dz/d*amount);
+  const amount=Math.min(d,def.speed*dt*(e.act1SlowUntil>s.time?.55:1)),next=s.lanternreach.collision.move(p,dx/d*amount,dz/d*amount);
   if(s.lanternreach.zoneId==='ashwatch-rise'&&next.z<18.8){e.aggro=false;e.windup=null;return;}
   if(Math.hypot(next.x-e.spawn.x,next.z-e.spawn.z)<=def.leashRadius+.3&&Math.hypot(next.x-h.x,next.z-h.z)>(def.radius+.32)||!e.aggro){
    const moved=Math.hypot(next.x-p.x,next.z-p.z);if(moved>.0001){e.actor.rotation.y=Math.atan2(next.x-p.x,next.z-p.z);p.copy(next);efAct1MobClip(e,def.clipNames.walk,dt);return;}
@@ -291,8 +291,8 @@ function efAct1Hud(s){
  if(!panel){
   panel=document.createElement('section');panel.id='efAct1Panel';panel.setAttribute('aria-label','Act I route and basic combat');
   panel.style.cssText='position:absolute;right:14px;bottom:16px;max-width:min(390px,62vw);z-index:16;pointer-events:auto;color:#f3e4c8;background:#10181eea;border:1px solid #ad9568;border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 18px #0009;font:14px system-ui';
-  panel.innerHTML='<strong id="efAct1Area"></strong><small id="efAct1Progress"></small><div style="display:flex;gap:6px"><button id="efAct1Attack" type="button">Basic attack · Space</button><button id="efAct1Interact" type="button">Interact · E</button><button id="efAct1Potion" type="button">Potion</button><button id="efAct1Retry" type="button" hidden>Retry</button></div><div id="efAct1Learning"></div><button id="efAct1Skill" hidden>Class skill · Q</button><small id="efAct1Mastery"></small><div id="efAct1RankChoices"></div><div id="efAct1Talk" hidden></div>';
-  hud.append(panel);panel.querySelector('#efAct1Skill').onclick=()=>efAct1CastSkill(s);
+  panel.innerHTML='<strong id="efAct1Area"></strong><small id="efAct1Progress"></small><div style="display:flex;gap:6px"><button id="efAct1Attack" type="button">Basic attack · Space</button><button id="efAct1Interact" type="button">Interact · E</button><button id="efAct1Potion" type="button">Potion</button><button id="efAct1Retry" type="button" hidden>Retry</button></div><div id="efAct1Learning"></div><select aria-label="Select class skill" id="efAct1SkillSelect" hidden></select><button id="efAct1Skill" hidden>Class skill · Q</button><small id="efAct1Mastery"></small><div id="efAct1RankChoices"></div><div id="efAct1Talk" hidden></div>';
+  hud.append(panel);panel.querySelector('#efAct1Skill').onclick=()=>efAct1CastSkill(s);panel.querySelector('#efAct1SkillSelect').onchange=event=>{efAct1SelectSkill(s,event.target.value);event.target.blur();};
   panel.querySelector('#efAct1Attack').onclick=()=>efAct1Basic(s);
   panel.querySelector('#efAct1Interact').onclick=()=>efAct1Interact(s);
   panel.querySelector('#efAct1Potion').onclick=()=>{if(ef194Potion())efAct1Save(s);};panel.querySelector('#efAct1Retry').onclick=()=>{stopSession();beginPlay();};
@@ -304,10 +304,12 @@ function efAct1Hud(s){
  const pot=panel.querySelector('#efAct1Potion'),retry=panel.querySelector('#efAct1Retry');pot.textContent='Potion ×'+s.potions;pot.disabled=!!(s.dead||a.loading||a.talk||s.hp>=s.maxHp||!s.potions);retry.hidden=!s.dead;attack.hidden=s.lanternreach.zone.safe;attack.disabled=!!(a.loading||a.talk||s.dead||s.cooldowns.slash>0);
  const k=efAct1SkillData(s),guide=efAct1LearningView(s,'desktop'),btn=panel.querySelector('#efAct1Skill'),rank=panel.querySelector('#efAct1RankChoices');
  panel.querySelector('#efAct1Learning').textContent=guide?.objective||'';
- btn.hidden=!k.unlocked||s.lanternreach.zone.safe;btn.disabled=!!(a.loading||a.talk||s.dead||s.cooldowns.bolt>0||s.mana<k.cost||a.classCast||a.attack);
- btn.textContent=k.label+' · Q · '+k.cost+' mana'+(s.cooldowns.bolt>0?' · '+s.cooldowns.bolt.toFixed(1)+'s':'');
+ btn.hidden=!k.unlocked||s.lanternreach.zone.safe;btn.disabled=!!(a.loading||a.talk||s.dead||efAct1Cooldown(s,k.id)>0||s.mana<k.cost||a.classCast||a.attack);
+ btn.textContent=k.label+' · Q · '+k.cost+' mana'+(efAct1Cooldown(s,k.id)>0?' · '+efAct1Cooldown(s,k.id).toFixed(1)+'s':'');
+ const sel=panel.querySelector('#efAct1SkillSelect'),catalog=s.act1.progression.catalog().filter(x=>x.unlocked),key=JSON.stringify(catalog.map(x=>[x.id,x.rank]));sel.hidden=!catalog.length;
+ if(sel.dataset.key!==key){sel.replaceChildren(...catalog.map((x,i)=>{const o=document.createElement('option');o.value=x.id;o.textContent=(i+1)+' · '+x.label+' (Rank '+x.rank+')';return o;}));sel.dataset.key=key;}if(sel.value!==k.id)sel.value=k.id;
  panel.querySelector('#efAct1Mastery').textContent=k.unlocked?'Rank '+k.rank+' · Mastery '+k.masteryXP+(k.nextThreshold!=null?'/'+k.nextThreshold:'')+' · '+k.pointsAvailable+' skill points'+(k.extraEnabled?' · '+k.extra.replaceAll('-',' ')+' unlocked':''):'';
- const rankKey=JSON.stringify([k.rank,k.canUpgrade,k.awaitingTier,k.pointsAvailable]);if(rank.dataset.key!==rankKey){rank.dataset.key=rankKey;rank.replaceChildren();if(k.canUpgrade){const b=document.createElement('button');b.textContent='Advance to rank '+k.nextRank;b.onclick=()=>efAct1TryUpgrade(s);rank.append(b);}if(k.awaitingTier){for(const c of k.choices.find(t=>t.id===k.awaitingTier)?.choices||[]){const b=document.createElement('button');b.textContent=c.label||c.name||c.id;b.title=c.description||'';b.onclick=()=>efAct1TryAdvance(s,k.awaitingTier,c.id);rank.append(b);}}}
+ const rankKey=JSON.stringify([k.id,k.rank,k.canUpgrade,k.awaitingTier,k.pointsAvailable]);if(rank.dataset.key!==rankKey){rank.dataset.key=rankKey;rank.replaceChildren();if(k.canUpgrade){const b=document.createElement('button');b.textContent='Advance to rank '+k.nextRank;b.onclick=()=>efAct1TryUpgrade(s);rank.append(b);}if(k.awaitingTier){for(const c of k.choices.find(t=>t.id===k.awaitingTier)?.choices||[]){const b=document.createElement('button');b.textContent=c.label||c.name||c.id;b.title=c.description||'';b.onclick=()=>efAct1TryAdvance(s,k.awaitingTier,c.id);rank.append(b);}}}
  const near=a.loading?null:efAct1Nearby(s);interact.disabled=!!a.loading||s.dead||!near&&!a.talk;
  interact.textContent=a.talk?'Close dialogue':near?.kind==='travel'?'Enter '+efAct1Zone(near.id).name+' · E':(near?.kind==='quest'||near?.kind==='learning')?(near.target.name?'Talk to '+near.target.name:'Inspect '+(near.target.label||'supplies'))+' · E':'Approach a gate or local';
  if(a.talk){
@@ -323,13 +325,13 @@ function efAct1InitSession(s){
  if(state.position){try{const p=efAct1FloorPoint(s.lanternreach.collision,state.position);if(Math.abs(p.y-state.position[1])<.75)s.hero.position.copy(p);}catch(_){}}
  Object.assign(s,state.stats);if(s.hp<=0)s.hp=s.maxHp;
  s.act1={state,questSystem:makeHearthcrossQuestSystem(EF_ACT1_QUESTS,state.quests),loading:false,talk:null,attack:null,attackIndex:0,lastSave:0};
- s.act1.progression=makeAct1Progression(EF_ACT1_LEARNING,state.progression,{hero:efAct1LearningHero(),zone:state.zone,defeated:state.defeated,level:s.level});s.act1.skillFx=[];s.act1.classCast=null;s.act1.manaTick=0;s.act1.movedAccum=0;
+ s.act1.progression=makeAct1Progression(EF_ACT1_LEARNING,state.progression,{hero:efAct1LearningHero(),zone:state.zone,defeated:state.defeated,level:s.level});s.act1.skillFx=[];s.act1.classCast=null;s.act1.manaTick=0;s.act1.movedAccum=0;s.act1.skillCooldowns={};try{const key=efAct1SelectedKey();if(key)s.act1.selectedSkill=localStorage.getItem(key);}catch(_){}
  s.pet.visible=false;s.quest=s.lanternreach.zone.safe?'Safe refuge · talk with locals':'Explore '+s.lanternreach.zone.name;
  efAct1SyncMobs(s);efAct1ApplyAtmosphere(s);efAct1LearningRefresh(s);efAct1Save(s);efAct1Hud(s);
 }
 function efAct1Update(s,dt){
  if(paused||ef638InventoryActive()||!s.act1)return;
- const a=s.act1;dt=Math.max(0,Math.min(.05,Number(dt)||0));s.time+=dt;for(const k of Object.keys(s.cooldowns))s.cooldowns[k]=Math.max(0,s.cooldowns[k]-dt);
+ const a=s.act1;dt=Math.max(0,Math.min(.05,Number(dt)||0));s.time+=dt;for(const k of Object.keys(s.cooldowns))s.cooldowns[k]=Math.max(0,s.cooldowns[k]-dt);for(const id of Object.keys(a.skillCooldowns))a.skillCooldowns[id]=Math.max(0,a.skillCooldowns[id]-dt);
  if(!a.loading&&s.lanternreach.map&&!s.dead&&!a.talk&&!ef639VRModal(s)){
   const pos=s.hero.position;
   a.manaTick+=dt;if(a.manaTick>=.45){a.manaTick-=.45;s.mana=Math.min(s.maxMana,s.mana+1);}
@@ -341,7 +343,7 @@ function efAct1Update(s,dt){
   const m=Math.hypot(dx,dz),att=a.attack;
   if(att&&s.time>=att.hitAt&&!att.hit){att.hit=true;if(att.target.alive&&Math.hypot(pos.x-att.target.actor.position.x,pos.z-att.target.actor.position.z)<=att.range&&efAct1Sight(s,pos,att.target.actor.position)){if(att.staff)ef194Vfx(att.target.actor.position,0x80b9d8,.32,.3);efAct1DamageEnemy(s,att.target,att.damage,{type:"basic-hit",mobId:att.target.id});}}
   if(att&&s.time>=att.endAt)a.attack=null;
-  const stopForAttack=!!a.attack||!!a.classCast;
+  const stopForAttack=!!a.attack||!!a.classCast||!!a.dash;
   const speed=s.lanternreach.update(m>.001&&!stopForAttack?dx/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,m>.001&&!stopForAttack?dz/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,dt,a.classCast?.skill.clip||a.attack?.clip);
   efAct1AdvanceClassCast(s,dt);
   if(s.lanternreach.zoneId==='sable-hollow'&&!a.progression.snapshot().moved){a.movedAccum+=speed*dt;if(a.movedAccum>=1){efAct1ProgressionApply(s,{type:'move',distance:a.movedAccum});a.movedAccum=0;}}
@@ -349,7 +351,7 @@ function efAct1Update(s,dt){
   if(s.lanternreach.zoneId==='ashwatch-rise'&&pos.z<=17.7)void efAct1Travel(s,'hearthcross',false,true);
   else if(s.lanternreach.zoneId==='hearthcross'&&pos.z>=18.3)void efAct1Travel(s,'ashwatch-rise',true,true);
   if(!a.loading&&(s.hero.position.z>17.7||s.lanternreach.zoneId!=='ashwatch-rise'))for(const e of s.monsters)efAct1EnemyTick(s,e,dt);
- }else{if(a.classCast||a.skillFx.length)efAct1SkillClear(s);if(!a.loading&&s.lanternreach.map&&!s.dead)s.lanternreach.update(0,0,dt);}
+ }else{if(a.classCast||a.skillFx.length||a.dash||a.ward)efAct1SkillClear(s);if(!a.loading&&s.lanternreach.map&&!s.dead)s.lanternreach.update(0,0,dt);}
  for(let i=s.vfx.length-1;i>=0;i--){const p=s.vfx[i];p.ttl-=dt;p.mesh.scale.setScalar(Math.max(.03,p.ttl/p.full));if(p.ttl<=0){ef194Dispose(p.mesh);s.vfx.splice(i,1);}}
  s.pet.visible=false;ef194MoveCamera();
  if(s.time-a.lastSave>4&&!a.loading&&!s.dead){a.lastSave=s.time;efAct1Save(s);}

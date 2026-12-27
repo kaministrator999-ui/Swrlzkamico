@@ -17,21 +17,23 @@ function act1LearningOrdered(values,allowed,label){
 function act1LearningSkillRecord(){return {unlocked:false,rank:0,masteryXP:0,lastCastSerial:0,casts:[],tierChoices:{}};}
 function validateProgressionSnapshot(m,raw){
  if(raw==null)return null;
- if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==ACT1_LEARNING_SCHEMA||raw.revision!==ACT1_LEARNING_REVISION||raw.registrySHA256!==m.registrySHA256)act1LearningFail('unsupported checkpoint');
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||raw.schema!==ACT1_LEARNING_SCHEMA||!(raw.revision===m.revision||m.revision==='R02'&&raw.revision==='R01')||raw.registrySHA256!==m.registrySHA256)act1LearningFail('unsupported checkpoint');
  if(!Object.hasOwn(m.skills,raw.hero)||!act1LearningZones(m).includes(raw.zone)||!act1LearningInt(raw.earnedLevel,1,m.masteryPolicy.maxCharacterLevel))act1LearningFail('invalid hero, zone or earned level');
  const zones=act1LearningZones(m),visited=act1LearningOrdered(raw.visited,zones,'visited zones');if(!visited.includes(raw.zone)||!visited.includes(zones[0])||visited.some((v,i)=>v!==zones[i]))act1LearningFail('missing contiguous reached route');
  if(typeof raw.moved!=='boolean')act1LearningFail('invalid movement flag');
  const mob=raw.firstDefeat,hit=raw.firstBasicHit;
  if(mob!==null&&(!Object.hasOwn(m.mobs,mob)||!visited.includes(m.mobs[mob].zone)))act1LearningFail('invalid first defeat');
  if(hit!==null&&(!Object.hasOwn(m.mobs,hit)||!visited.includes(m.mobs[hit].zone)))act1LearningFail('invalid first basic hit');
- const catalog=act1LearningSkills(m,raw.hero),ids=catalog.map(v=>v.id),abilities={},r=raw.abilities;
+ const catalog=act1LearningSkills(m,raw.hero),ids=catalog.map(v=>v.id),abilities={};let r=raw.abilities;
+ // Only the exact one-skill R01 checkpoint can migrate to the six-skill R02 catalog.
+ if(m.revision==='R02'&&raw.revision==='R01'){if(!r||Object.keys(r).length!==1||!Object.hasOwn(r,ids[0]))act1LearningFail('invalid legacy skill checkpoint');r={...r};for(const id of ids.slice(1))r[id]={...act1LearningSkillRecord(),unlocked:mob!==null,rank:mob!==null?1:0};}
  if(!r||typeof r!=='object'||Array.isArray(r)||Object.keys(r).length!==ids.length||Object.keys(r).some(id=>!ids.includes(id)))act1LearningFail('invalid class abilities');
  let spent=0;
  for(const def of catalog){
   const a=r[def.id];if(!a||typeof a!=='object'||typeof a.unlocked!=='boolean'||!act1LearningInt(a.rank,0,def.maxRank)||!act1LearningInt(a.masteryXP,0,1000000)||!act1LearningInt(a.lastCastSerial,0,1000000)||a.masteryXP>a.lastCastSerial)act1LearningFail('invalid skill record '+def.id);
   if(a.unlocked!==(a.rank>0)||(!a.unlocked&&(a.masteryXP||a.lastCastSerial)))act1LearningFail('locked skill has progress');
   if(a.unlocked&&a.masteryXP<def.masteryThresholds[a.rank-1])act1LearningFail('rank exceeds mastery');
-  if(def.id===catalog[0].id&&a.unlocked!==(mob!==null))act1LearningFail('starter unlock lacks defeat evidence');
+  if((m.revision==='R02'||def.id===catalog[0].id)&&a.unlocked!==(mob!==null))act1LearningFail('starter unlock lacks defeat evidence');
   if(!Array.isArray(a.casts)||a.casts.length>8||a.casts.length!==Math.min(a.lastCastSerial,8))act1LearningFail('invalid cast ledger');
   const casts=[];let counted=0;for(let i=0;i<a.casts.length;i++){const c=a.casts[i],serial=a.lastCastSerial-a.casts.length+i+1;
    if(!c||c.serial!==serial||typeof c.hit!=='boolean')act1LearningFail('invalid cast serial');if(c.hit)counted++;casts.push({serial,hit:c.hit});
@@ -49,7 +51,7 @@ function validateProgressionSnapshot(m,raw){
  if(towns.length&&!visited.includes('hearthcross')||services.length&&!visited.includes('lanternreach'))act1LearningFail('introduction zone not reached');
  const claims=act1LearningOrdered(raw.claims,[m.survey.claimId],'learning claims');
  if(claims.length&&(surveyed.length!==m.survey.anchors.length||!visited.includes('lanternreach')))act1LearningFail('unearned survey claim');
- return {schema:ACT1_LEARNING_SCHEMA,revision:ACT1_LEARNING_REVISION,registrySHA256:m.registrySHA256,hero:raw.hero,zone:raw.zone,visited,moved:raw.moved,firstBasicHit:hit,firstDefeat:mob,earnedLevel:raw.earnedLevel,abilities,assigned,surveyed,hearthcrossTalks:towns,cityTalks:services,claims};
+ return {schema:ACT1_LEARNING_SCHEMA,revision:m.revision,registrySHA256:m.registrySHA256,hero:raw.hero,zone:raw.zone,visited,moved:raw.moved,firstBasicHit:hit,firstDefeat:mob,earnedLevel:raw.earnedLevel,abilities,assigned,surveyed,hearthcrossTalks:towns,cityTalks:services,claims};
 }
 function assertProgressionMonotonic(m,prior,next){
  const a=validateProgressionSnapshot(m,prior),b=validateProgressionSnapshot(m,next);if(!a)return true;if(!b||a.hero!==b.hero)act1LearningFail('newer hero progress exists');
@@ -64,7 +66,7 @@ function assertProgressionMonotonic(m,prior,next){
  return true;
 }
 function makeAct1Progression(m,raw=null,host={}){
- if(!m||m.schema!=='swyrl-act-i-learning-manifest-v1'||m.revision!=='R01'||!m.registrySHA256)act1LearningFail('invalid manifest');
+ if(!m||m.schema!=='swyrl-act-i-learning-manifest-v1'||!['R01','R02'].includes(m.revision)||!m.registrySHA256)act1LearningFail('invalid manifest');
  const zones=act1LearningZones(m),providedHero=host.hero||raw?.hero,hero=providedHero,zone=host.zone||raw?.zone||zones[0];
  if(!Object.hasOwn(m.skills,hero)||!zones.includes(zone))act1LearningFail('missing trusted hero/zone');
  const defs=act1LearningSkills(m,hero),ids=defs.map(d=>d.id),legacyDefeated=Array.isArray(host.defeated)?[...new Set(host.defeated.filter(id=>Object.hasOwn(m.mobs,id)))]:[];
@@ -73,21 +75,21 @@ function makeAct1Progression(m,raw=null,host={}){
  if(state&&Array.isArray(host.defeated)&&state.firstDefeat&&!legacyDefeated.includes(state.firstDefeat))act1LearningFail('saved skill unlock absent from confirmed defeat ledger');
  const earned=act1LearningInt(host.level,1,m.masteryPolicy.maxCharacterLevel)?host.level:1;
  if(!state){
-  state={schema:ACT1_LEARNING_SCHEMA,revision:ACT1_LEARNING_REVISION,registrySHA256:m.registrySHA256,hero,zone,visited:zones.slice(0,zones.indexOf(zone)+1),moved:false,firstBasicHit:null,firstDefeat:null,earnedLevel:earned,abilities:Object.fromEntries(ids.map(id=>[id,act1LearningSkillRecord()])),assigned:[],surveyed:[],hearthcrossTalks:[],cityTalks:[],claims:[]};
+  state={schema:ACT1_LEARNING_SCHEMA,revision:m.revision,registrySHA256:m.registrySHA256,hero,zone,visited:zones.slice(0,zones.indexOf(zone)+1),moved:false,firstBasicHit:null,firstDefeat:null,earnedLevel:earned,abilities:Object.fromEntries(ids.map(id=>[id,act1LearningSkillRecord()])),assigned:[],surveyed:[],hearthcrossTalks:[],cityTalks:[],claims:[]};
  }else{
   if(act1LearningInt(host.level,1,m.masteryPolicy.maxCharacterLevel)&&state.earnedLevel>host.level)act1LearningFail('learning points exceed saved profile level');
   state.zone=zone;if(!state.visited.includes(zone))state.visited=[...new Set([...state.visited,...zones.slice(0,zones.indexOf(zone)+1)])];state.earnedLevel=Math.max(state.earnedLevel,earned);
  }
  // A real R05 defeat is valid unlock evidence without re-awarding combat XP/gold or fabricating casts.
- if(!state.firstDefeat&&legacyDefeated.length){state.firstDefeat=legacyDefeated[0];const a=state.abilities[defs[0].id];a.unlocked=true;a.rank=1;const i=zones.indexOf(m.mobs[state.firstDefeat].zone);state.visited=[...new Set([...state.visited,...zones.slice(0,i+1)])];}
+ if(!state.firstDefeat&&legacyDefeated.length){state.firstDefeat=legacyDefeated[0];for(const d of defs){const a=state.abilities[d.id];a.unlocked=true;a.rank=1;}const i=zones.indexOf(m.mobs[state.firstDefeat].zone);state.visited=[...new Set([...state.visited,...zones.slice(0,i+1)])];}
  state=validateProgressionSnapshot(m,state);
  const snapshot=()=>act1LearningClone(state);
  const points=st=>({earned:st.earnedLevel-1,spent:Object.values(st.abilities).reduce((n,a)=>n+Math.max(0,a.rank-1),0)});
  function skill(id=defs[0].id,st=state){
   const def=act1LearningDef(m,hero,id),a=st.abilities[id];if(!def||!a)return null;const p=points(st),available=p.earned-p.spent,nextRank=a.rank>0&&a.rank<def.maxRank?a.rank+1:null,nextThreshold=nextRank?def.masteryThresholds[nextRank-1]:null;
   const tiers=def.tiers.map(t=>({id:t.id,rank:t.rank,available:a.unlocked&&a.rank>=t.rank,choiceId:a.tierChoices[t.id]||null,choices:act1LearningClone(t.choices)}));
-  const awaitingTier=tiers.find(t=>t.available&&!t.choiceId&&nextRank!==null&&a.rank>=t.rank)||null;
-  const modifiers={damageBonus:Math.max(0,a.rank-1)*(def.rankModifiers?.damagePerRank||0),rangeBonus:0,radiusBonus:0,cooldownFactor:1,costDelta:0};
+  const awaitingTier=tiers.find(t=>t.available&&!t.choiceId&&a.rank>=t.rank)||null;
+  const modifiers={damageBonus:Math.max(0,a.rank-1)*(def.rankModifiers?.damagePerRank||0),rangeBonus:Math.max(0,a.rank-1)*(def.rankModifiers?.rangePerRank||0),radiusBonus:0,guardBonus:Math.max(0,a.rank-1)*(def.rankModifiers?.guardPerRank||0),durationBonus:0,cooldownFactor:1,costDelta:0};
   for(const tier of tiers){const choice=tier.choices.find(c=>c.id===tier.choiceId);for(const [k,v] of Object.entries(choice?.modifiers||{}))if(Object.hasOwn(modifiers,k)&&Number.isFinite(v))modifiers[k]=k==='cooldownFactor'?modifiers[k]*v:modifiers[k]+v;}
   modifiers.cooldownFactor=Math.max(.25,Math.min(3,modifiers.cooldownFactor));
   const unlockedEffects=(def.milestones||[]).filter(t=>a.rank>=t.rank).map(t=>t.effectId);
@@ -114,10 +116,16 @@ function makeAct1Progression(m,raw=null,host={}){
    case 'move':if(!Number.isFinite(event.distance)||event.distance<.8||event.distance>8)return fail('Move evidence must be accepted travel, not input alone.');if(ctx.zone===zones[0])draft.moved=true;break;
    case 'basic-hit':if(!act1LearningKnown(m,ctx.zone,mobId)||!act1LearningHostile(m,ctx.zone))return fail('Wrong or unknown basic-hit target.');if(!draft.firstBasicHit)draft.firstBasicHit=mobId;break;
    case 'defeat':if(!act1LearningKnown(m,ctx.zone,mobId)||!act1LearningHostile(m,ctx.zone))return fail('Wrong or unknown defeat target.');
-    if(!draft.firstDefeat){draft.firstDefeat=mobId;const first=draft.abilities[defs[0].id];first.unlocked=true;first.rank=1;effects.push({type:'skill-unlocked',skillId:defs[0].id});}break;
+    if(!draft.firstDefeat){draft.firstDefeat=mobId;for(const sk of defs){const rec=draft.abilities[sk.id];rec.unlocked=true;rec.rank=1;effects.push({type:'skill-unlocked',skillId:sk.id});}}break;
    case 'skill-cast':{if(!record?.unlocked||!act1LearningHostile(m,ctx.zone))return fail('Skill locked or safe zone.');const serial=knownCast();if(!serial)return fail('Invalid accepted cast ID.');if(serial<=record.lastCastSerial)break;if(serial!==record.lastCastSerial+1)return fail('Cast sequence gap.');
     record.lastCastSerial=serial;record.casts.push({serial,hit:false});record.casts=record.casts.slice(-8);break;}
-   case 'skill-hit':{if(!record?.unlocked||!act1LearningKnown(m,ctx.zone,mobId)||!act1LearningHostile(m,ctx.zone))return fail('Skill locked or unknown hit target.');const serial=knownCast();if(!serial||serial>record.lastCastSerial)return fail('No accepted cast for hit.');const c=record.casts.find(x=>x.serial===serial);if(!c||c.hit)break;c.hit=true;record.masteryXP=Math.min(1000000,record.masteryXP+m.masteryPolicy.xpPerSuccessfulCast);effects.push({type:'skill-mastery',skillId:id,xp:m.masteryPolicy.xpPerSuccessfulCast,total:record.masteryXP});break;}
+   case 'skill-hit':{if(!record?.unlocked||!['damage',undefined].includes(def.masteryEvidence)||!act1LearningKnown(m,ctx.zone,mobId)||!act1LearningHostile(m,ctx.zone))return fail('Skill locked or unknown hit target.');const serial=knownCast();if(!serial||serial>record.lastCastSerial)return fail('No accepted cast for hit.');const c=record.casts.find(x=>x.serial===serial);if(!c||c.hit)break;c.hit=true;record.masteryXP=Math.min(1000000,record.masteryXP+m.masteryPolicy.xpPerSuccessfulCast);effects.push({type:'skill-mastery',skillId:id,xp:m.masteryPolicy.xpPerSuccessfulCast,total:record.masteryXP});break;}
+   case 'skill-use':{
+    if(m.revision!=='R02'||!record?.unlocked||!act1LearningHostile(m,ctx.zone)||ctx.hostileNearby!==true)return fail('No confirmed combat utility use.');
+    const serial=knownCast();if(!serial||serial>record.lastCastSerial)return fail('No accepted utility cast.');
+    const valid=def.masteryEvidence==='distance'&&event.evidence==='distance'&&Number.isFinite(event.amount)&&event.amount>=.8&&event.amount<=8||def.masteryEvidence==='prevented'&&event.evidence==='prevented'&&Number.isFinite(event.amount)&&event.amount>=1&&event.amount<=100;
+    if(!valid)return fail('No actual movement or damage prevention.');const c=record.casts.find(x=>x.serial===serial);if(!c||c.hit)break;c.hit=true;record.masteryXP=Math.min(1000000,record.masteryXP+m.masteryPolicy.xpPerSuccessfulCast);effects.push({type:'skill-mastery',skillId:id,xp:m.masteryPolicy.xpPerSuccessfulCast,total:record.masteryXP});break;
+   }
    case 'skill-assigned':if(!record?.unlocked)return fail('Skill is locked.');add(draft.assigned,id);break;
    case 'level-up':if(!act1LearningInt(event.level,1,m.masteryPolicy.maxCharacterLevel)||ctx.level!==event.level)return fail('Missing authoritative character level.');if(event.level>draft.earnedLevel){effects.push({type:'skill-points-earned',points:event.level-draft.earnedLevel,level:event.level});draft.earnedLevel=event.level;}break;
    case 'skill-upgrade':{if(!record?.unlocked)return fail('Skill is locked.');if(!act1LearningInt(event.expectedRank,1,def.maxRank))return fail('Missing expected skill rank.');if(event.expectedRank<record.rank)break;if(event.expectedRank!==record.rank)return fail('Skill rank changed.');const before=skill(id,draft);if(!before.canUpgrade)return fail(before.awaitingTier?'Choose a tier advancement before the next rank.':before.nextRank===null?'Skill is already at the current rank cap.':before.pointsAvailable<1?'No available character skill point.':'More skill mastery XP needed.');
