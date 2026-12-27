@@ -1,0 +1,37 @@
+/* SE-STUDIO-WORKFLOW-R04: portrait lab drawer reserves actual canvas area.
+   Existing native viewport, ResizeObserver, selection/raycast and all controls remain.
+   The native LAB TOOLS toggle / Pose Close restore the full viewport automatically. */
+@media(max-width:680px) and (orientation:portrait){
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab),
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])){
+   --se-r04-lab-height:clamp(190px,32dvh,330px);
+   --se-r04-view-height:calc(100% - var(--se-r04-lab-height) - var(--se-wheel-dock-reserve,118px) - 18px);
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab)>#modelAtelierViewport,
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden]))>#modelAtelierViewport{
+   height:var(--se-r04-view-height)!important;bottom:auto!important;min-height:180px!important;overflow:hidden!important;
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene>#sePoseLab,
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene>#modelAtelierRigStudio[open]:not([hidden]){
+   height:var(--se-r04-lab-height)!important;max-height:var(--se-r04-lab-height)!important;
+   top:auto!important;bottom:calc(var(--se-wheel-dock-reserve,118px) + 8px)!important;
+   background:#141b32!important;
+ }
+}
+/* Keep the native environment actions reachable without spanning the actor.
+   Opening Explore model intentionally expands its own existing controls. */
+@media(max-width:680px) and (orientation:portrait){
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab) [data-se615-dock]:not(:has([data-se612-nav][open])),
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])) [data-se615-dock]:not(:has([data-se612-nav][open])){
+   width:104px!important;max-width:104px!important;
+   max-height:calc(100% - 116px)!important;overflow:auto!important;
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab) [data-se615-dock]:not(:has([data-se612-nav][open])) [data-se611-quick],
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])) [data-se615-dock]:not(:has([data-se612-nav][open])) [data-se611-quick]{
+   flex-direction:column!important;align-items:stretch!important;gap:3px!important;
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab) [data-se615-dock]:not(:has([data-se612-nav][open])) button,
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])) [data-se615-dock]:not(:has([data-se612-nav][open])) button{
+   min-height:36px!important;font-size:11px!important;white-space:normal!important;
+ }
+}
