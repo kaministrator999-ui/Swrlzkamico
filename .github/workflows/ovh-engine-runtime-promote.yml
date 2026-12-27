@@ -19,7 +19,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@v4
       - name: Use the existing pinned SSH identity and fixed §E commands
         env:
           HOST: ${{ secrets.SWRLZ_SERVER_HOST }}
@@ -43,16 +46,39 @@ jobs:
               -o UserKnownHostsFile="$d/known_hosts" -o GlobalKnownHostsFile=/dev/null \
               -o ConnectTimeout=15 -o ClearAllForwardings=yes "$LOGIN@$HOST" "$1"
           }
+          manifest=.deploy/engine-runtime/payload/manifest.json
+          r09=$(python3 -c 'import json,sys; print("yes" if "vrInventoryR09" in json.load(open(sys.argv[1])) else "no")' "$manifest")
+          deployed=no
+          verify_r09() {
+            python3 scripts/verify_lanternreach_r09_promotion.py --manifest "$manifest" --phase "$1" --log "$2"
+          }
+          rollback_r09_on_failure() {
+            if test "$r09" = yes && test "$deployed" = yes; then
+              remote swrlz-engine-rollback | tee "$d/rollback"
+              grep -Fxq SWRLZ_ENGINE_ROLLBACK_OK "$d/rollback"
+              remote swrlz-engine-check | tee "$d/rollback-check"
+              verify_r09 rollback "$d/rollback-check"
+              echo SWRLZ_ENGINE_R09_PREVIOUS_RUNTIME_RESTORED
+            fi
+          }
           remote swrlz-engine-check | tee "$d/check"
           grep -Fxq SWRLZ_ENGINE_GATE_OK "$d/check"
           case "$OP" in
             check) exit 0 ;;
             deploy)
+              if test "$r09" = yes; then verify_r09 preflight "$d/check"; fi
               remote swrlz-source-sync > "$d/sync"
               grep -Fxq SWRLZ_SOURCE_SYNC_OK "$d/sync"
               grep -Fxq "$GITHUB_SHA" "$d/sync"
               remote swrlz-engine-runtime-deploy | tee "$d/result"
               grep -q '^SWRLZ_ENGINE_RUNTIME_DEPLOY_OK ' "$d/result"
+              if test "$r09" = yes; then
+                if ! grep -Fxq 'SWRLZ_ENGINE_RUNTIME_DEPLOY_OK already-current' "$d/result"; then deployed=yes; fi
+                if ! verify_r09 readback "$d/result" || ! remote swrlz-engine-check | tee "$d/postcheck" || ! verify_r09 postcheck "$d/postcheck"; then
+                  rollback_r09_on_failure
+                  exit 1
+                fi
+              fi
               ;;
             rollback)
               remote swrlz-engine-rollback | tee "$d/result"
@@ -60,7 +86,8 @@ jobs:
               ;;
             *) exit 1 ;;
           esac
-          status=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/")
-          test "$status" = 401
-          grep -qi '^www-authenticate: Basic' "$d/headers"
+          if ! status=$(curl --noproxy '*' -sS --connect-timeout 12 --max-time 20 -D "$d/headers" -o /dev/null -w '%{http_code}' "https://$HOST/") || test "$status" != 401 || ! grep -qi '^www-authenticate: Basic' "$d/headers"; then
+            rollback_r09_on_failure
+            exit 1
+          fi
           echo SWRLZ_ENGINE_HTTPS_AUTH_PRESERVED

@@ -6,7 +6,7 @@ def meta(data):return {'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest
 with tempfile.TemporaryDirectory() as t:
     r=Path(t);p.LIVE=r/'live';p.HISTORY=r/'history';p.RUNTIME_PAYLOAD=r/'payload'
     for d in [p.LIVE,p.HISTORY,p.RUNTIME_PAYLOAD]:d.mkdir()
-    base=b'original sealed engine';p.SEALED_SOURCE=meta(base)['sha256']
+    base=b'original sealed engine';p.SEALED_SOURCE=meta(base)['sha256'];p.BOOTSTRAP_SOURCE=meta(base)['sha256']
     for name in ['index.html','modeler.html']:(p.LIVE/name).write_bytes(base)
     (p.LIVE/'untouched.txt').write_text('preserve')
     starter={}

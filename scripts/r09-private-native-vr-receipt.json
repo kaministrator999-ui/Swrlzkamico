@@ -1,0 +1,266 @@
+{
+  "schema": "lanternreach-r09-isolated-native-and-vr-v1",
+  "sourceReviewCommit": "0202aa50c2b85c147241fb1d472b90a11d162f85",
+  "assets": {
+    "assets/uv-unwrapper/uv_atlas_core_v11_555.mjs": {
+      "sha256": "70547b1b8386be0e5452d71c7aee230a520c5ba3d41f51259d255b2c257ddc2a",
+      "bytes": 7710
+    },
+    "assets/uv-unwrapper/uv_lscm_core_v11_555.mjs": {
+      "sha256": "f8745cb5cf3f871a366821dc5dc393426c7541ab4f42a3950709e790102636e2",
+      "bytes": 10091
+    },
+    "swrlz-engine-v11.552.js": {
+      "sha256": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482",
+      "bytes": 10872811
+    },
+    "index.html": {
+      "sha256": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+      "bytes": 972632
+    },
+    "modeler.html": {
+      "sha256": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+      "bytes": 972632
+    },
+    "assets/models/webxr-touch-v3/left.json": {
+      "sha256": "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+      "bytes": 852958
+    },
+    "assets/models/webxr-touch-v3/right.json": {
+      "sha256": "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8",
+      "bytes": 847935
+    },
+    "assets/models/webxr-touch-v3/LICENSE.md": {
+      "sha256": "463137f1b5d4ad41c2f04868729771da4487a2fe39f2fe4bb9942f3353256ffe",
+      "bytes": 1485
+    }
+  },
+  "production": false,
+  "physicalHeadsetVerified": false,
+  "nativeHeroes": [
+    {
+      "hero": "nyx",
+      "variant": "nyx-b14-starter",
+      "viewport": [
+        915,
+        412
+      ],
+      "fixtureOAuth": true,
+      "production": false,
+      "launchServed": {
+        "index.html": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+        "swrlz-engine-v11.552.js": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482"
+      },
+      "freshServed": {
+        "index.html": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+        "swrlz-engine-v11.552.js": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482"
+      },
+      "launchReads": 3,
+      "freshReads": 3,
+      "originalRefs": [
+        {
+          "role": "lanternreach-town",
+          "schema": "swyrl-lanternreach-assets-v26",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "role": "emberfall-player",
+          "schema": "swyrl-lanternreach-assets-v26",
+          "position": [
+            0,
+            0,
+            150
+          ]
+        }
+      ],
+      "nativeSaveBytes": 5623,
+      "nativeSaveSha256": "f03d1e4313e453aaa35c075b3fba1a2f66e643f831c9420a7bece8647e3d5001",
+      "nativeLaunch": true,
+      "saved": true,
+      "returnedToSelect": true,
+      "moved": true,
+      "freshReopenPassed": true,
+      "freshBrowser": true,
+      "freshPlay": true,
+      "profileAndNativeRefsPreserved": true,
+      "townGroups": [
+        103,
+        103,
+        103
+      ],
+      "townFailures": [
+        0,
+        0,
+        0
+      ],
+      "collisionParts": [
+        119,
+        119,
+        119
+      ],
+      "errors": [
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    {
+      "hero": "aeloria",
+      "variant": "aeloria-b14-starter",
+      "viewport": [
+        915,
+        412
+      ],
+      "fixtureOAuth": true,
+      "production": false,
+      "launchServed": {
+        "index.html": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+        "swrlz-engine-v11.552.js": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482"
+      },
+      "freshServed": {
+        "index.html": "d69fbd04345941e83287939a49c947a1586b7c6f0785a6baa2db04c45f88bb96",
+        "swrlz-engine-v11.552.js": "7392c691a0208054ec9ace17cf251d03e34ef098df577fdeecf5d8dac13f9482"
+      },
+      "launchReads": 3,
+      "freshReads": 3,
+      "originalRefs": [
+        {
+          "role": "lanternreach-town",
+          "schema": "swyrl-lanternreach-assets-v27",
+          "position": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "role": "emberfall-player",
+          "schema": "swyrl-lanternreach-assets-v27",
+          "position": [
+            0,
+            0,
+            150
+          ]
+        }
+      ],
+      "nativeSaveBytes": 5675,
+      "nativeSaveSha256": "1315eb8f07362dc4ef0973f3f2ecd2f5b95520e93620842c0f4080f1656381c8",
+      "nativeLaunch": true,
+      "saved": true,
+      "returnedToSelect": true,
+      "moved": true,
+      "freshReopenPassed": true,
+      "freshBrowser": true,
+      "freshPlay": true,
+      "profileAndNativeRefsPreserved": true,
+      "townGroups": [
+        103,
+        103,
+        103
+      ],
+      "townFailures": [
+        0,
+        0,
+        0
+      ],
+      "collisionParts": [
+        119,
+        119,
+        119
+      ],
+      "errors": [
+        [],
+        [],
+        [],
+        []
+      ]
+    }
+  ],
+  "vr": {
+    "simulatedQuestStereo": true,
+    "viewport": [
+      1920,
+      1080
+    ],
+    "actualNativeMediaReads": 3,
+    "beforeRuntimeSha256": "79ecd3995e274f1281cb4eedbbe676fc8b7aa4b72a5e3b962a77fc8c1ff76791",
+    "baselineRects": {
+      "skills": [
+        {
+          "left": -0.8271171378516379,
+          "right": -0.09890451436485122,
+          "bottom": -0.25163791767154065,
+          "top": 0.3552059352341148
+        },
+        {
+          "left": -0.8437998273125651,
+          "right": -0.11558720382577839,
+          "bottom": -0.251637917671544,
+          "top": 0.3552059352341115
+        }
+      ],
+      "inventory": [
+        {
+          "left": 0.09837490545247078,
+          "right": 0.9457495946007304,
+          "bottom": -0.31384247746623956,
+          "top": 0.31384247746624394
+        },
+        {
+          "left": 0.08169221599154353,
+          "right": 0.9290669051398031,
+          "bottom": -0.3138424774662429,
+          "top": 0.3138424774662406
+        }
+      ]
+    },
+    "candidateRects": {
+      "skills": [
+        {
+          "left": -0.8774300100198149,
+          "right": -0.01813911430541036,
+          "bottom": -0.3062538644330473,
+          "top": 0.4098218819956248
+        },
+        {
+          "left": -0.8941126994807421,
+          "right": -0.034821803766337575,
+          "bottom": -0.3062538644330507,
+          "top": 0.4098218819956215
+        }
+      ],
+      "inventory": [
+        {
+          "left": 0.032813632953518045,
+          "right": 0.9750514850835679,
+          "bottom": -0.3489769822747524,
+          "top": 0.3489769822747524
+        },
+        {
+          "left": 0.01709303294320481,
+          "right": 0.9593308850732546,
+          "bottom": -0.34897698227475554,
+          "top": 0.34897698227474927
+        }
+      ]
+    },
+    "inventorySlots": 10,
+    "backpackCells": 60,
+    "bothControllerHashes": [
+      "847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7",
+      "055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8"
+    ],
+    "controllerHoldActions": 4,
+    "rayClicks": 5,
+    "movementRestored": true,
+    "browserGameplayActiveAfterExit": true,
+    "xrInactiveAfterExit": true,
+    "pageErrors": [],
+    "allActualAssertionsPassed": true
+  }
+}

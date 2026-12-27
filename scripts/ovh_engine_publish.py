@@ -16,6 +16,16 @@ BOOTSTRAP_BASELINE={"scenes/model-atelier-clean-topology-humanoid-v11-554.swyrl.
 HEX=re.compile(r'^[0-9a-f]{64}$')
 GITHEX=re.compile(r'^[0-9a-f]{40}$')
 ALLOWED=re.compile(r'^(?:scenes/model-atelier-[A-Za-z0-9_.-]+\.swyrl\.json|assets/models/[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp|json|glb|obj|mtl))$')
+# Fixed v1 compatibility plus one explicitly licensed, content-pinned package.
+# No globs, caller-controlled paths, extra sudo commands or arbitrary model publishing.
+RUNTIME_CORE=frozenset(('index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'))
+RUNTIME_CONTROLLERS={
+    'assets/models/webxr-touch-v3/left.json':{'sha256':'847182ad3713f2a4a61af9dface84a250173cd41ce2d05af5225f88973e139c7','bytes':852958},
+    'assets/models/webxr-touch-v3/right.json':{'sha256':'055a6f0227c4a424cae37ba9ae0fdd823d65d30cfd9f278e91614083adc0f0c8','bytes':847935},
+    'assets/models/webxr-touch-v3/LICENSE.md':{'sha256':'463137f1b5d4ad41c2f04868729771da4487a2fe39f2fe4bb9942f3353256ffe','bytes':1485},
+}
+RUNTIME_EIGHT=RUNTIME_CORE|RUNTIME_CONTROLLERS.keys()
+
 def require(cond,msg):
     if not cond: raise RuntimeError(msg)
 def digest(data): return hashlib.sha256(data).hexdigest()
@@ -138,6 +148,41 @@ def deploy():
         if swapped:exchange(LIVE,stage)
         if stage.exists():shutil.rmtree(stage)
         raise
+def runtime_readback(root,assets):
+    verify(root,assets,read_receipt(root))
+    for rel,meta in assets.items():
+        print('SWRLZ_ENGINE_RUNTIME_ASSET_OK '+meta['sha256']+' '+rel,flush=True)
+def runtime_gate_capabilities():
+    # Only fixed static paths; no private workspace data, service secrets or user files.
+    print('SWRLZ_ENGINE_RUNTIME_GATE_EIGHT_ASSETS_V1',flush=True)
+    receipt=read_receipt(LIVE)
+    for rel in sorted(RUNTIME_CORE):
+        if not os.path.lexists(LIVE/rel):
+            print('SWRLZ_ENGINE_LIVE_RUNTIME_MISSING '+rel,flush=True)
+            continue
+        data=safe_read(LIVE/rel)
+        meta={'sha256':digest(data),'bytes':len(data)}
+        state='OK' if receipt['assets'].get(rel)==meta else 'UNVERIFIED'
+        print('SWRLZ_ENGINE_LIVE_RUNTIME_'+state+' '+meta['sha256']+' '+rel,flush=True)
+    for rel,expected in RUNTIME_CONTROLLERS.items():
+        if not os.path.lexists(LIVE/rel):
+            print('SWRLZ_ENGINE_CONTROLLER_MISSING '+rel,flush=True)
+            continue
+        data=safe_read(LIVE/rel)
+        state='MATCH' if len(data)==expected['bytes'] and digest(data)==expected['sha256'] else 'MISMATCH'
+        print('SWRLZ_ENGINE_CONTROLLER_'+state+' '+digest(data)+' '+rel,flush=True)
+def verify_runtime_rollback(root,receipt):
+    # Verify all known prior runtime bytes/receipts before and after exchange.
+    # Old starter-only receipts are still supported; no untrusted receipt path is opened.
+    assets=receipt['assets']
+    runtime=receipt.get('ovhRuntimeOverlay',{}).get('assets',[])
+    if runtime:
+        require(set(runtime) in (RUNTIME_CORE,RUNTIME_EIGHT),'Unexpected runtime rollback paths')
+        require(len(runtime)==len(set(runtime)),'Duplicate runtime rollback paths')
+    expected={k:assets[k] for k in (set(BOOTSTRAP_BASELINE)|set(runtime))}
+    for k in RUNTIME_CONTROLLERS.keys() & expected.keys():
+        require(expected[k]==RUNTIME_CONTROLLERS[k],'Rollback controller pin mismatch: '+k)
+    verify(root,expected,receipt)
 def deploy_runtime():
     m=json.loads(safe_read(RUNTIME_PAYLOAD/'manifest.json',256*1024))
     require(m.get('schema')=='swrlz-ovh-runtime-overlay-v1' and m.get('target')==str(LIVE),'Invalid runtime manifest')
@@ -145,8 +190,12 @@ def deploy_runtime():
     evidence=m['browserReceipt']
     require(evidence.get('realStarterCard') is True and evidence.get('errors')==[],'Missing real starter card evidence')
     assets=m['assets']
-    fixed={'index.html','modeler.html','swrlz-engine-v11.552.js','assets/uv-unwrapper/uv_atlas_core_v11_555.mjs','assets/uv-unwrapper/uv_lscm_core_v11_555.mjs'}
-    require(set(assets)==fixed,'Runtime overlay must contain precisely the five authorized static files')
+    require(m.get('qaOnly') is not True,'QA-only runtime cannot be published')
+    require(set(assets) in (RUNTIME_CORE,RUNTIME_EIGHT),'Runtime overlay must contain precisely the five authorized core files, or those five and all three pinned controller files')
+    require('vrInventoryR09' not in m or set(assets)==RUNTIME_EIGHT,'R09 must include all eight authorized files')
+    if set(assets)==RUNTIME_EIGHT:
+        require(m.get('qaOnly') is False and m.get('vrInventoryR09',{}).get('deploymentApproved') is True,'Eight-file runtime is not explicitly sealed and authorized')
+        require(all(assets[k]==v for k,v in RUNTIME_CONTROLLERS.items()),'Controller package digest/size differs from fixed licensed package')
     receipt=read_receipt(LIVE)
     require(set(m['requiredStarterAssets'])==set(BOOTSTRAP_BASELINE),'Unexpected starter dependency set')
     verify(LIVE,m['requiredStarterAssets'],receipt)
@@ -174,7 +223,7 @@ def deploy_runtime():
     require(staged['index.html']==staged['modeler.html'],'Entry pages differ')
     require(b'<script type="module" src="./swrlz-engine-v11.552.js"></script>' in staged['index.html'],'Runtime entry does not reference expected module')
     if already==len(assets):
-        verify(LIVE,assets,receipt)
+        runtime_readback(LIVE,assets)
         print('SWRLZ_ENGINE_RUNTIME_DEPLOY_OK already-current',flush=True);return
     stage=Path(tempfile.mkdtemp(prefix='candidate-',dir=HISTORY));stage.rmdir()
     swapped=False
@@ -193,7 +242,7 @@ def deploy_runtime():
         verify(LIVE,assets,read_receipt(LIVE))
         verify(LIVE,m['requiredStarterAssets'],read_receipt(LIVE))
         write_atomic(HISTORY/'previous',(stage.name+'\n').encode(),0o600)
-        for rel,meta in assets.items():print('SWRLZ_ENGINE_RUNTIME_ASSET_OK '+meta['sha256']+' '+rel,flush=True)
+        runtime_readback(LIVE,assets)
         print('SWRLZ_ENGINE_RUNTIME_DEPLOY_OK '+str(m.get('sourceCommit','')),flush=True)
     except BaseException:
         if swapped:exchange(LIVE,stage)
@@ -204,9 +253,10 @@ def rollback():
     require(re.fullmatch(r'candidate-[A-Za-z0-9_-]+',name) is not None,'Invalid rollback pointer')
     old=HISTORY/name
     s=old.lstat();require(stat.S_ISDIR(s.st_mode) and s.st_uid==0,'Unsafe rollback directory')
-    read_receipt(old)
+    prior=read_receipt(old)
+    verify_runtime_rollback(old,prior)
     exchange(LIVE,old)
-    try:read_receipt(LIVE)
+    try:verify_runtime_rollback(LIVE,read_receipt(LIVE))
     except BaseException:exchange(LIVE,old);raise
     print('SWRLZ_ENGINE_ROLLBACK_OK',flush=True)
 def main():
@@ -218,6 +268,7 @@ def main():
         elif sys.argv[1]=='check':
             read_receipt(LIVE)
             print('SWRLZ_ENGINE_GATE_OK')
+            runtime_gate_capabilities()
         elif sys.argv[1]=='deploy':deploy()
         elif sys.argv[1]=='deploy-runtime':deploy_runtime()
         else:rollback()
