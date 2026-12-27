@@ -1,0 +1,41 @@
+name: Lanternreach gothic source review
+on:
+  pull_request:
+    branches:
+      - main
+      - review/lanternreach-b14-town-texture-r01
+    paths:
+      - 'scripts/*lanternreach*gothic*.py'
+      - 'scripts/qa_gothic_*.cjs'
+      - '.github/workflows/lanternreach-gothic-source-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read-only review checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            scripts
+            .deploy/engine-runtime/payload/overlay
+      - name: Verify exact held B14 texture parent and Gothic R03 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/build_lanternreach_town_texture_review.py --output "$RUNNER_TEMP/sharp-b14"
+          python scripts/build_lanternreach_gothic_review.py --base "$RUNNER_TEMP/sharp-b14/overlay" --output "$RUNNER_TEMP/gothic-r03"
+          node --check scripts/qa_gothic_scenic_views.cjs
+          node --check scripts/qa_gothic_stereo_isolated.cjs
+          sha256sum "$RUNNER_TEMP/gothic-r03/overlay/swrlz-engine-v11.552.js"
+          python - <<'PY'
+          import json, os, pathlib
+          m=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'gothic-r03/manifest.json').read_text())
+          assert m['qaOnly'] is True and m['deploymentApproved'] is False
+          assert m['assets']['swrlz-engine-v11.552.js']['sha256']=='8e09b897c5727b42ea78195908170aa8c7cc0bfcd16d7c1ad74e51e73a239437'
+          print('PASS source-only Gothic R03 review; no stage or deploy')
+          PY
