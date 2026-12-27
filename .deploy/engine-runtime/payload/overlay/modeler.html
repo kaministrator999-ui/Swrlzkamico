@@ -8696,7 +8696,9 @@ html #se478RingHeightSlider .se478-height-actions small{font:10px system-ui!impo
  }
 }
 /* SE478_RING_HEIGHT_STYLES_END */
-\n</style>\n<style id="se479RimVisibleSideStyles">
+
+</style>
+<style id="se479RimVisibleSideStyles">
 /* SE479_RIM_VISIBILITY_STYLES_START */
 html #modelAtelierPanel[data-se475-mounted=true] #se477SelectionShapes #se479CenterToggle{
  flex:0 0 auto!important;min-width:160px!important;
@@ -9272,7 +9274,9 @@ html #modelAtelierPanel.se187-modeler-page[data-se320-ui]:not([data-se496-studio
  outline-offset:-2px!important;
 }
 /* SE507_MODEL_TOOL_RAIL_RECOVERY_STYLES_END */
-\n</style>\n<style id="se509RailReexpand">
+
+</style>
+<style id="se509RailReexpand">
 /* SE509_RAIL_REEXPAND_START */
 /* The same native toggle must escape the compact collapsed rail clipping. */
 html #modelAtelierPanel.se187-modeler-page[data-se320-ui][data-se473-rail-collapsed=true]:not([data-se496-studio=rig]):not([data-se496-studio=animate]) #modelAtelierToolRail #se473RailFold {
@@ -10176,11 +10180,392 @@ html body.ef628-game-session:has(#ef194Hud[data-ef634-standalone="true"]) #toast
 /* The collapsed themed editor drawer otherwise leaves a purple border line in Play. */
 html body.ef628-game-session:has(#ef194Hud[data-ef634-standalone="true"]) #contentDrawer{display:none!important;pointer-events:none!important}
 </style>
+<style id="ef637HeroPanelStyle">
+/* Landscape-first side bubbles: dock only around the established centered world. */
+#ef637HeroPanels,#ef637HeroPanels[hidden]{display:none}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef637HeroPanels:not([hidden]){
+ display:block;position:absolute;inset:0;z-index:4;pointer-events:none;
+ --ef637-width:clamp(178px,29vw,306px);
+ --ef637-top:calc(var(--ef634-top) + 73px);
+ --ef637-bottom:calc(var(--ef634-bottom) + var(--ef634-stick) + 11px);
+}
+#ef637HeroPanels .ef637-rail{position:absolute;top:var(--ef637-top);bottom:var(--ef637-bottom);width:var(--ef637-width);display:flex;flex-direction:column;justify-content:space-between;gap:7px;pointer-events:none;min-height:96px}
+#ef637HeroPanels .ef637-left{left:var(--ef634-left);align-items:flex-start}
+#ef637HeroPanels .ef637-right{right:var(--ef634-right);align-items:flex-end}
+#ef637HeroPanels .ef637-panel{display:flex;flex-direction:column;min-height:44px;max-width:100%;width:max-content;pointer-events:auto}
+#ef637HeroPanels .ef637-panel[data-open="true"]{flex:1 1 0;width:100%;min-height:44px;overflow:hidden;border:1px solid #bc9c6c9c;border-radius:17px;background:linear-gradient(155deg,#111a25ef,#17232eeb);box-shadow:0 5px 14px #0005}
+#ef637HeroPanels .ef637-toggle{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid #c6a675bd;border-radius:24px;color:#fff0d3;background:#14202bde;font:750 13px/1.1 system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;box-shadow:0 3px 10px #0006}
+#ef637HeroPanels .ef637-toggle span{font-size:19px;color:#e9c58b}
+#ef637HeroPanels .ef637-panel[data-open="true"] .ef637-toggle{flex:0 0 44px;width:100%;justify-content:flex-start;border:0;border-radius:0;background:#293748aa;box-shadow:none}
+#ef637HeroPanels .ef637-panel[data-open="true"] .ef637-toggle:after{content:"×";font:600 22px/1 system-ui,sans-serif;margin-left:auto;color:#e8d3b0}
+#ef637HeroPanels .ef637-toggle:focus-visible{outline:2px solid #f5d39b;outline-offset:-3px}
+#ef637HeroPanels .ef637-content[hidden]{display:none!important}
+#ef637HeroPanels .ef637-content{flex:1;min-height:0;overflow:auto;padding:8px 10px;color:#ddd8ca;font:12px/1.35 system-ui,sans-serif;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto}
+#ef637HeroPanels .ef637-content p{margin:6px 0 2px;color:#c2c5c6;font-size:11px}
+#ef637HeroPanels .ef637-content strong{color:#f4dba9;font-weight:800}
+#ef637HeroPanels dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 9px;margin:0}
+#ef637HeroPanels dt{color:#c5bba6}
+#ef637HeroPanels dd{margin:0;color:#fff0d5;overflow-wrap:anywhere;font-weight:700}
+#ef637HeroPanels .ef637-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#ef637HeroPanels .ef637-slots span{padding:5px 2px;border:1px solid #b39b7259;border-radius:5px;color:#c5bba6;text-align:center;font-size:10px;background:#0b111b74}
+#ef637HeroPanels .ef637-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(4,1fr);gap:2px;max-width:168px;margin:4px 0}
+#ef637HeroPanels .ef637-grid i{display:block;aspect-ratio:1;border:1px solid #b39b7270;border-radius:2px;background:linear-gradient(135deg,#141c27,#0c1119)}
+#ef637HeroPanels .ef637-tree{position:relative;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;justify-items:center;gap:5px;opacity:.66}
+#ef637HeroPanels .ef637-tree i{display:block;width:18px;height:18px;transform:rotate(45deg);border:1px solid #b39b72;background:#101722}
+#ef637HeroPanels .ef637-tree i:nth-child(odd){margin-top:18px}
+#ef637HeroPanels .ef637-tree:before{content:"";position:absolute;left:9%;right:9%;top:50%;border-top:1px dashed #b39b725c}
+@media(orientation:portrait){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef637HeroPanels:not([hidden]){--ef637-width:calc((100% - 84px - var(--ef634-left) - var(--ef634-right))/2)}
+ #ef637HeroPanels .ef637-toggle{padding:0 9px;gap:5px;font-size:12px}
+ #ef637HeroPanels .ef637-content{padding:7px 6px;font-size:11px}
+ #ef637HeroPanels .ef637-slots{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ef637HeroPanels .ef637-tree i{width:13px;height:13px}
+}
+/* Right-side zoom controls require less bottom space than the movement stick.
+   Use the available height for the full empty inventory grid when opened alone. */
+@media(orientation:landscape){
+ #ef637HeroPanels .ef637-right{bottom:calc(var(--ef634-bottom) + 48px + 11px)}
+}
+@media(orientation:landscape) and (max-height:360px){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef637HeroPanels:not([hidden]){--ef637-top:calc(var(--ef634-top) + 65px);--ef637-bottom:calc(var(--ef634-bottom) + var(--ef634-stick) + 4px)}
+}
+/* A transient toast is pushed into the unobstructed center rather than across
+   the upper-right Skills bubble. */
+html body.ef628-game-session:has(#ef637HeroPanels:not([hidden])) #toast{
+ right:50%!important;transform:translateX(50%)!important;max-width:44%!important;text-align:center;
+}
+
+/* Full-screen, original Emberfall inspection: gear | actual 3D hero | pack. */
+#ef638InventoryScreen,#ef638InventoryScreen[hidden]{display:none}
+html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef638InventoryScreen:not([hidden]){
+ position:absolute;inset:0;z-index:40;display:grid;grid-template-rows:58px minmax(0,1fr);gap:0;pointer-events:auto;color:#f1e1c2;font:13px/1.35 system-ui,sans-serif;overflow:hidden;background:transparent;
+ padding:max(8px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));box-sizing:border-box;
+}
+#ef194Hud:has(#ef638InventoryScreen:not([hidden])) > :not(#ef638InventoryScreen){visibility:hidden!important;pointer-events:none!important}
+html body:has(#ef638InventoryScreen:not([hidden])) #toast{visibility:hidden!important}
+#ef638InventoryScreen *{box-sizing:border-box}
+#ef638InventoryScreen button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#ef638InventoryScreen button:focus-visible,#ef638HeroViewport:focus-visible{outline:2px solid #efcc91;outline-offset:-3px}
+#ef638InventoryScreen .ef638-header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:5px 12px;border:1px solid #b99a68a6;border-radius:11px 11px 0 0;background:linear-gradient(100deg,#1a2633,#131b25);box-shadow:0 3px 10px #0005}
+#ef638InventoryScreen .ef638-header strong{display:block;color:#d9b476;letter-spacing:2px;font:800 10px/1.1 system-ui,sans-serif}
+#ef638InventoryScreen h2{margin:1px 0 0;font:750 19px/1.1 Georgia,serif;color:#f5e5c7}
+#ef638InventoryScreen .ef638-identity{display:flex;flex-direction:column;min-width:0;align-items:center;color:#f6e3be;overflow:hidden}
+#ef638InventoryScreen .ef638-identity b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ef638InventoryScreen .ef638-identity small{color:#c1b49b;font-size:11px}
+#ef638Close,#ef638InventoryScreen .ef638-rotate button{min-width:44px;min-height:44px;padding:0 12px;background:#1e2d3a;border:1px solid #c5a675a0;border-radius:8px;color:#f6dfb4;font:750 14px/1 system-ui,sans-serif}
+#ef638Close{font-size:18px;flex:none}#ef638Close span{font-size:12px}
+#ef638InventoryScreen .ef638-main{display:grid;grid-template-columns:minmax(175px,25%) minmax(0,1fr) minmax(215px,34%);gap:5px;min-height:0;overflow:hidden}
+#ef638InventoryScreen .ef638-column{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 10px;background:linear-gradient(150deg,#18232e,#101722);border:1px solid #b99a686f;border-top:0;box-shadow:inset 0 0 0 1px #070c12}
+#ef638InventoryScreen .ef638-column h3{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:0 0 10px;color:#f3d9a5;font:800 14px/1.1 system-ui,sans-serif;letter-spacing:.3px}
+#ef638InventoryScreen .ef638-column h3 small{font:600 10px/1.2 system-ui,sans-serif;color:#bdb4a2}
+#ef638InventoryScreen .ef638-column p{margin:8px 0 0;color:#c1c6ca;font:11px/1.4 system-ui,sans-serif}
+#ef638InventoryScreen .ef638-equip-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(4,clamp(32px,10.6vh,52px));grid-template-areas:"weapon helm helm amulet offhand" "weapon armor armor armor offhand" "weapon armor armor armor offhand" "gloves ring1 belt ring2 boots";gap:4px}
+#ef638InventoryScreen .ef638-equip-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;overflow:hidden;border:1px solid #c0a273a3;border-radius:5px;background:radial-gradient(ellipse at top,#293745,#121b26 82%);box-shadow:inset 0 0 0 1px #090e15;color:#d0b78b}
+#ef638InventoryScreen .ef638-equip-slot svg{width:19px;height:19px;flex:none;opacity:.85}
+#ef638InventoryScreen .ef638-equip-slot span{font:650 9px/1 system-ui,sans-serif;white-space:nowrap;color:#d1c5ac;max-width:100%;text-overflow:ellipsis;overflow:hidden}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="weapon"]{grid-area:weapon}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="helm"]{grid-area:helm}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="amulet"]{grid-area:amulet}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="offhand"]{grid-area:offhand}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="armor"]{grid-area:armor}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="gloves"]{grid-area:gloves}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="ring1"]{grid-area:ring1}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="belt"]{grid-area:belt}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="ring2"]{grid-area:ring2}
+#ef638InventoryScreen .ef638-equip-slot[data-slot="boots"]{grid-area:boots}
+#ef638InventoryScreen .ef638-equip-slot:is([data-slot="weapon"],[data-slot="offhand"],[data-slot="armor"]) svg{width:31px;height:31px}
+#ef638InventoryScreen .ef638-character{display:flex;flex-direction:column;min-width:0;min-height:0;border-inline:1px solid #b99a686f;background:transparent}
+#ef638HeroViewport{position:relative;flex:1;min-width:0;min-height:0;touch-action:none;cursor:grab;overflow:hidden}
+#ef638HeroViewport:active{cursor:grabbing}
+#ef638InventoryScreen .ef638-preview-badge{position:absolute;left:50%;top:8px;transform:translateX(-50%);white-space:nowrap;font:800 9px/1.1 system-ui,sans-serif;letter-spacing:1.4px;color:#d7b77c;pointer-events:none;text-shadow:0 1px 3px #000}
+#ef638PreviewError[hidden]{display:none!important}
+#ef638PreviewError{position:absolute;inset:40% 10% auto;text-align:center;color:#ffdfb2;background:#14202b}
+#ef638InventoryScreen[data-preview-error="true"] #ef638HeroViewport{background:#111923}
+#ef638InventoryScreen .ef638-rotate{display:flex;justify-content:center;align-items:center;gap:6px;flex:0 0 49px;background:#15212c;border-top:1px solid #b99a6880}
+#ef638InventoryScreen .ef638-rotate small{font-size:10px;color:#c3b696}
+#ef638InventoryScreen .ef638-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;width:100%;max-width:440px}
+#ef638InventoryScreen .ef638-grid i{display:block;aspect-ratio:1;min-width:0;border:1px solid #c0a2739c;border-radius:2px;background:linear-gradient(135deg,#252e38,#101823);box-shadow:inset 0 0 0 1px #080d13}
+@media(orientation:portrait){
+ html body.ef628-game-session #ef194Hud[data-ef634-standalone="true"] #ef638InventoryScreen:not([hidden]){grid-template-rows:58px minmax(0,1fr)}
+ #ef638InventoryScreen .ef638-main{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,46%) minmax(0,1fr)}
+ #ef638InventoryScreen .ef638-character{grid-column:1/-1;grid-row:1}
+ #ef638InventoryScreen .ef638-equipment{grid-column:1;grid-row:2}
+ #ef638InventoryScreen .ef638-backpack{grid-column:2;grid-row:2}
+ #ef638InventoryScreen .ef638-column{padding:9px 7px}
+ #ef638InventoryScreen .ef638-equip-board{gap:3px;grid-template-rows:repeat(4,35px)}
+ #ef638InventoryScreen .ef638-equip-slot span{font-size:8px}
+ #ef638InventoryScreen .ef638-equip-slot svg{width:16px;height:16px}
+ #ef638InventoryScreen .ef638-identity{display:none}
+ #ef638InventoryScreen .ef638-rotate small{display:none}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #ef638InventoryScreen .ef638-header h2{font-size:16px}
+ #ef638InventoryScreen .ef638-rotate small{display:none}
+ #ef638InventoryScreen .ef638-column{padding:8px 7px}
+}
+
+/* Long hand-slot labels stay fully readable at narrow landscape widths. */
+#ef638InventoryScreen .ef638-equip-slot:is([data-slot="weapon"],[data-slot="offhand"]) span{
+ font-size:8px;letter-spacing:-.15px;white-space:normal;overflow-wrap:normal;text-overflow:clip;overflow:visible;text-align:center;
+}
+/* R04 stacked gear and 60-square storage, next to the native character. */
+#ef638InventoryScreen .ef638-main{grid-template-columns:minmax(0,1fr) minmax(290px,45%);grid-template-rows:minmax(0,1fr)}
+#ef638InventoryScreen .ef638-character{grid-column:1;grid-row:1}
+#ef638InventoryScreen .ef638-storage{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:9px;align-items:center;padding:7px 10px;overflow:auto;touch-action:pan-y}
+#ef638InventoryScreen .ef638-storage>div{width:100%;max-width:440px;flex:none}
+#ef638InventoryScreen .ef638-storage h3{font-size:13px;margin:0 0 5px}
+#ef638InventoryScreen .ef638-storage .ef638-equip-board{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,39px);grid-template-areas:"weapon helm armor amulet offhand" "gloves ring1 belt ring2 boots";gap:4px}
+#ef638InventoryScreen .ef638-storage .ef638-equip-slot svg{width:19px;height:19px}
+#ef638InventoryScreen .ef638-storage .ef638-equip-slot span{font-size:10px;line-height:1;letter-spacing:0;white-space:nowrap}
+#ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px,max(275px,calc((100dvh - 224px) * 1.66)));margin-inline:auto}
+#ef638InventoryScreen .ef638-storage p{margin:4px 0 0;font-size:10px;text-align:center}
+@media(orientation:portrait){
+ #ef638InventoryScreen .ef638-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,42%) minmax(0,1fr)}
+ #ef638InventoryScreen .ef638-storage{grid-column:1;grid-row:2;padding:10px 8px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px)}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #ef638InventoryScreen .ef638-storage{gap:6px;padding:6px 7px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,275px)}
+}
+/* R05 viewport equipment: slim original silhouettes flank the live hero. */
+#ef638InventoryScreen .ef638-character .ef638-equipment{position:absolute;inset:0;pointer-events:none}
+#ef638InventoryScreen .ef638-character .ef638-equipment h3{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);margin:0;white-space:nowrap;color:#d5b991;font:650 10px/1.2 system-ui,sans-serif;text-shadow:0 1px 3px #000}
+#ef638InventoryScreen .ef638-character .ef638-equipment h3 small{color:#aea99b;font:500 9px/1.2 system-ui,sans-serif}
+#ef638InventoryScreen .ef638-character .ef638-equip-board{position:absolute;inset:25px 9px 18px;display:grid;grid-template-columns:clamp(50px,7.5vw,70px) clamp(50px,7.5vw,70px);grid-template-rows:repeat(5,minmax(0,1fr));grid-template-areas:"weapon offhand" "helm amulet" "armor gloves" "belt ring1" "boots ring2";justify-content:space-between;gap:4px;pointer-events:none}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot{background:linear-gradient(150deg,#273642e0,#111923df);border-color:#bfa16aad}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot svg{width:19px;height:19px}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot span{font-size:10px;line-height:1;letter-spacing:0;white-space:nowrap}
+#ef638InventoryScreen .ef638-storage{padding:14px 11px}
+#ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px,max(280px,calc((100dvh - 156px) * 1.66)))}
+#ef638InventoryScreen .ef638-storage .ef638-backpack h3{margin-bottom:10px}
+#ef638InventoryScreen .ef638-storage .ef638-backpack p{margin-top:9px}
+@media(orientation:portrait){
+ #ef638InventoryScreen .ef638-character .ef638-equip-board{grid-template-columns:54px 54px;inset:25px 8px 20px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,440px)}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #ef638InventoryScreen .ef638-character .ef638-equip-board{inset:18px 8px 16px;gap:2px}
+ #ef638InventoryScreen .ef638-character .ef638-equip-slot svg{width:15px;height:15px}
+ #ef638InventoryScreen .ef638-character .ef638-equip-slot span{font-size:9px}
+ #ef638InventoryScreen .ef638-storage{padding:7px}
+ #ef638InventoryScreen .ef638-storage .ef638-grid{width:min(100%,330px)}
+}
+
+
+
+/* R07: no visible rotation buttons, icon-only close and view switch, empty slot ghosts. */
+#ef638InventoryScreen #ef638Close{min-width:44px;width:44px;font-size:27px;line-height:1;padding:0}
+#ef638InventoryScreen #ef638StatsToggle{min-width:44px;width:44px;height:44px;display:grid;place-items:center;padding:0;color:#d4bb8b;border:1px solid #725e40;background:#192630;border-radius:8px}
+#ef638InventoryScreen #ef638StatsToggle[aria-pressed=true]{background:#624a38;color:#ffe3af;border-color:#e3bf78}
+#ef638InventoryScreen #ef638StatsToggle svg{width:21px;height:21px}
+#ef638InventoryScreen .ef638-character .ef638-equip-slot[data-empty=true]{background:linear-gradient(145deg,#1f2b34ee,#101820e0);border-color:#7e6c4b88;color:#b8b09c}
+#ef638InventoryScreen .ef638-equip-slot[data-empty=true] svg{opacity:.38}
+#ef638InventoryScreen .ef638-equip-slot[data-empty=true] span{opacity:.74}
+#ef638InventoryScreen .ef638-rotate{min-height:15px;justify-content:center;padding:1px 4px}
+#ef638InventoryScreen .ef638-rotate small{color:#b6b9bf;font-size:10px}
+#ef638InventoryScreen #ef638StatsSheet{position:absolute;z-index:2;inset:22px clamp(65px,9vw,93px) 20px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;overflow:auto;padding:8px 12px;background:linear-gradient(155deg,#243340,#111923);border:1px solid #92794f95;border-radius:8px;color:#e5dece;pointer-events:auto}
+#ef638InventoryScreen #ef638StatsSheet[hidden]{display:none!important}
+#ef638InventoryScreen #ef638StatsSheet h3{font:650 15px/1.1 system-ui;color:#e9c998;margin:0 0 9px}
+#ef638InventoryScreen #ef638StatsSheet dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 8px;margin:0;font:500 11px/1.2 system-ui}
+#ef638InventoryScreen #ef638StatsSheet dt{color:#aab8c4}
+#ef638InventoryScreen #ef638StatsSheet dd{margin:0;text-align:right;overflow-wrap:anywhere;color:#fff0d5}
+#ef638InventoryScreen #ef638StatsSheet p{font:400 10px/1.3 system-ui;color:#aab8c4;margin:9px 0 0}
+#ef638InventoryScreen[data-view=stats] .ef638-rotate small{visibility:hidden}
+#ef638InventoryScreen[data-view=stats] .ef638-preview-badge{visibility:hidden}
+#ef638InventoryScreen[data-view=stats] #ef638HeroViewport{background:#111923!important}
+@media(max-width:500px){#ef638InventoryScreen #ef638StatsSheet{inset:22px 63px 20px;padding:7px 8px}#ef638InventoryScreen #ef638StatsSheet dl{font-size:10px;gap:5px}}
+</style>
+<style id="seStudioShellR01">
+/* SE-STUDIO-SHELL-R01: original §E editor chrome, no gameplay changes. */
+#swWheely[data-se-studio-view="directory"]{backdrop-filter:blur(5px);background:#080c16d9;padding:12px;box-sizing:border-box}
+#swWheely[data-se-studio-view="directory"] .se-wyvel-caption{display:none!important}
+#swWheely .se-studio-directory[hidden],#swWheely .se-studio-orbit-toggle[hidden]{display:none!important}
+#swWheely .se-studio-directory{width:min(860px,100%);max-height:calc(100dvh - 26px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:none;background:#131b2c;color:#e6edf9;border:1px solid #52667f;border-radius:16px;box-shadow:0 16px 60px #0009;padding:clamp(12px,2.5vw,24px);display:flex;flex-direction:column;gap:10px;font:500 13px/1.4 system-ui}
+#swWheely .se-studio-directory-head{display:flex;gap:12px;align-items:start;justify-content:space-between;border-bottom:1px solid #32445a;padding-bottom:12px}
+#swWheely .se-studio-directory-title{min-width:0}
+#swWheely .se-studio-directory-title small{font-size:11px;letter-spacing:.1em;color:#91a8c4}
+#swWheely .se-studio-directory-title h2{margin:0;font:700 27px/1.15 system-ui;letter-spacing:-.025em;color:#f4f8ff}
+#swWheely .se-studio-active{display:inline-block;font:600 11px/1.35 system-ui;color:#91e4d9;margin-top:5px}
+#swWheely .se-studio-directory-controls{display:flex;gap:6px;flex-shrink:0}
+#swWheely .se-studio-directory button,#swWheely .se-studio-orbit-toggle{box-sizing:border-box;min-height:44px;border:1px solid #496078;border-radius:8px;background:#202c40;color:#eaf1fc;font:650 12px/1.2 system-ui;cursor:pointer;touch-action:manipulation}
+#swWheely .se-studio-directory button:hover,#swWheely .se-studio-orbit-toggle:hover{border-color:#a8c9df;background:#2a3b50}
+#swWheely .se-studio-directory button:focus-visible,#swWheely .se-studio-orbit-toggle:focus-visible,#swWheely .se-studio-search:focus-visible{outline:2px solid #90ead9;outline-offset:2px}
+#swWheely .se-studio-mode-btn{padding:0 13px}
+#swWheely .se-studio-close{width:44px;font-size:24px!important}
+#swWheely .se-studio-search-wrap{display:flex;gap:8px;align-items:center;color:#b0bed3;font-size:12px}
+#swWheely .se-studio-search-wrap>span{white-space:nowrap}
+#swWheely .se-studio-search{width:100%;height:42px;box-sizing:border-box;min-width:0;padding:9px 12px;border:1px solid #465f77;border-radius:8px;background:#0c1525;color:#fff;font:500 14px/1.15 system-ui}
+#swWheely .se-studio-directory-status{color:#95a9c0;min-height:15px;font-size:11px}
+#swWheely .se-studio-directory-cards{display:grid;gap:9px}
+#swWheely .se-studio-directory-group h3{margin:0 0 6px;color:#a6bad0;text-transform:uppercase;font:700 10px/1.2 system-ui;letter-spacing:.09em}
+#swWheely .se-studio-directory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:7px}
+#swWheely .se-studio-directory-card{min-height:65px;padding:10px;display:flex;gap:9px;align-items:center;text-align:left;min-width:0}
+#swWheely .se-studio-directory-card[aria-current=true]{border-color:#8de7d3;background:#1c423f;box-shadow:inset 3px 0 #8de7d3}
+#swWheely .se-studio-card-glyph{font-size:20px;display:grid;place-items:center;flex:0 0 31px;height:31px;border-radius:7px;background:#101a2d;color:#bbdfe5}
+#swWheely .se-studio-card-copy{display:flex;flex-direction:column;min-width:0;flex:1;gap:4px}
+#swWheely .se-studio-card-copy strong{font-size:13px;color:#f1f6ff;line-height:1.2}
+#swWheely .se-studio-card-copy small{font-size:11px;font-weight:450;line-height:1.3;color:#aebfd3;overflow-wrap:anywhere}
+#swWheely .se-studio-card-arrow{color:#afe6db;flex:0 0 12px;font-size:14px}
+#swWheely .se-studio-utilities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding-top:8px;border-top:1px solid #32465b}
+#swWheely .se-studio-orbit-toggle{position:absolute;left:max(10px,env(safe-area-inset-left,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));z-index:8;padding:10px 13px}
+@media(max-width:460px){
+ #swWheely .se-studio-directory-grid{grid-template-columns:1fr}
+ #swWheely .se-studio-directory-title h2{font-size:24px}
+ #swWheely .se-studio-directory-card{min-height:58px;padding:6px 9px}
+ #swWheely .se-studio-directory{gap:7px}
+}
+@media(max-height:480px) and (min-width:461px){
+ #swWheely .se-studio-directory{padding:10px 14px;gap:6px}
+ #swWheely .se-studio-directory-title h2{font-size:20px}
+ #swWheely .se-studio-directory-head{padding-bottom:6px}
+ #swWheely .se-studio-directory-card{min-height:54px;padding:6px}
+ #swWheely .se-studio-directory-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* All existing crown/launcher DOM and geometry stay owned by the native runtime.
+   Harmonized visual hierarchy; keep the § badge, clear status, and touch controls. */
+html :is(#seGlobalWheelCrown,#seModelWheelCrown){border-color:#526a83!important;background:linear-gradient(115deg,#152437,#192335)!important;box-shadow:0 3px 10px #050a1466!important}
+html :is(#seGlobalWheelCrown,#seModelWheelCrown)>svg{opacity:.35!important}
+html :is(#seGlobalWheelCrown,#seModelWheelCrown)>#swWheelyLaunch{background:linear-gradient(160deg,#304758,#182b3f)!important;border-color:#92c5ce!important;box-shadow:0 3px 9px #0b1220!important;color:#daeffb!important}
+html #seGlobalWheelCrown .se566-global-brand{color:#abc1d8}
+html #seGlobalWheelCrown .se566-global-current{color:#e3edf9;font-weight:700}
+html .se187-workspace-tabs,html #modelAtelierPanel #se496ModeTabs{border-color:#445a73!important;background:#111b2a!important;box-shadow:none!important}
+html .se187-workspace-tabs :is([aria-selected=true],.active),html #modelAtelierPanel #se496ModeTabs button[aria-pressed=true]{background:#224a47!important;border-color:#80d8c7!important;color:#f1ffff!important;box-shadow:inset 0 -2px #8de7d3!important}
+html #modelAtelierPanel #se496ModeTabs button{background:#213045!important;color:#caddf0!important}
+html #modelAtelierPanel #se496ModeTabs button[aria-pressed=true]{background:#224a47!important}
+/* Keep the native per-studio action targets; give their existing dialog a scannable,
+   scrollable command grid instead of overlapping radial hit areas on short screens. */
+#seStudioToolWheel .se566-context-ring{width:min(610px,94vw)!important;max-height:calc(100dvh - 24px);aspect-ratio:auto!important;box-sizing:border-box;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto;border:1px solid #52677e;border-radius:14px;background:#142033;box-shadow:0 12px 40px #000b}
+#seStudioToolWheel .se566-context-title{position:static!important;display:block!important;text-align:left!important;color:#e8f2ff;font-weight:700;font-size:17px}
+#seStudioToolWheel .se566-context-cards{position:static;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px;pointer-events:auto}
+#seStudioToolWheel .se566-context-tool{position:static!important;inset:auto!important;transform:none!important;width:100%!important;height:auto!important;min-height:64px;border:1px solid #526c83;border-radius:9px;background:#213247;box-shadow:none;padding:8px;gap:4px;font:650 12px/1.15 system-ui;text-align:center}
+#seStudioToolWheel .se566-context-tool:enabled:hover{border-color:#94e5d3;background:#28483f}
+#seStudioToolWheel .se566-context-tool:focus-visible,#seStudioToolWheel .se566-context-hub:focus-visible{outline:2px solid #90ead9;outline-offset:2px}
+#seStudioToolWheel .se566-context-hub{position:static!important;transform:none!important;width:44px!important;height:44px!important;aspect-ratio:auto!important;align-self:end;border:1px solid #6b879e;border-radius:8px;background:#25364b;font-size:26px;box-shadow:none}
+@media(max-height:480px){#seStudioToolWheel .se566-context-ring{gap:7px;padding:9px}#seStudioToolWheel .se566-context-tool{min-height:50px;padding:5px}}
+
+</style>
+<style id="seStudioShellR02">
+/* SE-STUDIO-SHELL-R02 */
+#seStudioToolWheel .se-studio-tool-reason{font:500 9px/1.15 system-ui;color:#bac5d2;overflow-wrap:anywhere}
+#seStudioToolWheel .se566-context-tool:disabled:has(.se-studio-tool-reason){opacity:.72;background:#172235;border-color:#3f5369}
+#swWheely[data-se-studio-view="directory"]~.build-stamp{visibility:hidden}
+@media(max-height:480px) and (min-width:640px){
+ #swWheely .se-studio-directory-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #swWheely .se-studio-directory-grid{grid-template-columns:1fr}
+ #swWheely .se-studio-directory-card{min-height:50px;gap:6px;padding:5px 7px}
+ #swWheely .se-studio-card-copy{gap:2px}
+ #swWheely .se-studio-card-copy small{font-size:10px;line-height:1.15}
+ #swWheely .se-studio-card-glyph{flex-basis:25px;height:25px;font-size:17px}
+ #swWheely .se-studio-directory-group h3{margin-bottom:5px}
+ #swWheely .se-studio-directory-title h2{font-size:20px}
+}
+/* In the ordinary world editor, share the workspace row with the actual
+   §wyvel launcher rather than consuming a second decorative toolbar row.
+   Game presentation / runtime Play / VR paths remain native. */
+html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader:has(>#seGlobalWheelCrown){grid-template-columns:minmax(0,1fr) 96px!important}
+html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader>.se187-game-tabs{grid-column:1!important;grid-row:1}
+html body:not(.ef628-game-session) .app[data-se320-ui]:not(.runtime-play)>#se320GameHeader>#seGlobalWheelCrown:not([hidden]){grid-column:2!important;grid-row:1!important;min-width:0!important;width:58px!important;height:46px!important;margin:2px 4px!important;justify-self:end!important;padding:0!important;border:0!important;border-radius:8px!important;background:transparent!important;box-shadow:none!important;display:block!important}
+html #se320GameHeader>#seGlobalWheelCrown>svg,html #se320GameHeader>#seGlobalWheelCrown :is(.se566-global-brand,.se566-global-current){display:none!important}
+html #se320GameHeader>#seGlobalWheelCrown>#swWheelyLaunch{width:54px!important;height:44px!important;min-height:44px!important;top:0!important;left:50%!important;border-radius:9px!important;border:1px solid #8fbccc!important;font-size:28px!important;padding-bottom:8px!important}
+html #se320GameHeader>#seGlobalWheelCrown>#swWheelyLaunch::after{bottom:4px!important}
+html body:not(.ef628-game-session) .app[data-se320-ui][data-se-studio-topbar-empty=true]:not(.runtime-play){grid-template-rows:auto 0 minmax(0,1fr) 32px!important}
+html body:not(.ef628-game-session) .app[data-se320-ui][data-se-studio-topbar-empty=true]:not(.runtime-play)>.topbar{display:none!important}
+@media(max-width:699px){
+ html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px;padding:4px 6px}
+ html #se320GameHeader #se351GameQuickBar>button,html #se320GameHeader #se351GameQuickBar #se320GameMore>summary{min-height:44px!important;font-size:11px!important}
+}
+@media(max-height:520px) and (min-width:700px){
+ html #se320GameHeader #se351GameQuickBar{grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px;padding:4px 7px}
+ html #se320GameHeader #se351GameQuickBar>button,html #se320GameHeader #se351GameQuickBar #se320GameMore>summary{min-height:44px!important;font-size:11px!important;padding:4px!important}
+}
+
+</style>
+<style id="seStartupTemplatesR01Style">
+/* SE-STARTUP-TEMPLATES-R01 */
+/* Startup only. The actual account/recovery/status controls remain native. */
+#se476StartupGate{background:radial-gradient(ellipse at 6% 0,#234355 0,transparent 42%),radial-gradient(ellipse at 94% 94%,#30244d 0,transparent 42%),#101926;color:#edf5ff}
+#se476StartupCard{width:min(840px,100%);padding:clamp(16px,3.2vw,30px);border:1px solid #576c83;background:linear-gradient(145deg,#1a293b,#141c2c);border-radius:14px;box-shadow:0 20px 70px #0009;scrollbar-color:#63768c #192333}
+#se476StartupCard .seStartupEyebrow{margin:0 0 6px;color:#93d6dc;font:750 11px/1.2 system-ui;letter-spacing:.15em}
+#se476StartupCard h1{font-size:clamp(26px,4.8vw,36px);font-weight:750;letter-spacing:-.025em}
+#se476StartupCard .se476-lead{max-width:660px;margin:0 0 13px;font-size:13px;color:#bfcddd;line-height:1.5}
+#se476StartupCard #seStartupQuickActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 3px}
+#se476StartupCard #seStartupQuickActions button{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;min-height:74px;padding:11px 12px;color:#f1f7fb;border:1px solid #71879a;background:linear-gradient(125deg,#263c4b,#1b2b3c);border-radius:10px}
+#se476StartupCard #seStartupQuickActions button:hover:not(:disabled){border-color:#9fdde4;background:#30485a}
+#se476StartupCard #seStartupQuickActions strong{display:block;font:750 14px/1.25 system-ui}
+#se476StartupCard #seStartupQuickActions small{display:block;font:500 11px/1.4 system-ui;color:#b1c6d6;margin-top:4px}
+#se476StartupCard .seStartupQuickIcon{display:grid;place-items:center;width:32px;height:32px;border:1px solid #799ea1;border-radius:8px;color:#a8e1d8;background:#1a303c;font-size:20px}
+#se476StartupCard .seStartupArrow{color:#badcdd;font-size:17px}
+#se476StartupCard .se476-group{background:#121c2a;border-color:#43576a;margin-block:8px;padding:12px;min-width:0}
+#se476StartupCard .se476-section-title{color:#b9dfe1;font-size:11px;letter-spacing:.075em}
+#se476StartupCard #se476StartupStatus{min-height:20px;margin-top:7px}
+#se476StartupCard .se476-primary{background:#3f6880;color:#fff;border-color:#a4d4dc}
+@media(min-width:740px) and (min-height:460px){
+ #se476StartupCard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+ #se476StartupCard>h1,#se476StartupCard>.seStartupEyebrow,#se476StartupCard>.se476-lead,#seStartupQuickActions,#se476StartupStatus,#se476StartupCard>.se476-actions{grid-column:1/-1}
+ #se476StartupCard>.se476-group{align-content:start}
+}
+@media(max-width:600px){
+ #se476StartupCard #seStartupQuickActions{grid-template-columns:1fr}
+ #se476StartupCard #seStartupQuickActions button{min-height:61px;padding:9px 11px}
+ #se476StartupCard .se476-lead{margin-bottom:11px;font-size:12px}
+}
+/* Native starter catalog: no replacement cards, no moved/default checkboxes. */
+#projectHub #seStartupCatalogTools{margin:8px 14px 12px;padding:10px 12px;border:1px solid #415c71;border-radius:10px;background:linear-gradient(130deg,#1a2d3d,#132331);color:#e5f3fa;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+#projectHub #seStartupCatalogTools label{font:750 11px/1.2 system-ui;letter-spacing:.07em;text-transform:uppercase;color:#9bd3d9;grid-column:1/-1}
+#projectHub #seStartupTemplateSearch{box-sizing:border-box;min-width:0;width:100%;padding:9px 11px;min-height:44px;border:1px solid #658295;border-radius:8px;color:#f5f9ff;background:#101d2b;font:500 14px system-ui}
+#projectHub #seStartupTemplateSearch:focus-visible,#projectHub #seStartupClearSearch:focus-visible{outline:2px solid #9fdae1;outline-offset:2px}
+#projectHub #seStartupClearSearch{min-height:44px;color:#eef6ff;padding:8px 14px;border:1px solid #6d8294;border-radius:8px;background:#273c4f}
+#projectHub #seStartupTemplateStatus{grid-column:1/-1;margin:3px 0 0;min-height:17px;font:500 11px/1.35 system-ui;color:#bfd0de}
+#se170-pane-starter [data-se-start-filtered="true"]{display:none!important}
+@media(max-width:600px){#projectHub #seStartupCatalogTools{margin:6px 8px 9px;padding:8px 9px}}
+
+</style>
+<style id="seStudioWorkflowR04">
+/* SE-STUDIO-WORKFLOW-R04: portrait lab drawer reserves actual canvas area.
+   Existing native viewport, ResizeObserver, selection/raycast and all controls remain.
+   The native LAB TOOLS toggle / Pose Close restore the full viewport automatically. */
+@media(max-width:680px) and (orientation:portrait){
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab),
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])){
+   --se-r04-lab-height:clamp(190px,32dvh,330px);
+   --se-r04-view-height:calc(100% - var(--se-r04-lab-height) - var(--se-wheel-dock-reserve,118px) - 18px);
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab)>#modelAtelierViewport,
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden]))>#modelAtelierViewport{
+   height:var(--se-r04-view-height)!important;bottom:auto!important;min-height:180px!important;overflow:hidden!important;
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene>#sePoseLab,
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene>#modelAtelierRigStudio[open]:not([hidden]){
+   height:var(--se-r04-lab-height)!important;max-height:var(--se-r04-lab-height)!important;
+   top:auto!important;bottom:calc(var(--se-wheel-dock-reserve,118px) + 8px)!important;
+   background:#141b32!important;
+ }
+}
+/* Keep the native environment actions reachable without spanning the actor.
+   Opening Explore model intentionally expands its own existing controls. */
+@media(max-width:680px) and (orientation:portrait){
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab) [data-se615-dock]:not(:has([data-se612-nav][open])),
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])) [data-se615-dock]:not(:has([data-se612-nav][open])){
+   width:104px!important;max-width:104px!important;
+   max-height:calc(100% - 116px)!important;overflow:auto!important;
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab) [data-se615-dock]:not(:has([data-se612-nav][open])) [data-se611-quick],
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])) [data-se615-dock]:not(:has([data-se612-nav][open])) [data-se611-quick]{
+   flex-direction:column!important;align-items:stretch!important;gap:3px!important;
+ }
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true] .atelier-scene:has(>#sePoseLab) [data-se615-dock]:not(:has([data-se612-nav][open])) button,
+ html #modelAtelierPanel#modelAtelierPanel[data-se-wheel-chrome=true]:is([data-se496-studio=rig],[data-se496-studio=animate])[data-se-lab-controls=open] .atelier-scene:has(>#modelAtelierRigStudio[open]:not([hidden])) [data-se615-dock]:not(:has([data-se612-nav][open])) button{
+   min-height:36px!important;font-size:11px!important;white-space:normal!important;
+ }
+}
+
+</style>
 </head>
 <body>
 <section id="se476StartupGate" aria-label="§wyrl§ Engine account and project startup">
  <div id="se476StartupCard">
-  <h1>§wyrl§ Engine</h1><p class="se476-lead">Connect your Google account, synchronize your projects, and restore your workspace before entering the editor.</p>
+  <p class="seStartupEyebrow">§E / PROJECT WORKSPACE</p><h1>§wyrl§ Engine</h1><p class="se476-lead">Start a project, reopen something you saved, or continue in your current studio. Connect your Google account when you want to synchronize with §C.</p>
   <section id="se476SignalLost" class="se476-signal-lost" role="region" aria-label="§C connection unavailable" hidden>
     <div class="se476-signal-art" aria-hidden="true">
       <div class="se476-signal-rings"></div>
@@ -10192,6 +10577,10 @@ html body.ef628-game-session:has(#ef194Hud[data-ef634-standalone="true"]) #conte
     <p class="se476-signal-detail">The Chat Space cannot be reached right now. Your saved on-device projects are still available, and none have been deleted.</p>
     <div class="se476-offline-actions"><button id="se476RetryConnection" type="button">↻ Reconnect to §C</button><button id="se476OfflineContinue" type="button">Continue in §E offline</button></div>
     <p class="se476-offline-footnote">§C:// CONNECTION INTERRUPTED · YOUR LOCAL WORKSPACE IS SAFE</p>
+  </section>
+  <section id="seStartupQuickActions" aria-label="Find a project">
+   <button type="button" id="seStartupBrowseStarters" disabled><span class="seStartupQuickIcon" aria-hidden="true">✦</span><span><strong>Browse starter projects</strong><small>Worlds, models and particle effects</small></span><span class="seStartupArrow" aria-hidden="true">→</span></button>
+   <button type="button" id="seStartupBrowseSaved" disabled><span class="seStartupQuickIcon" aria-hidden="true">▤</span><span><strong>Browse my projects</strong><small>On-device, account and Drive library</small></span><span class="seStartupArrow" aria-hidden="true">→</span></button>
   </section>
   <div class="se476-group" aria-label="Account sign in">
    <strong class="se476-section-title">Account</strong>
@@ -10208,7 +10597,7 @@ html body.ef628-game-session:has(#ef194Hud[data-ef634-standalone="true"]) #conte
    </div>
   </div>
   <div class="se476-group" aria-label="Choose saved project">
-   <label class="se476-section-title" for="se476Projects">Projects</label>
+   <label class="se476-section-title" for="se476Projects">Resume or open saved project</label>
    <select id="se476Projects"><option value="">Continue current workspace</option></select>
    <label class="se476-check"><input type="checkbox" id="se476Remember"> Automatically load the selected project next time</label>
    <p class="se476-note">When no project is marked automatic, §E restores the last successfully opened saved project and studio. Unsaved work remains subject to the existing Save controls.</p>
@@ -11646,7 +12035,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
  // Narrow authorized archive bridge: never exposes the OAuth token.
  window.SWYRL_ENGINE_DRIVE_ARCHIVES=Object.freeze({read:async(id,onProgress)=>{const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.readArchive(id,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');return result;}});
  // Pinned town package: sequential bounded extraction.
- const efGuardianPins=Object.freeze({"character":{"name":"Nyxen-R11-Gameplay-24Clips.swyrl.json","size":17245211,"sha256":"8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e","bones":48,"triangles":176275,"clips":24},"guardian":{"name":"Aeloria-Emberdrake-R32-Idle.swyrl.json","size":30592795,"sha256":"4d2219d8564bdec708df3c606b8da717d501d69a2d72d8ff1d6cc8a0a424a531","bones":27,"triangles":374664,"clips":4},"aeloria":{"name":"Aeloria-Emberdrake-R34-Locomotion.swyrl.json","size":30886843,"sha256":"33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026","bones":37,"triangles":374664,"clips":6}});
+ const efGuardianPins=Object.freeze({"character":{"name":"Nyxen-R11-Gameplay-24Clips.swyrl.json","size":17245211,"sha256":"8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e","bones":48,"triangles":176275,"clips":24},"guardian":{"name":"Aeloria-Emberdrake-R32-Idle.swyrl.json","size":30592795,"sha256":"4d2219d8564bdec708df3c606b8da717d501d69a2d72d8ff1d6cc8a0a424a531","bones":27,"triangles":374664,"clips":4},"aeloria":{"name":"Aeloria-Emberdrake-R34-Locomotion.swyrl.json","size":30886843,"sha256":"33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026","bones":37,"triangles":374664,"clips":6},"showcase-nyx":{"name":"Nyxen-R11-Showcase-Visual-R07.swyrl.json","size":17285774,"sha256":"c573d5042fa12ca479cdde7eccfb569a451f6ab2a9cf714b8ca1e894a27cc6bc","bones":48,"triangles":176275,"clips":24},"showcase-aeloria":{"name":"Aeloria-Emberdrake-R35-Sovereign-Staff.swyrl.json","size":30989052,"sha256":"d9bb3ec6734e45b326ce026966238a8c698f6226684e1a548b982c04a977c4d2","bones":37,"triangles":374664,"clips":6},"starter-nyx":{"name":"R11-animation-candidate.json","size":22661872,"sha256":"bb22676f0ff9605b77bfd965e16b5ec8b3029f51586214eda7675185cbd80be4","bones":48,"triangles":119448,"clips":24},"starter-aeloria":{"name":"Aeloria-Ashwayfarer-Starter-R01.swyrl.json","size":15063660,"sha256":"b4f02df58f093cbd14e674d6dd54c2342d0b71ec0f15b99f815015a5e8ea7a9d","bones":37,"triangles":117897,"clips":6}});
   let ef630MenuPreviewCache=null;
  const menuCacheValid=()=>!!ef630MenuPreviewCache&&ef630MenuPreviewCache.generation===epoch&&connected();
  const clearMenuPreview=()=>{ef630MenuPreviewCache=null;};
@@ -11743,7 +12132,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(generation!==epoch||!menuCacheValid()||Number(r.metadata.size)!==pin.size||r.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Town stage revision or authorization changed.');
   return r.model;
  },loadMenuHeroIntro:async(hero,{signal}={})=>{
-  const pins={nyx:{name:'Nyxen-R11-Shadowstep-Menu-Intro-R02.json',size:168543,sha256:'d9aa907753006b4bd47ca8b861b63e4c8ac7fd74893f0ad413fe57aa6949d54e',base:'8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e',clip:'menu_nyx_shadowstep'},aeloria:{name:'Aeloria-R34-Menu-Dragon-Regal-Intro-R02.json',size:60707,sha256:'067d36471f04d0be7ebc5d7a45a9b2c6c4e8dfe9fc5b39a668689841f6083fcf',base:'33ebee638376f42dd0d522d505284384cfb446a8ce24dbc02e82d623b3fd7026',clip:'menu_dragon_regal_intro_r02'}};
+  const pins={nyx:{"name":"Nyxen-R11-Shadowstep-Menu-Intro-R07.json","size":169403,"sha256":"1bf5290b910f8699a0a481ee2da5052eca945c586931ca767be0a426ade3c29b","base":"c573d5042fa12ca479cdde7eccfb569a451f6ab2a9cf714b8ca1e894a27cc6bc","clip":"menu_nyx_shadowstep"},aeloria:{"name":"Aeloria-R35-Grounded-Staff-Menu-Intro-R03.json","size":72413,"sha256":"c259b2528b40fa8c77e5b1d862dda91fe95e2235b808c605dd9d928fe1e23a9f","base":"d9bb3ec6734e45b326ce026966238a8c698f6226684e1a548b982c04a977c4d2","clip":"menu_dragon_ground_intro_r03"}};
   const pin=Object.hasOwn(pins,hero)?pins[hero]:null;if(!pin)throw Error('Unknown menu intro role.');
   const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
   const valid=d=>d.hero===hero&&d.baseSha256===pin.base&&d.clipId===pin.clip&&d.clip?.loop===false&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=5&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
@@ -11751,28 +12140,27 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');
   return d;
  },loadMenuHeroIdle:async(hero,{signal}={})=>{
-  if(hero!=='nyx')throw Error('Unknown menu idle role.');
-  const pin={name:'Nyxen-R11-Shadowstep-Menu-Idle-R02.json',size:55203,sha256:'6c634b106e50d6dc5d95e107a9b342dc26a5d2adfd66ca37c352fa2a33a5bd9c'};
+  const pins={nyx:{"name":"Nyxen-R11-Shadowstep-Menu-Idle-R07.json","size":55482,"sha256":"a9f76802a15b0dd64b354f1001377edf4149e54107266d205b67f3b86d94efb0","base":"c573d5042fa12ca479cdde7eccfb569a451f6ab2a9cf714b8ca1e894a27cc6bc","clip":"menu_nyx_shadow_idle"},aeloria:{"name":"Aeloria-R35-Grounded-Staff-Menu-Idle-R01.json","size":33829,"sha256":"7415a6d6bd911102f0510380ff1a0a16a02c379af5e1b3cea485e0cc88b20cf8","base":"d9bb3ec6734e45b326ce026966238a8c698f6226684e1a548b982c04a977c4d2","clip":"menu_dragon_ground_idle_r01"}};
+  const pin=Object.hasOwn(pins,hero)?pins[hero]:null;if(!pin)throw Error('Unknown menu idle role.');
   const generation=epoch;if(!menuCacheValid())throw Error('Connect Google Drive first.');
-  const valid=d=>d.hero==='nyx'&&d.baseSha256==='8b4c60f1ee876e9602fc0d58bc359936c73eec48914178685f87debf6330d46e'&&d.clipId==='menu_nyx_shadow_idle'&&d.clip?.loop===true&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=6&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
+  const valid=d=>d.hero===hero&&d.baseSha256===pin.base&&d.clipId===pin.clip&&d.clip?.loop===true&&Number.isFinite(d.clip.duration)&&d.clip.duration>0&&d.clip.duration<=6&&Array.isArray(d.clip.timeline)&&d.clip.timeline.length>=2&&d.clip.timeline.length<=128;
   const d=await provider.readPinnedMenuIntro(pin,valid,{signal});signal?.throwIfAborted();
   if(generation!==epoch||!menuCacheValid())throw Error('Drive authorization changed.');return d;
  },beginMenuPreview,endMenuPreview:clearMenuPreview,menuPreviewStatus,loadGuardianCharacter:async(role,onProgress,{signal,preview=false}={})=>{
   const pin=Object.hasOwn(efGuardianPins,role)?efGuardianPins[role]:null;if(!pin)throw Error('Unknown Lanternreach guardian asset role');
-  const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');
+  const showcase=['showcase-nyx','showcase-aeloria'].includes(role);if(preview!==showcase)throw Error('Showcase and gameplay equipment roles cannot be interchanged.');const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');if(showcase&&!menuCacheValid())throw Error('Open the authorized character preview first.');
   signal?.throwIfAborted();
   const file=await provider.findPinnedNative(pin,{signal});
   signal?.throwIfAborted();
   if(generation!==epoch||!connected())throw Error('Drive authorization changed.');
-  const cache=menuCacheValid()&&['character','aeloria'].includes(role)?ef630MenuPreviewCache:null;
-  const cached=cache?.entries.get(role),validate=d=>validateGuardian(d,pin);
+  const cache=menuCacheValid()&&showcase?ef630MenuPreviewCache:null,cacheKey=role+':'+pin.sha256;
+  const cached=cache?.entries.get(cacheKey),validate=d=>validateGuardian(d,pin);
   if(cached&&cached.id===file.id&&cached.version===file.version&&cached.bytes.byteLength===pin.size&&file.sha256Checksum?.toLowerCase()===pin.sha256){
    onProgress?.({phase:'verify',loaded:pin.size,total:pin.size});
    const model=provider.parseModel(new TextDecoder('utf-8',{fatal:true}).decode(cached.bytes),validate);
    signal?.throwIfAborted();if(generation!==epoch||!connected())throw Error('Drive authorization changed.');
-   // Gameplay consumes the exact preview bytes and drops the cache immediately;
-   // no private model bytes are persisted in browser storage or app state.
-   if(!preview)cache.entries.delete(role);
+   // Only the exact showcase role can consume cached showcase bytes.
+   // Gameplay always verifies the separate starter or legacy pin from Drive.
    return model;
   }
   const result=await provider.read(file.id,validate,onProgress,{signal,keepBytes:!!cache&&preview});
@@ -11780,8 +12168,8 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
   if(generation!==epoch||!connected())throw Error('Drive authorization changed.');
   if(Number(result.metadata.size)!==pin.size||result.metadata.sha256Checksum?.toLowerCase()!==pin.sha256)throw Error('Unexpected guardian asset revision.');
   if(cache&&preview&&menuCacheValid()&&ef630MenuPreviewCache===cache&&result.bytes?.byteLength===pin.size){
-   cache.entries.delete(role);const sum=[...cache.entries.values()].reduce((n,v)=>n+v.bytes.byteLength,0);
-   if(sum+pin.size<=48*1024*1024&&cache.entries.size<2)cache.entries.set(role,{id:file.id,version:result.metadata.version,bytes:result.bytes});
+   cache.entries.delete(cacheKey);const sum=[...cache.entries.values()].reduce((n,v)=>n+v.bytes.byteLength,0);
+   if(sum+pin.size<=48*1024*1024&&cache.entries.size<2)cache.entries.set(cacheKey,{id:file.id,version:result.metadata.version,bytes:result.bytes});
   }
   return result.model;
  },loadCollision:async(id,onProgress,expectedHash)=>{if(id!=='1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl')throw Error('Unexpected collision asset');const generation=epoch;if(!connected())throw Error('Connect Google Drive first.');const result=await provider.read(id,d=>d?.schema==='swyrl-model-atelier-v1'&&Array.isArray(d.parts)&&d.parts.length===119&&!!d.gameplayLayout?.walkability,onProgress);if(generation!==epoch||!connected())throw Error('Drive authorization changed.');if(Number(result.metadata.size)!==2483982)throw Error('Unexpected collision revision size');if(expectedHash&&result.metadata.sha256Checksum?.toLowerCase()!==expectedHash)throw Error('Unexpected collision revision checksum');return result.model;},open:async(onProgress)=>{
@@ -12318,7 +12706,7 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
 <section id="ef628Select" class="ef628-content" aria-labelledby="ef628SelectTitle" hidden>
 <div><span class="ef628-eyebrow">Single Player</span><h2 id="ef628SelectTitle">Character Select</h2><p class="ef628-note">Select or create a hero.</p></div>
 <div class="ef628-split">
-<section class="ef628-section"><h3>Your characters</h3><div id="ef628Profiles" class="ef628-list" aria-label="Saved characters"></div><p class="ef628-note" id="ef628ProfileNote">Local character roster only; game progress is separate.</p><button id="ef628NewCharacter" type="button" aria-controls="ef628Creation" aria-expanded="true">+ Create Character</button><button id="ef628Back" type="button" aria-label="Back to main menu">Main menu</button></section>
+<section class="ef628-section"><h3>Your characters</h3><div id="ef628Profiles" class="ef628-list" aria-label="Saved characters"></div><p class="ef628-note" id="ef628ProfileNote">Legendary showcase; Start Game uses level-one gear. Local roster only.</p><button id="ef628NewCharacter" type="button" aria-controls="ef628Creation" aria-expanded="true">+ Create Character</button><button id="ef628Back" type="button" aria-label="Back to main menu">Main menu</button></section>
 
 <section class="ef628-section" id="ef628Creation"><h3>Create Character</h3><form id="ef628CreateForm">
 <label class="ef628-class"><input type="radio" name="ef628HeroClass" value="nyx" checked><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="21" stroke="currentColor" opacity=".5"/><path d="m8 8 20 28 5 3-2-6L12 5Zm32 0L20 36l-5 3 2-6L36 5Z" fill="currentColor"/><path d="m12 31 7-5M36 31l-7-5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span><b>Nyx</b><small>Void Duelist · agile assassin</small></span></label>
@@ -12334,5 +12722,99 @@ window.SWYRL_ENGINE_DRIVE_CONFIG=Object.freeze({"clientId":"26518643361-g95829pm
 <footer class="ef628-footer">Lanternreach · Single-player exploration preview</footer>
 </div>
 </dialog>
+<script id="seStartupTemplatesR01Script">
+/* SE-STARTUP-TEMPLATES-R01 — presentational routes, native authority and templates preserved. */
+(()=>{"use strict";
+ const d=document,q=id=>d.getElementById(id),status=()=>window.SWYRL_ENGINE_STARTUP_476?.inspect?.();
+ let intendedRoute=null,filterFrame=0,gateTimer=0,observedPane=null;
+ const notify=(message)=>{const node=q("se476StartupStatus");if(node){node.textContent=message;node.dataset.error="true"}};
+ function syncGate(){
+   const gate=q("se476StartupGate"),st=status(),native=q("se476ContinueLocal");
+   const enabled=!!(gate&&!gate.hidden&&st?.ready&&!st.finished&&!st.opening&&native&&!native.disabled);
+   for(const id of ["seStartupBrowseStarters","seStartupBrowseSaved"]){const b=q(id);if(b)b.disabled=!enabled}
+   if(gate?.hidden||st?.finished){clearInterval(gateTimer);gateTimer=0}
+ }
+ function chooseRoute(route){
+   const st=status(),native=q("se476ContinueLocal"),gate=q("se476StartupGate");
+   if(!st?.ready||st.finished||st.opening||!native||native.disabled||gate?.hidden)return;
+   intendedRoute=route;
+   // Reuse the exact existing continue action. Do not open a project, change
+   // defaults, assert account status, or hide the gate ourselves.
+   native.click();
+   if(!status()?.finished&&!gate.hidden){intendedRoute=null;syncGate()}
+ }
+ function openLibraryAfterExplicitContinue(){
+   const route=intendedRoute;intendedRoute=null;syncGate();if(!route)return;
+   let retries=0;
+   const attempt=()=>{
+     const control=q("projectBtn"),hub=q("projectHub"),tab=q(route==="saved"?"se170-tab-mine":"se170-tab-starter");
+     if(!status()?.finished||!control||!hub||!tab){if(++retries<40)setTimeout(attempt,100);return}
+     control.click();if(!hub.classList.contains("show")){if(++retries<40)setTimeout(attempt,100);return}
+     tab.click();
+     if(route==="starters"){mountCatalog();q("seStartupTemplateSearch")?.focus({preventScroll:true})}
+     else tab.focus({preventScroll:true});
+   };
+   requestAnimationFrame(attempt);
+ }
+ function grids(){const tabs=q("se236StarterGroups");if(!tabs)return [];
+   return [...tabs.querySelectorAll('[role="tab"][aria-controls]')].map(tab=>({tab,panel:q(tab.getAttribute("aria-controls"))})).filter(x=>x.panel);
+ }
+ function candidate(child){return child.matches("button[data-project-template],.project-card,#ef628HubCard,#ef625HeroRoster")||!!child.querySelector("button[data-project-template],button.project-card,#ef628HubMenu,button[data-lanternreach-hero]")||!!child.querySelector("button")}
+ function words(value){return String(value||"").trim().toLowerCase().split(/\s+/u).filter(Boolean)}
+ function applyFilter(){
+   filterFrame=0;const input=q("seStartupTemplateSearch"),out=q("seStartupTemplateStatus"),clear=q("seStartupClearSearch");if(!input||!out)return;
+   const terms=words(input.value),groups=grids();let visible=0,total=0,activeLabel="";
+   for(const {tab,panel} of groups){
+     const active=tab.getAttribute("aria-selected")==="true"&&!panel.hidden;
+     if(active)activeLabel=tab.textContent.trim();
+     for(const child of panel.children){
+       if(!candidate(child))continue;
+       const card=child.matches("[data-project-template]")?child:child.querySelector("[data-project-template]");
+       const hay=(child.textContent+" "+(card?.dataset?.projectTemplate||"").replace(/[-_]+/g," ")).toLowerCase();
+       const match=terms.every(t=>hay.includes(t));
+       if(match){if(child.hasAttribute("data-se-start-filtered"))child.removeAttribute("data-se-start-filtered")}
+       else if(child.dataset.seStartFiltered!=="true")child.dataset.seStartFiltered="true";
+       if(active&&!child.hidden){total++;if(match)visible++}
+     }
+   }
+   clear.disabled=!input.value;
+   const message=activeLabel?(visible===0&&terms.length?"No matching entries in "+activeLabel+". Clear search or choose another category.":visible+" of "+total+" entries · "+activeLabel+(terms.length?" · filtered":" · open any card to start")):"Choose a starter category.";
+   if(out.textContent!==message)out.textContent=message;
+ }
+ function queueFilter(){if(!filterFrame)filterFrame=requestAnimationFrame(applyFilter)}
+ function mountCatalog(){
+   const pane=q("se170-pane-starter"),tabs=q("se236StarterGroups");if(!pane||!tabs)return false;
+   if(!q("seStartupCatalogTools")){
+     const section=d.createElement("div");section.id="seStartupCatalogTools";section.setAttribute("role","search");section.setAttribute("aria-label","Find a starter project");
+     section.innerHTML='<label for="seStartupTemplateSearch">Find a starter project</label><input id="seStartupTemplateSearch" type="search" autocomplete="off" placeholder="Search this category…" maxlength="120" aria-describedby="seStartupTemplateStatus"><button type="button" id="seStartupClearSearch" disabled>Clear</button><p id="seStartupTemplateStatus" role="status" aria-live="polite"></p>';
+     tabs.after(section);
+     q("seStartupTemplateSearch").addEventListener("input",queueFilter);
+     q("seStartupTemplateSearch").addEventListener("search",queueFilter);
+     q("seStartupClearSearch").addEventListener("click",()=>{const input=q("seStartupTemplateSearch");input.value="";queueFilter();input.focus()});
+     tabs.addEventListener("click",queueFilter);
+     tabs.addEventListener("keydown",queueFilter);
+   }
+   if(observedPane!==pane){
+     observedPane=pane;
+     new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.("#seStartupCatalogTools")))queueFilter()}).observe(pane,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","aria-selected"]});
+   }
+   queueFilter();return true;
+ }
+ function install(){
+   q("seStartupBrowseStarters")?.addEventListener("click",()=>chooseRoute("starters"));
+   q("seStartupBrowseSaved")?.addEventListener("click",()=>chooseRoute("saved"));
+   window.addEventListener("swrlz:engine-startup-complete",openLibraryAfterExplicitContinue);
+   syncGate();if(!status()?.finished)gateTimer=setInterval(syncGate,250);
+   const hub=q("projectHub");if(!hub)return;
+   if(!mountCatalog()){
+     const observer=new MutationObserver(()=>{if(mountCatalog())observer.disconnect()});
+     observer.observe(hub,{childList:true,subtree:true});
+   }
+   hub.addEventListener("click",e=>{if(e.target.closest?.("#se170-tab-starter")){mountCatalog();queueFilter()}});
+ }
+ if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",install,{once:true});else queueMicrotask(install);
+})();
+
+</script>
 </body>
 </html>
