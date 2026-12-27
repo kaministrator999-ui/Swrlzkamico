@@ -1,0 +1,77 @@
+--- a/nyx-r01.js
++++ b/nyx-r02.js
+@@ -574,7 +574,7 @@
+  const pose=values=>{for(const [id,bone] of bones)bone.rotation.set(...(values?.[id]||[0,0,0]));root.updateMatrixWorld(true);skeleton?.update();};
+  if(rig)pose(rig.pose);
+  let active='',elapsed=0,activeFrames=null,blendFrom=null,blendElapsed=0,transition=null;
+- let nyxRawPose=null,nyxGain=1,nyxBlendGain=1,nyxDrop=0;
++ let nyxRawPose=null,nyxGain=1,nyxBlendGain=1,nyxDrop=0,nyxPitch=0,nyxFlex=0,nyxBlendPitch=0,nyxBlendFlex=0;
+  const nyxPelvisRest=bones.get('pelvis')?.position.clone();
+  function nyxStride(gain){
+   nyxDrop=0;
+@@ -614,6 +614,29 @@
+    orient(l.foot,l.fq);
+   }
+  }
++ // The original armed clips already oppose the legs but have small wrist travel.
++ // Enhance sagittal shoulder swing and anatomically hinged elbow flex. The
++ // forearm/hand relative quaternions and every digit remain authored; both
++ // daggers are rigid to the hand, so no additional wrist twist or grip warp.
++ function nyxArmSwing(pitch,flex){
++  if(!options.nyxMotion||Math.abs(pitch)+Math.abs(flex)<1e-7)return;
++  root.updateMatrixWorld(true);
++  const worldQ=b=>b.getWorldQuaternion(new THREE.Quaternion());
++  const wp=b=>b.getWorldPosition(new THREE.Vector3());
++  const axisX=new THREE.Vector3(1,0,0).applyQuaternion(worldQ(root));
++  function rotateWorld(b,axis,angle){
++   const q=new THREE.Quaternion().setFromAxisAngle(axis,angle).multiply(worldQ(b));
++   b.quaternion.copy(worldQ(b.parent).invert().multiply(q));
++  }
++  for(const [side,sign] of [['l',1],['r',-1]]){
++   const shoulder=bones.get('upper_arm_'+side),elbow=bones.get('forearm_'+side),hand=bones.get('hand_'+side);
++   if(!shoulder||!elbow||!hand)return;
++   rotateWorld(shoulder,axisX,pitch*sign);root.updateMatrixWorld(true);
++   const upper=wp(elbow).sub(wp(shoulder)),lower=wp(hand).sub(wp(elbow));
++   const hinge=new THREE.Vector3().crossVectors(upper,lower);
++   if(hinge.lengthSq()>1e-10){rotateWorld(elbow,hinge.normalize(),-flex*sign);root.updateMatrixWorld(true);}
++  }
++ }
+  function animate(name,dt,realDt=dt){
+   const clip=rig?.clips?.[name];if(!clip)return false;
+   const frames=clip.timeline;if(!Array.isArray(frames)||!frames.length)return false;
+@@ -622,7 +645,7 @@
+    const nyxCycle=n=>n==='walk_armed_refined_r01'?1.28:n==='run_sprint_armed_refined_r02'?.7:/^run_armed_(refined_r02|scan_l_r03|scan_r_r03|focus_r03)$/.test(n||'')?.86:0;
+    const nyxPrior=nyxCycle(prior),nyxNext=nyxCycle(name),nyxPhase=options.nyxMotion&&nyxPrior&&nyxNext&&prior!==name?(elapsed%nyxPrior)/nyxPrior:0;
+    const phase=options.aeloriaMotion&&motion(prior)&&motion(name)&&prior!==name&&priorDuration>0?(elapsed%priorDuration)/priorDuration:0;
+-   if(options.aeloriaMotion||options.menuMotion||options.nyxMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,(options.nyxMotion&&nyxRawPose?.get(id)||b.quaternion).clone()]));blendElapsed=0;nyxBlendGain=nyxGain;transition={from:prior,to:name,phase};}
++   if(options.aeloriaMotion||options.menuMotion||options.nyxMotion){blendFrom=new Map([...bones].map(([id,b])=>[id,(options.nyxMotion&&nyxRawPose?.get(id)||b.quaternion).clone()]));blendElapsed=0;nyxBlendGain=nyxGain;nyxBlendPitch=nyxPitch;nyxBlendFlex=nyxFlex;transition={from:prior,to:name,phase};}
+    active=name;activeFrames=frames;elapsed=options.nyxMotion&&nyxNext?nyxPhase*nyxNext:phase*(Number(clip.duration)||0);if(options.nyxMotion&&transition)transition.phase=nyxPhase;}
+   elapsed+=Math.max(0,dt);const duration=Number(clip.duration)||frames[frames.length-1].time;
+   const time=duration>0?(clip.loop?elapsed%duration:Math.min(elapsed,duration)):0;
+@@ -635,9 +658,15 @@
+   if(options.nyxMotion){
+    if(nyxPelvisRest)bones.get('pelvis').position.copy(nyxPelvisRest);
+    nyxRawPose=new Map([...bones].map(([id,b])=>[id,b.quaternion.clone()]));
+-   const goal=name==='walk_armed_refined_r01'?1.48:name==='run_sprint_armed_refined_r02'?1.92:/^run_armed_(refined_r02|scan_l_r03|scan_r_r03|focus_r03)$/.test(name)?1.73:1;
++   const isWalk=name==='walk_armed_refined_r01',isSprint=name==='run_sprint_armed_refined_r02',isRun=/^run_armed_(refined_r02|scan_l_r03|scan_r_r03|focus_r03)$/.test(name);
++   const goal=isWalk?1.52:isSprint?1.97:isRun?1.79:1;
++   const cycle=isWalk?1.28:isSprint?.7:isRun?.86:0;
++   const beat=cycle?Math.cos(2*Math.PI*time/cycle):0;
++   const pitch=beat*(isWalk?.13:isSprint?.22:isRun?.19:0),flex=beat*(isWalk?.075:isSprint?.12:isRun?.10:0);
+    nyxGain=blendFrom?nyxBlendGain+(goal-nyxBlendGain)*weight:goal;
+-   nyxStride(nyxGain);
++   nyxPitch=blendFrom?nyxBlendPitch+(pitch-nyxBlendPitch)*weight:pitch;
++   nyxFlex=blendFrom?nyxBlendFlex+(flex-nyxBlendFlex)*weight:flex;
++   nyxStride(nyxGain);nyxArmSwing(nyxPitch,nyxFlex);
+   }
+   if(weight>=1)blendFrom=null;
+   root.updateMatrixWorld(true);skeleton?.update();return true;
+@@ -878,7 +907,7 @@
+  const regal={walk:{clip:'walk_regal_staff',speed:.7172131147540984},run:{clip:'run_regal_staff',speed:1.757105943152455}};
+  // R11 measured world-space sole travel over stance; speed is m/s at authored cadence.
+  // Preserve the exact equipped native rig, skin, clip keyframes and weapon grip.
+- const nyxGait={walk:{clip:efGuardianClips.hero.walk,speed:.84,target:1.02},run:{clip:efGuardianClips.hero.run,speed:2.34,target:2.8},sprint:{clip:efGuardianClips.hero.sprint,speed:3.88,target:4.42}};
++ const nyxGait={walk:{clip:efGuardianClips.hero.walk,speed:.863,target:1.02},run:{clip:efGuardianClips.hero.run,speed:2.421,target:2.8},sprint:{clip:efGuardianClips.hero.sprint,speed:3.981,target:4.42}};
+  if(aeloriaTest){if(!Object.values(regal).every(k=>hero.clips[k.clip]?.timeline?.length===65))throw Error('Missing approved Aeloria walk/run');heroIdle=efGuardianIdle(hero,efGuardianClips.guardian);}
+  if(upgraded){
+   if(![efGuardianClips.hero.walk,efGuardianClips.hero.run,efGuardianClips.hero.sprint].every(k=>hero.clips[k]))throw Error('Nyxen approved locomotion clips missing');

@@ -1,0 +1,23 @@
+name: Nyx native locomotion held source review
+on:
+  pull_request:
+    paths:
+      - 'scripts/nyx-r11-locomotion/**'
+      - 'scripts/nyx-r11-locomotion-r02/**'
+      - 'docs/NYX_R11_LOCOMOTION_R02_HELD_REVIEW.md'
+      - '.github/workflows/nyx-r11-locomotion-source-review.yml'
+permissions:
+  contents: read
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct exact R01 and R02 without editing release files
+        run: |
+          python3 scripts/nyx-r11-locomotion/build_nyx_r11_locomotion_candidate.py --baseline .deploy/engine-runtime/payload/overlay/swrlz-engine-v11.552.js --output /tmp/nyx-r01.js
+          python3 scripts/nyx-r11-locomotion-r02/build_nyx_r11_locomotion_r02.py --baseline /tmp/nyx-r01.js --output /tmp/nyx-r02.js
+          node --check scripts/nyx-r11-locomotion-r02/qa_nyx_r11_locomotion_r02.cjs
+          test "$(git status --porcelain)" = ""
+      - name: Confirm no runtime or promotion manifest modifications
+        run: git diff --exit-code -- .deploy/engine-runtime
