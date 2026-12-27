@@ -90,18 +90,18 @@ async function run(){
     await p.evaluate(async(id)=>{
       const data=structuredClone(window.SWYRL_ENGINE_AGENT.inspectScene());
       if(!data?.project||!Array.isArray(data.scene?.actors))throw Error('Native scene fixture unavailable');
-      data.project.instanceId=id;data.project.name='Startup R01 safe fixture';
+      data.project.instanceId=id;data.project.name='Startup R01 safe fixture';data.project.projectName='Startup R01 safe fixture';
       const record={id,name:'Startup R01 safe fixture',starterId:'blank-scene',updatedAt:new Date().toISOString(),data};
       const db=await new Promise((resolve,reject)=>{const req=indexedDB.open('swyrl-engine-projects-v1',2);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('projects'))req.result.createObjectStore('projects',{keyPath:'id'});if(!req.result.objectStoreNames.contains('metadata'))req.result.createObjectStore('metadata',{keyPath:'id'});}});
       try{await new Promise((resolve,reject)=>{const tx=db.transaction(['projects','metadata'],'readwrite');tx.objectStore('projects').put(record);const {data,...metadata}=record;tx.objectStore('metadata').put(metadata);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}
     },fixture);
     const localTab=p.locator('#seDriveTab-local');if(await localTab.isVisible())await localTab.click();
-    const details=p.locator('#se184LocalTools');if(await details.count()&&!await details.evaluate(e=>e.open))await details.locator('summary').click();
-    await p.getByRole('button',{name:'Refresh local projects',exact:true}).click();
-    await wait(p,id=>[...document.getElementById('se175LocalProjectList').options].some(o=>o.value===id),fixture);
-    await p.locator('#se175LocalProjectList').selectOption(fixture);
+    // Use the visible native library commands, not hidden legacy list tools.
+    await p.locator('#se529Refresh').click();
+    const card=p.locator('#se184LocalCards article[data-project-id="'+fixture+'"]');
+    await card.waitFor({state:'visible'});
     await snapshot(p,'my-projects');
-    await p.locator('#se175LoadLocal').click();
+    await card.getByRole('button',{name:'Open project',exact:true}).click();
     await wait(p,id=>window.SWYRL_ENGINE_STARTUP_476?.readLast?.()?.id===id&&!document.getElementById('projectHub')?.classList.contains('show'),fixture);
     results.push('mobile startup, native My Projects route, native local fixture refresh and reopen');
     await mobile.context.close();
