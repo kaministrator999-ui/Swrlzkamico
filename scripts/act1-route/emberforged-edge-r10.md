@@ -1,0 +1,11 @@
+# R10 — Aeloria Emberforged Edge (early spell-melee hybrid)
+
+Aeloria's free **right** hand conjures an original elementally tethered fire blade while her **left** hand retains the staff. The starter model has a sculpted right glove without individual finger bones, so the conjured weapon deliberately hovers just beyond the palm, avoiding a false rigid grip. No model geometry or previous clips were modified; three native right-arm gestures were added.
+
+- Unlocked with the other starter skills after first confirmed defeat; 16 mana, 15s cooldown, 9s active stance. Empty conjuration grants no mastery.
+- At the end of an accepted compatible staff spell, if the stance remains active and a valid target is in reach, the existing animation transitions to a distinct right-hand clip. Ember Ring → close single-target blade cut; Cinder Lance, Ember Whelp, Searing Mark → ranged offhand shard. A missed/out-of-range follow-up cannot award XP.
+- Offhand melee releases at .30s in a .64s clip; ranged releases at .25s in a .58s clip; invocation .36s in a .92s clip. Projectile uses existing real segment/floor/line-of-sight collision. Melee has a bounded 1.85m reach and forward cone, one primary target. Stance expiry cancels unstarted/unreleased follow-ups, already released projectiles use their normal lifetime.
+- Offhand damage is credited to the original accepted conjuration cast. It grants at most one mastery per conjuration even across multiple spells/targets. The staff spell keeps its own independent mastery. At rank 3 Afterglow adds a small secondary hit. Rank 4 chooses damage or duration; rank 7 chooses damage or cooldown. Existing skill points, tier gates and saves are preserved in R04 migration. Both classes now have seven available initial skills.
+- Weapon is a compact original glowing crystal shape; mastery adds extra sculpted ridges, hotter color for damage branches, and existing R09 tier accents. Further weapon forms and elemental variants are follow-up content, not claimed in this revision.
+- Stance is transient; expiry, area travel, session exit, or death disposes it. It is not serialized, so reopening restores skill progression without a weapon left active.
+- Exact native review only: no production publication, physical Quest validation or GLB parity claim.

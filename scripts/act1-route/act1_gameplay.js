@@ -291,7 +291,7 @@ function efAct1Hud(s){
  if(!panel){
   panel=document.createElement('section');panel.id='efAct1Panel';panel.setAttribute('aria-label','Act I route and basic combat');
   panel.style.cssText='position:absolute;right:14px;bottom:16px;max-width:min(390px,62vw);z-index:16;pointer-events:auto;color:#f3e4c8;background:#10181eea;border:1px solid #ad9568;border-radius:9px;padding:9px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:0 4px 18px #0009;font:14px system-ui';
-  panel.innerHTML='<strong id="efAct1Area"></strong><small id="efAct1Progress"></small><div style="display:flex;gap:6px"><button id="efAct1Attack" type="button">Basic attack · Space</button><button id="efAct1Interact" type="button">Interact · E</button><button id="efAct1Potion" type="button">Potion</button><button id="efAct1Retry" type="button" hidden>Retry</button></div><div id="efAct1Learning"></div><select aria-label="Select class skill" id="efAct1SkillSelect" hidden></select><button id="efAct1Skill" hidden>Class skill · Q</button><small id="efAct1Mastery"></small><small id="efAct1Combo" style="color:#c8acdf"></small><div id="efAct1RankChoices"></div><div id="efAct1Talk" hidden></div>';
+  panel.innerHTML='<strong id="efAct1Area"></strong><small id="efAct1Progress"></small><div style="display:flex;gap:6px"><button id="efAct1Attack" type="button">Basic attack · Space</button><button id="efAct1Interact" type="button">Interact · E</button><button id="efAct1Potion" type="button">Potion</button><button id="efAct1Retry" type="button" hidden>Retry</button></div><div id="efAct1Learning"></div><select aria-label="Select class skill" id="efAct1SkillSelect" hidden></select><button id="efAct1Skill" hidden>Class skill · Q</button><small id="efAct1Mastery"></small><small id="efAct1Combo" style="color:#c8acdf"></small><small id="efAct1Offhand" style="color:#f4b96e"></small><div id="efAct1RankChoices"></div><div id="efAct1Talk" hidden></div>';
   hud.append(panel);panel.querySelector('#efAct1Skill').onclick=()=>efAct1CastSkill(s);panel.querySelector('#efAct1SkillSelect').onchange=event=>{efAct1SelectSkill(s,event.target.value);event.target.blur();};
   panel.querySelector('#efAct1Attack').onclick=()=>efAct1Basic(s);
   panel.querySelector('#efAct1Interact').onclick=()=>efAct1Interact(s);
@@ -310,6 +310,7 @@ function efAct1Hud(s){
  if(sel.dataset.key!==key){sel.replaceChildren(...catalog.map((x,i)=>{const o=document.createElement('option');o.value=x.id;o.textContent=(i+1)+' · '+x.label+' (Rank '+x.rank+')';return o;}));sel.dataset.key=key;}if(sel.value!==k.id)sel.value=k.id;
  panel.querySelector('#efAct1Mastery').textContent=k.unlocked?'Rank '+k.rank+' · Mastery '+k.masteryXP+(k.nextThreshold!=null?'/'+k.nextThreshold:'')+' · '+k.pointsAvailable+' skill points'+(k.extraEnabled?' · '+k.extra.replaceAll('-',' ')+' unlocked':''):'';
  const combo=panel.querySelector('#efAct1Combo');if(combo)combo.textContent=s.lanternreach.zone.safe?'':efAct1ComboHint(s,k);
+ const stance=panel.querySelector('#efAct1Offhand');if(stance)stance.textContent=efAct1OffhandActive(s)?'Emberforged Edge · '+Math.max(0,s.act1.offhand.until-s.time).toFixed(1)+'s · '+(EF_ACT1_OFFHAND_FOLLOW[k.kind]?.mode||'weapon stance'):' ';
  const rankKey=JSON.stringify([k.id,k.rank,k.canUpgrade,k.awaitingTier,k.pointsAvailable]);if(rank.dataset.key!==rankKey){rank.dataset.key=rankKey;rank.replaceChildren();if(k.canUpgrade){const b=document.createElement('button');b.textContent='Advance to rank '+k.nextRank;b.onclick=()=>efAct1TryUpgrade(s);rank.append(b);}if(k.awaitingTier){for(const c of k.choices.find(t=>t.id===k.awaitingTier)?.choices||[]){const b=document.createElement('button');b.textContent=c.label||c.name||c.id;b.title=c.description||'';b.onclick=()=>efAct1TryAdvance(s,k.awaitingTier,c.id);rank.append(b);}}}
  const near=a.loading?null:efAct1Nearby(s);interact.disabled=!!a.loading||s.dead||!near&&!a.talk;
  interact.textContent=a.talk?'Close dialogue':near?.kind==='travel'?'Enter '+efAct1Zone(near.id).name+' · E':(near?.kind==='quest'||near?.kind==='learning')?(near.target.name?'Talk to '+near.target.name:'Inspect '+(near.target.label||'supplies'))+' · E':'Approach a gate or local';
@@ -345,14 +346,14 @@ function efAct1Update(s,dt){
   if(att&&s.time>=att.hitAt&&!att.hit){att.hit=true;if(att.target.alive&&Math.hypot(pos.x-att.target.actor.position.x,pos.z-att.target.actor.position.z)<=att.range&&efAct1Sight(s,pos,att.target.actor.position)){if(att.staff)ef194Vfx(att.target.actor.position,0x80b9d8,.32,.3);efAct1DamageEnemy(s,att.target,att.damage,{type:"basic-hit",mobId:att.target.id});}}
   if(att&&s.time>=att.endAt)a.attack=null;
   const stopForAttack=!!a.attack||!!a.classCast||!!a.dash;
-  const speed=s.lanternreach.update(m>.001&&!stopForAttack?dx/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,m>.001&&!stopForAttack?dz/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,dt,a.classCast?.skill.clip||a.attack?.clip);
+  const speed=s.lanternreach.update(m>.001&&!stopForAttack?dx/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,m>.001&&!stopForAttack?dz/m*Math.min(7*dt,stick?7*dt*Math.min(m,1):s.target?m:7*dt):0,dt,a.classCast?.animationClip||a.classCast?.skill.clip||a.attack?.clip);
   efAct1AdvanceClassCast(s,dt);
   if(s.lanternreach.zoneId==='sable-hollow'&&!a.progression.snapshot().moved){a.movedAccum+=speed*dt;if(a.movedAccum>=1){efAct1ProgressionApply(s,{type:'move',distance:a.movedAccum});a.movedAccum=0;}}
   // Both regions share the authored opening mesh, but safe-town behavior changes at the gate.
   if(s.lanternreach.zoneId==='ashwatch-rise'&&pos.z<=17.7)void efAct1Travel(s,'hearthcross',false,true);
   else if(s.lanternreach.zoneId==='hearthcross'&&pos.z>=18.3)void efAct1Travel(s,'ashwatch-rise',true,true);
   if(!a.loading&&(s.hero.position.z>17.7||s.lanternreach.zoneId!=='ashwatch-rise'))for(const e of s.monsters)efAct1EnemyTick(s,e,dt);
- }else{if(a.classCast||a.skillFx.length||a.dash||a.ward)efAct1SkillClear(s);if(!a.loading&&s.lanternreach.map&&!s.dead)s.lanternreach.update(0,0,dt);}
+ }else{if(a.classCast||a.skillFx.length||a.dash||a.ward||a.offhand)efAct1SkillClear(s);if(!a.loading&&s.lanternreach.map&&!s.dead)s.lanternreach.update(0,0,dt);}
  for(let i=s.vfx.length-1;i>=0;i--){const p=s.vfx[i];p.ttl-=dt;p.mesh.scale.setScalar(Math.max(.03,p.ttl/p.full));if(p.ttl<=0){ef194Dispose(p.mesh);s.vfx.splice(i,1);}}
  s.pet.visible=false;ef194MoveCamera();
  if(s.time-a.lastSave>4&&!a.loading&&!s.dead){a.lastSave=s.time;efAct1Save(s);}
