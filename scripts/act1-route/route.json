@@ -1,0 +1,370 @@
+{
+  "schema": "swyrl-act-i-route-runtime-v1",
+  "registrySha256": "0259fe308d466cec2be0660b96e59635d8008dd71fdab980bff79b2ebac0f15b",
+  "zones": [
+    {
+      "id": "sable-hollow",
+      "name": "Sable Hollow",
+      "map": "sable-hollow",
+      "safe": false,
+      "entry": [
+        0,
+        -0.0125,
+        38
+      ],
+      "exit": [
+        0,
+        -0.4875,
+        -38
+      ],
+      "spawnForward": [
+        0,
+        36
+      ],
+      "spawnBack": [
+        0,
+        -36
+      ]
+    },
+    {
+      "id": "alder-pass",
+      "name": "Alder Pass",
+      "map": "alder-pass",
+      "safe": false,
+      "entry": [
+        0,
+        -0.52345,
+        38
+      ],
+      "exit": [
+        0,
+        -1.41455,
+        -38
+      ],
+      "spawnForward": [
+        0,
+        36
+      ],
+      "spawnBack": [
+        0,
+        -36
+      ]
+    },
+    {
+      "id": "ashwatch-rise",
+      "name": "Ashwatch Rise",
+      "map": "ashwatch-rise",
+      "safe": false,
+      "entry": [
+        -0.33,
+        -1.438,
+        55.1
+      ],
+      "exit": [
+        0,
+        0,
+        18
+      ],
+      "spawnForward": [
+        -0.64,
+        53.7
+      ],
+      "spawnBack": [
+        0,
+        19.5
+      ]
+    },
+    {
+      "id": "hearthcross",
+      "name": "Hearthcross",
+      "map": "ashwatch-rise",
+      "safe": true,
+      "entry": [
+        0,
+        0,
+        18
+      ],
+      "exit": [
+        0,
+        0,
+        -18
+      ],
+      "spawnForward": [
+        0,
+        16.5
+      ],
+      "spawnBack": [
+        0,
+        -16.5
+      ]
+    },
+    {
+      "id": "ashgrain-fields",
+      "name": "Ashgrain Fields",
+      "map": "ashgrain-fields",
+      "safe": false,
+      "entry": [
+        0,
+        0,
+        -19.3
+      ],
+      "exit": [
+        0,
+        -0.0035,
+        -220.66
+      ],
+      "spawnForward": [
+        0,
+        -20.5
+      ],
+      "spawnBack": [
+        0,
+        -219
+      ]
+    },
+    {
+      "id": "millrace-outworks",
+      "name": "Millrace Outworks",
+      "map": "millrace-outworks",
+      "safe": false,
+      "entry": [
+        0,
+        0,
+        -63.2
+      ],
+      "exit": [
+        -2.5,
+        -2.1549,
+        -291.66
+      ],
+      "spawnForward": [
+        0,
+        -64.5
+      ],
+      "spawnBack": [
+        -2.5,
+        -290.2
+      ]
+    },
+    {
+      "id": "last-furrow",
+      "name": "Last Furrow",
+      "map": "last-furrow",
+      "safe": false,
+      "entry": [
+        -2.5,
+        -2.1505,
+        94.7
+      ],
+      "exit": [
+        2,
+        -4.1797,
+        -188.7
+      ],
+      "spawnForward": [
+        -2.5,
+        93.4
+      ],
+      "spawnBack": [
+        2,
+        -187.4
+      ]
+    },
+    {
+      "id": "cinderwood-verge",
+      "name": "Cinderwood Verge",
+      "map": "cinderwood-verge",
+      "safe": false,
+      "entry": [
+        2,
+        -4.18,
+        88.4
+      ],
+      "exit": [
+        0,
+        0,
+        -88.4
+      ],
+      "spawnForward": [
+        2,
+        86.8
+      ],
+      "spawnBack": [
+        0,
+        -86.8
+      ]
+    },
+    {
+      "id": "lanternreach",
+      "name": "Lanternreach",
+      "map": "lanternreach",
+      "safe": true,
+      "entry": [
+        0,
+        0,
+        155
+      ],
+      "exit": null,
+      "spawnForward": [
+        0,
+        153
+      ],
+      "spawnBack": null
+    }
+  ],
+  "maps": {
+    "sable-hollow": {
+      "visual": {
+        "name": "Act-I-Sable-Hollow-DungeonAged-R02.json",
+        "size": 69888145,
+        "sha256": "67e2cc7ea2a486a75fdb1ebbae05c57f7c7653a89d7caa330cb413f27b9eea47",
+        "parts": 160
+      },
+      "collision": {
+        "size": 1106408,
+        "sha256": "c7d7d1e6531676051754419f9d4bf2ccb663ce9cd3978690ad5931790d3d8724",
+        "parts": 112,
+        "name": "Act-I-Sable-Hollow-Gothic-Prelude-R03-Collision.json"
+      },
+      "floorIds": [
+        "sable-hollow-0001-collision",
+        "sable-hollow-0002-collision",
+        "sable-hollow-0003-collision",
+        "sable-hollow-0004-collision",
+        "sable-hollow-0005-collision",
+        "sable-hollow-0006-collision",
+        "sable-hollow-0007-collision",
+        "sable-hollow-0008-collision",
+        "sable-hollow-0009-collision",
+        "sable-hollow-0010-collision",
+        "sable-hollow-0011-collision",
+        "sable-hollow-0012-collision",
+        "sable-hollow-0013-collision",
+        "sable-hollow-0014-collision",
+        "sable-hollow-0015-collision"
+      ]
+    },
+    "alder-pass": {
+      "visual": {
+        "name": "Act-I-Alder-Pass-DungeonAged-R02.json",
+        "size": 71440493,
+        "sha256": "33bd42edb0c8f9c3b23d5138efcddaf5a36cacb797bc59fcec0f7e649b01701a",
+        "parts": 164
+      },
+      "collision": {
+        "size": 1115720,
+        "sha256": "6c27d2c3aaa0e8528937b5aba90b43685515323a0fcda4a4fa977051ea770b19",
+        "parts": 120,
+        "name": "Act-I-Alder-Pass-Gothic-Prelude-R03-Collision.json"
+      },
+      "floorIds": [
+        "alder-pass-0001-collision",
+        "alder-pass-0002-collision",
+        "alder-pass-0003-collision",
+        "alder-pass-0004-collision",
+        "alder-pass-0005-collision",
+        "alder-pass-0006-collision",
+        "alder-pass-0007-collision",
+        "alder-pass-0008-collision",
+        "alder-pass-0009-collision",
+        "alder-pass-0010-collision",
+        "alder-pass-0011-collision",
+        "alder-pass-0012-collision",
+        "alder-pass-0013-collision",
+        "alder-pass-0014-collision",
+        "alder-pass-0015-collision"
+      ]
+    },
+    "ashwatch-rise": {
+      "visual": {
+        "name": "Act-I-Ashwatch-Hearthcross-DungeonAged-R02.json",
+        "size": 101288062,
+        "sha256": "31bc912c75c49693116a6520f2d2899a1a800c00c7627a45b7aeb844c2d31e08",
+        "parts": 499
+      },
+      "collision": {
+        "size": 707600,
+        "sha256": "5a4b663791185f8983dd1523cefe9fd7b479c11f783b098ca8335d18b7fd3a7b",
+        "parts": 61,
+        "name": "Act-I-Ashwatch-Hearthcross-R03-Collision-Exact-Companion.json"
+      },
+      "floorIds": [
+        "hcr02-collision-group-001-01",
+        "hcr02-collision-group-002-01"
+      ]
+    },
+    "ashgrain-fields": {
+      "visual": {
+        "name": "Act-I-Ashgrain-Fields-DungeonAged-R02.json",
+        "size": 36612266,
+        "sha256": "4ff79f91d38157ba5d8966be20f971bbe1fd12ea3bfdc6c94063ca0e41a88e59",
+        "parts": 251
+      },
+      "collision": {
+        "size": 1737227,
+        "sha256": "c76d64264c8e66bf09c541082ad68ffe73abb91fc151226e5de0f82f3e0b52ac",
+        "parts": 39,
+        "name": "Act-I-Ashgrain-Fields-R03-Gothic-R02-Collision.json"
+      },
+      "floorIds": [
+        "hcr02-collision-group-003-01",
+        "long-act-03-collision-group-001-01"
+      ]
+    },
+    "millrace-outworks": {
+      "visual": {
+        "name": "Act-I-Millrace-Outworks-DungeonAged-R02.json",
+        "size": 57827604,
+        "sha256": "67f595d6e0f0346d8bec802a813dbad5ac5d3516f5ff14e1848041ffd812f8b0",
+        "parts": 383
+      },
+      "collision": {
+        "size": 2174853,
+        "sha256": "0c3b9fbe0d8648ca38238b2604ee8e4586187b9f3aaffa16d89168bffbd6bf74",
+        "parts": 62,
+        "name": "Act-I-Millrace-Outworks-R02-Gothic-R02-Collision.json"
+      },
+      "floorIds": [
+        "millrace-collision-group-001-01",
+        "millrace-collision-group-002-01",
+        "long-act-04-collision-group-001-01"
+      ]
+    },
+    "last-furrow": {
+      "visual": {
+        "name": "Act-I-Last-Furrow-DungeonAged-R02.json",
+        "size": 42736999,
+        "sha256": "6da08226a4654677f72178114e5ce05da0240866bdfdbebd69cb039d53132df3",
+        "parts": 236
+      },
+      "collision": {
+        "size": 2905116,
+        "sha256": "47bf958dd2faf1cf520b01b719c0223217b96a04c1ad02ff808c0c69d434c453",
+        "parts": 42,
+        "name": "Act-I-Last-Furrow-R01-Gothic-R03-Collision.json"
+      },
+      "floorIds": [
+        "furrow-collision-001-01",
+        "furrow-collision-002-01",
+        "furrow-collision-003-01"
+      ]
+    },
+    "cinderwood-verge": {
+      "visual": {
+        "name": "Act-I-Cinderwood-Verge-DungeonAged-R02.json",
+        "size": 81624743,
+        "sha256": "8857c48e20dc45ac6982d08c1b5f6770741e4fac6b29d3ac0fc891dde8559d94",
+        "parts": 227
+      },
+      "collision": {
+        "size": 1886056,
+        "sha256": "0c9bb11de356f0a972baeee82ef45937cb5c46895ed8b54d9fc73f5b4a562d1d",
+        "parts": 11,
+        "name": "Act-I-Cinderwood-Verge-Gothic-R04-Collision.json"
+      },
+      "floorIds": [
+        "verge-collision-0001"
+      ]
+    }
+  }
+}

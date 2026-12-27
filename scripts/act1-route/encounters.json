@@ -1,0 +1,709 @@
+{
+  "schema": "swyrl-act-i-starter-encounters-v1",
+  "revision": "R01",
+  "routeRegistrySHA256": "0259fe308d466cec2be0660b96e59635d8008dd71fdab980bff79b2ebac0f15b",
+  "notes": "Sparse level-one easy enemy groups only, no bosses, no respawn. Native +Z-facing. World local zone positions, verified actual authored collision.",
+  "archetypes": {
+    "ash-rat": {
+      "displayName": "Ash Rat",
+      "level": 1,
+      "maxHp": 11,
+      "damage": 2,
+      "speed": 1.25,
+      "aggroRadius": 3.6,
+      "leashRadius": 6,
+      "attackRange": 0.75,
+      "attackCooldown": 1.65,
+      "attackWindup": 0.34,
+      "radius": 0.29,
+      "experience": 6,
+      "gold": 1,
+      "clipNames": {
+        "idle": "idle_main",
+        "walk": "walk",
+        "attack": "attack",
+        "hit": "hit",
+        "death": "death"
+      },
+      "boss": false
+    },
+    "hollow-hound": {
+      "displayName": "Hollow Hound",
+      "level": 1,
+      "maxHp": 22,
+      "damage": 4,
+      "speed": 1.1,
+      "aggroRadius": 4.3,
+      "leashRadius": 7,
+      "attackRange": 1.1,
+      "attackCooldown": 2.05,
+      "attackWindup": 0.47,
+      "radius": 0.4,
+      "experience": 10,
+      "gold": 2,
+      "clipNames": {
+        "idle": "idle_main",
+        "walk": "walk",
+        "attack": "attack",
+        "hit": "hit",
+        "death": "death"
+      },
+      "boss": false
+    }
+  },
+  "zones": [
+    {
+      "zoneId": "sable-hollow",
+      "safeTown": false,
+      "collisionSHA256": "c7d7d1e6531676051754419f9d4bf2ccb663ce9cd3978690ad5931790d3d8724",
+      "collisionClassCounts": {
+        "ground": 15,
+        "barriers": 97
+      },
+      "groups": [
+        {
+          "id": "sable-hollow-g01",
+          "route": "Main road",
+          "members": [
+            {
+              "id": "sable-hollow-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -2.61938,
+                -0.04541,
+                25.50096
+              ],
+              "yaw": 1.815775,
+              "floorAudit": {
+                "routeCenter": [
+                  -1.21268,
+                  25.14929
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01463,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "sable-hollow-g02",
+          "route": "Main road",
+          "members": [
+            {
+              "id": "sable-hollow-g02-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -0.54803,
+                -0.28325,
+                -6.89841
+              ],
+              "yaw": 1.144169,
+              "floorAudit": {
+                "routeCenter": [
+                  0.772,
+                  -6.29839
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.0176,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "sable-hollow-g02-m02",
+              "archetype": "ash-rat",
+              "position": [
+                2.83687,
+                -0.34384,
+                -7.33704
+              ],
+              "yaw": -1.997424,
+              "floorAudit": {
+                "routeCenter": [
+                  1.51684,
+                  -7.93705
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01493,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "alder-pass",
+      "safeTown": false,
+      "collisionSHA256": "6c27d2c3aaa0e8528937b5aba90b43685515323a0fcda4a4fa977051ea770b19",
+      "collisionClassCounts": {
+        "ground": 15,
+        "barriers": 105
+      },
+      "groups": [
+        {
+          "id": "alder-pass-g01",
+          "route": "Main road",
+          "members": [
+            {
+              "id": "alder-pass-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -2.80787,
+                -0.8036,
+                15.1617
+              ],
+              "yaw": 1.892547,
+              "floorAudit": {
+                "routeCenter": [
+                  -1.43228,
+                  14.70317
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01955,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "alder-pass-g01-m02",
+              "archetype": "ash-rat",
+              "position": [
+                -0.59215,
+                -0.81875,
+                13.34712
+              ],
+              "yaw": -1.815775,
+              "floorAudit": {
+                "routeCenter": [
+                  -1.99886,
+                  12.99544
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01606,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "alder-pass-g02",
+          "route": "Main road",
+          "members": [
+            {
+              "id": "alder-pass-g02-m01",
+              "archetype": "hollow-hound",
+              "position": [
+                -4.21257,
+                -1.1902,
+                -17.67751
+              ],
+              "yaw": 1.480136,
+              "floorAudit": {
+                "routeCenter": [
+                  -2.76852,
+                  -17.54623
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.0275,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "ashwatch-rise",
+      "safeTown": false,
+      "collisionSHA256": "5a4b663791185f8983dd1523cefe9fd7b479c11f783b098ca8335d18b7fd3a7b",
+      "collisionClassCounts": {
+        "ground": 2,
+        "barriers": 59
+      },
+      "groups": [
+        {
+          "id": "ashwatch-rise-g01",
+          "route": "Watch road",
+          "members": [
+            {
+              "id": "ashwatch-rise-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -2.1029,
+                -0.76317,
+                36.95202
+              ],
+              "yaw": 1.437474,
+              "floorAudit": {
+                "routeCenter": [
+                  -0.66577,
+                  37.14477
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01504,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "ashwatch-rise-g01-m02",
+              "archetype": "ash-rat",
+              "position": [
+                1.01063,
+                -0.78554,
+                35.55349
+              ],
+              "yaw": -1.704118,
+              "floorAudit": {
+                "routeCenter": [
+                  -0.4265,
+                  35.36074
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01504,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "hearthcross",
+      "safeTown": true,
+      "groups": []
+    },
+    {
+      "zoneId": "ashgrain-fields",
+      "safeTown": false,
+      "collisionSHA256": "c76d64264c8e66bf09c541082ad68ffe73abb91fc151226e5de0f82f3e0b52ac",
+      "collisionClassCounts": {
+        "ground": 2,
+        "barriers": 37
+      },
+      "groups": [
+        {
+          "id": "ashgrain-fields-g01",
+          "route": "Harvest Road",
+          "members": [
+            {
+              "id": "ashgrain-fields-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -0.52216,
+                0,
+                -38.81684
+              ],
+              "yaw": 1.661971,
+              "floorAudit": {
+                "routeCenter": [
+                  0.92182,
+                  -38.94886
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "ashgrain-fields-g01-m02",
+              "archetype": "ash-rat",
+              "position": [
+                2.20191,
+                0,
+                -40.87341
+              ],
+              "yaw": -1.479621,
+              "floorAudit": {
+                "routeCenter": [
+                  0.75793,
+                  -40.74139
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "ashgrain-fields-g02",
+          "route": "Stone Track",
+          "members": [
+            {
+              "id": "ashgrain-fields-g02-m01",
+              "archetype": "hollow-hound",
+              "position": [
+                8.43595,
+                0.48446,
+                -91.05495
+              ],
+              "yaw": -1.332552,
+              "floorAudit": {
+                "routeCenter": [
+                  7.0269,
+                  -90.71275
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.24078,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "ashgrain-fields-g03",
+          "route": "Dry Ravine",
+          "members": [
+            {
+              "id": "ashgrain-fields-g03-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -6.14244,
+                -1.10077,
+                -187.90963
+              ],
+              "yaw": 1.272386,
+              "floorAudit": {
+                "routeCenter": [
+                  -4.75652,
+                  -187.48333
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01693,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "ashgrain-fields-g03-m02",
+              "archetype": "ash-rat",
+              "position": [
+                -2.82953,
+                -1.08105,
+                -188.87756
+              ],
+              "yaw": -1.800423,
+              "floorAudit": {
+                "routeCenter": [
+                  -4.24147,
+                  -189.2076
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.02108,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "millrace-outworks",
+      "safeTown": false,
+      "collisionSHA256": "0c3b9fbe0d8648ca38238b2604ee8e4586187b9f3aaffa16d89168bffbd6bf74",
+      "collisionClassCounts": {
+        "ground": 3,
+        "barriers": 59
+      },
+      "groups": [
+        {
+          "id": "millrace-outworks-g01",
+          "route": "Mill Quay",
+          "members": [
+            {
+              "id": "millrace-outworks-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -17.24535,
+                -0.65038,
+                -89.31308
+              ],
+              "yaw": 1.932237,
+              "floorAudit": {
+                "routeCenter": [
+                  -15.88903,
+                  -89.82583
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.00049,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "millrace-outworks-g02",
+          "route": "Weir Cut",
+          "members": [
+            {
+              "id": "millrace-outworks-g02-m01",
+              "archetype": "hollow-hound",
+              "position": [
+                -9.10134,
+                -2.3078,
+                -164.42797
+              ],
+              "yaw": 1.771985,
+              "floorAudit": {
+                "routeCenter": [
+                  -7.68059,
+                  -164.71773
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.1385,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "millrace-outworks-g03",
+          "route": "Floodgate Road",
+          "members": [
+            {
+              "id": "millrace-outworks-g03-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -6.90136,
+                -2.66796,
+                -266.23892
+              ],
+              "yaw": 1.201391,
+              "floorAudit": {
+                "routeCenter": [
+                  -5.54917,
+                  -265.71538
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01656,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "last-furrow",
+      "safeTown": false,
+      "collisionSHA256": "47bf958dd2faf1cf520b01b719c0223217b96a04c1ad02ff808c0c69d434c453",
+      "collisionClassCounts": {
+        "ground": 3,
+        "barriers": 39
+      },
+      "groups": [
+        {
+          "id": "last-furrow-g01",
+          "route": "Floodcut Approach",
+          "members": [
+            {
+              "id": "last-furrow-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -5.26986,
+                -2.53521,
+                74.30642
+              ],
+              "yaw": 1.784276,
+              "floorAudit": {
+                "routeCenter": [
+                  -4.39029,
+                  74.11575
+                ],
+                "shoulderOffset": 0.9,
+                "radialYSpread": 0.23072,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "last-furrow-g02",
+          "route": "Hayhook Narrows",
+          "members": [
+            {
+              "id": "last-furrow-g02-m01",
+              "archetype": "hollow-hound",
+              "position": [
+                -10.86856,
+                -1.72565,
+                -26.03358
+              ],
+              "yaw": 1.507227,
+              "floorAudit": {
+                "routeCenter": [
+                  -9.62109,
+                  -25.95417
+                ],
+                "shoulderOffset": 1.25,
+                "radialYSpread": 0.24005,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "last-furrow-g03",
+          "route": "Charcut Passage",
+          "members": [
+            {
+              "id": "last-furrow-g03-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -8.2108,
+                -2.44491,
+                -123.18844
+              ],
+              "yaw": 1.305713,
+              "floorAudit": {
+                "routeCenter": [
+                  -6.81145,
+                  -122.80855
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.03461,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "last-furrow-g03-m02",
+              "archetype": "ash-rat",
+              "position": [
+                -5.01668,
+                -2.46038,
+                -123.66588
+              ],
+              "yaw": -2.172424,
+              "floorAudit": {
+                "routeCenter": [
+                  -6.21208,
+                  -124.48655
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.02594,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "cinderwood-verge",
+      "safeTown": false,
+      "collisionSHA256": "0c9bb11de356f0a972baeee82ef45937cb5c46895ed8b54d9fc73f5b4a562d1d",
+      "collisionClassCounts": {
+        "ground": 1,
+        "barriers": 10
+      },
+      "groups": [
+        {
+          "id": "cinderwood-verge-g01",
+          "route": "Cinderwood Verge main road",
+          "members": [
+            {
+              "id": "cinderwood-verge-g01-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -9.60357,
+                -3.66296,
+                56.16699
+              ],
+              "yaw": 1.343997,
+              "floorAudit": {
+                "routeCenter": [
+                  -8.1907,
+                  56.49304
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.02757,
+                "approachAndRetreatClear": true
+              }
+            },
+            {
+              "id": "cinderwood-verge-g01-m02",
+              "archetype": "ash-rat",
+              "position": [
+                -6.37309,
+                -3.70829,
+                55.06518
+              ],
+              "yaw": -1.797595,
+              "floorAudit": {
+                "routeCenter": [
+                  -7.78595,
+                  54.73913
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.02059,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "cinderwood-verge-g02",
+          "route": "Cinderwood Verge main road",
+          "members": [
+            {
+              "id": "cinderwood-verge-g02-m01",
+              "archetype": "hollow-hound",
+              "position": [
+                -2.23563,
+                -2.10535,
+                -3.86623
+              ],
+              "yaw": 2.122451,
+              "floorAudit": {
+                "routeCenter": [
+                  -1.00072,
+                  -4.62617
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01992,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "cinderwood-verge-g03",
+          "route": "Cinderwood Verge main road",
+          "members": [
+            {
+              "id": "cinderwood-verge-g03-m01",
+              "archetype": "ash-rat",
+              "position": [
+                -1.54789,
+                -0.49328,
+                -50.75521
+              ],
+              "yaw": 1.076855,
+              "floorAudit": {
+                "routeCenter": [
+                  -0.2712,
+                  -50.06777
+                ],
+                "shoulderOffset": 1.45,
+                "radialYSpread": 0.01432,
+                "approachAndRetreatClear": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "zoneId": "lanternreach",
+      "safeTown": true,
+      "groups": []
+    }
+  ],
+  "quest": {
+    "zoneId": "ashgrain-fields",
+    "anyDistinctKillsAfterAcceptance": 2,
+    "eligibleExampleIds": [
+      "ashgrain-fields-g01-m01",
+      "ashgrain-fields-g01-m02"
+    ]
+  }
+}

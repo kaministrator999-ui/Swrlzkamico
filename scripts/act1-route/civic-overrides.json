@@ -1,0 +1,15 @@
+{
+  "Sylvara": {
+    "name": "Sylvara-R02-BootContinuity.model.json",
+    "size": 15973649,
+    "sha256": "0dc13f891aaa857d578b0a69ab3919a78a98febd2fc36782a5db38d4c47fed4c",
+    "bones": 26,
+    "triangles": 227944,
+    "clips": [
+      "idle_main",
+      "idle_look",
+      "idle_service"
+    ],
+    "anchor": "sylvara-inner-perimeter"
+  }
+}

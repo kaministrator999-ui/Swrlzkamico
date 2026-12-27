@@ -1,0 +1,227 @@
+{
+  "schema": "swyrl-hearthcross-quests-v1",
+  "revision": "R01",
+  "title": "Hearthcross — Two small road quests",
+  "source": {
+    "nativeSHA256": "31bc912c75c49693116a6520f2d2899a1a800c00c7627a45b7aeb844c2d31e08",
+    "collisionSHA256": "5a4b663791185f8983dd1523cefe9fd7b479c11f783b098ca8335d18b7fd3a7b",
+    "runtimeReviewSHA256": "7958e4a0652573fab25a7e0830536d11fad6a70049d2dfd22633137f12a982ce",
+    "geometryModified": true,
+    "npcModelsReused": true
+  },
+  "zone": "hearthcross",
+  "safeTown": true,
+  "optional": true,
+  "interaction": {
+    "horizontalRange": 2,
+    "verticalTolerance": 0.75,
+    "requiresLineOfSight": true
+  },
+  "npcs": [
+    {
+      "id": "quartermaster",
+      "label": "Hearthcross Quartermaster",
+      "zone": "hearthcross",
+      "position": [
+        -12.53,
+        0.183,
+        1.96
+      ],
+      "heading": 1.5708,
+      "verifiedApproach": [
+        -12,
+        0,
+        1.25
+      ],
+      "sourceParts": [
+        "hearthcross-iven-quill-01",
+        "hearthcross-iven-quill-02",
+        "hearthcross-iven-quill-03",
+        "hearthcross-iven-quill-04",
+        "hearthcross-iven-quill-05",
+        "hearthcross-iven-quill-06",
+        "hearthcross-iven-quill-07",
+        "hearthcross-iven-quill-08",
+        "hearthcross-iven-quill-09",
+        "hearthcross-iven-quill-10",
+        "hearthcross-iven-quill-11",
+        "hearthcross-iven-quill-12",
+        "hearthcross-iven-quill-13",
+        "hearthcross-iven-quill-14",
+        "hearthcross-iven-quill-15",
+        "hearthcross-iven-quill-16",
+        "hearthcross-iven-quill-17",
+        "hearthcross-iven-quill-18",
+        "hearthcross-iven-quill-19",
+        "hearthcross-iven-quill-20",
+        "hearthcross-iven-quill-21",
+        "hearthcross-iven-quill-22",
+        "hearthcross-iven-quill-23"
+      ],
+      "modelGroup": "Hearthcross / Iven Quill",
+      "name": "Iven Quill",
+      "role": "Quartermaster",
+      "carriedGearGroup": "Hearthcross / Iven Quill / Trade ledger",
+      "sourceGreeting": "Food and lamp oil are on the left. If you’re headed past the harvest gate, check the contracts first."
+    },
+    {
+      "id": "watch-captain",
+      "label": "Captain at the Watch",
+      "zone": "hearthcross",
+      "position": [
+        11.84,
+        0.183,
+        -7.59
+      ],
+      "heading": -1.5708,
+      "verifiedApproach": [
+        11,
+        0,
+        -7.75
+      ],
+      "sourceParts": [
+        "hearthcross-maera-voss-01",
+        "hearthcross-maera-voss-02",
+        "hearthcross-maera-voss-03",
+        "hearthcross-maera-voss-04",
+        "hearthcross-maera-voss-05",
+        "hearthcross-maera-voss-06",
+        "hearthcross-maera-voss-07",
+        "hearthcross-maera-voss-08",
+        "hearthcross-maera-voss-09",
+        "hearthcross-maera-voss-10",
+        "hearthcross-maera-voss-11",
+        "hearthcross-maera-voss-12",
+        "hearthcross-maera-voss-13",
+        "hearthcross-maera-voss-14",
+        "hearthcross-maera-voss-15",
+        "hearthcross-maera-voss-16",
+        "hearthcross-maera-voss-17",
+        "hearthcross-maera-voss-18",
+        "hearthcross-maera-voss-19",
+        "hearthcross-maera-voss-20",
+        "hearthcross-maera-voss-21",
+        "hearthcross-maera-voss-22",
+        "hearthcross-maera-voss-23",
+        "hearthcross-maera-voss-24",
+        "hearthcross-maera-voss-25"
+      ],
+      "modelGroup": "Hearthcross / Captain Maera Voss",
+      "name": "Captain Maera Voss",
+      "role": "Watch captain",
+      "carriedGearGroup": "Hearthcross / Captain Maera Voss / Watch lantern",
+      "sourceGreeting": "Last lantern on the mill road went dark at dusk. If you pass it, count the tracks on both sides."
+    }
+  ],
+  "interactionTargets": [
+    {
+      "id": "merchant-supplies",
+      "label": "Merchant Supplies",
+      "zone": "hearthcross",
+      "position": [
+        12.24,
+        0.181,
+        0.17
+      ],
+      "heading": -1.5708,
+      "verifiedApproach": [
+        12.75,
+        0,
+        0.5
+      ],
+      "sourceParts": [
+        "hcr02-group-097-01",
+        "hcr02-group-099-01",
+        "hcr02-group-099-02",
+        "hcr02-group-099-03",
+        "hcr02-group-099-04",
+        "hcr02-group-100-01",
+        "hcr02-group-100-02",
+        "hcr02-group-100-03"
+      ],
+      "modelGroup": "02 Hearthcross / Harvest Cottage"
+    }
+  ],
+  "quests": [
+    {
+      "id": "hc-warm-welcome-r01",
+      "name": "A Warm Welcome",
+      "giver": "quartermaster",
+      "turnIn": "quartermaster",
+      "optional": true,
+      "objective": {
+        "type": "inspect",
+        "anchorId": "merchant-supplies",
+        "zone": "hearthcross",
+        "count": 1,
+        "objectiveText": "Check the merchant supplies in the harvest cottage."
+      },
+      "reward": {
+        "xp": 8,
+        "gold": 4
+      },
+      "dialogue": {
+        "available": "You're safe inside our walls. Supplies came in from the fields last night. The crate’s in the harvest cottage across the market. Could you see whether it stayed dry?",
+        "acceptLabel": "I’ll check the supplies.",
+        "active": "The harvest cottage is across the market, just this side of the watch post. Check the crate and come back to me.",
+        "ready": "All dry? Good. That means warm bread and lamp oil for another evening. Take a little coin for your trouble.",
+        "claimLabel": "Report the supplies.",
+        "completed": "Keep your lantern close on the road. You're always welcome here.",
+        "targetAvailable": "A merchant supply crate. Iven Quill might have something to say about it.",
+        "targetActive": "The crate is sheltered from the damp. The supplies look intact.",
+        "targetActionLabel": "Check the supplies.",
+        "targetReady": "You’ve checked the crate. Return to Iven Quill.",
+        "targetCompleted": "The supplies are accounted for."
+      }
+    },
+    {
+      "id": "hc-clear-harvest-road-r01",
+      "name": "Clear the Harvest Road",
+      "giver": "watch-captain",
+      "turnIn": "watch-captain",
+      "optional": true,
+      "objective": {
+        "type": "defeat",
+        "zone": "ashgrain-fields",
+        "count": 2,
+        "eligibleIds": [
+          "ashgrain-fields-g01-m01",
+          "ashgrain-fields-g01-m02"
+        ],
+        "creditTrustedPriorDefeats": true,
+        "objectiveText": "Defeat the two scavengers on the Ashgrain road."
+      },
+      "reward": {
+        "xp": 12,
+        "gold": 6
+      },
+      "dialogue": {
+        "available": "Last lantern on the mill road went dark at dusk. A pair of scavengers has been troubling the harvest road. If you head out the north gate, clear them and let me know. No need to chase anything farther.",
+        "acceptLabel": "I’ll clear the road.",
+        "active": "Take the north harvest gate. Only the two near the road, mind. Come back when it’s quiet.",
+        "ready": "Good work. Two fewer hungry things near these walls. I’ll send word to the next patrol.",
+        "claimLabel": "Report the clear road.",
+        "completed": "The north gate’s open. Stay on the road, and mind the mill lanterns."
+      }
+    }
+  ],
+  "integration": {
+    "profileStateKey": "hearthcrossQuests",
+    "claimLedgerKey": "hearthcrossQuestClaims",
+    "requiredActions": [
+      "accept",
+      "inspect",
+      "defeat",
+      "claim"
+    ],
+    "rewardFieldNames": [
+      "xp",
+      "gold"
+    ],
+    "rewardAtomicity": "Persist quest snapshot and XP/gold ledger in the same profile transaction. Do not separately apply a reward effect in advance of that save.",
+    "noInteractionWithoutLineOfSight": true,
+    "mobDefeatEventsMustBeFromHost": true,
+    "priorDefeatCreditOnlyFromTrustedLedger": true,
+    "safeTownNoEnemySpawn": true
+  }
+}
