@@ -11,7 +11,7 @@ const mime=p=>p.endsWith('.html')?'text/html':p.endsWith('.js')||p.endsWith('.mj
 (async()=>{
 const b=await chromium.launch({headless:true,executablePath:conf.chromium||'/usr/bin/chromium',args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-background-networking']});
 try{
- for(const mode of ['mobile-account','desktop-context']){
+ for(const mode of conf.mode?[conf.mode]:['mobile-account','desktop-context']){
   const mobile=mode.startsWith('mobile'),viewport=mobile?{width:412,height:915}:{width:1280,height:800},ctx=await b.newContext({viewport,screen:viewport,hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,serviceWorkers:'block',reducedMotion:'reduce'});
   const errors=[],state={binding:null,approved:false,exchanged:false,pairs:0,googleCalls:0,authenticatedReads:0,cloudReads:0,mediaReads:[],revoked:false};
   ctx.on('page',p=>p.on('pageerror',e=>{errors.push(String(e));console.log('PAGEERROR',String(e))}));
@@ -114,7 +114,7 @@ try{
    await p.waitForFunction(()=>window.SWYRL_ENGINE_LEVELS.status().playingMenu===true||!!document.getElementById('st141RuntimeMenu'));
    assert(!(await p.evaluate(()=>window.SWYRL_ENGINE_EMBERFALL_MENU.inspect().open)));assert(await p.locator('#st141RuntimeMenu').isVisible());
    await p.screenshot({path:path.join(out,'native-game-menu.png')});
-   await p.locator('#stopBtn').click();await p.waitForFunction(()=>!document.getElementById('st141RuntimeMenu'));
+   await p.locator('#se145ExitEditor').click();await p.waitForFunction(()=>!document.getElementById('st141RuntimeMenu'));
    console.log('NATIVE_PROJECT_MENU',JSON.stringify(levelMenu));
    if(specs.length){
     // The explicit Emberfall starter card remains the initial game entry.
