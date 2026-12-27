@@ -27,6 +27,14 @@ console.log('TEXTURE_DIAG',JSON.stringify(diag));
 fs.writeFileSync(path.join(out,'receipt.json'),JSON.stringify({reads,entered,initial,diag,errors},null,2));
 const btn=async(hand,id,v)=>p.evaluate(({hand,id,v})=>window.__qaXRDevice.controllers[hand].updateButtonValue(id,v),{hand,id,v});
 await btn('left','menu',1);await waitVR(()=>window.SWYRL_ENGINE_LANTERNREACH_VR.status().open.length===2);await btn('left','menu',0);await p.waitForTimeout(500);
+const menus=await vr();for(let eye=0;eye<2;eye++){const a=menus.panels.skills.rects[eye],b=menus.panels.inventory.rects[eye];assert(a.left>-.99&&a.right<-.01&&a.bottom>-.99&&a.top<.99);assert(b.left>.01&&b.right<.99&&b.bottom>-.99&&b.top<.99);assert(a.right<b.left);}
+assert(menus.controllerVisuals.every(x=>x.ready&&x.tracked&&x.gripAttached&&x.rayVisible));
+assert.equal(menus.panels.inventory.sections.inventory.cols*menus.panels.inventory.sections.inventory.rows,60);
+assert.equal(menus.menuScale.panel,1.18);
+console.log('COMBINED_MENU_BOUNDS',JSON.stringify({panels:menus.panels,menuScale:menus.menuScale}));
+await p.screenshot({path:path.join(out,'menus-stereo.png'),timeout:120000});
+fs.writeFileSync(path.join(out,'menus-receipt.json'),JSON.stringify(menus,null,2));
+
 await btn('left','menu',1);await waitVR(()=>window.SWYRL_ENGINE_LANTERNREACH_VR.status().open.length===0);await btn('left','menu',0);
 const before=(await vr()).fit.hero;
 await p.evaluate(()=>window.__qaXRDevice.controllers.left.updateAxes('thumbstick',0,-1));await p.waitForFunction(a=>Math.hypot(...window.SWYRL_ENGINE_LANTERNREACH_VR.status().fit.hero.map((v,i)=>v-a[i]))>.3,before,{timeout:90000,polling:1000});await p.evaluate(()=>window.__qaXRDevice.controllers.left.updateAxes('thumbstick',0,0));console.log('MOVE',before,(await vr()).fit.hero);
