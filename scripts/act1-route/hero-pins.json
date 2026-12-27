@@ -1,18 +1,18 @@
 {
   "act1-starter-nyx": {
-    "name": "Nyx-Void-Crescent-R01.json",
-    "size": 27289754,
-    "sha256": "cf1e0bca3a5b03c00528d4c48d60cd5cf677fe4b2cf21d3f752e751c21385310",
+    "name": "Nyx-Starter-Skills-R01.json",
+    "size": 27663379,
+    "sha256": "dcf9876637cc382df155bbc9d05449cf4e53c27e3d5666061a6e8edaebeac8bc",
     "bones": 48,
     "triangles": 143080,
-    "clips": 25
+    "clips": 30
   },
   "act1-starter-aeloria": {
-    "name": "Aeloria-Ashwayfarer-R07-Gothic-Starter.model.json",
-    "size": 29201333,
-    "sha256": "a0f3e44e84f93bf4e3fd531ad44c653cbc93936c7d67d7232245aaef95a10246",
+    "name": "Aeloria-Ashwayfarer-R08-Starter-Skills.model.json",
+    "size": 29553990,
+    "sha256": "06a4da8fcf1365c7ba26cb65ce3de4196a01a730dac59204e93005e81d04bb1f",
     "bones": 37,
     "triangles": 176823,
-    "clips": 8
+    "clips": 13
   }
 }

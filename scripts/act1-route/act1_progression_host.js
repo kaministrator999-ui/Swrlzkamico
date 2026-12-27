@@ -53,11 +53,11 @@ function efAct1DialogueAction(s,command){
  if(target.sourceType==='learning')return efAct1ProgressionApply(s,command,efAct1QuestContext(s,target));
  return efAct1QuestApply(s,command,efAct1QuestContext(s,target));
 }
-function efAct1TryUpgrade(s){
- const k=efAct1SkillData(s);const r=efAct1ProgressionApply(s,k.upgradeCommand);
+function efAct1TryUpgrade(s,id=null){
+ const k=efAct1SkillData(s,id);const r=efAct1ProgressionApply(s,k.upgradeCommand);
  ef194Status(r.ok&&r.changed?'Skill advanced: '+k.label:(r.reason||'Skill upgrade unavailable'));efAct1Hud(s);return r.ok&&r.changed;
 }
-function efAct1TryAdvance(s,tierId,choiceId){
- const k=efAct1SkillData(s);const r=efAct1ProgressionApply(s,{type:'advance-skill',skillId:k.id,tierId,choiceId});
+function efAct1TryAdvance(s,tierId,choiceId,id=null){
+ const k=efAct1SkillData(s,id);const r=efAct1ProgressionApply(s,{type:'advance-skill',skillId:k.id,tierId,choiceId});
  ef194Status(r.ok&&r.changed?'Skill path chosen: '+k.label:(r.reason||'Advancement unavailable'));efAct1Hud(s);return r.ok&&r.changed;
 }

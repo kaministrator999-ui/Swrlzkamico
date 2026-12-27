@@ -1,25 +1,27 @@
 /* Act I original starter class skills. Gameplay-only, no external assets.
  * The progression journal owns unlock/rank/XP/points; the session owns the
  * animation, cost, cooldown, targeting, particles and transient projectiles. */
-const EF_ACT1_CLASS_SKILLS=Object.freeze({
- 'void-crescent':Object.freeze({id:'void-crescent',hero:'nyx',label:'Void Crescent',clip:'skill_void_crescent_r01',duration:.78,release:.25,cost:12,cooldown:3.2,range:3.7,radius:3.7,damage:14,color:0x9a57fd,extra:'void-ripple'}),
- 'ember-whelp':Object.freeze({id:'ember-whelp',hero:'aeloria',label:'Ember Whelp',clip:'skill_ember_whelp_r01',duration:.9,release:.32,cost:15,cooldown:3.6,range:6.3,radius:.9,damage:16,color:0xff8943,extra:'ember-burst'})
-});
-function efAct1SkillData(s){
- const hero=currentProject?.arpg?.playableHero==='aeloria'?'aeloria':'nyx',def=EF_ACT1_CLASS_SKILLS[hero==='nyx'?'void-crescent':'ember-whelp'];
+const EF_ACT1_CLASS_SKILLS=Object.freeze({"void-crescent":{"id":"void-crescent","hero":"nyx","label":"Void Crescent","clip":"skill_void_crescent_r01","duration":0.78,"release":0.25,"cost":12,"cooldown":3.2,"range":3.7,"radius":3.7,"damage":14,"color":10115069,"extra":"void-ripple","kind":"arc"},"twin-strike":{"id":"twin-strike","hero":"nyx","label":"Twin Strike","clip":"skill_twin_strike_r01","duration":0.7,"release":0.22,"cost":8,"cooldown":2.1,"range":2.3,"radius":2.3,"damage":9,"color":11434746,"extra":"third-echo","kind":"twin"},"shadowstep":{"id":"shadowstep","hero":"nyx","label":"Shadowstep","clip":"skill_shadowstep_r01","duration":0.55,"release":0.16,"cost":10,"cooldown":5.0,"range":3.3,"radius":0.5,"damage":0,"color":8937676,"extra":"shadow-reach","kind":"dash"},"veilguard":{"id":"veilguard","hero":"nyx","label":"Veilguard","clip":"skill_veilguard_r01","duration":0.72,"release":0.22,"cost":11,"cooldown":6.4,"range":0,"radius":1.1,"damage":0,"color":7624393,"extra":"veil-reinforce","kind":"ward","guard":12,"wardDuration":2.1},"dusk-fan":{"id":"dusk-fan","hero":"nyx","label":"Dusk Fan","clip":"skill_dusk_fan_r01","duration":0.76,"release":0.26,"cost":13,"cooldown":3.4,"range":5.7,"radius":0.32,"damage":9,"color":11632383,"extra":"dusk-spark","kind":"fan"},"nightbind":{"id":"nightbind","hero":"nyx","label":"Nightbind","clip":"skill_nightbind_r01","duration":0.88,"release":0.34,"cost":14,"cooldown":5.0,"range":4.2,"radius":1.8,"damage":9,"color":7821000,"extra":"binding-echo","kind":"bind"},"ember-whelp":{"id":"ember-whelp","hero":"aeloria","label":"Ember Whelp","clip":"skill_ember_whelp_r01","duration":0.9,"release":0.32,"cost":15,"cooldown":3.6,"range":6.3,"radius":0.9,"damage":16,"color":16746819,"extra":"ember-burst","kind":"dragon"},"cinder-lance":{"id":"cinder-lance","hero":"aeloria","label":"Cinder Lance","clip":"skill_cinder_lance_r01","duration":1.05,"release":0.38,"cost":11,"cooldown":2.8,"range":6.7,"radius":0.38,"damage":13,"color":16757838,"extra":"cinder-spark","kind":"lance"},"drakeward":{"id":"drakeward","hero":"aeloria","label":"Drakeward","clip":"skill_drakeward_r01","duration":1.0,"release":0.34,"cost":12,"cooldown":6.5,"range":0,"radius":1.15,"damage":0,"color":15903056,"extra":"drake-reinforce","kind":"ward","guard":17,"wardDuration":2.7},"ashen-step":{"id":"ashen-step","hero":"aeloria","label":"Ashen Step","clip":"skill_ashen_step_r01","duration":0.72,"release":0.22,"cost":10,"cooldown":5.5,"range":3.1,"radius":0.5,"damage":0,"color":13327671,"extra":"ashen-reach","kind":"dash"},"ember-ring":{"id":"ember-ring","hero":"aeloria","label":"Ember Ring","clip":"skill_ember_ring_r01","duration":1.1,"release":0.4,"cost":14,"cooldown":4.8,"range":2.8,"radius":2.8,"damage":12,"color":16745272,"extra":"ring-echo","kind":"ring"},"searing-mark":{"id":"searing-mark","hero":"aeloria","label":"Searing Mark","clip":"skill_searing_mark_r01","duration":0.86,"release":0.31,"cost":10,"cooldown":4.5,"range":5.5,"radius":0.65,"damage":7,"color":16751434,"extra":"mark-burst","kind":"mark"}});
+function efAct1SkillData(s,id=null){
+ const hero=currentProject?.arpg?.playableHero==='aeloria'?'aeloria':'nyx',first=hero==='nyx'?'void-crescent':'ember-whelp',chosen=EF_ACT1_CLASS_SKILLS[id||s?.act1?.selectedSkill||first],def=chosen?.hero===hero?chosen:EF_ACT1_CLASS_SKILLS[first];
  const info=s?.act1?.progression?.skill(def.id)||{id:def.id,label:def.label,unlocked:false,rank:1,masteryXP:0,modifiers:{},unlockedEffects:[]};
  const mod=info.modifiers||{},safe=(v,a,b,d=0)=>Number.isFinite(v)?Math.max(a,Math.min(b,v)):d;
  const extras=Array.isArray(info.unlockedEffects)?info.unlockedEffects.map(x=>typeof x==='string'?x:x?.id):[];
  return {...def,...info,id:def.id,label:def.label,clip:def.clip,duration:def.duration,release:def.release,hero:def.hero,
-  damage:Math.max(1,Math.round(def.damage+safe(mod.damageBonus,0,30))),
+  damage:def.damage?Math.max(1,Math.round(def.damage+safe(mod.damageBonus,0,30))):0,
+  guard:(def.guard||0)+safe(mod.guardBonus,0,40),wardDuration:(def.wardDuration||0)+safe(mod.durationBonus,0,3),
   range:def.range+safe(mod.rangeBonus,0,3),radius:def.radius+safe(mod.radiusBonus,0,3),
   cost:Math.max(1,Math.round(def.cost+safe(mod.costDelta,-8,8))),
   cooldown:Math.max(.9,def.cooldown*safe(mod.cooldownFactor,.55,1.4,1)),
   extraEnabled:extras.includes(def.extra)};
 }
 function efAct1RefreshClassSkills(s){
- const k=efAct1SkillData(s);s.classSkills=k.unlocked?[{id:k.id,label:k.label,unlocked:true}]:[];s.skillPoints=Number(k.pointsAvailable)||0;
+ const k=efAct1SkillData(s);s.classSkills=(s.act1.progression?.catalog()||[]).filter(x=>x.unlocked).map(x=>({id:x.id,label:x.label,unlocked:true}));s.skillPoints=Number(k.pointsAvailable)||0;
+ if(!s.act1.selectedSkill||!s.classSkills.some(x=>x.id===s.act1.selectedSkill))s.act1.selectedSkill=s.classSkills[0]?.id||k.id;
 }
+function efAct1SelectedKey(){const p=currentProject?.arpg?.characterProfile;return p?.id?'swyrl.act1.selected-skill-r01:'+p.hero+':'+p.id:null;}
+function efAct1SelectSkill(s,id){if(!s?.act1||!s.classSkills?.some(x=>x.id===id))return false;s.act1.selectedSkill=id;const key=efAct1SelectedKey();if(key)try{localStorage.setItem(key,id);}catch(_){}efAct1Hud(s);return true;}
+function efAct1Cooldown(s,id){return Math.max(0,Number(s?.act1?.skillCooldowns?.[id])||0);}
 function efAct1MobTarget(s,range,preferred=null){
  if(!s?.act1||!s.lanternreach.map)return null;const p=s.hero.position;
  const valid=e=>e?.alive&&s.monsters.includes(e)&&Math.hypot(e.actor.position.x-p.x,e.actor.position.z-p.z)<=range&&efAct1Sight(s,p,e.actor.position);
@@ -27,18 +29,18 @@ function efAct1MobTarget(s,range,preferred=null){
  return s.monsters.filter(valid).sort((a,b)=>a.actor.position.distanceToSquared(p)-b.actor.position.distanceToSquared(p)||a.id.localeCompare(b.id))[0]||null;
 }
 function efAct1CastSkill(s,id=null,enemy=null){
- if(!s?.act1||!s.lanternreach.map||s.dead||s.act1.loading||s.act1.talk||paused||ef639VRModal(s)||s.lanternreach.zone.safe||s.cooldowns.bolt>0||s.act1.attack||s.act1.classCast)return false;
- const k=efAct1SkillData(s);if(!k.unlocked||id&&id!==k.id||!s.lanternreach.hero.clips[k.clip]){ef194Status(k.unlocked?'Class animation unavailable.':'Defeat a foe to awaken your first class skill.');return false;}
+ if(!s?.act1||!s.lanternreach.map||s.dead||s.act1.loading||s.act1.talk||paused||ef639VRModal(s)||s.lanternreach.zone.safe||s.act1.attack||s.act1.classCast)return false;
+ const k=efAct1SkillData(s,id);if(!k.unlocked||id&&id!==k.id||efAct1Cooldown(s,k.id)>0||!s.lanternreach.hero.clips[k.clip]){ef194Status(k.unlocked?'Class animation unavailable.':'Defeat a foe to awaken your first class skill.');return false;}
  if(s.mana<k.cost){ef194Status('Not enough mana for '+k.label);return false;}
  const castId=s.act1.progression?.nextCastId(k.id);if(!castId)return false;
- const p=s.hero.position,enemyTarget=efAct1MobTarget(s,k.range,enemy),look=enemyTarget?enemyTarget.actor.position.clone().sub(p).setY(0):new THREE.Vector3(Math.sin(s.hero.rotation.y),0,Math.cos(s.hero.rotation.y));
+ const p=s.hero.position,enemyTarget=['ward','dash','ring'].includes(k.kind)?null:efAct1MobTarget(s,k.range,enemy),look=enemyTarget?enemyTarget.actor.position.clone().sub(p).setY(0):new THREE.Vector3(Math.sin(s.hero.rotation.y),0,Math.cos(s.hero.rotation.y));
  if(look.lengthSq()<1e-7)look.set(0,0,-1);look.normalize();
  // Persist mana cost and accepted cast serial in the same progression record.
  // If the record cannot be saved, the effect, animation and cooldown never start.
  const accepted=efAct1ProgressionApply(s,{type:'skill-cast',skillId:k.id,castId},{},stats=>({...stats,mana:stats.mana-k.cost}));
  if(!accepted?.ok||!accepted.changed)return false;
- s.target=null;s.attackTarget=null;s.hero.rotation.y=Math.atan2(look.x,look.z);s.look.copy(look);s.cooldowns.bolt=k.cooldown;
- s.act1.classCast={id:castId,skill:k,dir:look.clone(),targetId:enemyTarget?.id||null,zone:s.lanternreach.zoneId,start:s.time,releaseAt:s.time+k.release,endAt:s.time+k.duration,released:false};
+ s.target=null;s.attackTarget=null;s.hero.rotation.y=Math.atan2(look.x,look.z);s.look.copy(look);s.act1.skillCooldowns[k.id]=k.cooldown;s.cooldowns.bolt=k.cooldown;
+ s.act1.classCast={id:castId,skill:k,dir:look.clone(),targetId:enemyTarget?.id||null,zone:s.lanternreach.zoneId,start:s.time,releaseAt:s.time+k.release,endAt:s.time+k.duration,released:false,second:false,third:false,hostileNearby:!!efAct1MobTarget(s,6)};
  s.lanternreach.hero.resetAnimation(k.clip,true);
  ef194Status(k.label+' · '+k.cost+' mana');return true;
 }
@@ -46,7 +48,7 @@ function efAct1SkillFxAdd(s,mesh,life,tick){
  s.act1.skillFx=s.act1.skillFx||[];if(s.act1.skillFx.length>=8){const prev=s.act1.skillFx.shift();ef194Dispose(prev.mesh);}
  s.group.add(mesh);s.act1.skillFx.push({mesh,life,age:0,tick});
 }
-function efAct1SkillClear(s){if(!s?.act1)return;for(const f of s.act1.skillFx||[])ef194Dispose(f.mesh);s.act1.skillFx=[];s.act1.classCast=null;}
+function efAct1SkillClear(s){if(!s?.act1)return;for(const f of s.act1.skillFx||[])ef194Dispose(f.mesh);s.act1.skillFx=[];s.act1.classCast=null;s.act1.dash=null;s.act1.ward=null;}
 function efAct1SkillFxTick(s,dt){
  const list=s.act1.skillFx||[];
  for(let i=list.length-1;i>=0;i--){const f=list[i];f.age+=dt;let active=true;try{active=f.tick?.(f,dt)!==false;}catch(e){console.warn('Act I skill effect cleanup',e);active=false;}
@@ -57,49 +59,9 @@ function efAct1ColorPoints(T,count,color,radius,dir=0){
  const mat=new T.PointsMaterial({color,size:radius,transparent:true,opacity:.95,depthWrite:false,blending:T.AdditiveBlending,sizeAttenuation:true});
  const points=new T.Points(geo,mat);points.frustumCulled=false;points.userData.positions=data;return points;
 }
-function efAct1ArcMesh(T,radius,theta=1.16,inner=.78,height=.88,color=0xc28bff,opacity=.88){
- const n=36,pos=[],idx=[],colors=[],base=new T.Color(color);
- for(let i=0;i<=n;i++){
-  const u=i/n,a=(u*2-1)*theta,taper=Math.max(.015,Math.pow(Math.sin(Math.PI*u),.55)),r=radius*(.81+.14*Math.sin(Math.PI*u));
-  const innerR=r-(1-inner)*radius*taper;
-  for(const [rr,edge] of [[innerR,0],[r,1]]){
-   pos.push(Math.sin(a)*rr,height+.18*Math.sin(a)+edge*.035,Math.cos(a)*rr);
-   const c=base.clone().multiplyScalar((.18+.82*taper)*(edge?1:.32));colors.push(c.r,c.g,c.b);
-  }
-  if(i<n){const q=i*2;idx.push(q,q+1,q+2,q+1,q+3,q+2);}
- }
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeBoundingSphere();
- const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending});
- return new T.Mesh(geo,mat);
-}
-function efAct1ArcVfx(s,cast,ripple=false){
- const T=THREE,group=new T.Group(),r=ripple?cast.skill.radius*.72:cast.skill.radius;
- group.name=ripple?'Void ripple · class mastery':'Void Crescent · dual-blade arc';group.position.copy(s.hero.position);group.rotation.y=Math.atan2(cast.dir.x,cast.dir.z);
- const outer=efAct1ArcMesh(T,r,1.18,.79,.88,ripple?0x8b52dd:0xaa62fa,ripple?.62:.9);
- const rim=efAct1ArcMesh(T,r*1.015,1.13,.965,.92,0xe0b6ff,.95);
- const trail=efAct1ArcMesh(T,r*.80,1.25,.79,.77,0x5330c7,.62);
- const sparks=efAct1ColorPoints(T,26,0xcdb0ff,.085);
- group.add(outer,rim,trail,sparks);const data=sparks.userData.positions;
- const seeds=Array.from({length:26},(_,i)=>{const a=(i/25*2-1)*1.2;return{a:a+.08*Math.sin(i*4.618),r:r*(.72+.18*Math.sin(i*2.12)**2),h:.68+.3*Math.sin(i*2.44)**2,v:.6+.6*(i%5)/4};});
- efAct1SkillFxAdd(s,group,ripple?.48:.43,(f)=>{const t=f.age/f.life;group.scale.setScalar(.91+t*.18);outer.material.opacity=Math.max(0,.86*(1-t));rim.material.opacity=Math.max(0,1-t*1.2);trail.material.opacity=.6*(1-t);sparks.material.opacity=1-t;for(let i=0;i<seeds.length;i++){const q=seeds[i],rr=q.r+t*q.v;data[i*3]=Math.sin(q.a)*rr;data[i*3+1]=q.h+t*.55;data[i*3+2]=Math.cos(q.a)*rr;}sparks.geometry.attributes.position.needsUpdate=true;});
-}
 function efAct1StaffTip(s){
  const bone=s.lanternreach.hero.root.getObjectByName('staff');if(bone?.isBone){bone.updateWorldMatrix(true,false);return bone.localToWorld(new THREE.Vector3(-.19372595,.61340210,.06457838));}
  return s.hero.position.clone().add(new THREE.Vector3(0,1.45,0));
-}
-function efAct1EmberBody(T){
- const group=new T.Group(),pos=[],idx=[];const rings=[[-.43,.008],[-.26,.045],[-.09,.098],[.08,.14],[.20,.118],[.31,.072],[.38,.025]],n=9;
- for(let j=0;j<rings.length;j++){const [z,r]=rings[j];for(let i=0;i<n;i++){const a=i/n*Math.PI*2;pos.push(Math.cos(a)*r,Math.sin(a)*r*.84,z);}if(j){for(let i=0;i<n;i++){const a=(j-1)*n+i,b=(j-1)*n+(i+1)%n,c=j*n+i,d=j*n+(i+1)%n;idx.push(a,b,c,b,d,c)}}}
- for(let i=1;i<n-1;i++)idx.push(0,i+1,i,(rings.length-1)*n,(rings.length-1)*n+i,(rings.length-1)*n+i+1);
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
- const core=new T.Mesh(g,new T.MeshBasicMaterial({color:0xffce83,transparent:true,opacity:.96,blending:T.AdditiveBlending,depthWrite:false}));group.add(core);const aura=new T.Mesh(new T.SphereGeometry(.27,12,8),new T.MeshBasicMaterial({color:0xff7b28,transparent:true,opacity:.25,depthWrite:false,blending:T.AdditiveBlending}));aura.scale.set(.85,.75,1.85);aura.position.z=-.05;group.add(aura);
- // A distinct twin flame fin, styled like a tiny wing/dragon-head silhouette.
- for(const side of [-1,1]){const p=[0,.03,.14,side*.26,.13,-.10,side*.14,-.02,-.16,0,-.05,-.18];const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();const fin=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xff6b27,transparent:true,opacity:.78,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending}));group.add(fin);}
- group.scale.setScalar(1.45);return group;
-}
-function efAct1EmberImpact(s,point,strong=false){
- const T=THREE,mesh=new T.Group(),p=efAct1ColorPoints(T,strong?32:20,strong?0xffb65a:0xff7c34,.1);mesh.position.copy(point);mesh.add(p);const data=p.userData.positions,n=data.length/3;
- efAct1SkillFxAdd(s,mesh,strong?.55:.4,(f)=>{const t=f.age/f.life;p.material.opacity=1-t;for(let i=0;i<n;i++){const a=i*2.39996,r=(.2+.8*(i%7)/7)*(t*(strong?1.45:1));data[3*i]=Math.cos(a)*r;data[3*i+1]=.1+(i%4)*.09+t*1.25-t*t*.45;data[3*i+2]=Math.sin(a)*r;}p.geometry.attributes.position.needsUpdate=true;});
 }
 function efAct1SkillStrike(s,enemy,k,castId,damage=k.damage){
  if(!enemy?.alive||!s.monsters.includes(enemy))return false;
@@ -126,7 +88,7 @@ function efAct1EmberLaunch(s,cast){
   const floor=s.lanternreach.worldFloor(x,z,groundPos.y);if(floor===null)return false;
   const nextGround=new T.Vector3(x,floor,z);if(!efAct1Sight(s,groundPos,nextGround)){efAct1EmberImpact(s,previous);return false;}
   // Travel slightly above floor, slewing down from the real staff tip.
-  const y=T.MathUtils.lerp(start.y,floor+.82,Math.min(1,d/2.7));mesh.position.set(x,y,z);
+  const y=T.MathUtils.lerp(start.y,floor+.82,Math.min(1,d/2.7));mesh.position.set(x,y,z);mesh.userData.firstVfxTick?.(f.age);
   // Segment collision in world x/z; only actual live mobs in current zone.
   let hit=null,first=Infinity;for(const e of s.monsters){if(!e.alive)continue;const p=e.actor.position,seg=mesh.position.clone().sub(previous).setY(0),len=seg.lengthSq();if(len<1e-9)continue;const t=T.MathUtils.clamp(new T.Vector3(p.x-previous.x,0,p.z-previous.z).dot(seg)/len,0,1),near=new T.Vector3(previous.x+seg.x*t,p.y,previous.z+seg.z*t);if(Math.hypot(p.x-near.x,p.z-near.z)<=e.def.radius+.28&&t<first&&efAct1Sight(s,groundPos,p)){hit=e;first=t;}}
   if(hit){efAct1SkillStrike(s,hit,k,cast.id);efAct1EmberImpact(s,mesh.position,k.extraEnabled);
@@ -137,7 +99,272 @@ function efAct1EmberLaunch(s,cast){
  });
 }
 function efAct1AdvanceClassCast(s,dt){
- const a=s.act1,cast=a.classCast;if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;if(cast.skill.hero==='nyx')efAct1CrescentHit(s,cast);else efAct1EmberLaunch(s,cast);}
+ const a=s.act1,cast=a.classCast;if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);}
+ if(cast?.skill.kind==='twin'&&!cast.second&&s.time>=cast.start+.41){cast.second=true;efAct1Twin(s,cast,true);}
+ if(cast?.skill.kind==='twin'&&cast.skill.extraEnabled&&!cast.third&&s.time>=cast.start+.59){cast.third=true;efAct1Twin(s,cast,true,true);}
  if(cast&&s.time>=cast.endAt)a.classCast=null;
- efAct1SkillFxTick(s,dt);
+ efAct1DashTick(s,dt);if(a.ward&&a.ward.until<=s.time)a.ward=null;efAct1SkillFxTick(s,dt);
 }
+
+/* Original procedural first-class effects. No textures, external assets or gameplay changes.
+ * All geometry/materials are children of the skill's transient group, cleaned by ef194Dispose.
+ * +Z is forward; arc theta follows actual 1.20rad hit cone. */
+function efAct1FirstFxMaterial(T,opacity=1,blend=T.AdditiveBlending){
+ return new T.MeshBasicMaterial({vertexColors:true,transparent:opacity<1||blend===T.AdditiveBlending,opacity,depthWrite:false,side:T.DoubleSide,blending:blend,toneMapped:false});
+}
+function efAct1FirstFxMesh(T,pos,colors,idx,opacity=1,blend=T.AdditiveBlending){
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeBoundingSphere();
+ return new T.Mesh(g,efAct1FirstFxMaterial(T,opacity,blend));
+}
+function efAct1ArcMesh(T,radius,theta=1.16,inner=.78,height=.88,color=0xc28bff,opacity=.88){
+ // Real tapered cross-section: zero-energy edges, narrow hot edge, softer translucent violet interior.
+ const n=42,cols=7,pos=[],idx=[],colors=[],base=new T.Color(color);
+ for(let i=0;i<=n;i++){
+  const u=i/n,a=(u*2-1)*theta,tip=Math.max(.005,Math.pow(Math.sin(Math.PI*u),.65)),rr=radius*(.69+.29*Math.sin(Math.PI*u)**.65);
+  for(let j=0;j<cols;j++){
+   const w=j/(cols-1),width=(1-inner)*radius*tip;
+   const r=rr-width*(1-w),raise=.15*Math.sin(a)+.08*Math.sin(2*Math.PI*u)*tip;
+   pos.push(Math.sin(a)*r,height+raise+(w-.5)*.022,Math.cos(a)*r);
+   const energy=[0,.10,.28,.47,.92,.55,0][j]*tip;
+   const c=base.clone().multiplyScalar(energy);colors.push(c.r,c.g,c.b);
+  }
+  if(i<n)for(let j=0;j<cols-1;j++){const q=i*cols+j;idx.push(q,q+1,q+cols,q+1,q+cols+1,q+cols);}
+ }
+ return efAct1FirstFxMesh(T,pos,colors,idx,opacity);
+}
+function efAct1FirstFxSparkCloud(T,count,color,width,seed=1){
+ // A single geometry of tiny pointed streaks, rather than square sprites.
+ const p=new Float32Array(count*12),c=[],idx=[],s=[];
+ for(let i=0;i<count;i++){
+  const x=Math.sin((i+1)*127.1+seed*3.3)*43758.5453,f=x-Math.floor(x),y=Math.sin((i+7)*78.233+seed*5.2)*10832.3,g=y-Math.floor(y);
+  s.push({u:f,v:g,w:(i%7)/7});
+  const cc=new T.Color(color);for(const t of [.10,.68,1,0])c.push(cc.r*t,cc.g*t,cc.b*t);
+  const z=4*i;idx.push(z,z+1,z+2,z,z+2,z+3);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(idx);
+ const m=new T.Mesh(g,efAct1FirstFxMaterial(T,.9));m.frustumCulled=false;return {mesh:m,p,s,width};
+}
+function efAct1FirstFxSparkSet(o,i,x,y,z,dx,dz,dy,l,w){
+ const p=o.p,k=i*12;const mag=Math.hypot(dx,dz)||1,ux=-dz/mag*w,uz=dx/mag*w;
+ p[k]=x-dx*l;p[k+1]=y-dy*l;p[k+2]=z-dz*l;
+ p[k+3]=x+ux;p[k+4]=y+w*.40;p[k+5]=z+uz;
+ p[k+6]=x+dx*l*.45;p[k+7]=y+dy*l*.45;p[k+8]=z+dz*l*.45;
+ p[k+9]=x-ux;p[k+10]=y-w*.40;p[k+11]=z-uz;
+}
+function efAct1ArcVfx(s,cast,ripple=false){
+ const T=THREE,g=new T.Group(),r=cast.skill.radius*(ripple?.72:1);
+ g.name=ripple?'Void ripple · mastery':'Void Crescent · paired blade wakes';g.position.copy(s.hero.position);g.rotation.y=Math.atan2(cast.dir.x,cast.dir.z);
+ const layers=[];
+ const layer=(rad,theta,inner,y,col,op,rot=0)=>{const q=efAct1ArcMesh(T,rad,theta,inner,y,col,op);q.rotation.y=rot;g.add(q);layers.push({q,op,rot});};
+ // Low, subtle ground air disturbance and two independent narrow elevated blade wakes.
+ layer(r*.99,1.18,.87,.045,0x4c307c,.34);
+ layer(r*.96,1.10,.81,.78,0x7440df,.68,-.055);
+ layer(r,1.16,.93,.82,0xb583ff,.99,-.025);
+ layer(r*.85,1.13,.84,1.08,0x5f49db,.63,.06);
+ layer(r*.89,1.13,.945,1.12,0xe6c6ff,.96,.06);
+ if(ripple)layer(r*.72,1.18,.82,.28,0x9d60ef,.65);
+ const sparks=efAct1FirstFxSparkCloud(T,ripple?32:24,ripple?0xddb4ff:0xb69cff,.035,13);g.add(sparks.mesh);
+ const light=new T.PointLight(0xaa78ff,ripple?3.8:2.7,3.0,2);light.position.set(0,.85,Math.min(1.8,r*.42));g.add(light);
+ const update=f=>{
+  const t=Math.min(1,f.age/f.life),fall=(1-t)**1.6,release=Math.min(1,.65+t*5);
+  g.scale.set(1+t*.10,1,1+t*.10);
+  for(let j=0;j<layers.length;j++){const x=layers[j];x.q.material.opacity=x.op*fall*release*(j===0?.8:1);x.q.rotation.y=x.rot+(j===1||j===2?-.10:.07)*t;}
+  light.intensity=(ripple?3.8:2.7)*fall;
+  for(let i=0;i<sparks.s.length;i++){const q=sparks.s[i],a=(q.u*2-1)*1.16,rr=r*(.73+.20*q.v)+t*(.25+.65*q.w),y=.25+q.v*.9+t*(.35+.52*q.w)-t*t*.30;efAct1FirstFxSparkSet(sparks,i,Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a)*.50+Math.cos(a)*.60,Math.cos(a)*.5-Math.sin(a)*.6,.30,.14*(1-.55*t),sparks.width*(1-.7*t));}
+  sparks.mesh.material.opacity=fall;sparks.mesh.geometry.attributes.position.needsUpdate=true;
+ };
+ update({age:0,life:ripple?.48:.43});
+ efAct1SkillFxAdd(s,g,ripple?.48:.43,update);
+}
+function efAct1FirstFxColoredTube(T,points,radii,palette,ry=.9,n=9){
+ const p=[],c=[],ix=[];const raw=points.map(x=>new T.Vector3(...x)),curve=new T.CatmullRomCurve3(raw,false,'centripetal');
+ // Twice-sampled smooth centerline; original control points and taper remain explicit.
+ const M=points.length,N=(M-1)*2+1,vs=[],radii2=[],palette2=[];
+ for(let i=0;i<N;i++){const f=i/2,k=Math.min(M-2,Math.floor(f)),u=f-k;vs.push(curve.getPoint(i/(N-1)));radii2.push(T.MathUtils.lerp(radii[k],radii[k+1],u));palette2.push(new T.Color(palette[Math.min(k,palette.length-1)]).lerp(new T.Color(palette[Math.min(k+1,palette.length-1)]),u));}
+ for(let j=0;j<N;j++){
+  const a=vs[Math.max(0,j-1)],b=vs[Math.min(N-1,j+1)],d=b.clone().sub(a).normalize();
+  const ref=Math.abs(d.y)>.9?new T.Vector3(0,0,1):new T.Vector3(0,1,0),side=new T.Vector3().crossVectors(ref,d).normalize(),up=new T.Vector3().crossVectors(d,side).normalize(),co=palette2[j];
+  for(let i=0;i<n;i++){const th=i/n*Math.PI*2,r=radii2[j],q=vs[j].clone().addScaledVector(side,Math.cos(th)*r).addScaledVector(up,Math.sin(th)*r*ry);p.push(q.x,q.y,q.z);const lum=.57+.43*Math.max(0,Math.sin(th));c.push(co.r*lum,co.g*lum,co.b*lum);if(j<N-1){const k=j*n+i,l=j*n+(i+1)%n;ix.push(k,l,k+n,l,l+n,k+n);}}
+ }
+ for(let i=1;i<n-1;i++)ix.push(0,i+1,i,(N-1)*n,(N-1)*n+i,(N-1)*n+i+1);
+ return {p,c,ix};
+}
+function efAct1FirstFxCombine(T,segments,opacity=1,blend=T.NormalBlending){
+ const p=[],c=[],ix=[];for(const z of segments){const n=p.length/3;p.push(...z.p);c.push(...z.c);ix.push(...z.ix.map(i=>i+n));}
+ return efAct1FirstFxMesh(T,p,c,ix,opacity,blend);
+}
+function efAct1FirstFxWings(T,side){
+ const p0=[[0,.035,.19],[side*.13,.18,.12],[side*.30,.33,.055],[side*.56,.22,-.15],[side*.33,.095,-.12],[side*.42,.04,-.34],[side*.21,.045,-.24],[side*.23,-.04,-.42],[side*.08,-.02,-.25]];
+ const p=p0.flat(),c=[],ix=[0,1,2,0,2,4,2,3,4,0,4,6,4,5,6,0,6,8,6,7,8];
+ const colors=[0xffcf77,0xffcf91,0xffb433,0xde340b,0xfa6a17,0xff5417,0xfb711d,0xe23205,0xa52a05];
+ for(const col of colors){let v=new T.Color(col);c.push(v.r,v.g,v.b)}
+ // Mid-edge subdivision and a bowed center on each wing cell: coherent flexible membrane, no flat slab.
+ const ps=p.slice(),cs=c.slice(),tris=[],edgeMap=new Map();
+ const edge=(a,b)=>{const k=[Math.min(a,b),Math.max(a,b)].join(':'),found=edgeMap.get(k);if(found!==undefined)return found;const v=ps.length/3;for(let j=0;j<3;j++){ps.push((p[a*3+j]+p[b*3+j])*.5);cs.push((c[a*3+j]+c[b*3+j])*.5);}edgeMap.set(k,v);return v;};
+ for(let i=0;i<ix.length;i+=3){const [a,b,e]=ix.slice(i,i+3),ab=edge(a,b),be=edge(b,e),ea=edge(e,a),mid=ps.length/3;for(let j=0;j<3;j++){ps.push((p[3*a+j]+p[3*b+j]+p[3*e+j])/3+(j===1?.034:0));cs.push((c[3*a+j]+c[3*b+j]+c[3*e+j])/3*.88);}const ring=[a,ab,b,be,e,ea];for(let j=0;j<6;j++)tris.push(mid,ring[j],ring[(j+1)%6]);}
+ const group=new T.Group();group.add(efAct1FirstFxMesh(T,ps,cs,tris,.76,T.NormalBlending));
+ const tubes=[];for(const path of [[0,1,2,3],[0,2,4,5],[0,4,6,7]])tubes.push(efAct1FirstFxColoredTube(T,path.map(i=>p0[i]),path.map((_,i)=>[.038,.028,.018,.003][i]),[0xffbf63,0xff9a30,0xf65c15,0xc82a04],.8,7));
+ group.add(efAct1FirstFxCombine(T,tubes,.72,T.AdditiveBlending));return group;
+}
+function efAct1EmberBody(T){
+ const g=new T.Group(),hot=0xffcc73,mid=0xe96b21,dark=0xb8320b;
+ // Dragon anatomy is deliberately compact: neck rises to spear-shaped muzzle, paired horns,
+ // membranous three-finger wings, tucked forelimbs, and a curling flame-tail.
+ const tube=(p,r,col,ry=1,n=9)=>efAct1FirstFxColoredTube(T,p,r,col,ry,n);
+ const core=[
+  tube([[0,-.025,-.25],[0,-.01,-.14],[0,0,.02],[0,.015,.17],[0,.06,.24],[0,.13,.32],[0,.19,.41]],
+   [.035,.075,.115,.125,.10,.075,.074],[dark,mid,0xffa344,mid,hot,hot,0xffb254],.8,10),
+  tube([[0,.156,.29],[0,.20,.37],[0,.205,.47],[0,.165,.56],[0,.152,.65]],
+   [.038,.107,.098,.061,.007],[0xff9a47,0xf48a2c,hot,0xffc06c,0xff9a45],.78,12),
+  tube([[0,.13,.40],[0,.105,.49],[0,.115,.58],[0,.126,.64]],[.052,.049,.036,.004],[0xb64413,0xd95815,0xff9535,0xffb550],.5,9),
+  tube([[0,-.015,-.18],[-.05,.005,-.37],[-.14,.065,-.53],[-.23,.10,-.71],[-.13,.20,-.85],[.045,.25,-.94],[.17,.22,-1.08]],
+   [.062,.051,.041,.032,.023,.013,.002],[mid,0xfa751b,0xff9b2f,0xff6739,0xd8380b,0xfa5810,0xffad40],.85,8),
+  tube([[0,.10,-.12],[0,.125,.045],[0,.15,.20],[0,.23,.32],[0,.27,.45]],
+   [.016,.026,.028,.019,.005],[0xffaa32,hot,0xfff0bf,0xffd375,hot],.75,7)
+ ];
+ for(const side of [-1,1]){
+  core.push(tube([[side*.065,.235,.37],[side*.10,.30,.29],[side*.13,.39,.21],[side*.11,.44,.16]],[.037,.027,.014,.003],[hot,0xffa443,0xff7232,0xf25912],.75,7));
+  core.push(tube([[side*.085,-.035,.16],[side*.16,-.085,.08],[side*.14,-.135,-.06],[side*.12,-.125,-.135]],[.038,.028,.017,.003],[mid,0xffa03b,0xf67d20,0xffca60],.85,7));
+  core.push(tube([[side*.08,-.03,-.10],[side*.14,-.06,-.21],[side*.11,-.095,-.32]],[.044,.025,.004],[mid,0xfa8530,hot],.85,7));
+ }
+ g.add(efAct1FirstFxCombine(T,core,.98,T.NormalBlending));
+ const wings=[efAct1FirstFxWings(T,-1),efAct1FirstFxWings(T,1)];wings.forEach(w=>g.add(w));
+ // Tiny hot eyes are not giant spherical blobs, and facial relief is readable in profile.
+ const eyes=[];
+ for(const side of [-1,1])eyes.push(tube([[side*.089,.213,.43],[side*.094,.23,.464],[side*.087,.225,.49]],[.006,.012,.004],[0xffd581,0xfff4c9,0xffd079],.55,6));
+ g.add(efAct1FirstFxCombine(T,eyes,.95,T.AdditiveBlending));
+ // Separate thin wisps, swept backwards and branching from body/tail. No opaque aura sphere.
+ const flame=[];
+ for(const side of [-1,1]){
+  flame.push(tube([[side*.09,.07,.07],[side*.17,.11,-.20],[side*.25,.16,-.40],[side*.20,.23,-.64],[side*.36,.25,-.91]],[.035,.055,.047,.022,.001],[0xffc75b,0xd94608,0xb52708,0xa31d04,0x762203],.48,7));
+  flame.push(tube([[side*.16,.19,.11],[side*.21,.31,-.08],[side*.30,.33,-.32],[side*.38,.37,-.54]],[.026,.041,.029,.001],[0xffbe49,0xff6b18,0xb52a02,0x601202],.40,6));
+ }
+ g.add(efAct1FirstFxCombine(T,flame,.58,T.AdditiveBlending));
+ const light=new T.PointLight(0xff9538,2.2,2.5,2);light.position.set(0,.12,.18);g.add(light);
+ g.scale.setScalar(1.38);
+ // Optional existing projectile tick can animate wings using absolute effect age (stereo safe).
+ g.userData.firstVfxTick=age=>{const flap=Math.sin(age*24)*.22;wings[0].rotation.z=flap;wings[1].rotation.z=-flap;light.intensity=2.2+.35*Math.sin(age*31);};
+ return g;
+}
+function efAct1EmberImpact(s,point,strong=false){
+ const T=THREE,g=new T.Group();g.name=strong?'Ember mastery · molten burst':'Ember Whelp · brief flame impact';g.position.copy(point);
+ const sparks=efAct1FirstFxSparkCloud(T,strong?36:24,strong?0xffb854:0xff8a36,.045,27);g.add(sparks.mesh);
+ // Tapered flames born at impact, not a persistent glowing sphere.
+ const flames=[];
+ for(let i=0;i<(strong?8:5);i++){const a=i*2.39996,r=.07+(i%3)*.08;const p=[[Math.sin(a)*r,-.10,Math.cos(a)*r],[Math.sin(a)*.18,.08,Math.cos(a)*.18],[Math.sin(a)*.25,.37+(i%3)*.09,Math.cos(a)*.25],[Math.sin(a)*.32,.66+(i%4)*.1,Math.cos(a)*.32]];flames.push(efAct1FirstFxColoredTube(T,p,[.035,.074,.045,.001],[0xffda83,0xff9f2b,0xf04b10,0x651806],.62,7));}
+ const burst=efAct1FirstFxCombine(T,flames,.84,T.AdditiveBlending);g.add(burst);
+ const light=new T.PointLight(0xff7a30,strong?5.5:3.1,strong?4:2.8,2);g.add(light);
+ const update=f=>{const t=Math.min(1,f.age/f.life),fall=(1-t)**1.5,scale=strong?1.45:1;burst.scale.set(.68+t*1.25,.68+t*.88,.68+t*1.25);burst.material.opacity=.84*fall;sparks.mesh.material.opacity=fall;light.intensity=(strong?5.5:3.1)*fall;
+ for(let i=0;i<sparks.s.length;i++){const q=sparks.s[i],a=i*2.39996,r=(.18+q.u)*t*scale,y=.1+q.v*.24+t*(.90+q.w*.55)-t*t*.66;efAct1FirstFxSparkSet(sparks,i,Math.cos(a)*r,y,Math.sin(a)*r,Math.cos(a)*.8,Math.sin(a)*.8,.5,.18*(1-.6*t),sparks.width*(1-.45*t));}
+ sparks.mesh.geometry.attributes.position.needsUpdate=true;};
+ update({age:0,life:strong?.55:.4});efAct1SkillFxAdd(s,g,strong?.55:.4,update);
+}
+
+/* Original additional starter effects. Native animation markers drive every release.
+ * Collision-aware casts, bounded transient geometry, actual damage/movement/prevention
+ * are the only source of mastery. No gear effects are fabricated. */
+function efAct1NearbyHostiles(s,origin,radius){
+ return s.monsters.filter(e=>e.alive&&Math.hypot(e.actor.position.x-origin.x,e.actor.position.z-origin.z)<=radius&&efAct1Sight(s,origin,e.actor.position)).sort((a,b)=>a.actor.position.distanceToSquared(origin)-b.actor.position.distanceToSquared(origin)||a.id.localeCompare(b.id));
+}
+function efAct1CombatImpact(s,p,color,strength=1){
+ const T=THREE,g=new T.Group(),sparks=efAct1ColorPoints(T,14,color,.075),a=sparks.userData.positions;
+ g.position.copy(p).add(new T.Vector3(0,.40,0));g.add(sparks);
+ efAct1SkillFxAdd(s,g,.35,(f)=>{const u=f.age/f.life;for(let i=0;i<a.length/3;i++){const q=i*2.39996,r=(.12+.65*(i%5)/4)*u*strength;a[i*3]=Math.cos(q)*r;a[i*3+1]=.12+u*.7-u*u*.5;a[i*3+2]=Math.sin(q)*r;}sparks.geometry.attributes.position.needsUpdate=true;sparks.material.opacity=1-u;});
+}
+function efAct1RingMaterial(T,color,opacity){return new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false});}
+function efAct1RuneRing(T,r,color,opaque=.7){
+ const g=new T.Group(),geo=new T.RingGeometry(r*.85,r,64),m=new T.Mesh(geo,efAct1RingMaterial(T,color,opaque));m.rotation.x=-Math.PI/2;g.add(m);
+ const border=new T.Mesh(new T.RingGeometry(r*.96,r*1.015,64),efAct1RingMaterial(T,color,.85));border.rotation.x=-Math.PI/2;border.position.y=.014;g.add(border);
+ for(let i=0;i<8;i++){const a=i*Math.PI/4,shape=new T.Mesh(new T.PlaneGeometry(.065,r*.20),efAct1RingMaterial(T,color,.75));shape.rotation.set(-Math.PI/2,0,-a);shape.position.set(Math.sin(a)*r*.76,.02,Math.cos(a)*r*.76);g.add(shape);}
+ return g;
+}
+function efAct1TwistedBolt(T,k,kind){
+ const g=new T.Group(),size=kind==='lance'?.38:.17;
+ const core=new T.Mesh(new T.ConeGeometry(size,kind==='lance'?1.4:.72,9),efAct1RingMaterial(T,k.color,.96));core.rotation.x=Math.PI/2;core.position.z=.25;g.add(core);
+ const rim=new T.Mesh(new T.ConeGeometry(size*.46,kind==='lance'?1.2:.53,7),efAct1RingMaterial(T,kind==='lance'?0xffedd1:0xe7d2ff,.96));rim.rotation.x=Math.PI/2;rim.position.z=.31;g.add(rim);
+ const tail=new T.Mesh(new T.ConeGeometry(size*.72,kind==='lance'?1.8:.76,7),efAct1RingMaterial(T,k.color,.33));tail.rotation.x=-Math.PI/2;tail.position.z=-.48;g.add(tail);
+ return g;
+}
+function efAct1ExpandedProjectile(s,cast,dir,origin,index){
+ const T=THREE,k=cast.skill,g=efAct1TwistedBolt(T,k,k.kind),speed=k.kind==='lance'?13:10.8,range=k.range;
+ g.position.copy(origin);g.rotation.y=Math.atan2(dir.x,dir.z);
+ const pts=efAct1ColorPoints(T,k.kind==='lance'?14:8,k.color,.085),data=pts.userData.positions;g.add(pts);
+ let travel=0,prior=origin.clone(),height0=origin.y,ground=s.hero.position.clone();
+ cast.hitIds=cast.hitIds||new Set();cast.totalHits=cast.totalHits||0;
+ efAct1SkillFxAdd(s,g,range/speed+.16,(f,dt)=>{
+  if(s.dead||s.lanternreach.zoneId!==cast.zone||s.lanternreach.zone.safe)return false;
+  const d=Math.min(range,travel+dt*speed),x=origin.x+dir.x*d,z=origin.z+dir.z*d,y=s.lanternreach.worldFloor(x,z,ground.y);
+  if(y===null||!efAct1Sight(s,ground,new T.Vector3(x,y,z)))return false;
+  g.position.set(x,T.MathUtils.lerp(height0,y+.72,Math.min(1,d/2.3)),z);
+  const seg=g.position.clone().sub(prior).setY(0),len=seg.lengthSq();let hits=[];
+  if(len>1e-9)for(const e of s.monsters){if(!e.alive||cast.hitIds.has(e.id))continue;const p=e.actor.position,t=T.MathUtils.clamp(new T.Vector3(p.x-prior.x,0,p.z-prior.z).dot(seg)/len,0,1);if(Math.hypot(p.x-prior.x-seg.x*t,p.z-prior.z-seg.z*t)<=e.def.radius+.22&&efAct1Sight(s,ground,p))hits.push({e,t});}
+  hits.sort((a,b)=>a.t-b.t);for(const {e} of hits){if(cast.totalHits>=(k.kind==='lance'?2:3))return false;cast.totalHits++;cast.hitIds.add(e.id);efAct1SkillStrike(s,e,k,cast.id);efAct1CombatImpact(s,e.actor.position,k.color);
+   if(k.extraEnabled&&cast.totalHits===1){for(const other of efAct1NearbyHostiles(s,e.actor.position,1.05).filter(x=>x!==e&&!cast.hitIds.has(x.id)).slice(0,1)){cast.hitIds.add(other.id);efAct1SkillStrike(s,other,k,cast.id,Math.max(2,Math.round(k.damage*.26)));}efAct1CombatImpact(s,e.actor.position,k.color,1.5);}
+   if(k.kind!=='lance'||cast.totalHits>=2)return false;
+  }
+  for(let i=0;i<data.length/3;i++){const a=i*2.39996+f.age*11,u=(i+1)/(data.length/3);data[3*i]=Math.cos(a)*u*.17;data[3*i+1]=Math.sin(a)*u*.14;data[3*i+2]=-.4-u*(k.kind==='lance'?1.45:.85);}pts.geometry.attributes.position.needsUpdate=true;pts.material.opacity=.95*(1-d/range*.35);
+  travel=d;prior.copy(g.position);ground.set(x,y,z);return travel<range;
+ });
+}
+function efAct1Twin(s,cast,second=false,echo=false){
+ const k=cast.skill,center=s.hero.position.clone(),dir=cast.dir.clone(),visual={...cast,skill:{...k,radius:k.radius*(echo?.65:.83)},dir};
+ if(second)visual.dir.applyAxisAngle(new THREE.Vector3(0,1,0),-.18);else visual.dir.applyAxisAngle(new THREE.Vector3(0,1,0),.18);
+ efAct1ArcVfx(s,visual,echo);
+ const t=efAct1NearbyHostiles(s,center,k.range).find(e=>e.actor.position.clone().sub(center).setY(0).normalize().dot(dir)>.36);
+ if(t){efAct1SkillStrike(s,t,k,cast.id,echo?Math.max(2,Math.round(k.damage*.3)):k.damage);efAct1CombatImpact(s,t.actor.position,k.color,.85);}
+}
+function efAct1DashStart(s,cast){
+ const k=cast.skill;const distance=k.range+(k.extraEnabled?.45:0);s.act1.dash={cast,origin:s.hero.position.clone(),remaining:distance,actual:0,speed:distance/.30};
+ const T=THREE,g=new T.Group(),p=efAct1ColorPoints(T,24,k.color,.11),a=p.userData.positions;g.position.copy(s.hero.position);g.add(p);
+ efAct1SkillFxAdd(s,g,.58,(f)=>{const u=f.age/f.life;for(let i=0;i<a.length/3;i++){const t=i/(a.length/3),h=.13+(i%6)*.16;a[i*3]=cast.dir.x*(t*Math.min(distance,s.act1.dash?.actual||distance))+.12*Math.sin(i*2.3);a[i*3+1]=h+u*.3;a[i*3+2]=cast.dir.z*(t*Math.min(distance,s.act1.dash?.actual||distance))+.12*Math.cos(i*2.3);}p.geometry.attributes.position.needsUpdate=true;p.material.opacity=.85*(1-u);});
+}
+function efAct1DashTick(s,dt){
+ const d=s.act1.dash;if(!d)return;const p=s.hero.position,cast=d.cast;
+ if(s.dead||s.lanternreach.zoneId!==cast.zone||s.lanternreach.zone.safe){s.act1.dash=null;return;}
+ let amount=Math.min(d.remaining,d.speed*dt);const old=p.clone(),circles=s.monsters.filter(e=>e.alive).map(e=>({actor:{root:e.actor},pin:{radius:e.def.radius}}));
+ const moved=efB17CivicMove(s.lanternreach.collision,p,cast.dir.x*amount,cast.dir.z*amount,circles);
+ if(s.lanternreach.zoneId==='ashwatch-rise'&&moved.z<=18){s.act1.dash=null;return;}
+ p.copy(moved);const dist=Math.hypot(p.x-old.x,p.z-old.z);d.actual+=dist;d.remaining-=amount;
+ if(d.remaining<=.0001||dist<amount*.18){s.act1.dash=null;if(d.actual>=.8&&cast.hostileNearby)efAct1ProgressionApply(s,{type:'skill-use',skillId:cast.skill.id,castId:cast.id,evidence:'distance',amount:d.actual},{hostileNearby:true});}
+}
+function efAct1WardStart(s,cast){
+ const k=cast.skill,amount=k.guard+(k.extraEnabled?5:0);s.act1.ward={cast,remaining:amount,until:s.time+k.wardDuration};
+ const T=THREE,g=new T.Group(),ring=efAct1RuneRing(T,1.05,k.color,.5);g.add(ring);
+ // Eight thin scale-like translucent sectors: open center, clear hero visibility.
+ for(let i=0;i<8;i++){const a=i*Math.PI/4,mesh=new T.Mesh(new T.SphereGeometry(1.02,8,4,a,.34,Math.PI*.27,Math.PI*.5),efAct1RingMaterial(T,k.color,.18));mesh.position.y=.82;mesh.scale.y=.78;g.add(mesh);}
+ g.position.copy(s.hero.position);efAct1SkillFxAdd(s,g,k.wardDuration+.05,(f)=>{const w=s.act1.ward;if(!w||w.cast.id!==cast.id)return false;g.position.copy(s.hero.position);for(const m of g.children)if(m.material)m.material.opacity=.12+.15*w.remaining/amount;ring.rotation.y=f.age*.4;});
+}
+function efAct1IncomingDamage(s,enemy,damage){
+ const ward=s.act1.ward;
+ if(ward&&ward.until>s.time&&ward.remaining>0){const blocked=Math.min(damage,ward.remaining);ward.remaining-=blocked;damage-=blocked;efAct1CombatImpact(s,s.hero.position,ward.cast.skill.color,.8);efAct1ProgressionApply(s,{type:'skill-use',skillId:ward.cast.skill.id,castId:ward.cast.id,evidence:'prevented',amount:blocked},{hostileNearby:true});if(ward.remaining<=0)s.act1.ward=null;}
+ return Math.max(0,damage);
+}
+function efAct1Wave(s,cast,origin,kind,echo=false){
+ const T=THREE,k=cast.skill,r=k.radius*(echo?.65:1),mesh=efAct1RuneRing(T,r,k.color,kind==='bind'?.44:.7),hit=new Set();
+ mesh.position.copy(origin);mesh.position.y+=.06;mesh.scale.setScalar(.11);
+ efAct1SkillFxAdd(s,mesh,kind==='bind'?.72:.48,(f)=>{const u=Math.min(1,f.age/.30),rad=Math.max(.2,r*u);mesh.scale.setScalar(Math.max(.11,u));
+ for(const e of efAct1NearbyHostiles(s,origin,rad)){if(hit.has(e.id)||hit.size>=4)continue;hit.add(e.id);const ok=efAct1SkillStrike(s,e,k,cast.id,echo?Math.max(2,Math.round(k.damage*.30)):k.damage);if(ok&&kind==='bind'&&e.alive)e.act1SlowUntil=Math.max(e.act1SlowUntil||0,s.time+2.6);}
+ const opacity=Math.max(0,1-(f.age-.25)/Math.max(.1,f.life-.25));mesh.traverse(m=>{if(m.material)m.material.opacity=Math.min(.85,opacity*.8);});});
+}
+function efAct1Mark(s,cast){
+ const k=cast.skill,t=efAct1MobTarget(s,k.range,s.monsters.find(e=>e.id===cast.targetId));
+ if(!t)return;const ok=efAct1SkillStrike(s,t,k,cast.id);if(!ok)return;efAct1CombatImpact(s,t.actor.position,k.color,1.3);
+ if(t.alive){t.act1Mark={castId:cast.id,until:s.time+4,bonus:Math.max(3,Math.round(k.damage*(k.extraEnabled?.85:.50))),color:k.color};
+ const T=THREE,g=efAct1RuneRing(T,.7,k.color,.92);g.position.copy(t.actor.position).add(new T.Vector3(0,.06,0));efAct1SkillFxAdd(s,g,4,(f)=>{if(!t.alive||t.act1Mark?.castId!==cast.id||t.act1Mark.until<=s.time)return false;g.position.copy(t.actor.position);g.position.y+=.06;g.rotation.y=f.age*1.1;});}
+}
+function efAct1ReleaseExpanded(s,cast){
+ const k=cast.skill;
+ switch(k.kind){
+  case 'arc':return efAct1CrescentHit(s,cast);
+  case 'dragon':return efAct1EmberLaunch(s,cast);
+  case 'twin':return efAct1Twin(s,cast);
+  case 'dash':return efAct1DashStart(s,cast);
+  case 'ward':return efAct1WardStart(s,cast);
+  case 'fan':{const o=s.hero.position.clone().add(new THREE.Vector3(0,1.03,0));for(let i=0;i<3;i++)efAct1ExpandedProjectile(s,cast,cast.dir.clone().applyAxisAngle(new THREE.Vector3(0,1,0),(i-1)*.34),o.clone(),i);return;}
+  case 'lance':return efAct1ExpandedProjectile(s,cast,cast.dir.clone(),efAct1StaffTip(s),0);
+  case 'bind':{const t=efAct1MobTarget(s,k.range,s.monsters.find(e=>e.id===cast.targetId)),p=t?t.actor.position.clone():s.hero.position.clone().addScaledVector(cast.dir,2);const floor=s.lanternreach.worldFloor(p.x,p.z,p.y);if(floor===null||!efAct1Sight(s,s.hero.position,new THREE.Vector3(p.x,floor,p.z)))return;p.y=floor;efAct1Wave(s,cast,p,'bind');if(k.extraEnabled){const marker=new THREE.Group();efAct1SkillFxAdd(s,marker,.43,f=>{if(f.age>=.30&&!marker.userData.fired){marker.userData.fired=true;efAct1Wave(s,cast,p,'bind',true);}});}return;}
+  case 'ring':{const p=s.hero.position.clone();efAct1Wave(s,cast,p,'ring');if(k.extraEnabled){const marker=new THREE.Group();efAct1SkillFxAdd(s,marker,.43,f=>{if(f.age>=.30&&!marker.userData.fired){marker.userData.fired=true;efAct1Wave(s,cast,p,'ring',true);}});}return;}
+  case 'mark':return efAct1Mark(s,cast);
+ }
+}
+
