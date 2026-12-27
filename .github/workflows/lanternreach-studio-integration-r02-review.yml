@@ -1,0 +1,41 @@
+name: Lanternreach and studio integration R02 review
+on:
+  pull_request:
+    paths:
+      - 'scripts/build_lanternreach_studio_integration_r02_review.py'
+      - 'scripts/patch_lanternreach_vr_spatial_r02.py'
+      - 'scripts/lanternreach_vr_spatial_r02.js'
+      - 'scripts/patch_studio_workflow_r*.py'
+      - 'scripts/studio_workflow_r04.css'
+      - '.github/workflows/lanternreach-studio-integration-r02-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile exact held R02 combination in runner scratch
+        run: |
+          set -euo pipefail
+          python3 scripts/build_lanternreach_studio_integration_r02_review.py --output "$RUNNER_TEMP/lanternreach-integrated-r02-review"
+          node --check "$RUNNER_TEMP/lanternreach-integrated-r02-review/overlay/swrlz-engine-v11.552.js"
+          node scripts/test_emberfall_inventory_r07_source.cjs "$RUNNER_TEMP/lanternreach-integrated-r02-review/overlay"
+          python3 - "$RUNNER_TEMP/lanternreach-integrated-r02-review" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          r=Path(sys.argv[1]);m=json.loads((r/'manifest.json').read_text())
+          assert m['qaOnly'] is True and m['integratedReviewR02']['deploymentApproved'] is False
+          assert len(m['assets'])==5
+          for p,h in m['assets'].items():
+              b=(r/'overlay'/p).read_bytes()
+              assert hashlib.sha256(b).hexdigest()==h['sha256'] and len(b)==h['bytes']
+          print('REVIEW_ONLY_EXACT_FIVE_HASHES_R02')
+          PY
+      - name: Confirm no production payload modifications
+        run: git diff --exit-code -- .deploy/engine-runtime/payload .deploy/engine-uv/payload

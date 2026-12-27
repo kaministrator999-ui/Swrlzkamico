@@ -1,0 +1,42 @@
+{
+  "result": "PASS",
+  "runtime": "c2efaf81111a0b86236b450a9cc0f62da7bdf0d2e008921a2cda91b8a11d9144",
+  "html": "94dbe9c7226c01cfaf2f38dda44d4270eace5a72bb3211c19baf0ae58cc57854",
+  "fixture": {
+    "sha256": "b4f02df58f093cbd14e674d6dd54c2342d0b71ec0f15b99f815015a5e8ea7a9d",
+    "bytes": 15063660,
+    "bones": 37,
+    "clips": [
+      "idle_regal_main",
+      "idle_watchful_glance",
+      "idle_staff_settle",
+      "idle_cape_settle",
+      "walk_regal_staff",
+      "run_regal_staff"
+    ]
+  },
+  "camera": {
+    "before": 11.2,
+    "after": 3.0320940592354613,
+    "target": [
+      -0.08425778886127266,
+      0.9577313087244849,
+      -0.04599957823775801
+    ]
+  },
+  "nativeActions": [
+    "Import direct JSON",
+    "Select joint in Pose Lab",
+    "Save named pose",
+    "Play clip",
+    "Stop clip",
+    "Return to Model Studio",
+    "Reject invalid direct native JSON without mutating loaded rig",
+    "Export native wrapper and re-import saved pose"
+  ],
+  "joint": "head",
+  "poseName": "R03 local QA pose",
+  "activeClip": "idle_regal_main",
+  "pageErrors": [],
+  "scope": "isolated local browser, private native fixture not uploaded, no production or credentials"
+}
