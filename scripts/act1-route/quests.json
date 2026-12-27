@@ -3,10 +3,10 @@
   "revision": "R01",
   "title": "Hearthcross — Two small road quests",
   "source": {
-    "nativeSHA256": "4f55c2fff955c54e633d20d675c59f71e45f05ce2f5a6443e5ce4f2f92e5dcf4",
+    "nativeSHA256": "dc6589a3645979d6e01a60a04a310e8368c5a2a448d149d6b240acdbd14cd95e",
     "collisionSHA256": "5a4b663791185f8983dd1523cefe9fd7b479c11f783b098ca8335d18b7fd3a7b",
     "runtimeReviewSHA256": "7958e4a0652573fab25a7e0830536d11fad6a70049d2dfd22633137f12a982ce",
-    "geometryModified": false,
+    "geometryModified": true,
     "npcModelsReused": true
   },
   "zone": "hearthcross",

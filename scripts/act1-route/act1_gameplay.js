@@ -77,7 +77,7 @@ async function efAct1BuildMap(THREE,zone,onProgress){
   collision=efBuildCollision(THREE,await provider.loadCollision('1GX9g6_53bAiO3sG_twNgB4rwOXW4OXtl',onProgress,'990148b5a6d7fa4032b708196886f6264bf55028c890e3036ca26da9e4f25715'));
   if(layout.npcRoster?.schema!=='swyrl-lanternreach-npc-roster-v1'||JSON.stringify(layout.npcRoster.assets)!==JSON.stringify(efB17CivicPins))throw Error('Wrong B17 civic model pins');
   for(const [role,pin] of Object.entries(efB17CivicPins)){
-   const actor=efNativeActorVisual(THREE,await provider.loadCivicNpc(role,onProgress),{nativeAvatarMaterial:true,menuMotion:true});
+   const override=EF_ACT1_CIVIC_OVERRIDES[role]||null;const actor=efNativeActorVisual(THREE,await (override?provider.loadAct1CivicNpc(role,onProgress):provider.loadCivicNpc(role,onProgress)),{nativeAvatarMaterial:true,menuMotion:true});
    try{const t=await actor.loadTextures(3*1024*1024);if(t.failed||!t.loaded)throw Error('NPC textures');actor.root.position.copy(efAct1FloorPoint(collision,pin.position));actor.root.rotation.y=pin.yaw;actor.root.name=pin.displayName;const idle=efGuardianIdle(actor,{main:'idle_main',variants:pin.clips.filter(k=>k!=='idle_main').map(clip=>({clip,weight:1}))});idle.reset();visual.root.add(actor.root);civic.push({role,pin,actor,idle});}catch(e){actor.dispose();throw e;}
   }
  }else{

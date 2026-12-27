@@ -24,9 +24,9 @@
     "parts": 120
   },
   "ashwatch-rise": {
-    "name": "Act-I-Ashwatch-Hearthcross-R06-Gothic-Refuge.json",
-    "sha256": "4f55c2fff955c54e633d20d675c59f71e45f05ce2f5a6443e5ce4f2f92e5dcf4",
-    "size": 100890638,
+    "name": "Act-I-Ashwatch-Hearthcross-R08-NPC-Sculpt-Review.json",
+    "size": 101773399,
+    "sha256": "dc6589a3645979d6e01a60a04a310e8368c5a2a448d149d6b240acdbd14cd95e",
     "parts": 499
   },
   "ashwatch-rise-collision": {

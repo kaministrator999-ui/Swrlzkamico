@@ -1,0 +1,18 @@
+{
+  "act1-starter-nyx": {
+    "name": "nyx-face-lod-shoulder-R06.json",
+    "size": 27193831,
+    "sha256": "c920f3e9a595b06a2e142ce314a467f60f14b319106f51559609fcec309c1d15",
+    "bones": 48,
+    "triangles": 143080,
+    "clips": 24
+  },
+  "act1-starter-aeloria": {
+    "name": "aeloria-starter-grip-R05.json",
+    "size": 25603043,
+    "sha256": "f24cded56a87fc69f39c4d4f802abfe70363224037051ac121dd8e3138aadc40",
+    "bones": 37,
+    "triangles": 174519,
+    "clips": 7
+  }
+}
