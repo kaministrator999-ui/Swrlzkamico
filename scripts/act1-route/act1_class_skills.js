@@ -1,7 +1,7 @@
 /* Act I original starter class skills. Gameplay-only, no external assets.
  * The progression journal owns unlock/rank/XP/points; the session owns the
  * animation, cost, cooldown, targeting, particles and transient projectiles. */
-const EF_ACT1_CLASS_SKILLS=Object.freeze({"void-crescent":{"id":"void-crescent","hero":"nyx","label":"Void Crescent","clip":"skill_void_crescent_r01","duration":0.78,"release":0.25,"cost":12,"cooldown":3.2,"range":2.4,"radius":2.4,"damage":14,"color":10115069,"extra":"void-ripple","kind":"arc"},"twin-strike":{"id":"twin-strike","hero":"nyx","label":"Twin Strike","clip":"skill_twin_strike_r01","duration":0.7,"release":0.22,"cost":8,"cooldown":2.1,"range":2.3,"radius":2.3,"damage":9,"color":11434746,"extra":"third-echo","kind":"twin"},"shadowstep":{"id":"shadowstep","hero":"nyx","label":"Shadowstep","clip":"skill_shadowstep_r01","duration":0.55,"release":0.16,"cost":10,"cooldown":5.0,"range":3.3,"radius":0.5,"damage":0,"color":8937676,"extra":"shadow-reach","kind":"dash"},"veilguard":{"id":"veilguard","hero":"nyx","label":"Veilguard","clip":"skill_veilguard_r01","duration":0.72,"release":0.22,"cost":11,"cooldown":6.4,"range":0,"radius":1.1,"damage":0,"color":7624393,"extra":"veil-reinforce","kind":"ward","guard":12,"wardDuration":2.1},"dusk-fan":{"id":"dusk-fan","hero":"nyx","label":"Dusk Fan","clip":"skill_dusk_fan_r01","duration":0.76,"release":0.26,"cost":13,"cooldown":3.4,"range":5.7,"radius":0.32,"damage":9,"color":11632383,"extra":"dusk-spark","kind":"fan"},"nightbind":{"id":"nightbind","hero":"nyx","label":"Nightbind","clip":"skill_nightbind_r01","duration":0.88,"release":0.34,"cost":14,"cooldown":5.0,"range":4.2,"radius":1.8,"damage":9,"color":7821000,"extra":"binding-echo","kind":"bind"},"ember-whelp":{"id":"ember-whelp","hero":"aeloria","label":"Ember Whelp","clip":"skill_ember_whelp_r01","duration":0.9,"release":0.32,"cost":15,"cooldown":3.6,"range":6.3,"radius":0.9,"damage":16,"color":16746819,"extra":"ember-burst","kind":"dragon"},"cinder-lance":{"id":"cinder-lance","hero":"aeloria","label":"Cinder Lance","clip":"skill_cinder_lance_r01","duration":1.05,"release":0.38,"cost":11,"cooldown":2.8,"range":6.7,"radius":0.38,"damage":13,"color":16757838,"extra":"cinder-spark","kind":"lance"},"drakeward":{"id":"drakeward","hero":"aeloria","label":"Drakeward","clip":"skill_drakeward_r01","duration":1.0,"release":0.34,"cost":12,"cooldown":6.5,"range":0,"radius":1.15,"damage":0,"color":15903056,"extra":"drake-reinforce","kind":"ward","guard":17,"wardDuration":2.7},"ashen-step":{"id":"ashen-step","hero":"aeloria","label":"Ashen Step","clip":"skill_ashen_step_r01","duration":0.72,"release":0.22,"cost":10,"cooldown":5.5,"range":3.1,"radius":0.5,"damage":0,"color":13327671,"extra":"ashen-reach","kind":"dash"},"ember-ring":{"id":"ember-ring","hero":"aeloria","label":"Ember Ring","clip":"skill_ember_ring_r01","duration":1.1,"release":0.4,"cost":14,"cooldown":4.8,"range":2.8,"radius":2.8,"damage":12,"color":16745272,"extra":"ring-echo","kind":"ring"},"searing-mark":{"id":"searing-mark","hero":"aeloria","label":"Searing Mark","clip":"skill_searing_mark_r01","duration":0.86,"release":0.31,"cost":10,"cooldown":4.5,"range":5.5,"radius":0.65,"damage":7,"color":16751434,"extra":"mark-burst","kind":"mark"},"rebound-crescent":{"id":"rebound-crescent","hero":"nyx","label":"Rebound Crescent","clip":"skill_rebound_crescent_r01","duration":1.08,"release":0.34,"cost":16,"cooldown":4.7,"range":3,"radius":2.05,"damage":18,"color":10115069,"extra":"rebound-echo","kind":"rebound","sweepTheta":1.68}});
+const EF_ACT1_CLASS_SKILLS=Object.freeze({"void-crescent":{"id":"void-crescent","hero":"nyx","label":"Void Crescent","clip":"skill_void_crescent_r01","duration":0.78,"release":0.25,"cost":12,"cooldown":3.2,"range":2.4,"radius":2.4,"damage":14,"color":10115069,"extra":"void-ripple","kind":"arc"},"twin-strike":{"id":"twin-strike","hero":"nyx","label":"Twin Strike","clip":"skill_twin_strike_r01","duration":0.7,"release":0.22,"cost":8,"cooldown":2.1,"range":2.3,"radius":2.3,"damage":9,"color":11434746,"extra":"third-echo","kind":"twin"},"shadowstep":{"id":"shadowstep","hero":"nyx","label":"Shadowstep","clip":"skill_shadowstep_r01","duration":0.55,"release":0.16,"cost":10,"cooldown":5.0,"range":3.3,"radius":0.5,"damage":0,"color":8937676,"extra":"shadow-reach","kind":"dash"},"veilguard":{"id":"veilguard","hero":"nyx","label":"Veilguard","clip":"skill_veilguard_r01","duration":0.72,"release":0.22,"cost":11,"cooldown":6.4,"range":0,"radius":1.1,"damage":0,"color":7624393,"extra":"veil-reinforce","kind":"ward","guard":12,"wardDuration":2.1},"dusk-fan":{"id":"dusk-fan","hero":"nyx","label":"Dusk Fan","clip":"skill_dusk_fan_r01","duration":0.76,"release":0.26,"cost":13,"cooldown":3.4,"range":5.7,"radius":0.32,"damage":9,"color":11632383,"extra":"dusk-spark","kind":"fan"},"nightbind":{"id":"nightbind","hero":"nyx","label":"Nightbind","clip":"skill_nightbind_r01","duration":0.88,"release":0.34,"cost":14,"cooldown":5.0,"range":4.2,"radius":1.8,"damage":9,"color":7821000,"extra":"binding-echo","kind":"bind"},"ember-whelp":{"id":"ember-whelp","hero":"aeloria","label":"Ember Whelp","clip":"skill_ember_whelp_r01","duration":0.9,"release":0.32,"cost":15,"cooldown":3.6,"range":6.3,"radius":0.9,"damage":16,"color":16746819,"extra":"ember-burst","kind":"dragon"},"cinder-lance":{"id":"cinder-lance","hero":"aeloria","label":"Cinder Lance","clip":"skill_cinder_lance_r01","duration":1.05,"release":0.38,"cost":11,"cooldown":2.8,"range":6.7,"radius":0.38,"damage":13,"color":16757838,"extra":"cinder-spark","kind":"lance"},"drakeward":{"id":"drakeward","hero":"aeloria","label":"Drakeward","clip":"skill_drakeward_r01","duration":1.0,"release":0.34,"cost":12,"cooldown":6.5,"range":0,"radius":1.15,"damage":0,"color":15903056,"extra":"drake-reinforce","kind":"ward","guard":17,"wardDuration":2.7},"ashen-step":{"id":"ashen-step","hero":"aeloria","label":"Ashen Step","clip":"skill_ashen_step_r01","duration":0.72,"release":0.22,"cost":10,"cooldown":5.5,"range":3.1,"radius":0.5,"damage":0,"color":13327671,"extra":"ashen-reach","kind":"dash"},"ember-ring":{"id":"ember-ring","hero":"aeloria","label":"Ember Ring","clip":"skill_ember_ring_r01","duration":1.1,"release":0.4,"cost":14,"cooldown":4.8,"range":2.8,"radius":2.8,"damage":12,"color":16745272,"extra":"ring-echo","kind":"ring"},"searing-mark":{"id":"searing-mark","hero":"aeloria","label":"Searing Mark","clip":"skill_searing_mark_r01","duration":0.86,"release":0.31,"cost":10,"cooldown":4.5,"range":5.5,"radius":0.65,"damage":7,"color":16751434,"extra":"mark-burst","kind":"mark"},"rebound-crescent":{"id":"rebound-crescent","hero":"nyx","label":"Rebound Crescent","clip":"skill_rebound_crescent_r01","duration":1.08,"release":0.34,"cost":16,"cooldown":4.7,"range":3,"radius":2.05,"damage":18,"color":10115069,"extra":"rebound-echo","kind":"rebound","sweepTheta":1.68},"emberforged-edge":{"id":"emberforged-edge","hero":"aeloria","label":"Emberforged Edge","clip":"skill_emberforged_invoke_r01","duration":0.92,"release":0.36,"cost":16,"cooldown":15,"range":5.2,"radius":1.85,"damage":7,"color":16749391,"extra":"emberforged-afterglow","kind":"offhand","stanceDuration":9}});
 /* Chaining is earned by real combat evidence, never by a button press.
  * One setup per target (or one utility setup); one proc per follow-up cast.
  * These transient windows are deliberately not saved across zones or reloads. */
@@ -18,7 +18,8 @@ const EF_ACT1_COMBO_LINKS=Object.freeze({
  'drakeward':['ember-ring','cinder-lance'],
  'ashen-step':['ember-ring','ember-whelp'],
  'ember-ring':['ember-whelp','searing-mark'],
- 'searing-mark':['ember-whelp','cinder-lance']
+ 'searing-mark':['ember-whelp','cinder-lance'],
+ 'emberforged-edge':['ember-ring','cinder-lance']
 });
 function efAct1ComboStage(k){
  const choices=Array.isArray(k?.choices)?k.choices:[];
@@ -67,7 +68,7 @@ function efAct1SkillData(s,id=null){
  const extras=Array.isArray(info.unlockedEffects)?info.unlockedEffects.map(x=>typeof x==='string'?x:x?.id):[];
  return {...def,...info,id:def.id,label:def.label,clip:def.clip,duration:def.duration,release:def.release,hero:def.hero,
   damage:def.damage?Math.max(1,Math.round(def.damage+safe(mod.damageBonus,0,30))):0,
-  guard:(def.guard||0)+safe(mod.guardBonus,0,40),wardDuration:(def.wardDuration||0)+safe(mod.durationBonus,0,3),
+  stanceDuration:(def.stanceDuration||0)+safe(mod.durationBonus,0,3),guard:(def.guard||0)+safe(mod.guardBonus,0,40),wardDuration:(def.wardDuration||0)+safe(mod.durationBonus,0,3),
   range:def.range+safe(mod.rangeBonus,0,3),radius:def.radius+safe(mod.radiusBonus,0,3),
   cost:Math.max(1,Math.round(def.cost+safe(mod.costDelta,-8,8))),
   cooldown:Math.max(.9,def.cooldown*safe(mod.cooldownFactor,.55,1.4,1)),
@@ -89,9 +90,10 @@ function efAct1MobTarget(s,range,preferred=null){
 function efAct1CastSkill(s,id=null,enemy=null){
  if(!s?.act1||!s.lanternreach.map||s.dead||s.act1.loading||s.act1.talk||paused||ef639VRModal(s)||s.lanternreach.zone.safe||s.act1.attack||s.act1.classCast)return false;
  const k=efAct1SkillData(s,id);if(!k.unlocked||id&&id!==k.id||efAct1Cooldown(s,k.id)>0||!s.lanternreach.hero.clips[k.clip]){ef194Status(k.unlocked?'Class animation unavailable.':'Defeat a foe to awaken your first class skill.');return false;}
+ if(k.kind==='offhand'&&efAct1OffhandActive(s)){ef194Status('Emberforged Edge is already active.');return false;}
  if(s.mana<k.cost){ef194Status('Not enough mana for '+k.label);return false;}
  const castId=s.act1.progression?.nextCastId(k.id);if(!castId)return false;
- const p=s.hero.position,enemyTarget=['ward','dash','ring'].includes(k.kind)?null:efAct1MobTarget(s,k.range,enemy),look=enemyTarget?enemyTarget.actor.position.clone().sub(p).setY(0):new THREE.Vector3(Math.sin(s.hero.rotation.y),0,Math.cos(s.hero.rotation.y));
+ const p=s.hero.position,enemyTarget=['ward','dash','ring','offhand'].includes(k.kind)?null:efAct1MobTarget(s,k.range,enemy),look=enemyTarget?enemyTarget.actor.position.clone().sub(p).setY(0):new THREE.Vector3(Math.sin(s.hero.rotation.y),0,Math.cos(s.hero.rotation.y));
  if(k.kind==='rebound'&&!enemyTarget){ef194Status('Rebound Crescent requires a nearby enemy.');return false;}if(look.lengthSq()<1e-7)look.set(0,0,-1);look.normalize();
  // Persist mana cost and accepted cast serial in the same progression record.
  // If the record cannot be saved, the effect, animation and cooldown never start.
@@ -99,6 +101,7 @@ function efAct1CastSkill(s,id=null,enemy=null){
  if(!accepted?.ok||!accepted.changed)return false;
  s.target=null;s.attackTarget=null;s.hero.rotation.y=Math.atan2(look.x,look.z);s.look.copy(look);s.act1.skillCooldowns[k.id]=k.cooldown;s.cooldowns.bolt=k.cooldown;
  s.act1.classCast={id:castId,skill:k,dir:look.clone(),targetId:enemyTarget?.id||null,zone:s.lanternreach.zoneId,start:s.time,releaseAt:s.time+k.release,endAt:s.time+k.duration,released:false,second:false,third:false,hostileNearby:!!efAct1MobTarget(s,6)};
+ if(k.hero==='aeloria'&&['ring','dragon','lance','mark'].includes(k.kind)&&efAct1OffhandActive(s))s.act1.classCast.offhandSource=s.act1.offhand.cast.id;
  if(k.kind==='rebound'){const dist=Math.hypot(enemyTarget.actor.position.x-p.x,enemyTarget.actor.position.z-p.z);s.act1.classCast.rebound={forwardGoal:Math.min(2,Math.max(0,dist-1.02)),forwardPlanned:0,forwardActual:0,backPlanned:0,backActual:0,kickHit:false,swipe:false,echo:false,origin:p.toArray()};}s.lanternreach.hero.resetAnimation(k.clip,true);
  ef194Status(k.label+' · '+k.cost+' mana');return true;
 }
@@ -106,7 +109,7 @@ function efAct1SkillFxAdd(s,mesh,life,tick,cosmetic=false){
  s.act1.skillFx=s.act1.skillFx||[];if(s.act1.skillFx.length>=8){if(cosmetic){ef194Dispose(mesh);return;}const i=s.act1.skillFx.findIndex(f=>f.cosmetic);const [prev]=s.act1.skillFx.splice(i<0?0:i,1);ef194Dispose(prev.mesh);}
  s.group.add(mesh);s.act1.skillFx.push({mesh,life,age:0,tick,cosmetic});
 }
-function efAct1SkillClear(s){if(!s?.act1)return;for(const f of s.act1.skillFx||[])ef194Dispose(f.mesh);s.act1.skillFx=[];s.act1.classCast=null;s.act1.dash=null;s.act1.ward=null;s.act1.comboBook=null;}
+function efAct1SkillClear(s){if(!s?.act1)return;for(const f of s.act1.skillFx||[])ef194Dispose(f.mesh);s.act1.skillFx=[];s.act1.classCast=null;s.act1.dash=null;s.act1.ward=null;s.act1.comboBook=null;efAct1OffhandClear(s);}
 function efAct1SkillFxTick(s,dt){
  const list=s.act1.skillFx||[];
  for(let i=list.length-1;i>=0;i--){const f=list[i];f.age+=dt;let active=true;try{active=f.tick?.(f,dt)!==false;}catch(e){console.warn('Act I skill effect cleanup',e);active=false;}
@@ -160,10 +163,10 @@ function efAct1EmberLaunch(s,cast){
  });
 }
 function efAct1AdvanceClassCast(s,dt){
- const a=s.act1,cast=a.classCast;if(cast?.skill.kind==='rebound')efAct1ReboundMovement(s,cast);if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);if(efAct1ComboStage(cast.skill)>0)efAct1MasteryAccent(s,cast);}
+ const a=s.act1,cast=a.classCast;efAct1OffhandTick(s);if(cast?.skill.kind==='rebound')efAct1ReboundMovement(s,cast);if(cast&&!cast.released&&s.time>=cast.releaseAt){cast.released=true;efAct1ReleaseExpanded(s,cast);if(efAct1ComboStage(cast.skill)>0)efAct1MasteryAccent(s,cast);}
  if(cast?.skill.kind==='twin'&&!cast.second&&s.time>=cast.start+.41){cast.second=true;efAct1Twin(s,cast,true);}
  if(cast?.skill.kind==='twin'&&cast.skill.extraEnabled&&!cast.third&&s.time>=cast.start+.59){cast.third=true;efAct1Twin(s,cast,true,true);}
- if(cast?.skill.kind==='rebound'&&s.time>=cast.start+.66&&!cast.rebound.swipe){cast.rebound.swipe=true;efAct1ReboundSwipe(s,cast,false);}if(cast?.skill.kind==='rebound'&&cast.skill.extraEnabled&&s.time>=cast.start+.88&&!cast.rebound.echo){cast.rebound.echo=true;efAct1ReboundSwipe(s,cast,true);}if(cast&&s.time>=cast.endAt)a.classCast=null;
+ if(cast?.skill.kind==='rebound'&&s.time>=cast.start+.66&&!cast.rebound.swipe){cast.rebound.swipe=true;efAct1ReboundSwipe(s,cast,false);}if(cast?.skill.kind==='rebound'&&cast.skill.extraEnabled&&s.time>=cast.start+.88&&!cast.rebound.echo){cast.rebound.echo=true;efAct1ReboundSwipe(s,cast,true);}if(cast?.offhandPhase&&!cast.offhandPhase.released&&s.time>=cast.offhandPhase.releaseAt){cast.offhandPhase.released=true;efAct1OffhandRelease(s,cast);}if(cast&&s.time>=cast.endAt&&!efAct1OffhandBeginFollow(s,cast))a.classCast=null;
  efAct1DashTick(s,dt);if(a.ward&&a.ward.until<=s.time)a.ward=null;efAct1SkillFxTick(s,dt);
 }
 
@@ -367,7 +370,7 @@ function efAct1TwistedBolt(T,k,kind){
  return g;
 }
 function efAct1ExpandedProjectile(s,cast,dir,origin,index){
- const T=THREE,k=cast.skill,g=efAct1TwistedBolt(T,k,k.kind),speed=k.kind==='lance'?13:10.8,range=k.range;
+ const T=THREE,k=cast.skill,g=k.kind==='offhand-bolt'?efAct1OffhandBlade(T,k,true):efAct1TwistedBolt(T,k,k.kind),speed=k.kind==='lance'?13:10.8,range=k.range;
  g.position.copy(origin);g.rotation.y=Math.atan2(dir.x,dir.z);
  const pts=efAct1ColorPoints(T,k.kind==='lance'?14:8,k.color,.085),data=pts.userData.positions;g.add(pts);
  let travel=0,prior=origin.clone(),height0=origin.y,ground=s.hero.position.clone();
@@ -442,6 +445,7 @@ function efAct1ReleaseExpanded(s,cast){
   case 'twin':return efAct1Twin(s,cast);
   case 'dash':return efAct1DashStart(s,cast);
   case 'ward':return efAct1WardStart(s,cast);
+  case 'offhand':return efAct1OffhandStart(s,cast);
   case 'fan':{const o=s.hero.position.clone().add(new THREE.Vector3(0,1.03,0));for(let i=0;i<3;i++)efAct1ExpandedProjectile(s,cast,cast.dir.clone().applyAxisAngle(new THREE.Vector3(0,1,0),(i-1)*.34),o.clone(),i);return;}
   case 'lance':return efAct1ExpandedProjectile(s,cast,cast.dir.clone(),efAct1StaffTip(s),0);
   case 'bind':{const t=efAct1MobTarget(s,k.range,s.monsters.find(e=>e.id===cast.targetId)),p=t?t.actor.position.clone():s.hero.position.clone().addScaledVector(cast.dir,2);const floor=s.lanternreach.worldFloor(p.x,p.z,p.y);if(floor===null||!efAct1Sight(s,s.hero.position,new THREE.Vector3(p.x,floor,p.z)))return;p.y=floor;efAct1Wave(s,cast,p,'bind');if(k.extraEnabled){const marker=new THREE.Group();efAct1SkillFxAdd(s,marker,.43,f=>{if(f.age>=.30&&!marker.userData.fired){marker.userData.fired=true;efAct1Wave(s,cast,p,'bind',true);}});}return;}
@@ -451,6 +455,69 @@ function efAct1ReleaseExpanded(s,cast){
 }
 
 
+/* Emberforged Edge: temporary palm-bound conjured weapon. The right hand
+ * has no finger-joint rig, so the blade floats just beyond the palm on an
+ * elemental tether instead of forcing a rigid physical grip. */
+const EF_ACT1_OFFHAND_FOLLOW=Object.freeze({
+ ring:{mode:'melee',clip:'skill_emberforged_cut_r01',duration:.64,release:.30},
+ dragon:{mode:'ranged',clip:'skill_emberforged_cast_r01',duration:.58,release:.25},
+ lance:{mode:'ranged',clip:'skill_emberforged_cast_r01',duration:.58,release:.25},
+ mark:{mode:'ranged',clip:'skill_emberforged_cast_r01',duration:.58,release:.25}
+});
+function efAct1OffhandActive(s){
+ const o=s?.act1?.offhand;return !!(o&&!s.dead&&o.until>s.time&&o.cast.zone===s.lanternreach.zoneId&&!s.lanternreach.zone.safe);
+}
+function efAct1OffhandClear(s){const o=s?.act1?.offhand;if(!o)return;s.act1.offhand=null;ef194Dispose(o.mesh);}
+function efAct1OffhandBlade(T,k,bolt=false){
+ const g=new T.Group(),stage=efAct1ComboStage(k),color=k.choices?.some(t=>t.choiceId==='emberforged-furnace'||t.choiceId==='emberforged-inferno')?0xff9c46:0xffad59;
+ g.name=bolt?'Emberforged · released elemental shard':'Emberforged Edge · palm-bound spectral blade';
+ // Closed faceted crystal, layered pale edge and central molten ridge.
+ const shape=new T.Shape();shape.moveTo(-.027,.02);shape.lineTo(-.061,.13);shape.lineTo(-.040,.25);shape.lineTo(0,.46);shape.lineTo(.061,.21);shape.lineTo(.032,.085);shape.closePath();
+ const geo=new T.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:1,steps:1});geo.rotateX(Math.PI/2);
+ const core=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,opacity:.76,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false}));g.add(core);
+ const ridge=new T.Mesh(new T.ConeGeometry(.018,.41,5),efAct1RingMaterial(T,0xffedbf,.95));ridge.rotation.x=Math.PI/2;ridge.position.z=.225;g.add(ridge);
+ for(let i=0;i<3+stage;i++){const tooth=new T.Mesh(new T.ConeGeometry(.022,.10,4),efAct1RingMaterial(T,i%2?0xff9a39:0xffd48b,.66));tooth.rotation.set(Math.PI/2,0,(i%2?.3:-.3));tooth.position.set((i%2?1:-1)*(.035-i*.002),.008,.11+i*.035);g.add(tooth);}
+ if(!bolt){const collar=new T.Mesh(new T.TorusGeometry(.042,.005,6,24),efAct1RingMaterial(T,0xffc078,.8));collar.position.z=.014;g.add(collar);
+  const tie=new T.Mesh(new T.TorusGeometry(.033,.003,5,20),efAct1RingMaterial(T,0xffdba7,.6));tie.position.z=-.025;g.add(tie);}
+ if(bolt)g.scale.setScalar(.72);
+ return g;
+}
+function efAct1OffhandStart(s,cast){
+ const k=cast.skill;if(k.hero!=='aeloria'||s.dead||s.lanternreach.zone.safe)return false;
+ const hand=s.lanternreach.hero.root.getObjectByName('hand_r');if(!hand?.isBone)return false;
+ efAct1OffhandClear(s);const mesh=efAct1OffhandBlade(THREE,k);mesh.position.set(.072,-.058,.015);hand.add(mesh);
+ s.act1.offhand={cast,mesh,until:s.time+k.stanceDuration};ef194Status('Emberforged Edge · '+k.stanceDuration.toFixed(0)+'s weapon stance');return true;
+}
+function efAct1OffhandTick(s){
+ const o=s.act1.offhand;if(!o)return;if(!efAct1OffhandActive(s)){efAct1OffhandClear(s);return;}
+ const pulse=.93+.07*Math.sin(s.time*9);o.mesh.scale.setScalar(pulse);
+}
+function efAct1OffhandBeginFollow(s,cast){
+ if(cast.offhandPhase||!cast.offhandSource||!efAct1OffhandActive(s)||s.act1.offhand.cast.id!==cast.offhandSource)return false;
+ const config=EF_ACT1_OFFHAND_FOLLOW[cast.skill.kind];if(!config||!s.lanternreach.hero.clips[config.clip]||s.act1.offhand.until<=s.time+config.release)return false;
+ const range=config.mode==='melee'?1.85:5.2,enemy=efAct1MobTarget(s,range,s.monsters.find(e=>e.id===cast.targetId));
+ if(!enemy)return false;const dir=enemy.actor.position.clone().sub(s.hero.position).setY(0);if(dir.lengthSq()<1e-6)return false;dir.normalize();
+ cast.dir.copy(dir);s.hero.rotation.y=Math.atan2(dir.x,dir.z);s.look.copy(dir);cast.animationClip=config.clip;
+ cast.offhandPhase={mode:config.mode,releaseAt:s.time+config.release,targetId:enemy.id,released:false};
+ cast.endAt=s.time+config.duration;s.lanternreach.hero.resetAnimation(config.clip,true);return true;
+}
+function efAct1OffhandRelease(s,cast){
+ const o=s.act1.offhand,p=cast.offhandPhase;if(!p||!efAct1OffhandActive(s)||o.cast.id!==cast.offhandSource)return false;
+ const k=o.cast.skill,t=s.monsters.find(e=>e.id===p.targetId&&e.alive),origin=s.hero.position,range=p.mode==='melee'?Math.min(2.15,k.radius):Math.min(6.0,k.range);
+ if(p.mode==='melee'){
+  if(!t||Math.hypot(t.actor.position.x-origin.x,t.actor.position.z-origin.z)>range||!efAct1Sight(s,origin,t.actor.position))return false;
+  if(t.actor.position.clone().sub(origin).setY(0).normalize().dot(cast.dir)<.45)return false;
+  const T=THREE,g=new T.Group(),m=efAct1ArcMesh(T,range,0.78,.88,.87,0xffab57,.90);g.position.copy(origin);g.rotation.y=Math.atan2(cast.dir.x,cast.dir.z);g.add(m);
+  efAct1SkillFxAdd(s,g,.31,f=>{m.material.opacity=.9*(1-f.age/f.life);},true);
+  const hit=efAct1SkillStrike(s,t,k,o.cast.id);if(hit){efAct1CombatImpact(s,t.actor.position,k.color,1.1);if(k.extraEnabled){const other=efAct1NearbyHostiles(s,t.actor.position,.85).find(e=>e!==t);if(other)efAct1SkillStrike(s,other,k,o.cast.id,Math.max(2,Math.round(k.damage*.3)));}}return hit;
+ }
+ const hand=o.mesh.parent;if(!hand?.isBone)return false;hand.updateWorldMatrix(true,false);
+ const point=o.mesh.localToWorld(new THREE.Vector3(0,0,.38)),target=t&&efAct1Sight(s,origin,t.actor.position)?t:null;
+ if(!target)return false;const direction=target.actor.position.clone().sub(point).setY(0);if(direction.lengthSq()<1e-6)return false;direction.normalize();
+ // Shared projectile simulation performs actual segment, floor and line-of-sight checks.
+ const payload={id:o.cast.id,skill:{...k,kind:'offhand-bolt',range},zone:cast.zone,dir:direction,hitIds:new Set(),totalHits:0};
+ efAct1ExpandedProjectile(s,payload,direction,point,0);return true;
+}
 /* Rebound Crescent: one accepted cast; collision-limited forward movement,
  * one real contact kick, then recoil and a separate short AoE swipe marker.
  * The clip owns root-relative airborne leg pose; gameplay owns XZ travel. */

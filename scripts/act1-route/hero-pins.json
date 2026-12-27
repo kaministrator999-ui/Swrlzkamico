@@ -8,11 +8,11 @@
     "clips": 31
   },
   "act1-starter-aeloria": {
-    "name": "Aeloria-Ashwayfarer-R08-Starter-Skills.model.json",
-    "size": 29553990,
-    "sha256": "06a4da8fcf1365c7ba26cb65ce3de4196a01a730dac59204e93005e81d04bb1f",
+    "name": "Aeloria-Emberforged-Offhand-R01.model.json",
+    "size": 29680519,
+    "sha256": "bd7861764546d0cca65a179d84c08f6fc30d99dceb0d3216a5ad9e575c301ab3",
     "bones": 37,
     "triangles": 176823,
-    "clips": 13
+    "clips": 16
   }
 }
