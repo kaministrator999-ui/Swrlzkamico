@@ -622,6 +622,9 @@ def reference_finishes(parts,style,edge):
             recipe="Jewel"
         elif (kind:=_cut(ident,p["material"])):
             # Persist the exact recipe to reproduce paint after a scoped edit.
+            # Keep original heraldic recipes byte-stable for scoped dye edits.
+            pattern="heraldic2" if (kind in _FABRIC_KEYS and motif=="heraldic"
+                                    and relief!="none") else motif
             palette=style.get("palette")
             slot="inset" if kind in _LAYER_PLATES and p["material"]=="metal" else (
                 "underlayer" if kind in _FABRIC_KEYS else None)
@@ -630,9 +633,9 @@ def reference_finishes(parts,style,edge):
                 code=finish[0].upper()+relief[0]
                 if kind=="torso" and any(t["id"]=="abdomen" for t in parts):
                     code+="C"  # cropped torso has a shorter vertical UV span
-                recipe=f"Layer {motif} {code} {accent} {secondary.upper()}"
+                recipe=f"Layer {pattern} {code} {accent} {secondary.upper()}"
             else:
-                recipe=f"Surface {motif} {finish} {relief} {accent}"
+                recipe=f"Surface {pattern} {finish} {relief} {accent}"
             recipe+=_tonal_code(p,kind,style.get("tones"))
         else:
             continue
@@ -677,7 +680,8 @@ def _reference_paint(p,recipe):
         else:
             _,motif,finish,relief,tone=fields[:5]
         gradient=fields[5] if len(fields)==6 else ""
-        if motif not in _MOTIFS or finish not in _FINISHES or relief not in _RELIEF:return None
+        if motif not in _MOTIFS and not (motif=="heraldic2" and kind in _FABRIC_KEYS):return None
+        if finish not in _FINISHES or relief not in _RELIEF:return None
         if not re.fullmatch(r"#[a-fA-F0-9]{6}",tone):return None
         if gradient and not re.fullmatch(r"[a-f0-9]{6}",gradient):return None
         edge=tuple(bytes.fromhex(tone[1:]))
@@ -920,9 +924,40 @@ def _insignia(x,y,motif):
     return 1.
 
 
+def _heraldic_stitch(kind,v,d,border):
+    """Open lily and shield in garment space. Leave dark silk between petals."""
+    x=d/.40
+    if kind=="tabard":
+        # Project the pointed lower edge back to level, as in banner().
+        y=((v-.34)*.723+.214*d*(1-v))/.105
+    elif kind=="mantle":
+        # Elliptical cape leaf. Keep a complete crest on either face.
+        x=sin(pi*d)/.87
+        y=(v-.36)/.128
+    else:
+        y=(v-.47)/.18
+    line=min(abs(border-.021),abs(border-.055)*1.7)
+    if x<.87 and abs(y)<1:
+        # Pointed spear, two arched petals, tie, and lower escutcheon.
+        spear=abs(x-.165*(1-abs((y-.31)/.47))) if -.16<y<.78 else 1.
+        petal=abs(math.hypot(x-.408,y-.011)-.218) if y>.006 else 1.
+        curl=abs(x-.19-.57*y) if -.16<y<=.006 else 1.
+        if -.13<y<=.006:curl=min(curl,abs(x-.626-.95*y))
+        tie=abs(y+.159) if x<.36 else 1.
+        shield=abs(y+.93-.88*x) if x<.81 else 1.
+        root=abs(x+.51*abs(y+.39)-.122) if -.64<y<-.15 else 1.
+        line=min(line,.214*min(spear,petal,curl,tie,shield,root))
+    if y>.78 and v<.91:
+        finial=abs(v-.802)*1.34
+        line=min(line,abs(d+finial-.043) if finial<.043 else d*1.32)
+    if v<.23:line=min(line,abs(v-.101-.22*d))
+    return line
+
+
 def _inlay(kind,u,v,d,border,motif):
     """Normalized distances to an embroidery or etching pattern."""
     if kind in _FABRIC_KEYS:
+        if motif=="heraldic2":return _heraldic_stitch(kind,v,d,border)
         t=.35 if kind!="panel" else .51
         if kind=="tabard":
             # Undo the varying lower edge of banner() so the embroidered
@@ -1004,6 +1039,7 @@ def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=(
     cut=kind in ("tabard","panel","hip")
     ornate=relief!="none" and motif!="plain" and kind not in ("hide","trim","band")
     thickness=.016 if relief=="bold" else .0095
+    if motif=="heraldic2":thickness=.008 if relief=="bold" else .005
     # Five coverage levels soften fine colored inlays. Tone pairs control the
     # shadow and highlight slopes of the surface without baking in its dye.
     tones=[(int(x,16)-8)/15 for x in gradient]
@@ -1080,9 +1116,11 @@ def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=(
                         rail=abs(ring-.457-.28*d)
                         line=min(abs(field),rail,abs(rail-.053)*1.85,abs(border-.035))
                     elif kind in _FABRIC_KEYS:
-                        line=min(line,abs(field)*1.4)
-                        if 0<field<.034 and int(86*v+62*u)%3==0:
-                            line=min(line,abs(field-.021)*2.2)
+                        # The open lily has its own paired silk bindings.
+                        if motif!="heraldic2":
+                            line=min(line,abs(field)*1.4)
+                            if 0<field<.034 and int(86*v+62*u)%3==0:
+                                line=min(line,abs(field-.021)*2.2)
                     else:line=min(line,abs(field)*1.3)
                 q=(thickness-line)*min(w,h)
                 coverage=min(4,max(0,round(2+4*q)))

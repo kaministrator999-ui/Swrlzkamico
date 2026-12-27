@@ -739,6 +739,48 @@ def _sheet_hair(parts,style,color):
     parts[k]=detail.join(plaits,fringe["id"],"Twin temple braids","Hair",color)
 
 
+def _drape_hair(by,scale):
+    """Separate hanging locks from both cape leaves, keeping crown and UVs fixed.
+
+    Apply one smooth offset per height, preserving the volume and waves of
+    each bundle. Test the incident vertices as well as the tips. A triangle
+    that straddles the cape's upper edge needs its high corners clear too.
+    """
+    cape=[]
+    for key in ("mantle-left","mantle-right"):
+        if key in by:
+            a=by[key]["topologyMesh"]["positions"]
+            cape.extend(zip(a[1::3],a[2::3]))
+    if not cape:return
+    top=max(y for y,z in cape)
+    for key in ("hair-ponytail","hair-fall"):
+        if key not in by:continue
+        mesh=by[key]["topologyMesh"]
+        xyz=mesh["positions"]
+        faces=mesh["indices"]
+        affected=set()
+        for i in range(0,len(faces),3):
+            tri=faces[i:i+3]
+            if any(xyz[3*k+1]<=top for k in tri):affected.update(tri)
+        if not affected:continue
+        tips=[(xyz[3*k+1],xyz[3*k+2]) for k in affected]
+        # Choose the least displacement among sloping separating planes.
+        # Negative Z is behind the character. A clearance of .004 avoids
+        # coincident surfaces after the five-decimal coordinate round trip.
+        def shift(slope):
+            back=min(z-slope*(y-top)/scale for y,z in cape)
+            front=max(z-slope*(y-top)/scale for y,z in tips)
+            return front-back+.004
+        delta=min(shift(.04*j) for j in range(17))
+        if delta<=0:continue
+        free=max(y for y,z in tips)
+        pin=1.697*scale
+        for i in range(1,len(xyz),3):
+            if xyz[i]>=pin:continue
+            t=min(1.,(pin-xyz[i])/max(pin-free,.001))
+            xyz[i+1]=round(xyz[i+1]-delta*t*t*(3-2*t),5)
+
+
 def _sheet_palette(parts,palette):
     """Keep the observed base of each plate separate from its applied edging."""
     slots={"torso":"chest","lames":"shoulder","pauldron":"shoulder","bracer":"bracer",
@@ -905,15 +947,21 @@ def _sheet_layers(parts,style,width,cloth,edge,panel,fur,scale,surface,armored):
     if style.get("collar")=="fur":
         # Radiating guard hairs with buried roots and a broken lower silhouette.
         tufts=[]
-        for i in range(32):
-            a=math.tau*i/32
+        for i in range(48):
+            # A second, offset row breaks up the comb-like front edge.
+            under=i<32
+            a=math.tau*(i/32 if under else (i-32+.27)/16)
             side=cos(a);front=sin(a)
             lift=.019*sin(13*a)+.011*cos(17*a)
             length=.025*cos(7*a)
+            r=.275 if under else .228
+            sweep=.018*sin(5*a)+(.011 if under else -.019)
+            roll=.024 if not under else 0
             path=[(.075*side,1.49,-.009+.067*front,.018),
-                  ((.149+.02*length)*side,1.51+lift,-.009+.097*front,.044),
-                  ((.21+length)*side,1.49+lift,-.008+.124*front,.028),
-                  ((.241+length)*side,1.435+lift+.024*cos(3*a),.143*front,.001)]
+                  (.151*side,1.51+roll+lift*.54,-.009+.106*front,.041),
+                  ((r-.048+length)*side+sweep,1.495+roll+lift,-.008+.128*front,.025),
+                  ((r+length)*side+sweep*1.8,1.449+roll+lift+.018*cos(3*a),
+                   .143*front+.014*sin(7*a),.002)]
             tufts.append(detail.lock([(x*width,y*scale,z,w) for x,y,z,w in path],
                                     1.7*i,steps=2,n=7,depth=.60,axis=(-front,0,side)))
         parts.append(detail.join(tufts,"gorget-fur","Layered fur mantle","Fur",fur,"matte"))
@@ -1368,6 +1416,7 @@ def build_character(prompt,values,seed=None,*,reference_colors=None,reference_st
         if steel:
             leather_boot=bool(re.search(r"\b(?:leather|suede|unarmou?red) boots?\b",s))
             _plate_components(by,style,width,scale,cloth,edge,leather_boot)
+        _drape_hair(by,scale)
         surface=fit_chest_details(by)
         parts.append(throat(by["face"],by["torso-cuirass"],skin,scale))
         if style:
