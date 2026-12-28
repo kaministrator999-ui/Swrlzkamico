@@ -16,6 +16,10 @@ on:
       - 'training/forge-modeling/native_character_v1.py'
       - 'training/forge-modeling/native_detail_v1.py'
       - 'training/forge-modeling/native_limb_v1.py'
+      - 'training/forge-modeling/native_animal_v1.py'
+      - 'training/forge-modeling/native_animal_edit_v1.py'
+      - 'training/forge-modeling/native_coat_v1.py'
+      - 'training/forge-modeling/test_native_animal*.py'
       - 'training/forge-modeling/native_landmarks_v1.py'
       - 'training/forge-modeling/native_reference_v1.py'
       - 'training/forge-modeling/native_vision_preflight.py'
@@ -76,6 +80,7 @@ jobs:
           python3 training/forge-modeling/native_authoring_v1.py
           python3 training/forge-modeling/native_model_library_v1.py --selftest
           python3 training/forge-modeling/native_limb_v1.py
+          python3 -m unittest discover -s training/forge-modeling -p 'test_native_animal*.py'
           python3 training/forge-modeling/native_landmarks_v1.py
           python3 training/forge-modeling/native_reference_v1.py
           python3 training/forge-modeling/native_authoring_job_v1.py
@@ -143,7 +148,7 @@ jobs:
             grep -Fx SWRLZ_NATIVE_ACTIVITY_UI_LIVE_OK "$d/build-result"
             exit 0
           fi
-          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^(training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_(detail|limb|landmarks|reference|model_library)_v1\.py|native_character_v1\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_guest_chat_v1\.py|native_vision_preflight\.py|native_upload(\.js|(_qa)?\.py)|native_packet_ui_v1\.js|native_packet_ui_qa\.py|native_job_controls_v1\.py)|scripts/ovh_vision_runtime\.py)$'; then
+          if git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA" | grep -Eq '^(training/forge-modeling/(swrlz_native_(worker|job|geometry)\.py|native_(detail|limb|landmarks|reference|model_library|animal|animal_edit|coat)_v1\.py|native_character_v1\.py|native_authoring(_job)?_v1\.py|native_revision_v1\.py|native_guest_chat_v1\.py|native_vision_preflight\.py|native_upload(\.js|(_qa)?\.py)|native_packet_ui_v1\.js|native_packet_ui_qa\.py|native_job_controls_v1\.py)|scripts/ovh_vision_runtime\.py)$'; then
             grep -Fxq SWRLZ_NATIVE_WORKER_LIVE_OK "$d/build-result"
             grep -Fx SWRLZ_NATIVE_CHARACTER_LIVE_OK "$d/build-result"
             grep -Fxq SWRLZ_NATIVE_AUTHORING_LIVE_OK "$d/build-result"

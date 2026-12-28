@@ -223,7 +223,8 @@ def has_portrait(parts):
     # A reference skin recipe changes the paint group, not the face target.
     # Restrict this to generated anatomy and its two recognized markings.
     groups=("Anatomy","Fine Anatomy","Fine Reference Skin slash","Fine Reference Skin star")
-    return any(p["id"]=="face" and p.get("group") in groups for p in parts)
+    return any(p["id"]=="face" and (p.get("group") in groups or
+        re.fullmatch(r"Fauna [a-z]+ [a-z]+ face",p.get("group") or "")) for p in parts)
 
 def render(doc,stats):
     global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS

@@ -794,6 +794,10 @@ def apply(program,prior=None,*,trusted_fitted=False,refinement=False,floor_repai
 # native renderer uses white material tint when a UV paint map is present.
 PAINT_KEYS=("uvPaintPNG","uvPaintSourceW","uvPaintSourceH","uvPaintSourceBytes","uvPaintOffset")
 def procedural_paint(part):
+    if part.get("group","").startswith("Fauna "):
+        from native_coat_v1 import paint
+        return paint(part)
+    if part.get("group")=="Animal details":return {}
     from native_character_v1 import anatomy_paint
     from native_detail_v1 import fine_paint
     finish=fine_paint(part)

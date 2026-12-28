@@ -446,6 +446,7 @@ armor armour breastplate cuirass plates pauldrons boots greaves bracers gauntlet
 cape cloak scarf mantle skirt belt tabard fabric leather trim seams fur cloth clothing
 blade blades grip guard hilt pommel weapon weapons sword shield bow staff handle
 orb crystal gem base ring shaft edge tip spikes wings horns tail paws joints
+paw hocks coat muzzle antlers hooves mane whiskers ruff stripes spots markings snout
 silhouette shape detail details symmetry anatomy scale proportions placement alignment
 connections attachment overlap clipping gap gaps spacing position width height depth
 colors color palette texture textures materials material shading finish lighting taper
@@ -537,6 +538,29 @@ def _review_targets(review):
     return list(dict.fromkeys(note.strip()[:220] for note in notes
                               if isinstance(note,str) and note.strip())) or [""]
 
+def _queued_animal_edit(packet,direction):
+    """A bounded user edit is a separate exact revision of the saved checkpoint.
+    Never inherit visual approval or bypass comparison for autonomous repairs.
+    """
+    from native_animal_edit_v1 import edit,edit_hint,is_animal
+    if not edit_hint(direction):return False
+    from native_revision_v1 import source_document
+    try:old=source_document(packet)
+    except (KeyError,ValueError,AssertionError,TypeError,OSError):return False
+    if not is_animal(old):return False
+    new,note=edit(direction,old)
+    if new is None:
+        if not note:return False
+        yield status("NATIVE_MODEL_STEERING","Kept the saved animal. "+note)
+        yield {"type":"DELTA","text":note}
+        yield {"type":"COMPLETE"}
+    else:
+        from native_authoring_job_v1 import _animal_revision
+        yield status("NATIVE_MODEL_STEERING","Applying your queued change as a separate revision. "+note)
+        yield from _animal_revision(direction,packet,old,new,note)
+    return True
+
+
 def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume_packet=None,reference_guided=False,*,
                        recheck_resume=False,requested_change=""):
     """Publish only independently reviewed, non-regressing checkpoints.
@@ -614,6 +638,7 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                              "Completed checkpoint "+str(number)+" saved with feedback; subsequent revisions halted.")
                 break
             steering="\n".join(decision.get("steer",[]))[:1000]
+            if steering and not request and (yield from _queued_animal_edit(packet,steering)):return
             if review["verdict"]=="acceptable" and not request:
                 if steering:yield status("NATIVE_MODEL_STEERING","The checkpoint passed review before another edit. Queued changes have not been applied.")
                 yield status("NATIVE_MODEL_QUALITY_ACCEPTED","The retained rendered checkpoint passed Vision inspection.")
@@ -637,7 +662,9 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                             halted=True
                             yield status("NATIVE_MODEL_PAUSED" if decision["mode"]=="pause_next" else "NATIVE_MODEL_STOPPED","Saved checkpoint retained.")
                             break
-                        steering=(steering+"\n"+"\n".join(decision.get("steer",[]))).strip()[-800:]
+                        if decision.get("steer"):
+                            steering=(steering+"\n"+"\n".join(decision["steer"])).strip()[-800:]
+                            if not request and (yield from _queued_animal_edit(packet,steering)):return
                     if halted:break
                     review=yield from inspect(packet)
                     if review["verdict"]=="acceptable":
@@ -747,7 +774,9 @@ def produce_autonomous(prompt,revision,quality,request_id="",thread_id="",resume
                         halted=True
                         break
                     extra="\n".join(decision.get("steer",[]))
-                    if extra:steering=(steering+"\n"+extra)[-1000:]
+                    if extra:
+                        steering=(steering+"\n"+extra)[-1000:]
+                        if not request and (yield from _queued_animal_edit(packet,steering)):return
                     elif directed:
                         # Once the saved model passed, a rejected discretionary
                         # change must not become a loop of speculative retries.

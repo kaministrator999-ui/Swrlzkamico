@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import re
+import zlib
 from swrlz_native_geometry import validate
 
 REFERENCE=re.compile(r"\b(?:it|this|that|same|previous|current|existing|blade[s]?|sword|cube|crystal|model|render|grip|guard|pommel|eclipse sovereign)\b",re.I)
@@ -59,6 +60,7 @@ def last_packet(history):
         if end<0 or end-start>2600000:raise ValueError("PRIOR_ARTIFACT_INCOMPLETE")
         packet=packet_from_output(text[start:end].encode())
         packet.pop("_pendingEdit",None)  # Never accept transient scope from stored JSON.
+        packet.pop("_animalSideEdit",None)
         return packet
     return None
 
@@ -258,6 +260,14 @@ def _scope_reply(history,prompt):
     if rows and message(rows[-1],"user")==prompt.strip():rows=rows[:-1]
     if len(rows)<3:return
     question=message(rows[-1],"assistant")
+    from native_animal_edit_v1 import ASK_SIDE, side_reply
+    if question==ASK_SIDE:
+        request=message(rows[-2],"user")
+        full=side_reply(render_command(request) or request,answer)
+        if full:
+            prior=_prior_for_edit(rows[-3],False,True)
+            if prior:return {**prior,"_animalSideEdit":full}
+        return
     if question not in (_ASK,_ASK_PART,_MISSING):return
     request=message(rows[-2],"user")
     parsed=_appearance(render_command(request) or request)
@@ -286,10 +296,49 @@ def _scope_reply(history,prompt):
         # Ephemeral routing data only. Never mutate history or an older packet.
         return {**packet,"_pendingEdit":(selected,action,value)}
 
+def _animal_reply(thread,prompt):
+    """Only the current thread's immediately preceding question can start a build."""
+    if not isinstance(prompt,str) or len(prompt)>100:return
+    history=thread.get("messages") if isinstance(thread,dict) else None
+    if not isinstance(history,list) or not history:return
+    def text(row,role):
+        if not isinstance(row,dict) or row.get("role")!=role:return
+        value=row.get("text") or row.get("content")
+        if isinstance(value,str) and len(value)<=100:return value.strip()
+    rows=history[-2:]
+    if text(rows[-1],"user")==prompt.strip():rows.pop()
+    if not rows or text(rows[-1],"assistant")!="Which animal would you like to model?":return
+    from native_animal_v1 import ANIMALS
+    answer=" ".join(prompt.casefold().split()).rstrip(".!")
+    answer=re.sub(r"^(?:an?|the) |,? please$","",answer)
+    if answer in ANIMALS:return "@render "+answer
+    # Accept a short description while leaving new questions in chat.
+    from native_animal_v1 import NOUN,controls
+    from native_animal_edit_v1 import _PALETTE
+    if not NOUN.search(answer) or not controls(answer):return
+    rest=NOUN.sub("",answer)
+    words=set("with and a an long short striped spotted fluffy bushy thin tail upright floppy ears lean standing walking tall legs eyes paws fur coat black white grey".split())
+    if all(word in words or word in _PALETTE for word in rest.split()):
+        return "@render "+answer
+
+def _prior_for_edit(row,ordinary,animal_edit):
+    from native_animal_edit_v1 import is_animal
+    try:
+        packet=last_packet([row])
+        if not packet:return
+        if packet.get("family")=="authored" and "modelGzip" in packet:
+            # Never infer the subject from the prompt, packet title or preview.
+            # This also keeps broad legacy verbs like "make" out of animal chat.
+            if is_animal(source_document(packet)):
+                return packet if animal_edit else None
+        if ordinary:return packet
+    except (ValueError,KeyError,TypeError,OverflowError,OSError,EOFError,AssertionError,IndexError,AttributeError,zlib.error):
+        return {"invalidPrior":True}
+
 def select_prior(thread,prompt):
     if not isinstance(thread,dict) or not isinstance(prompt,str):return None
     history=thread.get("messages")
-    if not isinstance(history,list):return None
+    if not isinstance(history,list) or not history:return None
     user_text=prompt
     reply=_scope_reply(history,prompt)
     if reply is not None:return reply
@@ -299,35 +348,55 @@ def select_prior(thread,prompt):
         # retain the server-owned previous document.
         if not explicit or NEW.search(explicit):return None
         if re.match(r"^\s*(?:render|rerender|re-render)\s+(?:a|an|another)\b",explicit,re.I):return None
-        if not (ACTION.search(explicit) or modeling_continuation(explicit)):return None
         prompt=explicit
     # Creation and ordinary conversation should not be consumed by a previous
     # model just because the user started with "make" or "render".
     if re.match(r"^\s*(?:(?:please|could you|would you|can you|now)\s+){0,4}(?:make|render)\s+(?:me\s+)?an?\s+",prompt,re.I):
         return None
-    if not revision_request(prompt):
-        if len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt) or not ACTION.search(prompt):return None
+    from native_animal_edit_v1 import ASK_CHANGE,ASK_SIDE,CUSTOM,edit_hint
+    ordinary=revision_request(prompt)
+    if not ordinary:
+        if len(prompt)>2000 or NEW.search(prompt) or UNRELATED.search(prompt):return None
         # "Set a timer" and similar non-model actions must remain in chat.
-        if re.search(r"\b(?:set|turn|paint|dye)\b",prompt,re.I) and not _appearance(prompt):return None
+        ordinary=bool(ACTION.search(prompt) and (
+            not re.search(r"\b(?:set|turn|paint|dye)\b",prompt,re.I) or _appearance(prompt)))
+    hint=edit_hint(prompt)
+    if hint and not ordinary:
+        # "A fox with blue eyes" names a subject, even when its description
+        # contains valid edits. Require an instruction when naming a species.
+        from native_animal_v1 import NOUN
+        if NOUN.search(prompt) and not re.search(
+                r"\b(?:make|give|change|set|add|paint|dye|recolou?r|colou?r|adjust|scale|too)\b",prompt,re.I):
+            return None
+    if not ordinary and not hint:return None
+    animal_edit=hint or modeling_continuation(prompt) or re.fullmatch(
+        r"\s*(?:please\s+)?(?:re-?render|render|improve|refine|revise)"
+        r"(?:\s+(?:it|the same model|the model|this model|again|the same render)){1,3}\s*[.!]?\s*",prompt,re.I)
     # Never resolve "it" by walking past unrelated replies, local-only copies
     # or a more recent broken checkpoint. Known questions may be answered by
     # repeating a complete edit, in addition to a short side choice.
     from swrlz_native_job import PACKET_START
     skip_edit=False
+    skip_animal=False
     for row in reversed(history[-40:]):
         if not isinstance(row,dict):continue
         value=row.get("text") or row.get("content") or ""
         if not isinstance(value,str):break
         if row.get("role")=="user":
             if value==user_text or modeling_continuation(value):continue
+            if skip_animal and edit_hint(render_command(value) or value):
+                skip_animal=False
+                continue
             if skip_edit and _appearance(render_command(value) or value):
                 skip_edit=False
                 continue
             break
         if row.get("role")!="assistant":continue
         if PACKET_START in value:
-            try:return last_packet([row])
-            except (ValueError,KeyError,TypeError,OverflowError,OSError):return {"invalidPrior":True}
+            return _prior_for_edit(row,ordinary,animal_edit)
+        if hint and value.strip() in (ASK_SIDE,ASK_CHANGE,CUSTOM,"The requested settings are already in place."):
+            skip_animal=True
+            continue
         if value.strip() in _CLARIFICATIONS:
             skip_edit=True
             continue
@@ -339,11 +408,30 @@ def select_prior(thread,prompt):
         break
     return None
 
+def _patch_species_reply(source):
+    # Upgrade installed stations, too. Only change the worker's prompt. The
+    # original message, owner-scoped thread and request identifiers stay intact.
+    marker="# SWRLZ_NATIVE_SPECIES_REPLY_V1"
+    if marker in source:return source
+    anchor="# SWRLZ_NATIVE_REVISION_STATION_V1"
+    lines=source.splitlines(keepends=True)
+    positions=[i for i,line in enumerate(lines) if line.strip()==anchor]
+    if len(positions)!=1:raise ValueError("NATIVE_SPECIES_REPLY_SOURCE_DRIFT")
+    i=positions[0]
+    indent=lines[i].split(anchor)[0]
+    lines[i+1:i+1]=[indent+marker+"\n",
+        indent+"if _native_prior is None:\n",
+        indent+"    from native_revision_v1 import _animal_reply\n",
+        indent+"    _species_request = _animal_reply(t,prompt)\n",
+        indent+"    if _species_request: payload['prompt'] = _species_request\n"]
+    result="".join(lines);compile(result,"station.py","exec")
+    return result
+
 def patch_station(source):
     """Use full owner-scoped thread before its bounded inference projection."""
     import ast
     marker="# SWRLZ_NATIVE_REVISION_STATION_V1"
-    if marker in source:return patch_overlap_route(source)
+    if marker in source:return _patch_species_reply(patch_overlap_route(source))
     tree=ast.parse(source)
     fn=next(n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)) and n.name=="send")
     hist=[n for n in ast.walk(fn) if isinstance(n,ast.Assign) and ast.unparse(n)=="history = _history_projection(t)"]
@@ -355,7 +443,7 @@ def patch_station(source):
     ind=" "*hist[0].col_offset
     lines[hist[0].lineno-1:hist[0].lineno-1]=[ind+"from native_revision_v1 import select_prior as _select_native_prior\n",ind+"_native_prior = _select_native_prior(t,prompt)\n"]
     result="".join(lines);compile(result,"station.py","exec")
-    return patch_overlap_route(result)
+    return _patch_species_reply(patch_overlap_route(result))
 
 def patch_overlap_route(source):
     import ast
