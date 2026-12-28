@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/act1-route/**'
       - 'scripts/build_act1_route_review.py'
+      - 'scripts/build_act1_arena_review.py'
       - 'scripts/test_act1_route_source.cjs'
       - '.github/workflows/act1-starter-route-source-review.yml'
   workflow_dispatch:
@@ -35,4 +36,8 @@ jobs:
           node scripts/act1-route/test_offhand_runtime.cjs
           node scripts/act1-route/test_three_phase_skills.cjs
           node scripts/act1-route/test_testing_unlock.cjs
+          node scripts/act1-route/test_ability_arena_manifest.cjs
+          python scripts/build_act1_arena_review.py "$RUNNER_TEMP/act1-overlay" "$RUNNER_TEMP/ability-arena-overlay"
+          node --check "$RUNNER_TEMP/ability-arena-overlay/swrlz-engine-v11.552.js"
+          cmp "$RUNNER_TEMP/ability-arena-overlay/index.html" "$RUNNER_TEMP/ability-arena-overlay/modeler.html"
           echo 'Source review only. No owner media, stage or deployment.'
