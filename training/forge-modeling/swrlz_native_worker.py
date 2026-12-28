@@ -27,6 +27,9 @@ MAX_PACKET=2600000
 # Vision model. Retain desktop layout width; reduce renderbuffer area by 20%
 # (1080x900 -> 1080x720) while leaving mesh, UVs and source pixels untouched.
 CAPTURE_VIEWPORT=(1080,720)
+# The editor reserves 133px for controls. Fit the resulting canvas to the
+# 384 x 306 portrait sheet cells so wide letterboxing cannot shrink a figure.
+CHARACTER_VIEWPORT=(1024,960)
 EDITOR_STARTUP_TIMEOUT_MS=60000
 _STARTUP_DIAGNOSTICS=None
 # Exact, non-sensitive stage names for failure diagnosis. Never surface
@@ -136,20 +139,27 @@ window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
        // or WebGL buffer clearing. The actual model scene must be rendered.
        let root=modelRoot2;while(root?.parent)root=root.parent;
        if(scene!==root||r.getRenderTarget()!==null)return result;
-       // Reproject the same native scene using the face bounds. Do not
-       // mutate the studio camera or zoom a low-resolution screenshot.
+       // A fitted figure can occupy half the sheet after the studio's
+       // default orbit framing. Project its complete visible mesh envelope
+       // for the capture only. Keep the editor camera and transforms intact.
        if(portrait){
-         const face=modelRoot2.children.find(o=>o.isMesh&&o.userData?.atelierId==='face');
-         if(!face)throw Error('Portrait target missing');
-         const vertices=face.geometry.attributes.position;
-         const point=face.position.clone();
+         const full=portrait==='body';
+         const picked=modelRoot2.children.filter(o=>o.isMesh&&o.visible&&o.userData?.atelierId&&
+           (full||o.userData.atelierId==='face'));
+         if(!picked.length)throw Error('Portrait target missing');
+         const point=picked[0].position.clone();
          let left=Infinity,right=-Infinity,low=Infinity,high=-Infinity;
-         for(let j=0;j<vertices.count;j++){
-           point.fromBufferAttribute(vertices,j).applyMatrix4(face.matrixWorld).project(camera);
-           left=Math.min(left,point.x);right=Math.max(right,point.x);
-           low=Math.min(low,point.y);high=Math.max(high,point.y);
+         for(const mesh of picked){
+           const vertices=mesh.geometry.attributes.position;
+           for(let j=0;j<vertices.count;j++){
+             point.fromBufferAttribute(vertices,j).applyMatrix4(mesh.matrixWorld).project(camera);
+             left=Math.min(left,point.x);right=Math.max(right,point.x);
+             low=Math.min(low,point.y);high=Math.max(high,point.y);
+           }
          }
-         const zoom=Math.min(24,1.32/Math.max(.001,high-low));
+         // Leave a margin on both axes, including wide weapons and flying hems.
+         const span=Math.max(.001,high-low,right-left);
+         const zoom=Math.min(24,(full?1.78:1.32)/span);
          const close=camera.clone(false);
          const crop=camera.projectionMatrix.clone().makeScale(zoom,zoom,1);
          crop.setPosition(-zoom*(left+right)/2,-zoom*(low+high)/2,0);
@@ -245,7 +255,9 @@ def render(doc,stats):
             chromium_sandbox=True,proxy={"server":"http://127.0.0.1:9","bypass":""},
             args=["--proxy-bypass-list=<-loopback>","--disable-dev-shm-usage","--use-angle=swiftshader",
                   "--enable-unsafe-swiftshader","--disable-background-networking"],timeout=20000)
-        context=browser.new_context(viewport={"width":CAPTURE_VIEWPORT[0],"height":CAPTURE_VIEWPORT[1]},
+        character=has_portrait(doc["parts"])
+        width,height=CHARACTER_VIEWPORT if character else CAPTURE_VIEWPORT
+        context=browser.new_context(viewport={"width":width,"height":height},
             device_scale_factor=1,service_workers="block",accept_downloads=False)
         context.set_default_timeout(15000)
         def route(r):
@@ -367,7 +379,7 @@ def render(doc,stats):
             page.evaluate("()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))")
             page.wait_for_timeout(180)
             _CAPTURE_PHASE="wireframe-capture"
-            wire_raw=framebuffer_jpeg(page,.82)
+            wire_raw=framebuffer_jpeg(page,.82,"body" if character else False)
             wire=page.evaluate("""src=>new Promise((ok,bad)=>{
                 const im=new Image();im.onerror=bad;im.onload=()=>{
                     const c=document.createElement('canvas');c.width=420;c.height=Math.max(1,Math.round(im.height*420/im.width));
@@ -416,7 +428,6 @@ def render(doc,stats):
             print("SWRLZ_NATIVE_STAGE MATERIAL_VIEWS",file=sys.stderr,flush=True)
             _CAPTURE_PHASE="material-views"
             frames=[];views=[];portraits=[]
-            character=has_portrait(doc["parts"])
             canvas=page.locator('canvas[data-swrlz-native-capture="true"]')
             canvas.wait_for(state="visible")
             for label,preset in (("Front","front"),("Side","right"),("Rear","back"),("Three-quarter","three")):
@@ -428,7 +439,7 @@ def render(doc,stats):
                 page.wait_for_function("preset=>window.SWYRL_ENGINE_MODEL_CAMERA?.inspect?.()?.view===preset",arg=preset)
                 page.evaluate("()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
                 page.wait_for_timeout(180)
-                raw=framebuffer_jpeg(page,.85)
+                raw=framebuffer_jpeg(page,.85,"body" if character else False)
                 require(raw[:2]==b"\xff\xd8" and len(raw)>500,"Native viewport JPEG missing")
                 frames.append(base64.b64encode(raw).decode())
                 print("SWRLZ_NATIVE_STAGE VIEW_"+preset.upper(),file=sys.stderr,flush=True)

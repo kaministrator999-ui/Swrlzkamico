@@ -695,13 +695,15 @@ def reference_finishes(parts,style,edge):
             slot="inset" if kind in _LAYER_PLATES and p["material"]=="metal" else (
                 "underlayer" if kind in _FABRIC_KEYS else None)
             secondary=palette.get(slot) if slot and isinstance(palette,dict) else None
+            # Keep the version in the finish token. Existing maps and other
+            # slots keep their original UVs, dimensions and ownership recipe.
+            chest=ident=="torso-cuirass" and p["material"]=="metal"
+            version=("2C" if any(t["id"]=="abdomen" for t in parts) else "2") if chest else ""
             if isinstance(secondary,str) and re.fullmatch(r"#[a-fA-F0-9]{6}",secondary):
-                code=finish[0].upper()+relief[0]
-                if kind=="torso" and any(t["id"]=="abdomen" for t in parts):
-                    code+="C"  # cropped torso has a shorter vertical UV span
+                code=finish[0].upper()+relief[0]+version
                 recipe=f"Layer {pattern} {code} {accent} {secondary.upper()}"
             else:
-                recipe=f"Surface {pattern} {finish} {relief} {accent}"
+                recipe=f"Surface {pattern} {finish}{version} {relief} {accent}"
             recipe+=_tonal_code(p,kind,style.get("tones"))
         else:
             continue
@@ -735,10 +737,17 @@ def _reference_paint(p,recipe):
         kind=_cut(ident,p["material"])
         if len(fields) not in (5,6) or not kind:return None
         inset=()
+        chest=fields[2].endswith(("2","2C"))
+        if chest:
+            if ident!="torso-cuirass":return None
+            if fields[2].endswith("C"):
+                kind="crop"
+                fields[2]=fields[2][:-2]
+            else:fields[2]=fields[2][:-1]
         if fields[0]=="Layer":
             _,motif,code,tone,secondary=fields[:5]
-            if kind not in _LAYER_PLATES|_FABRIC_KEYS:return None
-            if kind=="torso" and code.endswith("C"):
+            if kind not in _LAYER_PLATES|_FABRIC_KEYS and kind!="crop":return None
+            if not chest and kind=="torso" and code.endswith("C"):
                 kind,code="crop",code[:-1]
             if len(code)!=2:return None
             finish=_LAYER_FINISH.get(code[0])
@@ -753,7 +762,7 @@ def _reference_paint(p,recipe):
         if not re.fullmatch(r"#[a-fA-F0-9]{6}",tone):return None
         if gradient and not re.fullmatch(r"[a-f0-9]{6}",gradient):return None
         edge=tuple(bytes.fromhex(tone[1:]))
-        return _surface_map(kind,rgb,edge,motif,finish,relief,p["material"],gradient,inset).copy()
+        return _surface_map(kind,rgb,edge,motif,finish,relief,p["material"],gradient,inset,chest).copy()
     # Historical maps retain their exact recipe for paint ownership checks.
     key=ident.split("-")[0]
     if recipe=="Leather" and key in _HIDE_KEYS:
@@ -1097,13 +1106,52 @@ def _layer_field(kind,u,v,d,border,motif):
     return d-.189-.073*sin(pi*v)-.044*cos(4*pi*v)
 
 
+def _chest_mask(d,ring,border,motif,du,dv,inset):
+    """Etched returns in texels, accounting for the torso sweep and crop.
+
+    Distance to a contour F=0 is F / |grad F| in the immediate pixel
+    footprint. Horizontal d advances twice as quickly as U on either face.
+    Normalize before joining the curves so a near-vertical line remains
+    as fine as the horizontal rails over the ribs.
+    """
+    if inset:
+        flare=.126 if motif=="celestial" else .093 if motif=="heraldic" else .105
+        bulge=flare*exp(-((ring-.617)/.11)**2)
+        plate=.144+.030*cos(14*ring)+bulge
+        slope=-.42*sin(14*ring)-2*(ring-.617)*bulge/.11**2
+        edge=(d-plate)/math.hypot(du,slope*dv)
+        neck=(ring-.712-.21*d)/math.hypot(.21*du,dv)
+        join=(.017-d-1.2*abs(ring-.429))/math.hypot(du,1.2*dv)
+        field=max(edge,neck,join)
+        rail=abs(ring-.457-.28*d)
+        # Keep the engraved line below the gemstone. Fade the fine paired
+        # lines at the inlay edge instead of striping the entire backing.
+        line=min(abs(field),abs(border-.035)/dv)
+        if field<0:
+            line=min(line,max(4+field,min(rail,abs(rail-.053)*1.45)/math.hypot(.28*du,dv)))
+        return field,line
+    rail=abs(ring-.36-.69*d)
+    line=min(rail,abs(rail-.047)*1.5)/math.hypot(.69*du,dv)
+    if ring<.42:
+        line=min(line,abs(d-.096-.043*cos(7*ring))/math.hypot(du,.301*sin(7*ring)*dv))
+    if d<.08 and .104<ring<.333:
+        line=min(line,.103*_insignia(d/.101,(ring-.218)/.132,motif)/max(du,dv))
+    return 0.,min(line,abs(border-.024)/dv)
+
+
 @lru_cache(maxsize=72)
-def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=()):
+def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=(),chest=False):
     """Indexed sRGB albedo for the engine's per-mesh material presets."""
     w,h={"torso":(208,208),"crop":(208,128),"panel":(192,176),"tabard":(144,256),
          "mantle":(192,256),"greave":(144,176),"bracer":(128,128),
          "hip":(144,112),"knee":(112,96),"cap":(144,96),"hide":(72,80),
          "band":(128,48),"trim":(40,72)}.get(kind,(128,96))
+    if chest:
+        w,h=(513,181) if kind=="crop" else (513,301)
+        du,dv=2/(w-1),(.60 if kind=="crop" else 1)/(h-1)
+        half_width=1.08 if relief=="bold" else .76
+        # Reserve full-strength gold for the actual raised crest and rails.
+        edge=tuple(b+.55*(e-b) for b,e in zip(base,edge))
     cut=kind in ("tabard","panel","hip")
     ornate=relief!="none" and motif!="plain" and kind not in ("hide","trim","band")
     thickness=.016 if relief=="bold" else .0095
@@ -1168,14 +1216,24 @@ def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=(
                 if .053<border<.089 and (u*22)%1<.61:f+=.42
                 if border<.028:f+=.085
             coverage=0
-            if inset:
+            if chest:
+                ring=.4+.6*v if kind=="crop" else v
+                field,line=_chest_mask(d,ring,.6*border if kind=="crop" else border,motif,du,dv,inset)
+                if inset:
+                    f-=.13*exp(-((field-2.8)/2.2)**2)
+                    f+=.09*exp(-((field+2.6)/1.9)**2)
+                if ornate:
+                    t=min(1.,max(0.,.5+(half_width-line)/1.65))
+                    coverage=round(4*t*t*(3-2*t))
+                    f+=.06*t
+            elif inset:
                 # Cropped cuirasses span the final 6/10 torso intervals.
                 ring=.4+.6*v if kind=="crop" else v
                 field=_layer_field(kind,u,ring,d,border,motif)
                 # Ambient shadow on the backing, soft rollover on the plate.
                 f-=.19*exp(-((field-.014)/.014)**2)
                 f+=.12*exp(-((field+.016)/.012)**2)
-            if ornate:
+            if ornate and not chest:
                 line=_inlay(kind,u,v,d,border,motif)
                 if inset:
                     # Binding, pinstripes and stitches track cut lines instead
@@ -1195,7 +1253,7 @@ def _surface_map(kind,base,edge,motif,finish,relief,material,gradient="",inset=(
                 if coverage:f=1.04+.128*sin(3*a)+.074*cos(103*v+6*a)+.106*min(1,q)
                 elif q>-2:f-=.25*(1+q*.5)
             if inset and not coverage:
-                blend=min(3,max(0,round(1.5+field*min(w,h)*2)))
+                blend=min(3,max(0,round(1.5+field*(2 if chest else min(w,h)*2))))
                 if blend:coverage=4+blend
             raw.append(32*coverage+min(31,max(0,round((f-.45)/.032))))
     return _indexed_texture(w,h,ramp,raw)
