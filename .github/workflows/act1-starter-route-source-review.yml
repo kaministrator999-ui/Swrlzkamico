@@ -6,6 +6,7 @@ on:
       - 'scripts/act1-route/**'
       - 'scripts/build_act1_route_review.py'
       - 'scripts/build_act1_arena_review.py'
+      - 'scripts/build_act1_vfx_review.py'
       - 'scripts/test_act1_route_source.cjs'
       - '.github/workflows/act1-starter-route-source-review.yml'
   workflow_dispatch:
@@ -40,4 +41,7 @@ jobs:
           python scripts/build_act1_arena_review.py "$RUNNER_TEMP/act1-overlay" "$RUNNER_TEMP/ability-arena-overlay"
           node --check "$RUNNER_TEMP/ability-arena-overlay/swrlz-engine-v11.552.js"
           cmp "$RUNNER_TEMP/ability-arena-overlay/index.html" "$RUNNER_TEMP/ability-arena-overlay/modeler.html"
+          python scripts/build_act1_vfx_review.py "$RUNNER_TEMP/ability-arena-overlay" "$RUNNER_TEMP/ability-vfx-overlay"
+          node --check "$RUNNER_TEMP/ability-vfx-overlay/swrlz-engine-v11.552.js"
+          node scripts/act1-route/test_ability_vfx_geometry.cjs "$RUNNER_TEMP/ability-arena-overlay/swrlz-engine-v11.552.js" "$RUNNER_TEMP/ability-vfx-overlay/swrlz-engine-v11.552.js"
           echo 'Source review only. No owner media, stage or deployment.'

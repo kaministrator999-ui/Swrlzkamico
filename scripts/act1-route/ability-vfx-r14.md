@@ -1,0 +1,5 @@
+# R14 ability visual polish (held review)
+
+Build on the exact R13 ability arena, not production. Render-only class effects: tapered spectral and ember trails, inscribed bounded ritual rings, prismatic projectiles, compact impacts, dash ribbons, layered ward scales, dragon wisps, and gradient emberglass offhand. Keep original cast motion, targeting, damage, hit radius, cooldown, costs, progression, and arena rules. Preserve the original visual update lifecycle, disposing cosmetic geometry alongside prior FX. No music or external art.
+
+Run `build_act1_vfx_review.py <exact R13 overlay> <new output>` and the native embedded Three geometry test with original and output JS paths. The test ensures visual-only source composition, finite bounded arc/ring geometry and reasonable geometry counts. The private owner test fixture captures cast phases from actual runtime for both classes. Native WebXR physical headset performance remains unverified. No deployment or owner media is included by this source-only review.
