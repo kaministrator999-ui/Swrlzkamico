@@ -61,6 +61,26 @@ class AnimalEdits(unittest.TestCase):
             return max(x)-min(x)
         self.assertAlmostEqual(breadth(result['tail']),breadth(self.by['tail'])*1.1,places=5)
 
+    def test_muzzle_anchor(self):
+        result=self.revised('I want her snout to be 15% shorter.')
+        self.assertEqual({k for k in result if result[k]!=self.by[k]},
+                         {'face','mouth','nose','chin','whiskers-left','whiskers-right'})
+        anchor=round(7/11,5)
+        self.assertEqual(row(result['face'],anchor),row(self.by['face'],anchor))
+        for k in ('face','nose','mouth','chin','whiskers-left','whiskers-right'):
+            def tip(parts):return max(parts[k]['topologyMesh']['positions'][2::3])
+            self.assertAlmostEqual(tip(result)-tip(self.by),-.15*(.28+.003)*.96,places=5)
+
+    def test_feedback(self):
+        for prompt in ('Make her a bit more slender','she seems thick, preferably more slender',
+                       'I want the tail to be longer','the eyes should be blue',
+                       'Can we make him a bit taller and more slender?'):
+            with self.subTest(prompt=prompt):
+                self.revised(prompt)
+        for prompt in ('Should the eyes be blue?', 'blue eyes?', 'are the legs too short?',
+                       'I love his green eyes', 'I think dogs are great'):
+            self.assertFalse(edits.edit_hint(prompt),prompt)
+
     def test_both_ears(self):
         result=self.revised('Shorten both ears by 12% but leave everything else alone')
         self.assertEqual({k for k in result if result[k]!=self.by[k]},

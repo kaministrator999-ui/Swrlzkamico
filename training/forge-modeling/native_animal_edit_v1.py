@@ -31,13 +31,13 @@ _SIZE = {
     'leaner':('width',-1),'lean':('width',-1),'slim':('width',-1),'narrow':('width',-1),'sleeker':('width',-1),
 }
 _TARGET = re.compile(r'\b(?:fore ?paws?|hind ?paws?|front paws?|back paws?|paws?|feet|tail|ears?|eyes?|'
-                     r'irises|iris|body|waist|torso|build|legs?|coat|markings?|patterns?|fur|mane|ruff|nose)\b')
+                     r'irises|iris|snout|muzzle|body|waist|torso|build|legs?|coat|markings?|patterns?|fur|mane|ruff|nose)\b')
 _ACTION = re.compile(r'(?<!\w)(?:#[a-f0-9]{6}|'+'|'.join((*_PALETTE,*_SIZE,*_MARKS))+r')\b')
 _BLOCK = re.compile(r"\b(?:no|not|never|don'?t|do not|without|leave|keep|preserve|retain|unchanged|untouched|except|avoid)\b")
 _SPLIT = re.compile(r'\s*(?:,|;|\n|\.(?!\d)|\b(?:and|then|also|but|with|plus)\b|(?=\b(?:keep|leave|without|except|preserve|retain|don.t)\b))\s*')
 _AMOUNT = re.compile(r'(\d*\.?\d+)\s*(%|percent\b|x\b|times\b)')
 _FILLER = re.compile(r"\b(?:the|a|an|can|we|you|could|would|please|now|instead|only|just|its|his|her|their|my|this|that|"
-                     r"both|left|right|all|little|bit|slightly|much|very|even|really|somewhat|slight|again|too|it|them|"
+                     r"both|left|right|all|little|bit|slightly|tad|much|very|even|really|somewhat|slight|again|too|it|them|"
                      r"continue|refine|refining|adjust|give|make|set|change|turn|add|paint|dye|colou?r|recolou?r|tint|"
                      r"to|by|of|on|in|for|size|length|width|thickness|down|up|overall|patterned|scale|one|as)\b")
 
@@ -56,7 +56,15 @@ def _normalize(prompt):
     from native_animal_v1 import NOUN
     s=prompt.casefold().replace('’',"'").replace('grey','gray').replace('golden','gold').replace('×','x')
     s=re.sub(r'\b(?:keep going|keep working|continue working)\b','continue',s)
-    s=re.sub(r'\b(?:a |an )?(?:bit |little )?more (fluffy|bushy|lean|slender)\b',r'more \1',s)
+    # Fit ordinary feedback to the same validated operations, never a free-form program.
+    s=re.sub(r"^(?:i want|i would like|i'd like|i think|maybe)\s+","",s)
+    s=re.sub(r"\b(?:should be|could be|needs? to be|to be|preferably)\b"," ",s)
+    s=re.sub(r"\b(?:she|he|him)\b","it",s)
+    s=re.sub(r"\b(make|give|turn) her\b",r"\1 it",s)
+    s=" ".join(s.split())
+    s=re.sub(r"\b(it|body) (?:still )?(?:looks?|seems?|feels?|is) (?:a (?:bit|little) )?(?:too )?(?:chunky|bulky|thick|wide|heavy)\b(?:,? (?:more )?(?:slender|lean|slimmer|thinner)(?: is (?:the )?idea)?)?",r"\1 leaner",s)
+    s=re.sub(r"\bmore (?:slender|lean|slim)\b","leaner",s)
+    s=re.sub(r"\bmore (?:fluffy|bushy)\b","bushier",s)
     s=NOUN.sub('it',s.replace("'s ", " "))
     s=re.sub(r'\b(?:animal|model|quadruped)\b','it',s)
     s=re.sub(r'\b(?:hooves|socks)\b','paws',s)
@@ -83,7 +91,7 @@ def _target(s):
     side=sides[0] if sides else ''
     if len(sides)>1:raise Clarify(ASK_SIDE)
     if not names:return None
-    aliases={'irises':'eye','iris':'eye','feet':'paw','torso':'body','waist':'body','build':'body',
+    aliases={'irises':'eye','iris':'eye','snout':'muzzle','feet':'paw','torso':'body','waist':'body','build':'body',
              'marking':'pattern','markings':'pattern','patterns':'pattern','fur':'coat',
              'front paw':'forepaw','fore paw':'forepaw','back paw':'hindpaw','hind paw':'hindpaw'}
     targets={aliases.get(n,aliases.get(n.removesuffix('s'),n.removesuffix('s'))) for n in names}
@@ -158,7 +166,7 @@ def _requests(s):
                 target=('coat','','coat')
             elif any(a[2] in ('leaner','lean','slim','slimmer','sleeker','slender') for a in actions) or re.search(r'\bit\b',clause) and actions[0][0]=='width':
                 target=('body','','body')
-            elif re.search(r'\bit\b',clause) and actions[0][2]=='taller':
+            elif re.search(r'\bit\b',clause) and actions[0][2] in ('taller','shorter'):
                 target=('leg','','legs')
         if target:pending_targets.append(target)
         elif actions and previous and not pending_targets:
@@ -180,9 +188,11 @@ def _candidate(prompt):
             r"\b(?:make|give|change|set|add|paint|dye|recolou?r|colou?r|adjust|scale|too|extend|lengthen|shorten|shrink|enlarge|increase|decrease)\b",prompt,re.I):
         return ''
     s=_normalize(prompt)
+    if prompt.rstrip().endswith('?') and not re.search(r'\b(?:can|could|would) (?:we|you)\b',s):return ''
     if re.search(r'\b(?:why|when|how|which|where|what|new|another|create|generate|build a|explain|draw|code|write|tell|show|describe)\b',s):return ''
     if re.search(r'\b(?:make|render|into) (?:me )?an? (?:[a-z]+ )*it\b',s):return ''
     if not (_ACTION.search(s) or _AMOUNT.search(s)):return ''
+    if re.search(r"\b(?:make it|give it|add) (?:a |an )?(?:new|different|another|it)\b",s):return ''
     if not (_TARGET.search(s) or re.search(r'\b(?:leaner|slimmer|make it|give it|add stripes|add spots)\b',s)):return ''
     return s
 
@@ -223,6 +233,9 @@ def _ids(target,by,geometry=False,protect=False):
         raise Clarify(ASK_SIDE)
     if kind in ('coat','pattern'):
         return [k for k,p in by.items() if _GROUP.fullmatch(p.get('group',''))]
+    if kind=='muzzle':
+        if not (geometry or protect):raise Clarify('For a muzzle, specify longer or shorter.')
+        return [k for k in by if k in ('face','nose','mouth','chin') or k.startswith('whiskers-')]
     if kind=='leg' and geometry:
         if side in _SIDES:raise Clarify('Choose all four legs to keep the paws on the ground.')
         return list(_LEGS)+[k for k in by if _ATTACHED.fullmatch(k)]
@@ -270,15 +283,15 @@ def _plan(requests,by,locked):
         broad=kind in ('coat','pattern')
         if axis=='pattern' and not broad or axis=='color' and kind=='pattern':
             raise Clarify('Specify a coat pattern, such as stripes or spots.')
-        if geometry and not (kind in ('ear','tail') or kind=='body' and axis=='width' or kind=='leg' and axis=='length'):
-            raise Clarify('I can resize the ears or tail, adjust body width or change leg height.')
+        if geometry and not (kind in ('ear','tail') or kind=='body' and axis=='width' or kind in ('leg','muzzle') and axis=='length'):
+            raise Clarify('I can resize the ears or tail, adjust body width, change leg height or shorten or lengthen the muzzle.')
         affects_coat=not geometry and any(_GROUP.fullmatch(by[k]['group']) for k in keys)
         if (axis in locked or geometry and 'shape' in locked or affects_coat and 'coat' in locked
                 or set(keys)&locked and not (broad and axis=='color')):
             raise Clarify('That change affects a protected area. Please resolve the conflicting instructions.')
         if geometry:
             # Both surfaces of an ear use the same deformation. Leg height is one coordinated edit.
-            roots=['legs'] if kind=='leg' else [k for k in keys if not k.startswith('ear-inner-')]
+            roots=['legs'] if kind=='leg' else ['muzzle'] if kind=='muzzle' else [k for k in keys if not k.startswith('ear-inner-')]
             for root in roots:
                 controls=shape.setdefault(root,{})
                 if axis in controls or 'size' in controls or axis=='size' and controls:raise Clarify(ASK_CHANGE)
@@ -389,12 +402,41 @@ def _leg_height(by,factor):
             pos[3*i+1]=round(pos[3*i+1]+shift*(v if key in _LEGS else 1),6)
 
 
+def _muzzle(by,factor):
+    # The final four of eleven face intervals form the snout. Keep the
+    # skull, eye circles and base fixed, and move nose accessories together.
+    mesh=by['face']['topologyMesh']
+    rows=_rings(by['face'])
+    anchor=round(7/11,5)
+    if len(rows)!=56 or anchor not in rows:raise Clarify('This face has a different muzzle layout.')
+    start=rows[anchor][2]
+    span=rows[1][2]-start
+    if span<=0:raise Clarify('This face has a different muzzle layout.')
+    pos=mesh['positions']
+    for i,v in enumerate(mesh['uvs'][1::2]):
+        if v>anchor:pos[3*i+2]=round(start+(pos[3*i+2]-start)*factor,6)
+    for k,p in by.items():
+        if k in ('nose','chin','mouth') or k.startswith('whiskers-'):
+            pts=p['topologyMesh']['positions']
+            pts[2::3]=[round(z+(factor-1)*span,6) for z in pts[2::3]]
+
+
 def _shape(by,plan):
     for key,controls in plan.items():
         if key=='legs':_leg_height(by,controls['length'])
+        elif key=='muzzle':_muzzle(by,controls['length'])
         elif key=='body':
-            pos=by[key]['topologyMesh']['positions']
-            pos[::3]=[round(x*controls['width'],6) for x in pos[::3]]
+            # Lift the flank under the floating ribs as the waist narrows.
+            # Preserve the dorsal line and taper the change at the shoulders.
+            mesh=by[key]['topologyMesh']
+            pos=mesh['positions']
+            amount=controls['width']-1
+            crest=max(pos[1::3])
+            for i,v in enumerate(mesh['uvs'][1::2]):
+                waist=max(0,1-((v-.44)/.38)**2)**2
+                pos[3*i]=round(pos[3*i]*(1+amount*(.56+.44*waist)),6)
+                j=3*i+1
+                pos[j]=round(pos[j]+.45*amount*waist*(pos[j]-crest),6)
         elif key=='tail':_resize([by[key]],controls,True)
         else:_resize([by[key],by[key.replace('ear-','ear-inner-')]],controls,False)
 
