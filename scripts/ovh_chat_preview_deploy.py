@@ -1382,11 +1382,15 @@ def deploy_native_worker(rev):
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
     helper_dir=SOURCE/"training/forge-modeling"
     sys.path.insert(0,str(helper_dir))
-    # Test the candidate against the installed renderer before changing any
-    # files or restarting chat. Repeat the check on the installed copy below.
-    subprocess.run(["/srv/swrlz/browser-venv/bin/python","-B","-c",
-        "from swrlz_native_worker import LIVE,RUNTIME,capture_module; capture_module((LIVE/RUNTIME).read_bytes())"],
-        cwd=helper_dir,check=True,timeout=30)
+    # Use a fixed, receipt-checked copy of the native §E editor in the
+    # private worker. Never write into the public engine or an active scene.
+    import swrlz_native_worker as capture_worker
+    capture_pack=capture_worker.build_capture_pack(SOURCE/".deploy/engine-runtime/payload")
+    origin,manifest,asset=capture_worker.capture_assets(capture_pack)
+    capture_worker.capture_module(asset(capture_worker.RUNTIME))
+    print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(dict(case="capture-engine",origin=origin,
+        sha256=manifest["assets"][capture_worker.RUNTIME]["sha256"])),flush=True)
+    del asset
     route_helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
     revision_helpers=runpy.run_path(str(helper_dir/"native_revision_v1.py"))
     author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
@@ -1412,6 +1416,7 @@ def deploy_native_worker(rev):
     updates={}
     for name in ("swrlz_native_route.py","swrlz_native_job.py","swrlz_native_geometry.py","swrlz_native_worker.py","native_revision_v1.py","native_authoring_v1.py","native_character_v1.py","native_detail_v1.py","native_limb_v1.py","native_animal_v1.py","native_animal_edit_v1.py","native_coat_v1.py","native_landmarks_v1.py","native_reference_v1.py","native_authoring_job_v1.py","native_model_library_v1.py","native_job_controls_v1.py","native_guest_chat_v1.py","native_three_vendor.mjs","native_three_vendor.json"):
         updates[PREVIEW/name]=(helper_dir/name).read_bytes()
+    updates[PREVIEW/capture_worker.PACK_NAME]=capture_pack
     router_before=router.read_text()
     if "SWRLZ_NATIVE_ROUTE_V3_ROUTER" not in router_before:
         raise RuntimeError("Live native route missing")
@@ -1531,9 +1536,9 @@ while True:
         base="http://127.0.0.1:8766"
         subprocess.run(["/srv/swrlz/browser-venv/bin/python",str(helper_dir/"native_upload_qa.py")],cwd=PREVIEW,check=True,timeout=85)
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c","from swrlz_native_worker import check_vendor_browser;check_vendor_browser()"],cwd=PREVIEW,check=True,timeout=60)
-        # Check compatibility anchors on the exact published bytes before model inference.
+        # Recheck the installed private editor before model inference.
         subprocess.run(["/srv/swrlz/browser-venv/bin/python","-c",
-            "from swrlz_native_worker import LIVE,RUNTIME,capture_module; capture_module((LIVE/RUNTIME).read_bytes())"],
+            "from swrlz_native_worker import RUNTIME,capture_assets,capture_module; kind,_,read=capture_assets(); assert kind=='sealed-worker'; capture_module(read(RUNTIME))"],
             cwd=PREVIEW,check=True,timeout=15)
         # Verify the newly served UI before expensive model inference. The
         # independent Chromium fixture uses only synthetic status/button nodes.
@@ -1734,6 +1739,25 @@ with sync_playwright() as pw:
         if simple["geometry"]["parts"]<2 or simple["geometry"]["triangles"]<60:raise RuntimeError("Simple lantern needs a multipart geometry")
         print("SWRLZ_NATIVE_SIMPLE_PROMPT_LIVE_OK",flush=True)
         print("SWRLZ_NATIVE_CHECKPOINT_CONTROL_LIVE_OK",flush=True)
+        if any(PREVIEW/name in changed for name in (
+                "native_animal_v1.py","native_animal_edit_v1.py","native_coat_v1.py",capture_worker.PACK_NAME)):
+            animal_session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),
+                            "ovh-native-guest-durable-"+str(uuid.uuid4()))
+            fox=native_probe("standing-fox","@render a fox","authored",session=animal_session,checkpoint_action="stop_next")
+            if fox.get("rendererSource")!="sealed-worker" or fox.get("rendererSourceSha256")!=manifest["assets"][capture_worker.RUNTIME]["sha256"]:
+                raise RuntimeError("Unexpected capture source")
+            revised=native_probe("guided-fox","Give her a 25% bushier tail and ice blue eyes.",
+                                 "authored",session=animal_session,parent=fox)
+            before={p["id"]:p for p in source(fox)["parts"]}
+            after={p["id"]:p for p in source(revised)["parts"]}
+            if (before.keys()!=after.keys() or not before["body"]["group"].startswith("Fauna fox ")
+                    or sorted(k for k in after if after[k]!=before[k])!=["iris-left","iris-right","tail"]
+                    or after["tail"]["topologyMesh"]==before["tail"]["topologyMesh"]
+                    or not all(after["iris-"+side]["color"]=="#98DBF6" for side in ("left","right"))):
+                raise RuntimeError("Animal revision scope mismatch")
+            print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(dict(case="guided-fox",verified=True,
+                preserved=len(before)-3,edited=3,renderer=revised["rendererSource"])),file=sys.stderr,flush=True)
+            del fox,revised,before,after
         session=(urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())),"ovh-native-authoring-"+str(uuid.uuid4()))
         first=native_probe("ashfang-complex","Create an original native §E 3D model of a legendary dragon-themed battle axe named Ashfang. Give it curved obsidian axe heads, crimson metallic trim, a twisted handle, golden ornaments and a glowing emerald core. Construct custom geometry through programming inference. Render the actual model from four viewpoints and provide the editable native JSON.","authored",session=session,checkpoint_action="stop_next")
         if first.get("checkpoint",{}).get("number")!=1:

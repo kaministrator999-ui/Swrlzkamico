@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the published §E renderer in an isolated, unauthenticated Chromium session.
+"""Run a sealed §E renderer in an isolated, unauthenticated Chromium session.
 
 No production scene writes, external requests, credentials or alternate 3D
 renderer. Geometry is constructed by the bounded native geometry worker.
@@ -241,28 +241,86 @@ def has_portrait(parts):
     return any(p["id"]=="face" and (p.get("group") in groups or
         re.fullmatch(r"Fauna [a-z]+ [a-z]+ face",p.get("group") or "")) for p in parts)
 
+# The private worker requires the Model Forge inspection API. Pin the
+# compatible native editor independently of public launcher packaging.
+# An invalid installed archive is fatal, never a reason to switch sources.
+PACK_NAME="native_capture_3e8a693d.zip"
+PACK_SEAL="3e8a693d0d80e2fc706c4cd0012d7ea02913e46105d9ce782fbdbe1190b1cd94"
+
+def _pack_manifest(data):
+    require(sha(data)==PACK_SEAL,"Native capture manifest mismatch")
+    manifest=json.loads(data)
+    require(manifest.get("schema")=="swrlz-ovh-runtime-overlay-v1" and manifest.get("qaOnly") is False
+            and manifest.get("vrInventoryR09",{}).get("deploymentApproved") is True,"Unapproved capture release")
+    return manifest
+
+def _asset(data,record):
+    require(len(data)==record["bytes"] and len(data)<=MAX_ASSET and sha(data)==record["sha256"],
+            "Native asset integrity mismatch")
+    return data
+
+def build_capture_pack(payload):
+    """Package checked-in editor assets only, never a scene or live project."""
+    import io,zipfile
+    seal=(payload/"manifest.json").read_bytes()
+    files=_pack_manifest(seal)["assets"]
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w") as archive:
+        archive.writestr(zipfile.ZipInfo("manifest.json"),seal)
+        for rel,record in sorted(files.items()):
+            p=payload/"overlay"/rel
+            require(not p.is_symlink() and p.is_file() and p.resolve().is_relative_to((payload/"overlay").resolve())
+                    and p.stat().st_size<=MAX_ASSET,"Native capture input unavailable")
+            archive.writestr(zipfile.ZipInfo(rel),_asset(p.read_bytes(),record))
+    return out.getvalue()
+
+def capture_assets(pack=None):
+    """Return one verified source set. The legacy loose install is also used for local QA."""
+    import io,zipfile
+    if pack is None:
+        path=Path(__file__).resolve().with_name(PACK_NAME)
+        if path.is_symlink() or path.exists():
+            require(not path.is_symlink() and path.is_file() and path.stat().st_size<=MAX_ASSET*2,
+                    "Invalid native capture package")
+            pack=path.read_bytes()
+    if pack is not None:
+        with zipfile.ZipFile(io.BytesIO(pack)) as archive:
+            members=archive.infolist()
+            require(all(0<=i.file_size<=MAX_ASSET and i.compress_type==zipfile.ZIP_STORED for i in members),
+                    "Invalid native capture entries")
+            manifest=_pack_manifest(archive.read("manifest.json"))
+            files=manifest["assets"]
+            require(sorted(archive.namelist())==sorted([*files,"manifest.json"]),"Unexpected native capture entry")
+            assets={rel:_asset(archive.read(rel),record) for rel,record in files.items()}
+        def read(rel):
+            require(rel in assets,"Asset unavailable")
+            return assets[rel]
+        origin="sealed-worker"
+    else:
+        receipt_path=LIVE/".swrlz-starter-receipt.json"
+        if not receipt_path.is_file():receipt_path=LIVE/"SOURCE.json"
+        manifest=json.loads(receipt_path.read_text())
+        def read(rel):
+            p=LIVE/rel
+            require(p.resolve().is_relative_to(LIVE.resolve()) and p.is_file(),"Asset unavailable")
+            require(p.stat().st_size<=MAX_ASSET,"Asset budget exceeded")
+            data=p.read_bytes()
+            return _asset(data,manifest["assets"][rel]) if rel in manifest.get("assets",{}) else data
+        origin="editor-directory"
+    for rel in ("modeler.html",RUNTIME):
+        require(rel in manifest.get("assets",{}),"Native renderer not sealed")
+        read(rel)
+    return origin,manifest,read
+
+
 def render(doc,stats):
     global _CAPTURE_PHASE,_STARTUP_DIAGNOSTICS
     _STARTUP_DIAGNOSTICS=None
     from playwright.sync_api import sync_playwright
     require(os.geteuid()!=0,"Browser worker must not run as root")
-    receipt_path=LIVE/".swrlz-starter-receipt.json"
-    if not receipt_path.is_file():receipt_path=LIVE/"SOURCE.json"
-    manifest=json.loads(receipt_path.read_text())
+    origin,manifest,read=capture_assets()
     modules=load_vendor();vendor_seen=set()
     served={};missing=[];errors=[];blocked_scripts=set()
-    def read(rel):
-        p=LIVE/rel
-        require(p.resolve().is_relative_to(LIVE.resolve()) and p.is_file(),"Asset unavailable")
-        require(p.stat().st_size<=MAX_ASSET,"Asset budget exceeded")
-        data=p.read_bytes()
-        if rel in manifest.get("assets",{}):
-            rec=manifest["assets"][rel]
-            require(sha(data)==rec["sha256"] and len(data)==rec["bytes"],"Published asset integrity mismatch")
-        return data
-    for rel in ("modeler.html",RUNTIME):
-        require(rel in manifest.get("assets",{}),"Native renderer not sealed")
-        read(rel)
     original_runtime=read(RUNTIME)
     runtime_for_capture=capture_module(original_runtime)
     _CAPTURE_PHASE="browser-launch"
@@ -483,6 +541,7 @@ def render(doc,stats):
                     "wireframeSha256":sha(wire_bytes),"wireframeJpeg":wire["jpeg"],"textureReceipt":texture_receipt,
                     "visualReview":"wireframe-and-material-capture-only",
                     "activeProjectApply":"not_run","rendererSourceSha256":sha(original_runtime),
+                    "rendererSource":origin,"rendererEntrySha256":sha(read("modeler.html")),
                     "rendererServedSha256":sha(runtime_for_capture),"rendererProbeSha256":sha(CAPTURE_PROBE.encode()),
                     "pageErrorCount":len(errors),"missingAssetCount":len(missing),
                     "offlineVendorSha256":VENDOR_SHA256,"offlineVendorModules":len(vendor_seen)}

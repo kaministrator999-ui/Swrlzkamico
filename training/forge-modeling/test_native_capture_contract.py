@@ -19,3 +19,18 @@ class CaptureContract(unittest.TestCase):
                      self.source+worker.CAPTURE_PROBE):
             with self.assertRaises(RuntimeError),contextlib.redirect_stderr(io.StringIO()):
                 worker.capture_module(text.encode())
+
+
+class SealedCapture(unittest.TestCase):
+    def test_pack_and_receipt(self):
+        from pathlib import Path
+        payload=Path(__file__).resolve().parents[2]/".deploy/engine-runtime/payload"
+        if not payload.is_dir():self.skipTest("Source payload unavailable")
+        data=worker.build_capture_pack(payload)
+        source,manifest,read=worker.capture_assets(data)
+        self.assertEqual(source,"sealed-worker")
+        self.assertEqual(worker.sha(read(worker.RUNTIME)),manifest["assets"][worker.RUNTIME]["sha256"])
+        self.assertTrue(worker.capture_module(read(worker.RUNTIME)))
+        with self.assertRaises(RuntimeError):read("not-in-seal")
+        with self.assertRaises(RuntimeError):worker._pack_manifest(b"{}")
+        with self.assertRaises(RuntimeError):worker._asset(b"stale",manifest["assets"]["modeler.html"])
