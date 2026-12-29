@@ -203,12 +203,27 @@ window.SWRLZ_NATIVE_CAPTURE_PROBE=Object.freeze({
 });
 """
 def capture_module(original):
-    # Caller has already checked the original against the published receipt.
+    # Called on the receipt-checked runtime, in the isolated capture browser
+    # only. Locate the editor's complete view export despite formatter changes.
     text=original.decode("utf8")
-    require(text.count(CAPTURE_ANCHOR)==1 and "SWRLZ_NATIVE_CAPTURE_PROBE" not in text,"Native capture anchor drift")
-    require("stage.append(renderer2.domElement);" in text and "const se336BaseCheckPart=checkPart;" in text,
-        "Native capture dependencies unavailable")
-    patched=text.replace(CAPTURE_ANCHOR,CAPTURE_ANCHOR+CAPTURE_PROBE,1).encode()
+    exports=list(re.finditer(r'\bwindow\s*\.\s*SWYRL_ENGINE_MODEL_VIEW\s*=(?!=)',text))
+    anchor=re.compile(r'\s*se460ModelView\s*;')
+    stage=bool(re.search(r'\bstage\s*\.\s*append\s*\(\s*renderer2\s*\.\s*domElement\s*\)\s*;',text))
+    check=bool(re.search(r'\bconst\s+se336BaseCheckPart\s*=\s*checkPart\s*;',text))
+    view=anchor.match(text,exports[0].end()) if len(exports)==1 else None
+    probe='SWRLZ_NATIVE_CAPTURE_PROBE' in text
+    if not (view and stage and check and not probe):
+        # Counts only. Never send source excerpts, projects or scene data to CI.
+        report={token:text.count(token) for token in (
+            "SWYRL_ENGINE_MODEL_VIEW","se460ModelView","se461ModelOrbitBounds",
+            "SWYRL_ENGINE_MODEL_FORGE_RENDER","renderer2","modelRoot2","checkPart",
+            "MODEL_ATELIER_LIMIT","se336BaseCheckPart","SWYRL_ENGINE_MODEL_CAMERA")}
+        print("SWRLZ_NATIVE_WORKER_TRACE "+json.dumps(dict(
+            case="capture-contract",bytes=len(original),sha256=sha(original),
+            exports=len(exports),view=bool(view),stage=stage,check=check,probe=probe,
+            markers=report)),file=sys.stderr,flush=True)
+        raise RuntimeError("Native capture anchor drift")
+    patched=(text[:view.end()]+CAPTURE_PROBE+text[view.end():]).encode()
     require(len(patched)<=MAX_ASSET,"Native capture module budget")
     return patched
 

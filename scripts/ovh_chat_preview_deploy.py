@@ -1382,6 +1382,11 @@ def deploy_native_worker(rev):
     import sys,runpy,http.cookiejar,uuid,urllib.parse,base64
     helper_dir=SOURCE/"training/forge-modeling"
     sys.path.insert(0,str(helper_dir))
+    # Test the candidate against the installed renderer before changing any
+    # files or restarting chat. Repeat the check on the installed copy below.
+    subprocess.run(["/srv/swrlz/browser-venv/bin/python","-B","-c",
+        "from swrlz_native_worker import LIVE,RUNTIME,capture_module; capture_module((LIVE/RUNTIME).read_bytes())"],
+        cwd=helper_dir,check=True,timeout=30)
     route_helpers=runpy.run_path(str(helper_dir/"swrlz_native_route.py"))
     revision_helpers=runpy.run_path(str(helper_dir/"native_revision_v1.py"))
     author_helpers=runpy.run_path(str(helper_dir/"native_authoring_job_v1.py"))
